@@ -1,0 +1,10 @@
+# The test copy of the game, its saves, logs and pictures (tools\make-test-copy.ps1, tools\run-test.ps1)
+/test/
+
+# Compiled classes (tools\build.ps1)
+/mod/DelverFloors/java/delverfloors/
+*.class
+
+# Anything built for release
+/dist/
+build/
