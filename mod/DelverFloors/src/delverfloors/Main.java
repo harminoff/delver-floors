@@ -9,6 +9,13 @@ import com.interrupt.dungeoneer.game.Level;
 import com.interrupt.dungeoneer.game.Options;
 import com.interrupt.dungeoneer.screens.GameScreen;
 import com.interrupt.dungeoneer.screens.LoadingScreen;
+import com.interrupt.dungeoneer.tiles.Tile;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Delver Floors: a proof that floors one above the other can be one level with no loading between them.
@@ -16,23 +23,45 @@ import com.interrupt.dungeoneer.screens.LoadingScreen;
  *
  *   DELVERFLOORS_TEST=1      start a new game in a save slot as soon as the menu is up, then swap its level for the
  *                            test tower (Tower) and stand the player in floor A
- *   DELVERFLOORS_FLOORS=N    how many floors the tower has (3 when not set)
- *   DELVERFLOORS_SLOT=N      the save slot for that game (0 when not set)
+ *   DELVERFLOORS_PLAY=1      with DELVERFLOORS_TEST: for a person to play. The mouse turns the view, the game's UI shows
+ *                            and the player can be hurt; without it the view is held still for the tests' pictures
+ *   DELVERFLOORS_FLOORS=N    how many floors the tower has (3 when not set, 1 to 256; the dungeon 1 to 32, the pit
+ *                            1 to 16, each 8 when not set)
+ *   DELVERFLOORS_LEVEL=dungeon  a stack of floors made by the game's generator instead of the tower (see Dungeon,
+ *                            which also reads DELVERFLOORS_SEED and DELVERFLOORS_ROOMS; floors 8 when not set)
+ *   DELVERFLOORS_LEVEL=pit   one tall level round an open shaft, a ring of rooms on every floor, paths down the
+ *                            shaft's wall (see Pit, which also reads DELVERFLOORS_SEED; floors 8 when not set)
+ *   DELVERFLOORS_THINGS=1    puts the test's monsters and items in the tower, held still (see ThingsTest)
+ *   DELVERFLOORS_WATER=1     puts the test's water, falling water and torches in the tower (see WaterTest)
+ *   DELVERFLOORS_SAMPLE=1    notes in the log where setting a new level going spends its time
+ *   DELVERFLOORS_SLOT=N      the save slot for that game (0 when not set); a level of floors saved there is loaded
  *   DELVERFLOORS_PORT=N      the dev server's port (47830 when not set); see DevServer
  *   DELVERFLOORS_SHOTS=DIR   where pictures go (../shots when not set, which is test\shots from test\game)
  *
  * Once a frame, before the game runs: the world's shader is made one that can cut at a height (FloorsProgram), the
- * dev server's jobs take their turn, and the player is moved between floors' halves when they pass a crossing height.
+ * dev server's jobs take their turn, the player is moved between floors' parts of the map when they pass a crossing
+ * height, and the other floors' monsters, items and sounds cross and take their turns (Things).
  */
 public final class Main implements Runnable {
     static Main instance;
 
     final boolean testing = System.getenv("DELVERFLOORS_TEST") != null;
+    /** DELVERFLOORS_PLAY=1: played by a person, so the mouse, the view, the UI and the player's health are the game's own. */
+    static final boolean PLAY = "1".equals(System.getenv("DELVERFLOORS_PLAY"));
     private final int slot = number(System.getenv("DELVERFLOORS_SLOT"), 0);
     private DevServer dev;
 
     /** The test tower, once it is the level being played. */
     Level tower;
+    /** DELVERFLOORS_LEVEL=dungeon: a stack of generated floors (Dungeon) instead of the tower. */
+    static final boolean DUNGEON = "dungeon".equalsIgnoreCase(System.getenv("DELVERFLOORS_LEVEL"));
+    /** DELVERFLOORS_LEVEL=pit: one tall level round an open shaft (Pit). */
+    static final boolean PIT = "pit".equalsIgnoreCase(System.getenv("DELVERFLOORS_LEVEL"));
+
+    /** DELVERFLOORS_SAMPLE=1: while a new level is set going, note where the game spends the time (in the log). */
+    static final boolean SAMPLE = "1".equals(System.getenv("DELVERFLOORS_SAMPLE"));
+    /** How long the level took to set going once it was in place (its things, its light, its paths). */
+    long initMillis;
     /** Whether the player is moved between floors' halves at the crossing heights. */
     boolean autoCross = true;
     int crossings;
@@ -50,6 +79,17 @@ public final class Main implements Runnable {
 
     private boolean started, failedOnce;
     private int framesWithScreen, framesPlaying;
+    /**
+     * How long the first frame in the tower took to draw (the game builds every piece of the map as it first draws
+     * them), and the slowest of the next 300, the frame it was put in not counted (see the log for that).
+     */
+    float firstFrameMs, slowestEarlyFrameMs;
+    private int framesInTower;
+    private long installedAt;
+    /** Whether things that move get the lights of the neighbouring floors at the crossings (Tower.addThingLights), and whether they are in. */
+    boolean thingLights = true, thingLightsIn;
+    /** Whether the level played is the test tower (Tower), new or loaded from a save: only it has those lights. */
+    private boolean ownTower;
 
     @Override
     public void run() {
@@ -92,24 +132,55 @@ public final class Main implements Runnable {
         }
     };
 
+    /** The pit made for this run (null for the tower, the dungeon or a loaded game), for its first frames. */
+    private Pit builtPit;
+
     private void everyFrame() {
+        // Normally given back as last frame was drawn (FloorsHook); here in case that frame was not drawn or failed.
+        Things.releaseExperience();
         FloorsProgram.watch();
         if (!started && GameApplication.instance != null && GameApplication.instance.getScreen() != null && ++framesWithScreen > 90) {
             started = true;
-            Gdx.graphics.setWindowedMode(1280, 720);
+            if (!PLAY || !Options.instance.fullScreen) Gdx.graphics.setWindowedMode(1280, 720);
             GameApplication.SetScreen(new LoadingScreen("LOADING", slot));
+            if (PLAY) saveOnClose();
             log("starting a game in slot " + slot);
         }
         Game game = playing();
+        if (PLAY && game != null && tower != null && game.level != tower) {
+            // Back from the menu, or a new game after dying: the saved level is made one of floors again, or a new one put in.
+            tower = null;
+            builtPit = null;
+            framesPlaying = 30;
+            framesInTower = 0;
+            thingLightsIn = false;
+        }
         if (game != null && tower == null && ++framesPlaying > 30) install(game);
         boolean inTower = game != null && tower != null && game.level == tower;
         FloorsProgram.active = inTower;
+        ambient(inTower);
         if (!inTower) {
             if (dev != null) dev.everyFrame();
             return;
         }
-        // The mouse is let go, so the test window doesn't hold it, and doesn't turn the view.
-        Gdx.input.setCursorCatched(false);
+        // In a test the mouse is let go, so the window doesn't hold it, and doesn't turn the view.
+        if (!PLAY) Gdx.input.setCursorCatched(false);
+        // Frame 0 is the one the tower is put in (this runs after install); frame 1's time since includes drawing frame 0.
+        // Over the pit's first frames: no monster the game puts in as it starts may wait at a way's end (Pit.clearEnds).
+        if (builtPit != null && framesInTower >= 1 && framesInTower <= 120) {
+            int taken = 0;
+            for (int k = 0; k < Layout.now.floors; k++) taken += builtPit.clearEnds(tower, k, Layout.now.originX[k], Layout.now.originY[k]);
+            if (taken > 0) log("monsters taken out from the ways' ends on frame " + framesInTower + ": " + taken);
+        }
+        if (framesInTower == 1) firstFrameMs = (System.nanoTime() - installedAt) / 1e6f;
+        else if (framesInTower > 1 && framesInTower < 300) slowestEarlyFrameMs = Math.max(slowestEarlyFrameMs, 1000f * Gdx.graphics.getRawDeltaTime());
+        framesInTower++;
+        // Once the game has built the tower's pieces (and lit their walls and floors), the lights for things that move.
+        // The game builds them all at once as it first draws the tower, after this runs on the frame it is put in.
+        if (ownTower && thingLights && !thingLightsIn && framesInTower > 3 && GameManager.renderer.chunks != null && GameManager.renderer.chunks.size > 0) {
+            thingLightsIn = true;
+            log("lights for things that move: " + Tower.addThingLights(tower));
+        }
         // The dev server's jobs first: what is on screen now is the last frame, drawn before anything below moves.
         if (dev != null) dev.everyFrame();
         Player player = game.player;
@@ -130,7 +201,58 @@ public final class Main implements Runnable {
             player.za = 0f;
         }
         if (autoCross) crossIfDue(player, 0);
-        FloorsProgram.ownFloor(Tower.regionOf(player.x));
+        Things.everyFrame(this, game);
+        FloorsProgram.ownFloor(Layout.now.floorAt(player.x, player.y));
+    }
+
+    /** The game saves when its menu is used to quit, not when its window is closed: for a person playing, both do. */
+    private void saveOnClose() {
+        Gdx.app.addLifecycleListener(new com.badlogic.gdx.LifecycleListener() {
+            public void pause() {
+            }
+
+            public void resume() {
+            }
+
+            public void dispose() {
+                Game game = playing();
+                if (game == null || tower == null || game.level != tower || game.gameOver || game.player.isDead) return;
+                try {
+                    ThingsSave.save(game);
+                    log("saved as the window closed");
+                } catch (Throwable problem) {
+                    log("could not save as the window closed: " + problem);
+                }
+            }
+        });
+    }
+
+    /** The game's light everywhere (Level.ambientColor) as it was before a level of floors set its own, or null. */
+    private static com.badlogic.gdx.graphics.Color gameAmbient;
+
+    /** Sets the light everywhere to the level of floors' own while it is played, and puts the game's back after. */
+    static void ambient(boolean inLevel) {
+        float[] a = Layout.now == null ? null : Layout.now.ambient;
+        if (inLevel && a != null) {
+            if (gameAmbient == null) gameAmbient = new com.badlogic.gdx.graphics.Color(Level.ambientColor);
+            Level.ambientColor.set(a[0], a[1], a[2], 0f);
+        } else if (gameAmbient != null) {
+            Level.ambientColor.set(gameAmbient);
+            gameAmbient = null;
+        }
+    }
+
+    /** For the dev server: the lights for things that move, in or out (out: the game's index of lights made again from the level's own). */
+    void thingLights(boolean on) {
+        thingLights = on;
+        if (!ownTower) return;
+        if (thingLightsIn && !on) {
+            tower.updateLights(Level.Source.LEVEL_LOAD);
+            thingLightsIn = false;
+        } else if (!thingLightsIn && on && framesInTower > 3) {
+            Tower.addThingLights(tower);
+            thingLightsIn = true;
+        }
     }
 
     /**
@@ -139,22 +261,19 @@ public final class Main implements Runnable {
      * a floor). forced: 1 or -1 moves them one floor down or up now, whatever their height. Returns how many floors.
      */
     int crossIfDue(Player player, int forced) {
+        Layout layout = Layout.now;
         int moved = 0;
-        for (int guard = 0; guard < Tower.FLOORS; guard++) {
-            int from = Tower.regionOf(player.x);
-            float feet = player.z - 0.5f;
-            int step = 0;
-            if (forced != 0) step = forced;
-            else if (from < Tower.FLOORS - 1 && feet < Tower.crossUnder(from)) step = 1;
-            else if (from > 0 && feet > Tower.crossUnder(from - 1)) step = -1;
-            int to = from + step;
-            if (step == 0 || to < 0 || to >= Tower.FLOORS) break;
+        for (int guard = 0; guard < layout.floors; guard++) {
+            int from = layout.floorAt(player.x, player.y);
+            int to = forced != 0 ? from + forced : layout.crossTo(player.x, player.y, player.z - 0.5f);
+            if (to < 0 || to >= layout.floors) break;
             String before = where(player);
-            player.x += step * Tower.OFFSET;
+            player.x += layout.shiftX(from, to);
+            player.y += layout.shiftY(from, to);
             crossings++;
             moved++;
             crossedOnFrame = Gdx.graphics.getFrameId();
-            lastCrossing = Tower.letter(from) + " to " + Tower.letter(to) + " on frame " + crossedOnFrame + ": before " + before
+            lastCrossing = Layout.name(from) + " to " + Layout.name(to) + " on frame " + crossedOnFrame + ": before " + before
                     + ", after " + where(player) + String.format(", moving %.4f %.4f %.4f", player.xa, player.ya, player.za);
             log("crossed " + lastCrossing);
             if (forced != 0) break;
@@ -163,12 +282,42 @@ public final class Main implements Runnable {
     }
 
     static String where(Player player) {
-        return String.format("(%.3f, %.3f, feet %.3f, floor %s)", player.x, player.y, player.z - 0.5f, Tower.letter(Tower.regionOf(player.x)));
+        return String.format("(%.3f, %.3f, feet %.3f, floor %s)", player.x, player.y, player.z - 0.5f,
+                Layout.name(Layout.now.floorAt(player.x, player.y)));
     }
 
     /** Swaps the game's level for the tower, the way the game changes level, and stands the player in floor A. */
     private void install(Game game) {
-        Level level = Tower.build();
+        if (ThingsSave.adopt(this, game)) {
+            // The lights for things that move are not saved with the level: a loaded tower's are worked out again.
+            ownTower = Tower.remade(game.level, Layout.now);
+            installedAt = System.nanoTime();
+            return;
+        }
+        long began = System.nanoTime();
+        Dungeon dungeon = null;
+        if (DUNGEON) {
+            try {
+                dungeon = Dungeon.build();
+            } catch (Throwable failed) {
+                log("the dungeon could not be made, so the tower is used: " + failed);
+                failed.printStackTrace();
+            }
+        }
+        Pit pit = null;
+        if (PIT) {
+            try {
+                pit = Pit.build();
+                builtPit = pit;
+            } catch (Throwable failed) {
+                log("the pit could not be made, so the tower is used: " + failed);
+                failed.printStackTrace();
+            }
+        }
+        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : Tower.build();
+        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : Tower.layout();
+        long built = System.nanoTime();
+        ownTower = dungeon == null && pit == null;
         Level old = game.level;
         try {
             old.preSaveCleanup();   // stops its sounds and lights, as leaving a level does
@@ -179,15 +328,84 @@ public final class Main implements Runnable {
         Player player = game.player;
         game.level = level;
         level.setPlayer(player);
-        level.init(Level.Source.LEVEL_LOAD);
-        player.godMode = true;
+        ambient(true);
+        long lighting = System.nanoTime();
+        // A generated level's things are first set going as a newly made level's are (LEVEL_START), as Level.load does.
+        final Thread setting = Thread.currentThread();
+        final java.util.Map<String, Long> samples = new java.util.HashMap<String, Long>();
+        final java.util.concurrent.atomic.AtomicBoolean sampling = new java.util.concurrent.atomic.AtomicBoolean(SAMPLE);
+        Thread sampler = new Thread(new Runnable() {
+            public void run() {
+                // Where setting the level going spends its time: the game's method on top of the stack, looked at as
+                // often as the system lets the thread sleep, each look counting the real time since the one before.
+                long before = System.nanoTime();
+                while (sampling.get()) {
+                    StackTraceElement[] stack = setting.getStackTrace();
+                    long now = System.nanoTime();
+                    for (StackTraceElement e : stack) {
+                        if (!e.getClassName().startsWith("com.interrupt")) continue;
+                        String key = e.getClassName().replace("com.interrupt.dungeoneer.", "") + "." + e.getMethodName();
+                        synchronized (samples) {
+                            Long n = samples.get(key);
+                            samples.put(key, (n == null ? 0L : n) + (now - before));
+                        }
+                        break;
+                    }
+                    before = now;
+                    try {
+                        Thread.sleep(10);
+                    } catch (InterruptedException stop) {
+                        return;
+                    }
+                }
+            }
+        });
+        sampler.setDaemon(true);
+        if (SAMPLE) sampler.start();
+        level.init(dungeon != null || pit != null ? Level.Source.LEVEL_START : Level.Source.LEVEL_LOAD);
+        initMillis = (System.nanoTime() - lighting) / 1000000L;
+        sampling.set(false);
+        if (SAMPLE) {
+            try {
+                sampler.join(1000);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            List<Map.Entry<String, Long>> top;
+            synchronized (samples) {
+                top = new ArrayList<Map.Entry<String, Long>>(new java.util.HashMap<String, Long>(samples).entrySet());
+            }
+            Collections.sort(top, new Comparator<Map.Entry<String, Long>>() {
+                public int compare(Map.Entry<String, Long> a, Map.Entry<String, Long> b) {
+                    return Long.compare(b.getValue(), a.getValue());
+                }
+            });
+            StringBuilder where = new StringBuilder();
+            for (int i = 0; i < Math.min(6, top.size()); i++) where.append(i > 0 ? ", " : "").append(top.get(i).getKey()).append(' ').append(top.get(i).getValue() / 1000000L).append(" ms");
+            log("setting the level going spent its time in: " + where);
+        }
+        player.godMode = !PLAY;
         player.ignoreStairs = true;
         tower = level;
-        place(player, 0, 5.5f, 8.0f, Float.NaN, 90f, 0f, false);
+        if (pit != null) {
+            // The game puts in more monsters as it sets the level going: none of them may wait at a way's end either.
+            for (int k = 0; k < Layout.now.floors; k++) pit.clearEnds(level, k, Layout.now.originX[k], Layout.now.originY[k]);
+        }
+        Things.installed(game, level);
+        if (dungeon != null) place(player, 0, dungeon.startX, dungeon.startY, Float.NaN, dungeon.startBearing, 0f, false);
+        else if (pit != null) place(player, 0, pit.startX, pit.startY, Float.NaN, pit.startBearing, 0f, false);
+        else place(player, 0, 5.5f, 8.0f, Float.NaN, 90f, 0f, false);
+        if (PLAY) holdLook = false;   // placed looking the right way, then the view is the player's
+        if (dungeon != null) log("the dungeon's level was set going (things, light, paths) in " + initMillis + " ms");
+        if (pit != null) log("the pit's level was set going (things, light, paths) in " + initMillis + " ms");
         level.rendererDirty = true;
         GameScreen.resetDelta = true;
-        Options.instance.hideUI = true;
-        log("the tower is up: " + Tower.FLOORS + " floors, " + level.width + " by " + level.height + " tiles, the player in floor A");
+        Options.instance.hideUI = !PLAY;
+        Runtime memory = Runtime.getRuntime();
+        log("the tower is up: " + Layout.now.floors + " floors, " + level.width + " by " + level.height + " tiles, the player in floor A"
+                + String.format(java.util.Locale.ROOT, " (built in %.0f ms, started in %.0f ms; memory %d of %d MB)", (built - began) / 1e6,
+                (System.nanoTime() - built) / 1e6, (memory.totalMemory() - memory.freeMemory()) >> 20, memory.maxMemory() >> 20));
+        installedAt = System.nanoTime();
     }
 
     /**
@@ -195,11 +413,28 @@ public final class Main implements Runnable {
      * a bearing (degrees: 0 is east, 90 is south, the way y grows) and a pitch (degrees, above the level is positive).
      */
     void place(Player player, int floor, float lx, float ly, float feet, float bearing, float pitch, boolean hold) {
-        if (Float.isNaN(feet)) feet = Tower.floorAt(tower, floor, lx, ly);
+        float x = Layout.now.originX[floor] + lx, y = Layout.now.originY[floor] + ly;
+        if (Float.isNaN(feet)) {
+            // The ground where the player is put, slopes and all. A solid square's floorHeight is not ground (the game
+            // leaves it at its default, near the top floor's height), and feet put there lay in the top floor's band,
+            // so the next frame's crossing carried the player straight up to it (seed 1, E's far rim, gave A): on a
+            // solid square, or ground outside the floor's band, the feet are put inside the band instead.
+            Tile tile = tower.getTileOrNull((int) Math.floor(x), (int) Math.floor(y));
+            boolean ground = tile != null && !tile.renderSolid && !tile.blockMotion;
+            feet = ground ? tile.getFloorHeight(x, y) : Float.NaN;
+            float lo = Layout.now.bandLow(floor), hi = Layout.now.bandHigh(floor);
+            if (Float.isNaN(feet) || feet < lo || feet > hi - 1f) {
+                float was = feet;
+                feet = Math.max(lo + 0.1f, Math.min(hi - 1f, Float.isNaN(feet) ? player.z - 0.5f : feet));
+                if (Float.isNaN(feet) || feet < lo || feet > hi) feet = lo < -1e5f ? hi - 2f : hi > 1e5f ? lo + 2f : (lo + hi) / 2f;
+                log("/place on " + Layout.name(floor) + " at (" + lx + ", " + ly + "): " + (ground ? "its ground " + was + " is outside the floor's band"
+                        : "a solid square") + "; feet put at " + feet);
+            }
+        }
         holdPlace = hold;
         heldZ = feet + 0.5f;
-        player.x = lx + floor * Tower.OFFSET;
-        player.y = ly;
+        player.x = x;
+        player.y = y;
         player.z = feet + 0.5f;
         player.xa = 0f;
         player.ya = 0f;
