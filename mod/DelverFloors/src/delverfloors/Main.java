@@ -222,6 +222,7 @@ public final class Main implements Runnable {
         if (autoCross) crossIfDue(player, 0);
         Things.everyFrame(this, game);
         Escape.everyFrame(this, game);
+        FloorsMap.everyFrame(game);
         FloorsProgram.ownFloor(Layout.now.floorAt(player.x, player.y));
     }
 

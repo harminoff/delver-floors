@@ -37,6 +37,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **The generated dungeon** was run with 3, 8 and 16 floors. Its ways down are holes with no way back up.
 - **The maze has rooms and set pieces**: furnished rooms of 30 kinds, the game's own hand-made rooms, and passages of
   many kinds. The first, plain maze is kept for games saved with it (`Settings.maze`).
+- **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
+  orb, and a corner map of the player's own floor.
 - **Custom Game**, a button on the game's main menu (`play.ps1` with nothing given), chooses the kind of level and its
   settings for new games: the pit, a downward maze (`Maze`), the stacked dungeon or normal Delver. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -79,6 +81,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along, and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
 | `FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and their sounds, and the test's own. |
+| `FloorsMap.java`, `FloorsMapPage.java` | The player's map: the game's page swapped for one of a floor at a time, the marks on it, the corner map; `/floorsmap`. |
 | `ThingsDeaths.java` | Which monsters died and which gave experience. |
 | `FloorsProgram.java`, `FloorsHook.java` | The cut at the slabs in whatever world shader is in place, and two empty pieces of the map in the game's list that hide the other floors' real copies and draw them moved. |
 | `Things.java` | Other floors' monsters, items, things in flight and sounds: crossing, their turns with the player moved to the stacked spot, sight across floors. |
@@ -252,6 +255,9 @@ Light:
 - The game's candles and glowing crystals are items (`Decoration`) carrying a light, and a light gives nothing in a frame
   without a turn: holding things still for a test must not stop them. `/movinglights?slots=1`, asked twice, lists the
   lights each floor is drawn with.
+- The game's map is one picture of the whole level, 4 dots to a square (`GlRenderer.mapTextureRegion`), made as squares are
+  seen (`Level.dirtyMapTiles`, emptied each time). Cut from it rather than drawing squares again. The game sets its corner
+  map's part by shares of that picture, so a replacement (`FloorsMap.Corner`) has to turn them into its own.
 - The game's light index numbers a square `x + 3000 * y`, so a map wider than 3,000 squares mixes up its lights.
 - A shaft with no light of its own is black from both ends. Many lights close together add up and glare.
 

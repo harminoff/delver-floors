@@ -149,6 +149,9 @@ import java.util.concurrent.TimeUnit;
  *   /goal                                    whether the orb, the way out, every floor and everything to be had are
  *                                            walked to, and whether the squares two floors share agree (GoalTests)
  *   /mazemap?floor=A                         the maze's plan of a floor, in letters (Maze.map)
+ *   /floorsmap[?open=1|key=N|wheel=1|click=K|reveal=1|shut=1|ui=1]  the map of the floors: opens it as the map key
+ *                                            does, turns its pages, clicks floor K's bar, casts the game's map-filling
+ *                                            spell (reveal), shows the corner map (ui); says what is on it
  *   /menu[?press=TEXT|key=N|type=TEXT|title=1|again=1]  the game's own menu and Delver Floors' window in it: presses what says
  *                                            that (or "Floors:", the control on that line; at=0..1 along it; button=1
  *                                            the right mouse button) as the mouse does, and says what is shown
@@ -641,6 +644,12 @@ final class DevServer {
             menu.anywhere = true;
             return menu;
         }
+        if (path.equals("/floorsmap")) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                body = FloorsMap.dev(game, ask);
+                return true;
+            }
+        };
         if (path.equals("/paths")) return new Job(ask) {
             boolean step(Game game) throws Exception {
                 body = FloorsPaths.compare(game.level);

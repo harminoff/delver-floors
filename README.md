@@ -589,6 +589,29 @@ average at most), as it sways by where it is in the map.
 The menu was worked through the mouse and keys by the test server, and looked at: choosing a maze and playing it,
 saving and coming back to it, a normal game in another slot, and dying in a pit and beginning again in a new one.
 
+### The map
+
+The game draws one map of the whole level, which here is every floor side by side, so a floor of a 16-floor maze was a
+sixteenth of the page, and the level's long name pushed the map under the page's frame. Now, in a level of floors:
+
+- **The map key shows one floor**, as big as the game's page has room for, with a short title ("The Maze, Floor 3 of
+  16"). The wheel, the arrow keys, a controller's pad or a click on a floor's bar turn to other floors that have been
+  seen; the rest stay shut.
+- **At the side is a bar for each floor**: been to, not been to, the one shown and the one the player is on.
+- **Marks** show the stairs (or the pit's paths) down and up, holes, the way out and the orb, each once its place has
+  been seen. The orb's goes once it is taken. Squares that drop to the next floor are shaded.
+- **The corner map shows only the player's own floor**, and **the game's map-filling spell uncovers only that floor**;
+  it uncovered them all.
+
+The squares are still drawn by the game: the page and the corner map are cut from the picture it makes (`FloorsMap`,
+`FloorsMapPage`). Nothing more is saved: which squares were seen is in the game's own save.
+
+Tried on 2026-12-17 in a 16-floor maze, an 8-floor pit and a 4-floor dungeon: the map key and Escape, the wheel, keys and
+clicks, the spell, a fall through a hole, a save and load, and windows of 800 by 600, 1280 by 720 and 1920 by 1080, with
+every picture looked at. It opens in about 2 ms (18 ms the first time). A maze, a pit and a dungeon passed
+`test-styles.ps1` again after it. A controller has not been tried, nor the map with Delver HD, whose code doesn't touch
+the game's map.
+
 ### Starting a level
 
 A level of floors used to keep the game still while it was set going: 24 s for an 8-floor maze, nearly 8 minutes for the
@@ -744,6 +767,7 @@ The settings are listed at the top of `Main.java`, and the dev server's requests
 | `.../Finishing.java` | The game's own finishing steps for a generated floor, used by the dungeon and the pit. |
 | `.../ThingsLights.java` | Other floors' lights that move or change (the orb's glow) lighting their floors as they are drawn. |
 | `.../FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and the sound of water and lava; the test's own. |
+| `.../FloorsMap.java`, `FloorsMapPage.java` | The map: one floor at a time, its marks, and the corner map of the player's own floor. |
 | `.../ThingsDeaths.java` | Which monsters died, where and why, and which gave experience. |
 | `.../FloorsProgram.java` | The cut at the slabs in whatever world shader is in place, following changes to its files; hiding the other floors' real copies and drawing them moved. |
 | `.../FloorsHook.java` | The two empty pieces of the map in the game's list that hide the other floors before the game draws its pieces and draw them after. |

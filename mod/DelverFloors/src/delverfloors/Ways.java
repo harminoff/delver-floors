@@ -25,6 +25,11 @@ abstract class Ways {
     /** Why no chaser may come at a local square that is ground (null: one may). */
     abstract String refusal(int k, int lx, int ly);
 
+    /** For the map: the local place of the top (on floor upper) or the foot (on the floor below) of the way between them. */
+    boolean end(int upper, boolean top, float[] to) {
+        return false;
+    }
+
     /** Getting about from where the goal says (Goal.fromX). */
     PitTests.Reach reach(Level level) {
         Goal g = Goal.now();
@@ -80,6 +85,15 @@ abstract class Ways {
             to[1] = Pit.MID + (float) Math.sin(a + t) * rm;
         }
 
+        boolean end(int upper, boolean top, float[] to) {
+            if (!joined(upper)) return false;
+            double a = pit.floor[upper].pathStart + (top ? 0f : Pit.SPAN);
+            float rm = Pit.RAMP_IN + Pit.RAMP_W * 0.5f;
+            to[0] = Pit.MID + (float) Math.cos(a) * rm;
+            to[1] = Pit.MID + (float) Math.sin(a) * rm;
+            return true;
+        }
+
         String refusal(int k, int lx, int ly) {
             if (!Pit.inMiddle(lx, ly)) return null;
             int i = Pit.at(lx, ly);
@@ -118,6 +132,15 @@ abstract class Ways {
             float on = up ? -1.2f : 1.2f;
             to[0] = s.dx != 0 ? px + s.dx * on : s.midX();
             to[1] = s.dy != 0 ? py + s.dy * on : s.midY();
+        }
+
+        boolean end(int upper, boolean top, float[] to) {
+            if (!joined(upper)) return false;
+            Maze.Stair s = maze.stairs[upper];
+            int tread = top ? 0 : Maze.TREADS - 1;
+            to[0] = s.alongX(tread);
+            to[1] = s.alongY(tread);
+            return true;
         }
 
         String refusal(int k, int lx, int ly) {
