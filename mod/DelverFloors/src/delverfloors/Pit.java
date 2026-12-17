@@ -1105,7 +1105,7 @@ final class Pit {
         return list;
     }
 
-    private static Level read(FileHandle file) {
+    static Level read(FileHandle file) {
         try {
             if (file.name().endsWith(".bin")) return KryoSerializer.loadLevel(file.readBytes());
             return JsonUtil.fromJson(Level.class, file.readString());

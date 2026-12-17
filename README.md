@@ -510,7 +510,7 @@ the settings.)
 |---|---|
 | Style | Pit, Downward Maze, Stacked Dungeon, Normal Delver |
 | Floors | 1 to 16 |
-| Floor size, Passages, Open wells | For the maze only: how big, how winding or looped, how many holes through the floors |
+| Floor size, Passages, Rooms, Open wells | For the maze only: how big, how winding or looped, how many rooms, how many holes through the floors |
 | Looks | All by depth, or one of the game's themes for every floor |
 | Monsters, Treasure, Light | None or little up to a lot |
 | Escape chase | How hard the dead come once the orb is taken, or not at all |
@@ -524,9 +524,33 @@ the settings.)
   `Ways.java`). In the pit and the maze the door is by the start. In the stacked dungeon it is on the bottom floor,
   near where the last hole lands, since there is no way back up.
 
-**The maze** (`Maze.java`) is a maze of passages on every floor, with some dead ends opened into loops, rooms with
-doors, stairs down far from the stairs in, and wells open through several floors. Each floor is planned whole before
-it is built, so every floor is known to be joined to the next.
+**The maze** has stairs down far from the stairs in, and wells open through several floors. Each floor is planned whole
+before it is built, so every floor is known to be joined to the next. It was first a maze of passages all two squares
+wide that filled the whole floor, with a few bare boxes for rooms. Set beside other ways of making such places, what it
+lacked was plain:
+
+| Other makers of levels | What they do | Now in the maze |
+|---|---|---|
+| Rooms and mazes (Nystrom) | Rooms first, the maze between, dead ends filled back in | Big things placed first; about half the dead ends filled in, which leaves rock to cut halls and niches into |
+| Brogue | Rooms of many shapes; a way round only where the walk was long; set pieces | Nine shapes; a dead end is opened only onto a neighbour a long walk away; 30 kinds of furnished room |
+| NetHack, Dungeon Crawl | Special rooms and hand-made vaults | No kind of room twice on a floor while others are left; the game's own hand-made rooms |
+| Delver's own | Hand-made pieces, 17 squares a side, full of props | The same pieces, read from the game being played: six cells of the maze are exactly 17 squares |
+
+- `Maze.java` lays out the cells: wells, stairs, the game's rooms, then a great room, galleries, middling and small
+  rooms, then the maze round them. Each remaining dead end is a way round, is filled in, or ends in a closet with
+  something worth the walk. The game's rooms are joined on last, so none is ever the only way on.
+- `MazeShape.java` makes squares of them: round, cross-shaped, pillared, sunken, raised and cave-like rooms under stepped
+  roofs; grand halls with bays, low squeezes one square wide, humps, dips and wet dips, ribbed roofs, worn caves,
+  higher roofs where passages meet, niches, and slits that show one passage from the next. It then walks the floor and
+  fills in anything cut off.
+- `MazeSets.java` furnishes each kind of room with the game's props, paving, walls and coloured light: libraries,
+  barracks, crypts and jails in the dungeon; nests, mines, camps and groves in the caves; cisterns, pipe rooms and dens
+  in the sewers; temples, tombs and treasuries in the ruins. A solid thing goes only where the squares round it still join.
+- `MazePieces.java` puts in the game's rooms: turned to meet the passages, kept between the floors above and below, pits
+  made shallow, and any place raised that could be dropped into and not left.
+
+A maze saved before this was made the old way, and still is (`maze=1` in its settings), as its plan is worked out again
+from its settings.
 
 **What was proved** (`test-styles.ps1`, 2026-12-16), with no failures and no exceptions:
 
@@ -537,7 +561,7 @@ it is built, so every floor is known to be joined to the next.
 | Dungeon, seed 1 at 3 floors and seed 3 at 5 | as it comes |
 | Pit, seed 9, 4 floors | one look, no monsters, little treasure, bright, hardest chase |
 
-In the maze runs every open square was walked to and back, and standing still across a crossing on each flight of stairs
+In the maze runs (of the first kind of maze) every open square was walked to and back, and standing still across a crossing on each flight of stairs
 changed the picture by 0.012 or less on average. Four of four chasers climbed the stairs to the player in both. In every
 run the door refused without the orb, the undead came, a save in mid-escape came back, and the door won with the orb.
 For the dungeon the walk from the start to the orb is not checked there: the walker can't do the slopes and drops of
@@ -547,6 +571,20 @@ Three faults in the goal were found by starting many levels, and put right: the 
 where the game put it), a solid prop in the only way between the orb and the door in a dungeon (`Goal.seeToWay` clears
 it), and a dungeon with no place for the door near the landing (now looked for over the whole floor). After that, 18
 starts (12 dungeons, 3 mazes, 3 pits, of 1 to 10 floors) all had the orb's boss, the door, and a way walked between.
+
+**The maze as it is now** (2026-12-17) was proved the same way, with no failures, on seed 1 at 8 floors, seed 3 at 4
+(small, looped, many wells, all caves) and seed 7 at 5 (big, many rooms); a dungeon, a pit, the escape, the things' and
+the water's tests were run again after it. Then about 110 mazes of mixed sizes and settings were each walked from start
+to orb to exit: one failed (seed 57, 8 floors, `size=4;chambers=2;tangle=0;wells=1`: an exception, then no answer). Its
+log was lost, 17 more starts of the same maze were clean, and the cause is not known. The game's own rooms are left out
+of one check: they have ledges and pools that aren't walked to, but nothing in them may be stuck or out of reach. A
+maze of 16 big floors is made in 4 s, one of 8 as it comes in 1.3 s, and runs at about 680 frames a second. Pictures of
+the rooms and passages on floors of two mazes were looked at.
+
+Its candles, braziers and campfires showed a fault in the lights of other floors (`ThingsLights`): a fire near the stairs
+lit the next floor from one side of a crossing and not from the other. A fire that stands still now lights only its own
+floor, as the game has it. Grass in sight of the stairs still leans a little differently across a crossing (0.11 on
+average at most), as it sways by where it is in the map.
 
 The menu was worked through the mouse and keys by the test server, and looked at: choosing a maze and playing it,
 saving and coming back to it, a normal game in another slot, and dying in a pit and beginning again in a new one.
@@ -698,6 +736,9 @@ The settings are listed at the top of `Main.java`, and the dev server's requests
 | `.../Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, Steam held back, the mod letting go after the win; its test requests. |
 | `.../Settings.java`, `FloorsMenu.java` | What the player can choose, kept and read back; the Custom Game button and window. |
 | `.../Maze.java` | Plans and builds the downward maze. |
+| `.../MazeShape.java` | A maze floor square by square: rooms' shapes, kinds of passage, niches, slits. |
+| `.../MazeSets.java` | What the maze's rooms and passages are furnished as. |
+| `.../MazePieces.java` | The game's own hand-made rooms in the maze. |
 | `.../Goal.java`, `Ways.java`, `GoalTests.java` | The orb and the exit door in any style; the ways between floors chasers are led along; the walk that checks both. |
 | `.../Loading.java`, `FloorsPaths.java` | The loading screen and its bar; the game's path finding set up quickly. |
 | `.../Finishing.java` | The game's own finishing steps for a generated floor, used by the dungeon and the pit. |

@@ -75,7 +75,8 @@ import java.util.concurrent.TimeUnit;
  *                                            (/status says what is held)
  *   /thinglights?on=0|1                      the lights for things that move at the crossings (Tower), out or in
  *   /movinglights?on=0|1                     the other floors' moving lights (the orb's glow, ThingsLights) lighting
- *                                            their floors, off or on; says how many were noted last frame
+ *                                            their floors, off or on; says how many were noted last frame, and asked
+ *                                            twice with slots=1, the lights each floor is drawn with
  *
  * Monsters, items, sounds and saving (ThingsDev; things are named by id, the test's own by ThingsTest):
  *   /things                                  every monster, item and thing in flight: floor, local place, feet,
@@ -372,7 +373,8 @@ final class DevServer {
             boolean step(Game game) {
                 String on = s("on", "");
                 if (!on.isEmpty()) ThingsLights.on = !"0".equals(on);
-                body = "{\"on\":" + ThingsLights.on + ",\"notedLastFrame\":" + ThingsLights.notedLastFrame + "}";
+                body = "{\"on\":" + ThingsLights.on + ",\"notedLastFrame\":" + ThingsLights.notedLastFrame + (ThingsLights.keep ? ",\"slots\":\"" + ThingsLights.describe() + "\"" : "") + "}";
+                ThingsLights.keep = "1".equals(s("slots", "0"));
                 return true;
             }
         };

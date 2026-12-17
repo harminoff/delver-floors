@@ -26,6 +26,8 @@ final class GoalTests {
         Layout l = Layout.now;
         Level level = game.level;
         int floors = l.floors, W = level.width;
+        Maze maze = Settings.MAZE.equals(l.kind) ? Maze.plan(l.settings) : null;
+        int inPieces = 0;
         PitTests.Reach r = PitTests.reach(l, g.fromFloor, g.fromX, g.fromY, level);
         if (r.start < 0) return "{\"error\":\"where the goal is got to from is not a square to stand on\"}";
         int k = l.floorAt(game.player.x, game.player.y);
@@ -37,6 +39,7 @@ final class GoalTests {
             int f = l.floorAt(i % W + 0.5f, i / W + 0.5f);
             nodes[f]++;
             if (r.walkReach[i] && r.walkBack[i]) walked[f]++;
+            else if (inPiece(maze, l, f, i % W, i / W)) inPieces++;   // a ledge or a pool of the game's own rooms, as it made them
             else if (notWalkedAt.size() < 20) notWalkedAt.add(at(l, f, i % W, i / W));
             if (p.start >= 0 && p.reach[i]) {
                 got[f]++;
@@ -60,7 +63,7 @@ final class GoalTests {
                     int c = r.at(x + a + 0.5f, y + b + 0.5f);
                     near |= c >= 0 && p.start >= 0 && p.reachJumping[c];
                 }
-                if (!near) {
+                if (!near && !inPiece(maze, l, f, x, y)) {
                     itemsShut[f]++;
                     if (shutAt.size() < 20) shutAt.add(at(l, f, x, y) + " " + e.getClass().getSimpleName());
                 }
@@ -93,10 +96,14 @@ final class GoalTests {
                 + ",\"orbGotToFromPlayer\":" + (g.orbX >= 0 && orb >= 0 && p.start >= 0 && p.reach[orb]) + ",\"orbWalkedBothWays\":" + (g.orbX >= 0 && r.walkedBothWays(ox, oy))
                 + ",\"exit\":" + DevServer.quote(Layout.name(g.exitFloor) + " " + g.exitX + "," + g.exitY) + ",\"exitIsDoor\":" + (door instanceof ExitTile)
                 + ",\"exitWalkedBothWays\":" + (g.standX >= 0 && r.walkedBothWays(ex, ey))
-                + ",\"squares\":" + ints(nodes) + ",\"walkedBothWays\":" + ints(walked) + ",\"notWalkedAt\":" + strings(notWalkedAt)
+                + ",\"squares\":" + ints(nodes) + ",\"walkedBothWays\":" + ints(walked) + ",\"notWalkedInTheGamesRooms\":" + inPieces + ",\"notWalkedAt\":" + strings(notWalkedAt)
                 + ",\"gotToFromPlayer\":" + ints(got) + ",\"stuck\":" + ints(stuck) + ",\"stuckAt\":" + strings(stuckAt)
                 + ",\"items\":" + ints(items) + ",\"itemsOutOfReach\":" + ints(itemsShut) + ",\"itemsOutOfReachAt\":" + strings(shutAt)
                 + ",\"sharedSquares\":" + shared + ",\"sharedDiffer\":" + differ + ",\"sharedDifferAt\":" + strings(differAt) + "}";
+    }
+
+    private static boolean inPiece(Maze maze, Layout l, int f, int x, int y) {
+        return maze != null && maze.floor[f].shape != null && maze.floor[f].shape.kindAt(x - l.originX[f], y - l.originY[f]) == MazeShape.PIECE;
     }
 
     private static String at(Layout l, int f, int x, int y) {

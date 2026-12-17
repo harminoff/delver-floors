@@ -183,6 +183,7 @@ final class ThingsSave {
         layout.kind = kind;
         layout.seed = seed;
         layout.settings = new Settings();
+        layout.settings.maze = 1;   // what a maze is when its file doesn't say: saved before there was another way
         if (settings != null) layout.settings.read(settings.replace(';', '\n'));
         else {
             // Saved before there were settings: what it was made with is its kind, its floors and its seed.

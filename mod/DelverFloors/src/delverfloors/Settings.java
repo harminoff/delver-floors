@@ -42,6 +42,10 @@ final class Settings {
     int chase = 2;
     /** The maze: pieces of 17 squares a side (3, 4, 5), how it is laid (0 tangled, 1 mixed, 2 open), wells (0 none, 1 few, 2 many). */
     int size = 4, tangle = 1, wells = 1;
+    /** The maze: how many rooms, its own and the game's (0 few, 1 some, 2 many). */
+    int chambers = 1;
+    /** Which way a maze is laid: 1 the first, of plain passages, which games saved with it must go on being; 2 now. */
+    int maze = 2;
     /** The dungeon: whether the game's room maker is used beside its hand-made pieces. */
     boolean rooms = true;
 
@@ -102,6 +106,7 @@ final class Settings {
         size = Math.max(3, Math.min(5, size));
         tangle = Math.max(0, Math.min(2, tangle));
         wells = Math.max(0, Math.min(2, wells));
+        chambers = Math.max(0, Math.min(2, chambers));
         boolean known = false;
         for (String t : THEMES) known |= t.equals(theme);
         if (!known) theme = "all";
@@ -109,7 +114,7 @@ final class Settings {
 
     String write() {
         return "style=" + style + "\nfloors=" + floors + "\nseed=" + seed + "\nseedFixed=" + seedFixed + "\ntheme=" + theme + "\nmonsters=" + monsters
-                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nrooms=" + rooms + "\n";
+                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\nrooms=" + rooms + "\n";
     }
 
     /** Takes in what write wrote; a line that makes no sense is left out. */
@@ -131,6 +136,8 @@ final class Settings {
                 else if (key.equals("size")) size = Integer.parseInt(value);
                 else if (key.equals("tangle")) tangle = Integer.parseInt(value);
                 else if (key.equals("wells")) wells = Integer.parseInt(value);
+                else if (key.equals("chambers")) chambers = Integer.parseInt(value);
+                else if (key.equals("maze")) maze = Integer.parseInt(value);
                 else if (key.equals("rooms")) rooms = Boolean.parseBoolean(value);
             } catch (NumberFormatException wrong) {
                 Main.log("settings: left out " + line);

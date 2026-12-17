@@ -14,6 +14,7 @@ import com.interrupt.dungeoneer.entities.Stairs;
 import com.interrupt.dungeoneer.game.Level;
 import com.interrupt.dungeoneer.generator.DungeonGenerator;
 import com.interrupt.dungeoneer.generator.GenInfo;
+import com.interrupt.dungeoneer.generator.GenTile;
 import com.interrupt.dungeoneer.tiles.Tile;
 
 import java.util.ArrayDeque;
@@ -23,8 +24,8 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * The fourth kind of level (DELVERFLOORS_LEVEL=maze): a maze that goes down. Every floor is a maze of passages two
- * squares wide with rooms in it; one flight of stairs leads from each floor to the next, walked up and down; and wells
+ * The fourth kind of level (DELVERFLOORS_LEVEL=maze): a maze that goes down. Every floor is a maze of passages with
+ * rooms in it, its own (furnished by MazeSets) and the game's (MazePieces), shaped square by square by MazeShape; one flight of stairs leads from each floor to the next, walked up and down; and wells
  * (holes in a room's floor, over a room on the floor below) let the player see and drop a floor or two. The way in and
  * out is on the top floor, the orb and its boss on the bottom one.
  *
@@ -55,7 +56,9 @@ final class Maze {
     static final float PASSAGE = 1.5f, ROOM = 2.5f, DOORWAY = 1.1f;
     static final String NAME = "Custom Game: Maze";
     /** What a room is for. */
-    private static final int PLAIN = 0, WELL = 1, START = 2, ORB = 3;
+    static final int PLAIN = 0, WELL = 1, START = 2, ORB = 3, PIECE = 4, CLOSET = 5;
+    /** One of the game's own rooms: so many cells, which is exactly its 17 squares. */
+    static final int PIECE_CELLS = 6, PIECE_WIDE = PIECE_CELLS * PITCH - 1;
 
     final Settings settings;
     final long seed;
@@ -72,13 +75,20 @@ final class Maze {
     /** One floor's plan. Cells are numbered i + j * n. */
     static final class Floor {
         int index;
-        /** What a cell is: 0 rock (or not yet joined), 1 passage, 2 in a room, 3 taken by stairs. */
+        /** What a cell is: 0 rock (or not yet joined), 1 passage, 2 in a room, 3 taken by stairs, 4 in one of the game's rooms. */
         byte[] cell;
         /** Whether a cell is joined to the next one east, south; and whether by a doorway (one square, a room's way in). */
         boolean[] east, south, eastDoor, southDoor;
         int[] room;
-        /** First cell across and down, cells wide and deep, what for. */
+        /** First cell across and down, cells wide and deep, what for, its shape (MazeShape). */
         final List<int[]> rooms = new ArrayList<int[]>();
+        /** What each room is furnished as (MazeSets), by its number; null for nothing in particular. */
+        final List<String> sets = new ArrayList<String>();
+        final List<Piece> pieces = new ArrayList<Piece>();
+        /** Which of a cell's ways into a room are two squares wide: 1 the one east, 2 the one south. */
+        byte[] wide;
+        /** Its squares; null for a maze laid the first way (Settings.maze). */
+        MazeShape shape;
         /** Where the player comes onto the floor (the start, or the foot of the stairs), a cell. */
         int in;
         int deadEnds, opened;
@@ -87,8 +97,45 @@ final class Maze {
         String theme;
         Level template;
         Pit.Band band;
-        int monsters, items, lights;
+        int monsters, items, lights, props, pruned, closets;
+
+        boolean cave() {
+            return themed("CAVE");
+        }
+
+        boolean sewer() {
+            return themed("SEWER");
+        }
+
+        boolean ruins() {
+            return themed("UNDEAD") || themed("TEMPLE") || themed("RUIN");
+        }
+
+        private boolean themed(String name) {
+            return theme != null && theme.toUpperCase(Locale.ROOT).contains(name);
+        }
     }
+
+    /** A place for one of the game's own hand-made rooms (MazePieces): its first square, and the sides it is got in by. */
+    static final class Piece {
+        int i, j, x, y, turn, ways;
+        GenTile.TileTypes type;
+        /** North, east, south, west. */
+        final boolean[] used = new boolean[4];
+        String name;
+
+        /** The square in the wall so far along a side. */
+        int doorX(int side, int along) {
+            return side == 1 ? x + PIECE_WIDE : side == 3 ? x - 1 : x + along;
+        }
+
+        int doorY(int side, int along) {
+            return side == 0 ? y - 1 : side == 2 ? y + PIECE_WIDE : y + along;
+        }
+    }
+
+    /** The ways out of a piece's sides: north, east, south, west. */
+    static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 
     /** A flight of stairs: its first cell and the way it goes down, in cells. */
     static final class Stair {
@@ -160,14 +207,24 @@ final class Maze {
 
     /** The maze its settings make, without its level: the same settings always give the same one. */
     static Maze plan(Settings settings) {
+        String[] themes = new String[settings.floors];
+        if (settings.maze >= 2) {
+            List<Level> of = settings.templates(false);
+            for (int k = 0; k < themes.length; k++) themes[k] = of.get(k).theme;
+        }
         for (int attempt = 0; attempt < 200; attempt++) {
             Maze m = new Maze(settings);
+            m.themes = themes;
             if (m.lay(new Random(Dungeon.mix(settings.seed, 300, attempt)))) return m;
         }
         throw new IllegalStateException("no maze could be laid in 200 tries");
     }
 
-    private int at(int i, int j) {
+    private String[] themes;
+    /** The game's rooms put in so far. */
+    private final java.util.Set<String> piecesUsed = new java.util.HashSet<String>();
+
+    int at(int i, int j) {
         return i + j * n;
     }
 
@@ -179,6 +236,8 @@ final class Maze {
         for (int k = 0; k < floors; k++) {
             Floor f = floor[k] = new Floor();
             f.index = k;
+            f.theme = themes[k];
+            f.wide = new byte[n * n];
             f.cell = new byte[n * n];
             f.room = new int[n * n];
             java.util.Arrays.fill(f.room, -1);
@@ -204,6 +263,7 @@ final class Maze {
         }
         if (best == null) return false;
         addRoom(last, best[0], best[1], 5, 5, ORB);
+        if (settings.maze >= 2) return layRooms(r);
         for (Floor f : floor) {
             int want = (settings.tangle == 0 ? 2 : settings.tangle == 1 ? 4 : 7) * n * n / 441 + 1;
             for (int tries = 0; tries < 80 && want > 0; tries++) {
@@ -219,6 +279,190 @@ final class Maze {
             if (f.index + 1 < floors && f.far[stairs[f.index].head] < 0) return false;
         }
         return true;
+    }
+
+    /**
+     * The way a floor is laid now (the first, of plain passages and boxes, is kept for games saved with it). The big
+     * things first, then the maze round them:
+     *
+     * 1. Places for the game's own rooms, and for the maze's: a great room, long galleries, middling and small ones, each
+     *    with a shape and furnished as something (MazeSets), no two alike on a floor while there are others left.
+     * 2. The maze between, as before.
+     * 3. Its dead ends: some are opened onto a neighbour that is a long walk away (a way round worth having); many are
+     *    filled in, back to where they left, so there is rock to cut halls and niches into and fewer empty walks; the
+     *    rest end in a closet with something in it.
+     * 4. The game's rooms joined on every side there is a passage, last of all, so none is ever the only way on.
+     * 5. The squares (MazeShape).
+     */
+    private boolean layRooms(Random r) {
+        float scale = n * n / 441f;
+        int many = settings.chambers;
+        for (Floor f : floor) {
+            for (int[] q : f.rooms) {
+                q[5] = q[4] == ORB ? MazeShape.OCTAGON : MazeShape.RECT;
+                f.sets.add(null);
+            }
+            layPieces(f, Math.max(1, Math.round((many + 1) * scale)), r);
+            List<String> bag = new ArrayList<String>();
+            // Cells the long way, at least and at most; the short way; and how many.
+            int[][] kinds = {{5, 6, 4, 5, Math.round(many * scale)}, {5, 7, 2, 2, Math.max(1, Math.round((many == 2 ? 2 : 1) * scale))},
+                    {3, 4, 3, 4, Math.round((many == 0 ? 1 : many + 2) * scale)}, {2, 3, 2, 2, Math.round((many == 0 ? 3 : 2 + 2 * many) * scale)}};
+            for (int[] q : kinds) {
+                for (int made = 0, tries = 0; made < q[4] && tries < 150; tries++) {
+                    int w = q[0] + r.nextInt(q[1] - q[0] + 1), d = q[2] + r.nextInt(q[3] - q[2] + 1);
+                    if (r.nextBoolean()) {
+                        int t = w;
+                        w = d;
+                        d = t;
+                    }
+                    int i = r.nextInt(n - w + 1), j = r.nextInt(n - d + 1);
+                    if (!free(f, i, j, w, d)) continue;
+                    String set = MazeSets.pick(f, bag, w, d, r);
+                    addRoom(f, i, j, w, d, PLAIN);
+                    f.rooms.get(f.rooms.size() - 1)[5] = MazeSets.shape(f, set, w, d, r);
+                    f.sets.add(set);
+                    made++;
+                }
+            }
+            carve(f, r);
+            deadEnds(f, r);
+            measure(f);
+            for (int[] q : f.rooms) if ((q[4] == WELL || q[4] == START || q[4] == ORB) && f.far[at(q[0], q[1])] < 0) return false;
+            if (f.index + 1 < floors && f.far[stairs[f.index].head] < 0) return false;
+            joinPieces(f);
+            measure(f);
+            for (int c = 0; c < n * n; c++) f.wide[c] = (byte) ((r.nextFloat() < 0.4f ? 1 : 0) + (r.nextFloat() < 0.4f ? 2 : 0));
+            f.shape = new MazeShape(this, f);
+            if (!f.shape.make(new Random(Dungeon.mix(seed, 320, f.index)))) return false;
+        }
+        return true;
+    }
+
+    private void layPieces(Floor f, int want, Random r) {
+        for (int tries = 0; tries < 400 && want > 0; tries++) {
+            Piece p = new Piece();
+            p.i = r.nextInt(n - PIECE_CELLS + 1);
+            p.j = r.nextInt(n - PIECE_CELLS + 1);
+            if (!free(f, p.i, p.j, PIECE_CELLS, PIECE_CELLS)) continue;
+            boolean[] can = new boolean[4];
+            for (int s = 0; s < 4; s++) {
+                int[] c = outside(p, s);
+                can[s] = c != null && f.cell[c[0]] == 0 && f.cell[c[1]] == 0;
+            }
+            // Any of the game's kinds of room whose ways in, turned some way, are all on sides there is ground by.
+            List<GenTile> fit = new ArrayList<GenTile>();
+            for (GenTile.TileTypes type : GenTile.TileTypes.values()) {
+                for (int turn = 0; turn < 4 && MazePieces.folder(type) != null; turn++) {
+                    GenTile g = new GenTile(type, turn, 0);
+                    if (g.exitTop && !can[0] || g.exitRight && !can[1] || g.exitBottom && !can[2] || g.exitLeft && !can[3]) continue;
+                    fit.add(g);
+                }
+            }
+            if (fit.isEmpty()) continue;
+            GenTile g = fit.get(r.nextInt(fit.size()));
+            p.type = g.type;
+            p.turn = g.rot;
+            p.used[0] = g.exitTop;
+            p.used[1] = g.exitRight;
+            p.used[2] = g.exitBottom;
+            p.used[3] = g.exitLeft;
+            p.x = square(p.i);
+            p.y = square(p.j);
+            addRoom(f, p.i, p.j, PIECE_CELLS, PIECE_CELLS, PIECE);
+            for (int j = p.j; j < p.j + PIECE_CELLS; j++) for (int i = p.i; i < p.i + PIECE_CELLS; i++) f.cell[at(i, j)] = 4;
+            f.sets.add(null);
+            f.pieces.add(p);
+            want--;
+        }
+    }
+
+    /** The two cells outside the middle of a piece's side, or null if they are off the floor. */
+    private int[] outside(Piece p, int side) {
+        int i = side == 1 ? p.i + PIECE_CELLS : side == 3 ? p.i - 1 : p.i + 2, j = side == 0 ? p.j - 1 : side == 2 ? p.j + PIECE_CELLS : p.j + 2;
+        int di = side == 0 || side == 2 ? 1 : 0, dj = 1 - di;
+        return inside(i, j) && inside(i + di, j + dj) ? new int[] {at(i, j), at(i + di, j + dj)} : null;
+    }
+
+    /** Opens the game's rooms onto the passages outside their ways in; one with none left is filled in by MazeShape. */
+    private void joinPieces(Floor f) {
+        for (Piece p : f.pieces) {
+            for (int s = 0; s < 4; s++) {
+                if (!p.used[s]) continue;
+                int[] c = outside(p, s);
+                if (f.cell[c[0]] != 1 || f.cell[c[1]] != 1 || f.far[c[0]] < 0 || f.far[c[1]] < 0) {
+                    p.used[s] = false;
+                    continue;
+                }
+                int[] across = s == 0 || s == 2 ? new int[] {1, 0} : new int[] {0, 1};
+                if (!joined(f, c[0], across)) join(f, c[0], across);
+                join(f, c[0], new int[] {-SIDES[s][0], -SIDES[s][1]});
+            }
+        }
+    }
+
+    /** Whether a cell must stay as it is: where stairs come or go, where the player comes on, or outside a piece's way in. */
+    boolean kept(Floor f, int c) {
+        if (c == f.in || stairEnd(f, c)) return true;
+        for (Piece p : f.pieces) {
+            for (int s = 0; s < 4; s++) {
+                int[] o = p.used[s] ? outside(p, s) : null;
+                if (o != null && (o[0] == c || o[1] == c)) return true;
+            }
+        }
+        return false;
+    }
+
+    private void deadEnds(Floor f, Random r) {
+        float open = settings.tangle == 0 ? 0.15f : settings.tangle == 1 ? 0.35f : 0.6f, fill = settings.tangle == 0 ? 0.4f : 0.6f;
+        List<Integer> ends = new ArrayList<Integer>();
+        for (int c = 0; c < n * n; c++) if (f.cell[c] == 1 && ways(f, c) == 1 && !kept(f, c)) ends.add(c);
+        f.deadEnds = ends.size();
+        java.util.Collections.shuffle(ends, r);
+        int closets = Math.max(3, n / 4);
+        for (int c : ends) {
+            if (f.cell[c] != 1 || ways(f, c) != 1) continue;
+            float pick = r.nextFloat();
+            if (pick < open) {
+                int[] far = distances(f, c), best = null;
+                int most = 7;
+                for (int[] d : DIRS) {
+                    int i = c % n + d[0], j = c / n + d[1];
+                    if (!inside(i, j) || f.cell[at(i, j)] != 1 && f.cell[at(i, j)] != 2 || joined(f, c, d) || far[at(i, j)] <= most) continue;
+                    most = far[at(i, j)];
+                    best = d;
+                }
+                if (best != null) {
+                    join(f, c, best);
+                    f.opened++;
+                    continue;
+                }
+            }
+            if (closets > 0 && pick > open + (1f - open) * fill) {
+                closets--;
+                f.closets++;
+                f.room[c] = f.rooms.size();
+                f.cell[c] = 2;
+                f.rooms.add(new int[] {c % n, c / n, 1, 1, CLOSET, MazeShape.RECT});
+                f.sets.add("closet");
+                for (int[] d : DIRS) if (joined(f, c, d)) join(f, c, d);   // its one way on is a room's way in now
+                continue;
+            }
+            int end = c;
+            while (f.cell[end] == 1 && ways(f, end) == 1 && !kept(f, end)) {
+                int next = end;
+                for (int[] d : DIRS) {
+                    if (!joined(f, end, d)) continue;
+                    next = at(end % n + d[0], end / n + d[1]);
+                    int from = d[0] + d[1] > 0 ? end : next;
+                    if (d[0] != 0) f.east[from] = f.eastDoor[from] = false;
+                    else f.south[from] = f.southDoor[from] = false;
+                    break;
+                }
+                f.cell[end] = 0;
+                f.pruned++;
+                end = next;
+            }
+        }
     }
 
     /** Whether a room can go there: on rock, a cell clear of any other room, and not on any stairs' ends. */
@@ -247,7 +491,7 @@ final class Maze {
                 if (j + 1 < j0 + d) f.south[c] = true;
             }
         }
-        f.rooms.add(new int[] {i0, j0, w, d, what});
+        f.rooms.add(new int[] {i0, j0, w, d, what, 0});
     }
 
     private void layWells(Random r) {
@@ -275,7 +519,7 @@ final class Maze {
         }
     }
 
-    private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     private boolean layStair(int k, Random r) {
         Floor up = floor[k], down = floor[k + 1];
@@ -331,7 +575,7 @@ final class Maze {
             List<int[]> next = new ArrayList<int[]>();
             for (int[] d : DIRS) {
                 int i = c % n + d[0], j = c / n + d[1];
-                if (inside(i, j) && !in[at(i, j)] && f.cell[at(i, j)] != 3) next.add(d);
+                if (inside(i, j) && !in[at(i, j)] && f.cell[at(i, j)] < 3) next.add(d);
             }
             if (next.isEmpty()) {
                 live.remove(pick);
@@ -341,6 +585,7 @@ final class Maze {
             join(f, c, d);
             take(f, at(c % n + d[0], c / n + d[1]), in, live);
         }
+        if (settings.maze >= 2) return;
         // Dead ends, from a list made before any is opened.
         List<Integer> ends = new ArrayList<Integer>();
         for (int c = 0; c < n * n; c++) if (f.cell[c] == 1 && ways(f, c) == 1 && !stairEnd(f, c)) ends.add(c);
@@ -356,21 +601,31 @@ final class Maze {
             join(f, c, next.get(r.nextInt(next.size())));
             f.opened++;
         }
-        f.far = new int[n * n];
-        java.util.Arrays.fill(f.far, -1);
+        measure(f);
+    }
+
+    /** How far each cell is from where the player comes onto the floor. */
+    private void measure(Floor f) {
+        f.far = distances(f, f.in);
+    }
+
+    private int[] distances(Floor f, int from) {
+        int[] far = new int[n * n];
+        java.util.Arrays.fill(far, -1);
         ArrayDeque<Integer> todo = new ArrayDeque<Integer>();
-        f.far[f.in] = 0;
-        todo.add(f.in);
+        far[from] = 0;
+        todo.add(from);
         while (!todo.isEmpty()) {
             int c = todo.poll();
             for (int[] d : DIRS) {
                 if (!joined(f, c, d)) continue;
                 int to = at(c % n + d[0], c / n + d[1]);
-                if (f.far[to] >= 0) continue;
-                f.far[to] = f.far[c] + 1;
+                if (far[to] >= 0) continue;
+                far[to] = far[c] + 1;
                 todo.add(to);
             }
         }
+        return far;
     }
 
     /** A cell joined to the maze: with it, if it is in a room, the whole room. */
@@ -410,14 +665,14 @@ final class Maze {
         }
     }
 
-    private boolean joined(Floor f, int c, int[] d) {
+    boolean joined(Floor f, int c, int[] d) {
         int i = c % n + d[0], j = c / n + d[1];
         if (!inside(i, j)) return false;
         int from = d[0] + d[1] > 0 ? c : at(i, j);
         return d[0] != 0 ? f.east[from] : f.south[from];
     }
 
-    private int ways(Floor f, int c) {
+    int ways(Floor f, int c) {
         int w = 0;
         for (int[] d : DIRS) if (joined(f, c, d)) w++;
         return w;
@@ -430,7 +685,23 @@ final class Maze {
     }
 
     /** What a local square of a floor is, treads and holes apart: 0 rock, 1 passage, 2 room, 3 a room's way in. */
-    private int kind(Floor f, int x, int y) {
+    int kind(Floor f, int x, int y) {
+        return f.shape == null ? base(f, x, y) : f.shape.kindAt(x, y);
+    }
+
+    /** The cell a local square is in, with the wall after it; -1 off the grid. */
+    int cellAt(int x, int y) {
+        int i = Math.floorDiv(x - EDGE, PITCH), j = Math.floorDiv(y - EDGE, PITCH);
+        return inside(i, j) ? at(i, j) : -1;
+    }
+
+    boolean onStairs(int k, int x, int y) {
+        for (int s = Math.max(0, k - 1); s <= k && s + 1 < floors; s++) if (stairs[s].tread(x, y) >= 0) return true;
+        return false;
+    }
+
+    /** The same by the cells alone, before the squares are shaped. */
+    int base(Floor f, int x, int y) {
         // The square between a flight's end and the cell it comes from or to.
         for (int s = Math.max(0, f.index - 1); s <= f.index && s + 1 < floors; s++) {
             Stair t = stairs[s];
@@ -445,6 +716,8 @@ final class Maze {
         if (!inside(i, j)) return 0;
         int c = at(i, j);
         if (f.far[c] < 0) return 0;
+        // The game's rooms have ways in of their own (MazeShape.pieceDoors).
+        if (f.cell[c] == 4 || px == 2 && py < 2 && f.east[c] && f.cell[c + 1] == 4 || py == 2 && px < 2 && f.south[c] && f.cell[c + n] == 4) return 0;
         int own = f.room[c] >= 0 ? 2 : 1;
         if (px < 2 && py < 2) return own;
         if (py < 2) return !f.east[c] ? 0 : !f.eastDoor[c] ? own : py == 0 ? 3 : 0;
@@ -469,11 +742,21 @@ final class Maze {
             Main.log(String.format(Locale.ROOT, "floor %s: %s, %d rooms, %d dead ends (%d opened), the way down %s cells from the way in, %d monsters, %d items, %d lights",
                     Layout.name(f.index), f.theme, f.rooms.size(), f.deadEnds, f.opened,
                     f.index + 1 < m.floors ? "" + f.far[m.stairs[f.index].head] : "no", f.monsters, f.items, f.lights));
+            if (f.shape != null) Main.log("floor " + Layout.name(f.index) + ": " + m.describe(f));
         }
         Main.log("the maze is " + m.level.width + " by " + m.level.height + " squares, " + m.wells.size() + " holes in wells; made in "
                 + (System.nanoTime() - began) / 1000000L + " ms");
         Main.log(m.layout.goal.toString());
         return m;
+    }
+
+    private String describe(Floor f) {
+        StringBuilder rooms = new StringBuilder(), pieces = new StringBuilder();
+        for (String set : f.sets) if (set != null && !set.equals("closet")) rooms.append(rooms.length() > 0 ? ", " : "").append(set);
+        for (Piece p : f.pieces) if (p.name != null) pieces.append(pieces.length() > 0 ? ", " : "").append(p.type).append(' ').append(p.name);
+        MazeShape s = f.shape;
+        return "rooms " + rooms + "; the game's " + pieces + "; " + f.closets + " closets, " + f.pruned + " cells filled in, " + s.halls + " grand halls, " + s.squeezes + " squeezes, "
+                + s.humps + " humps, " + s.dips + " dips, " + s.ribbed + " ribbed, " + s.niches.size() + " niches, " + s.slits + " slits, " + s.closed + " squares closed, " + f.props + " props";
     }
 
     private void make() throws Exception {
@@ -602,6 +885,7 @@ final class Maze {
             return t;
         }
         Floor f = floor[k];
+        if (f.shape != null) return shaped(k, x, y);
         if (kind(f, x, y) == 0) {
             Tile t = Tile.NewSolidTile();
             // Rooms are walled in the theme's other stone, so a room shows as one from the passage.
@@ -617,6 +901,58 @@ final class Maze {
         Tile t = painted(floor[low].band, f.band, floor[high].band, walk(low), roofOf(high, x, y), x, y);
         if (kind(f, x, y) >= 2) t.wallTex = t.wallBottomTex = f.band.wall2;   // over a room's way in, the room's stone
         return t;
+    }
+
+    /** A square of a shaped floor: its heights and paving by what it is, its walls by what is beside it. */
+    private Tile shaped(int k, int x, int y) {
+        Floor f = floor[k];
+        MazeShape s = f.shape;
+        int i = s.at(x, y), pick = (int) ((Dungeon.mix(seed, 70, x + y * part) >> 5) & 0x7fffffff);
+        int kind = s.kind[i];
+        if (kind == MazeShape.ROCK || kind == MazeShape.PIECE) {
+            int room = -1;
+            for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (s.kindAt(x + a, y + b) == MazeShape.ROOM) room = Math.max(room, s.room[s.at(x + a, y + b)]);
+            String wall = room >= 0 ? MazeSets.wallOf(f, f.sets.get(room)) : MazeSets.skin(f, MazeSets.WALL);
+            Tile t = Tile.NewSolidTile();
+            t.wallTex = MazeSets.one(wall, pick);
+            t.wallTexAtlas = MazeSets.atlas(wall);
+            return t;
+        }
+        int low = k, high = k;
+        while (low + 1 < floors && hole(low, x, y)) low++;
+        while (high > 0 && hole(high - 1, x, y)) high--;
+        boolean shared = low != high;
+        String set = s.room[i] >= 0 ? f.sets.get(s.room[i]) : null;
+        String floorSkin = shared || kind != MazeShape.ROOM ? MazeSets.skin(floor[low], shared ? MazeSets.ROOM_FLOOR : MazeSets.FLOOR) : MazeSets.floorOf(f, set);
+        if (!shared) {
+            switch (s.look[i]) {
+                case MazeShape.INLAY: floorSkin = MazeSets.skin(f, MazeSets.INLAY); break;
+                case MazeShape.WATER: floorSkin = MazeSets.skin(f, MazeSets.WATER); break;
+                case MazeShape.CARPET: floorSkin = "dungeon:27"; break;
+                case MazeShape.RAIL_X: floorSkin = "t1:52"; break;
+                case MazeShape.RAIL_Y: floorSkin = "t1:57"; break;
+                case MazeShape.GRASS: floorSkin = "t1:27,27,40"; break;
+                default: break;
+            }
+        }
+        String roofSkin = MazeSets.skin(floor[high], MazeSets.ROOF), wall = kind == MazeShape.ROOM ? MazeSets.wallOf(f, set) : MazeSets.skin(f, MazeSets.WALL);
+        Tile t = new Tile();
+        t.floorHeight = shared ? walk(low) : walk(k) + s.lift[i];
+        t.ceilHeight = walk(high) + (shared ? ROOM : s.roof[i]);
+        t.floorTex = MazeSets.one(floorSkin, pick);
+        t.floorTexAtlas = MazeSets.atlas(floorSkin);
+        t.ceilTex = MazeSets.one(roofSkin, pick);
+        t.ceilTexAtlas = MazeSets.atlas(roofSkin);
+        t.wallTex = t.wallBottomTex = MazeSets.one(wall, pick);
+        t.wallTexAtlas = t.wallBottomTexAtlas = MazeSets.atlas(wall);
+        if (s.look[i] == MazeShape.WATER) t.init(Level.Source.LEVEL_LOAD);   // what it is, water, is read from its picture
+        return t;
+    }
+
+    /** A plain open square of a floor, cut where a way in of one of the game's rooms meets rock. */
+    Tile cut(int k, int x, int y) {
+        Pit.Band b = floor[k].band;
+        return painted(b, b, b, walk(k), walk(k) + PASSAGE, x, y);
     }
 
     private Tile painted(Pit.Band ground, Pit.Band wall, Pit.Band roof, float low, float high, int x, int y) {
@@ -639,7 +975,10 @@ final class Maze {
     private Level finish(Floor f, int ox, int oy, int bigW, int bigH, Goal goal) throws Exception {
         final int k = f.index;
         Level made = Finishing.blank(part, part);
+        final MazeSets sets = f.shape == null ? null : new MazeSets(this, f, made, new Random(Dungeon.mix(seed, 340, k)));
+        if (sets != null) sets.pave();
         for (int y = 0; y < part; y++) for (int x = 0; x < part; x++) made.setTile(x, y, tile(k, x, y));
+        if (sets != null) MazePieces.put(this, f, made, piecesUsed);
         if (k == 0) {
             goal.fromX = startPlaceX();
             goal.fromY = startPlaceY();
@@ -652,14 +991,22 @@ final class Maze {
             made.editorMarkers.add(new EditorMarker(GenInfo.Markers.boss, goal.orbX, goal.orbY));
             made.entities.add(new Light(goal.orbX + 0.5f, goal.orbY + 0.5f, walk(k) + 1.8f, new Color(0.85f, 0.35f, 1.35f, 1f), 6f, false, true));
         }
-        markers(f, made, new Random(Dungeon.mix(seed, 310, k)));
-        Level w = f.template;
+        if (sets == null) markers(f, made, new Random(Dungeon.mix(seed, 310, k)));
+        else {
+            sets.furnish();
+            f.props = sets.props;
+        }
+        final Level w = f.template;
         Finishing.paste(w, made, bigW, bigH, ox, oy, DungeonGenerator.GetGenData(f.theme));
         Dungeon.seedAll(Dungeon.mix(seed, 7, k));
         Random dice = new Random(Dungeon.mix(seed, 8, k));
         Finishing.keepThings(w, dice);
         settings.apply(w, Dungeon.mix(seed, 9, k));
-        Finishing.Steps steps = Finishing.gameSteps(w);
+        // What the maze and the game's rooms put there stays; the game's decoration, put round it, is looked over below.
+        final java.util.Set<Entity> own = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Entity, Boolean>());
+        Finishing.Steps steps = Finishing.gameSteps(w, () -> {
+            for (Array<Entity> list : Dungeon.lists(w)) for (Entity e : list) own.add(e);
+        });
         Dungeon.removeAll(w, Stairs.class, -1, -1, 0, 0);
         Array<Vector2> clear = steps.keepClear;
         clear.add(new Vector2(ox + square(f.in % n), oy + square(f.in / n)));
@@ -673,6 +1020,7 @@ final class Maze {
                 Entity e = list.get(i);
                 int x = (int) Math.floor(e.x) - ox, y = (int) Math.floor(e.y) - oy;
                 if (x < 0 || y < 0 || x >= part || y >= part || e instanceof Light) continue;
+                if (sets != null && own.contains(e) || f.shape != null && f.shape.kindAt(x, y) == MazeShape.PIECE) continue;
                 boolean out = shared(k, x, y);
                 boolean loose = e instanceof Monster || e instanceof Item || e instanceof Breakable || e instanceof Door;
                 if (!out && e.isSolid && !loose) {
@@ -682,6 +1030,10 @@ final class Maze {
                             out |= kind == 1 || kind == 3;
                         }
                     }
+                }
+                if (!out && sets != null && e.isSolid && !loose) {
+                    out = !sets.mayBlock(x, y);
+                    if (!out) sets.blocked[x + y * part] = true;
                 }
                 if (out) list.removeIndex(i);
             }
@@ -712,12 +1064,12 @@ final class Maze {
     }
 
     /** Whether a local square is in two floors' parts: a tread, a hole, or the ground under one. */
-    private boolean shared(int k, int x, int y) {
+    boolean shared(int k, int x, int y) {
         for (int s = Math.max(0, k - 1); s <= k && s + 1 < floors; s++) if (stairs[s].tread(x, y) >= 0) return true;
         return hole(k, x, y) || k > 0 && hole(k - 1, x, y);
     }
 
-    private static int[] roomOf(Floor f, int what) {
+    static int[] roomOf(Floor f, int what) {
         for (int[] q : f.rooms) if (q[4] == what) return q;
         return null;
     }
@@ -810,7 +1162,8 @@ final class Maze {
 
     /**
      * A floor's plan in letters, for the tests: # rock, . passage, o room, + a room's way in, treads in letters (small
-     * ones go down from the floor, big ones come onto it), * a hole, $ the orb, ! the way out, @ the start.
+     * ones go down from the floor, big ones come onto it), * a hole, $ the orb, ! the way out, @ the start, # rock, P one of the
+     * game's rooms, u a niche, = a slit, ~ water, ^ raised ground, _ sunk ground.
      */
     String map(int k) {
         StringBuilder out = new StringBuilder();
@@ -818,7 +1171,12 @@ final class Maze {
         for (int y = 0; y < part; y++) {
             for (int x = 0; x < part; x++) {
                 int down = k + 1 < floors ? stairs[k].tread(x, y) : -1, up = k > 0 ? stairs[k - 1].tread(x, y) : -1;
-                char c = down >= 0 ? (char) ('a' + down) : up >= 0 ? (char) ('A' + up) : hole(k, x, y) ? '*' : "#.o+".charAt(kind(floor[k], x, y));
+                char c = down >= 0 ? (char) ('a' + down) : up >= 0 ? (char) ('A' + up) : hole(k, x, y) ? '*' : "#.o+Pu=".charAt(kind(floor[k], x, y));
+                if (c == '.' || c == 'o') {
+                    MazeShape s = floor[k].shape;
+                    if (s != null && s.look[s.at(x, y)] == MazeShape.WATER) c = '~';
+                    else if (s != null && s.lift[s.at(x, y)] != 0f) c = s.lift[s.at(x, y)] > 0f ? '^' : '_';
+                }
                 if (g != null && g.orbFloor == k && g.orbX == x && g.orbY == y) c = '$';
                 if (g != null && g.exitFloor == k && g.exitX == x && g.exitY == y) c = '!';
                 if (k == 0 && x == (int) startPlaceX() && y == (int) startPlaceY()) c = '@';

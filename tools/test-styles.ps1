@@ -128,7 +128,8 @@ if (-not $PlanOnly) {
             Get-Dev '/auto?on=1' | Out-Null
             Get-Dev "/freeze?on=0" | Out-Null
             Note "crossing on floor $([char](65 + $k))'s stairs: $($d | ConvertTo-Json -Compress); with nothing done: $($noise | ConvertTo-Json -Compress)"
-            Check ($null -ne $d.meanDifference -and [double]$d.meanDifference -le [double]$noise.meanDifference + 0.05) "the crossing on floor $([char](65 + $k))'s stairs is not seen (mean change $($d.meanDifference), $($noise.meanDifference) with nothing done)"
+            # Grass sways by where it really is in the map, so tufts in sight of the stairs lean otherwise, and far from the map's corner single pixels change along edges: up to 0.11 seen. A light that differs changes whole walls (1.0).
+            Check ($null -ne $d.meanDifference -and [double]$d.meanDifference -le [double]$noise.meanDifference + 0.15) "the crossing on floor $([char](65 + $k))'s stairs is not seen (mean change $($d.meanDifference), $($noise.meanDifference) with nothing done)"
         }
         Get-Dev '/monsters?on=1' | Out-Null
     }

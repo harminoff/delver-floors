@@ -6,7 +6,7 @@ through a hole to the floor below with no loading, and sees one floor from anoth
 the code mod loader. This file is the orientation for a new session. The depth is in `README.md`: the idea, what
 was proved with what figures, how to build and run, and what is not done. Read it before changing anything.
 
-## Where it stands (2026-12-16)
+## Where it stands (2026-12-17)
 
 - **A test, not a mod to play.** It does nothing without `DELVERFLOORS_TEST`. `tools\play.ps1` starts it for a person. Not on the Workshop. The repository
   is local only, with no remote.
@@ -35,6 +35,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
   runs failed on seeds 9, 47 and 5, and the README says why). The boss fight is one blow from the test server.
 - **Water, lava and particles** show on other floors (`test-water.ps1`).
 - **The generated dungeon** was run with 3, 8 and 16 floors. Its ways down are holes with no way back up.
+- **The maze has rooms and set pieces**: furnished rooms of 30 kinds, the game's own hand-made rooms, and passages of
+  many kinds. The first, plain maze is kept for games saved with it (`Settings.maze`).
 - **Custom Game**, a button on the game's main menu (`play.ps1` with nothing given), chooses the kind of level and its
   settings for new games: the pit, a downward maze (`Maze`), the stacked dungeon or normal Delver. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -73,6 +75,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level), and the Custom Game button and window. |
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
 | `Maze.java` | The downward maze: planned whole, then built. |
+| `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along, and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
 | `FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and their sounds, and the test's own. |
@@ -244,7 +247,11 @@ Light:
 - Lights that move or change (`DynamicLight`: the orb's glow, a burning thing's) are worked out every frame, and the
   game gives the world's shader the 4 nearest the eye, at their real place. Another floor's is far off, so
   `ThingsLights` swaps in that floor's, moved into place, as its pieces are drawn. Other floors' things are not lit
-  by them yet.
+  by them yet. A light that stands still (a campfire's, a candle's) lights only its own floor; a spell's or a monster's
+  lights the others too.
+- The game's candles and glowing crystals are items (`Decoration`) carrying a light, and a light gives nothing in a frame
+  without a turn: holding things still for a test must not stop them. `/movinglights?slots=1`, asked twice, lists the
+  lights each floor is drawn with.
 - The game's light index numbers a square `x + 3000 * y`, so a map wider than 3,000 squares mixes up its lights.
 - A shaft with no light of its own is black from both ends. Many lights close together add up and glare.
 
@@ -267,6 +274,13 @@ Things:
 
 Levels:
 
+- The maze's plan (`Maze.plan`, with `MazeShape`) is made again from the settings alone, by `Ways`, `/mazemap`, `/goal` and a
+  loaded save: anything in it must come from the seed, never from the level. Changing how it is laid changes saved mazes
+  under the player, so a new way needs a new `Settings.maze` number and the old way kept.
+- The game's hand-made rooms are 17 squares a side, their ways in three squares wide at the middle of a side, which is
+  six of the maze's cells. `Level.paste` and `rotate90` do the placing.
+- Many of the game's props are solid though they look like trifles (a pilaster, a headstone, a crystal), and one stood over
+  the line between two squares blocks both. `MazeSets.HARD` lists them; a new prop that is solid must go in it.
 - Marking the drawing dirty (`level.rendererDirty`) empties the level's pieces; only a level marked changed
   (`level.isDirty`) builds them again. A loaded level marked only dirty is drawn with no walls at all.
 - Setting a level going (`Level.init`) costs far more than the map's size: 0.7 s for the tower at 16 floors, 14 s

@@ -6,6 +6,7 @@ import com.badlogic.gdx.utils.Array;
 import com.interrupt.dungeoneer.GameManager;
 import com.interrupt.dungeoneer.entities.Actor;
 import com.interrupt.dungeoneer.entities.Entity;
+import com.interrupt.dungeoneer.entities.items.Decoration;
 import com.interrupt.dungeoneer.entities.Item;
 import com.interrupt.dungeoneer.entities.Light;
 import com.interrupt.dungeoneer.entities.Monster;
@@ -160,6 +161,7 @@ final class Things {
     }
 
     static boolean isFrozen(Entity e) {
+        if (frozen && e instanceof Decoration) return false;   // a candle: with no turn it gives no light (ThingsLights keeps it steady)
         if (frozenOne.isEmpty()) return frozen && moves(e);
         Boolean one = frozenOne.get(e);
         return one != null ? one : frozen && moves(e);

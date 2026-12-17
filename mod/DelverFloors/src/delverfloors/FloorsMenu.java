@@ -174,7 +174,8 @@ final class FloorsMenu {
     private static final String[][] LIGHT = {{"0.3", "Dark"}, {"1.0", "Normal"}, {"2.5", "Bright"}};
     private static final String[][] CHASE = {{"0", "Off"}, {"1", "Slow"}, {"2", "Normal"}, {"3", "Relentless"}};
     private static final String[][] SIZES = {{"3", "Small"}, {"4", "Medium"}, {"5", "Large"}};
-    private static final String[][] TANGLES = {{"0", "Long and winding"}, {"1", "Mixed"}, {"2", "Open, many rooms"}};
+    private static final String[][] TANGLES = {{"0", "Long and winding"}, {"1", "Mixed"}, {"2", "Open, many ways"}};
+    private static final String[][] CHAMBERS = {{"0", "A few"}, {"1", "Normal"}, {"2", "Many"}};
     private static final String[][] WELLS = {{"0", "None"}, {"1", "A few"}, {"2", "Many"}};
 
     private static final class Choice {
@@ -389,7 +390,12 @@ final class FloorsMenu {
                         public void take(String v) {
                             s.tangle = Integer.parseInt(v);
                         }
-                    }, "Long winding passages with few rooms, or short ones with many rooms and ways round.");
+                    }, "Long winding passages with more dead ends, or short ones with many ways round.");
+                    choose(lines, "Rooms", CHAMBERS, "" + s.chambers, new Taken() {
+                        public void take(String v) {
+                            s.chambers = Integer.parseInt(v);
+                        }
+                    }, "How many rooms break up the passages: libraries, nests, temples and more, and the game's own.");
                     choose(lines, "Open wells", WELLS, "" + s.wells, new Taken() {
                         public void take(String v) {
                             s.wells = Integer.parseInt(v);

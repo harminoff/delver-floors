@@ -86,10 +86,16 @@ final class Finishing {
      * where the stairs could go, and which squares must never have a trap (under loot and keys, for one).
      */
     static Steps gameSteps(Level w) throws Exception {
+        return gameSteps(w, null);
+    }
+
+    /** The same, with something to do once the level's own prefabs are made and before the game decorates round them. */
+    static Steps gameSteps(Level w, Runnable afterPrefabs) throws Exception {
         Method surprises = Level.class.getDeclaredMethod("loadSurprises", GenTheme.class);
         surprises.setAccessible(true);
         surprises.invoke(w, w.genTheme);
         w.initPrefabs(Level.Source.LEVEL_START);
+        if (afterPrefabs != null) afterPrefabs.run();
         w.decorateLevel();
         Steps steps = new Steps();
         steps.trapAllowed = new Boolean[w.width * w.height];
