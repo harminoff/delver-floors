@@ -168,4 +168,21 @@ final class Finishing {
         }
         return made;
     }
+
+    /**
+     * Makes the game's copying of things quick again. It keeps a list of what it has copied, which grows to hold a whole
+     * level when one is saved and never shrinks, and is wiped from end to end for each thing copied after: a pit made
+     * after another was saved took 11 s, not 2. So it is given a new, small one before a level is made.
+     */
+    static void quickCopies() {
+        try {
+            java.lang.reflect.Field of = com.interrupt.dungeoneer.serializers.v2.LevelSerializer.class.getDeclaredField("kryo");
+            of.setAccessible(true);
+            synchronized (com.interrupt.dungeoneer.serializers.KryoSerializer.class) {   // the game copies and saves under this lock
+                ((com.esotericsoftware.kryo.Kryo) of.get(null)).setReferenceResolver(new com.esotericsoftware.kryo.util.MapReferenceResolver());
+            }
+        } catch (Throwable problem) {
+            Main.log("copies may be slow: " + problem);
+        }
+    }
 }

@@ -31,7 +31,7 @@ final class WaterTest {
 
     /** Puts the test's water and particles in, if asked for. Called once the tower is the level, before it is first drawn. */
     static void populate(Level level) {
-        if (!WANTED || Main.DUNGEON) return;
+        if (!WANTED || Goal.now() != null) return;
         Layout layout = Layout.now;
         if (layout == null || layout.floors < 3) {
             Main.log("no test water: it needs three floors or more");

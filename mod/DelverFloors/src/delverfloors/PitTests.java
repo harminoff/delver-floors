@@ -50,7 +50,7 @@ final class PitTests {
         redescribed = now;
         try {
             long began = System.nanoTime();
-            Pit again = Pit.describe(now.seed, now.floors);
+            Pit again = Pit.describe(now.settings);
             boolean fits = again.level.width == Main.instance.tower.width && again.level.height == Main.instance.tower.height
                     && java.util.Arrays.equals(again.layout.originX, now.originX) && java.util.Arrays.equals(again.layout.originY, now.originY)
                     && java.util.Arrays.equals(again.layout.split, now.split);
@@ -149,11 +149,11 @@ final class PitTests {
         out.append(String.format(Locale.ROOT, "{\"seed\":%d,\"floors\":%d,\"size\":[%d,%d],\"pieces\":%d,\"things\":%d,\"shapeMs\":%d,\"ringMs\":%d,"
                         + "\"finishMs\":%d,\"joinMs\":%d,\"initMs\":%d,\"memoryUsedMb\":%.1f,\"copiedLights\":%d,\"removedOutOfBand\":%d,"
                         + "\"start\":[%.2f,%.2f],\"startBearing\":%.1f,\"startTunnel\":%b,\"drop\":%.2f,\"viewDistance\":%.1f,\"fog\":[%.1f,%.1f],"
-                        + "\"span\":%.4f,\"rampIn\":%.2f,\"rampOut\":%.2f,\"notes\":[",
+                        + "\"span\":%.4f,\"rampIn\":%.2f,\"rampOut\":%.2f,\"orb\":[%d,%d],\"exit\":[%d,%d],\"exitStand\":[%d,%d],\"exitBearing\":%.0f,\"notes\":[",
                 p.seed, p.floors, p.level.width, p.level.height, chunks, things, p.shapeMillis, p.ringMillis, p.finishMillis, p.joinMillis,
                 main.initMillis, (rt.totalMemory() - rt.freeMemory()) / 1048576.0, p.copiedLights, p.removedOutOfBand, p.startX, p.startY,
                 p.startBearing, p.startFloorTunnel > 0, Pit.DROP, p.level.viewDistance, p.level.fogStart, p.level.fogEnd, Pit.SPAN, Pit.RAMP_IN,
-                Pit.RAMP_OUT));
+                Pit.RAMP_OUT, p.bossX, p.bossY, p.exitX, p.exitY, p.exitStandX, p.exitStandY, p.exitBearing));
         for (int i = 0; i < p.notes.size(); i++) out.append(i > 0 ? "," : "").append(DevServer.quote(p.notes.get(i)));
         out.append("],\"floorList\":[");
         for (int k = 0; k < p.floors; k++) {
@@ -416,11 +416,40 @@ final class PitTests {
      *   below's part must agree on whether the square is open at the split; and neither may have air wholly on the
      *   wrong side of it (which would be cut away by the drawing and leave a hole to see through).
      */
-    static String check(Main main) {
-        Pit p = pit();
-        if (p == null) return "{\"error\":\"the level is not the pit\"}";
-        Layout l = p.layout;
-        Level level = main.tower;
+    /**
+     * Getting about the pit from the start, as /pitcheck measures it, for the checks and for the chase (Escape, which
+     * puts chasers only where the player could walk): every square's canonical square (where a body standing on it is
+     * after the crossings), the squares solid things stand in, the moves between squares, and which squares are
+     * reached from the start and lead back to it, with and without drops and jumps. start < 0: the start is not a
+     * square to stand on (and nothing else is filled in).
+     */
+    static final class Reach {
+        int W, H, n, start;
+        int[] canon;
+        boolean[] blocked, isNode, reach, back, backJumping, reachJumping, walkReach, walkBack;
+        float[] ladderTop;
+        List<int[]> moves;
+
+        /** The canonical square under a place of the map, or -1. */
+        int at(float x, float y) {
+            int ix = (int) Math.floor(x), iy = (int) Math.floor(y);
+            if (ix < 0 || iy < 0 || ix >= W || iy >= H) return -1;
+            return canon[ix + iy * W];
+        }
+
+        /** Whether the square under a place is walked to from the start and back from it, with no drop. */
+        boolean walkedBothWays(float x, float y) {
+            int i = at(x, y);
+            return start >= 0 && i >= 0 && walkReach[i] && walkBack[i];
+        }
+    }
+
+    static Reach reach(Pit p, Level level) {
+        return reach(p.layout, 0, p.startX, p.startY, level);
+    }
+
+    /** The same in any level of floors, from a local place on a floor. */
+    static Reach reach(Layout l, int fromFloor, float fromX, float fromY, Level level) {
         int W = level.width, H = level.height, n = W * H;
         // Canonical squares: where a body standing on each would be after the crossings.
         int[] canon = new int[n];
@@ -428,7 +457,7 @@ final class PitTests {
         for (int y = 0; y < H; y++) {
             for (int x = 0; x < W; x++) {
                 if (!stand(level.getTileOrNull(x, y))) continue;
-                canon[x + y * W] = settle(p, level, x, y);
+                canon[x + y * W] = settle(l, level, x, y);
             }
         }
         // What the tiles don't say: squares a solid thing stands in (a brazier, a crystal, a statue; not doors, which
@@ -472,7 +501,7 @@ final class PitTests {
                     else if (rise <= STEP + JUMP) kind = 2;
                     else continue;
                     if (roof - Math.max(ha, hb) < ROOM || kind == 2 && roof - ha < BODY + JUMP) continue;
-                    int to = stand(b) ? canon[bx + by * W] : settle(p, level, bx, by);
+                    int to = stand(b) ? canon[bx + by * W] : settle(l, level, bx, by);
                     if (to < 0 || to == i || blocked[to]) continue;
                     // A drop: onto the next square, its edge more than a step below this one's there (a slope the game
                     // walks tick by tick is a walk both ways, however much lower its middle is); through the shaft to
@@ -505,9 +534,19 @@ final class PitTests {
             inFrom[fillIn[m[1]]] = m[0];
             inDrop[fillIn[m[1]]++] = m[2];
         }
-        int sx = (int) (l.originX[0] + p.startX), sy = (int) (l.originY[0] + p.startY);
+        int sx = (int) (l.originX[fromFloor] + fromX), sy = (int) (l.originY[fromFloor] + fromY);
         int start = canon[sx + sy * W];
-        if (start < 0) return "{\"error\":\"the start is not a square to stand on\"}";
+        Reach r = new Reach();
+        r.W = W;
+        r.H = H;
+        r.n = n;
+        r.canon = canon;
+        r.blocked = blocked;
+        r.ladderTop = ladderTop;
+        r.isNode = isNode;
+        r.moves = moves;
+        r.start = start;
+        if (start < 0) return r;
         // Reached: walking and dropping (no jumps). Back: walking, with or without jumps.
         boolean[] reach = flood(start, outStart, outTo, outDrop, true, false, n);
         boolean[] back = flood(start, inStart, inFrom, inDrop, true, false, n);
@@ -516,6 +555,28 @@ final class PitTests {
         boolean[] reachJumping = flood(start, outStart, outTo, outDrop, true, true, n);
         boolean[] walkReach = flood(start, outStart, outTo, outDrop, false, false, n);
         boolean[] walkBack = flood(start, inStart, inFrom, inDrop, false, false, n);
+        r.reach = reach;
+        r.back = back;
+        r.backJumping = backJumping;
+        r.reachJumping = reachJumping;
+        r.walkReach = walkReach;
+        r.walkBack = walkBack;
+        return r;
+    }
+
+    static String check(Main main) {
+        Pit p = pit();
+        if (p == null) return "{\"error\":\"the level is not the pit\"}";
+        Layout l = p.layout;
+        Level level = main.tower;
+        Reach r = reach(p, level);
+        if (r.start < 0) return "{\"error\":\"the start is not a square to stand on\"}";
+        int W = r.W, H = r.H, n = r.n, start = r.start;
+        int[] canon = r.canon;
+        boolean[] blocked = r.blocked, isNode = r.isNode;
+        float[] ladderTop = r.ladderTop;
+        List<int[]> moves = r.moves;
+        boolean[] reach = r.reach, back = r.back, backJumping = r.backJumping, reachJumping = r.reachJumping, walkReach = r.walkReach, walkBack = r.walkBack;
         int floors = p.floors;
         int[] nodes = new int[floors], reached = new int[floors], returned = new int[floors], walked = new int[floors], stuck = new int[floors];
         int[] stuckJumping = new int[floors], onlyByJump = new int[floors];
@@ -593,7 +654,7 @@ final class PitTests {
                     int x = l.originX[k] + lx, y = l.originY[k] + ly;
                     Tile t = level.getTileOrNull(x, y);
                     if (t == null || (!stand(t) && !fallInto(t))) continue;
-                    int to = stand(t) ? canon[x + y * W] : settle(p, level, x, y);
+                    int to = stand(t) ? canon[x + y * W] : settle(l, level, x, y);
                     if (to < 0 || !isNode[to]) continue;
                     underShaft++;
                     if (!back[to]) underShaftStuck++;
@@ -632,6 +693,22 @@ final class PitTests {
         out.append(",\"middleNotWalkedBothWays\":").append(ints(middleNotWalked)).append(",\"middleNotWalkedBothWaysAt\":").append(strings(notWalkedAt));
         out.append(",\"stuckAt\":").append(strings(stuckAt)).append(",\"stuckInMiddleAt\":").append(strings(stuckMiddleAt)).append(",\"unreachedMiddle\":").append(strings(unreachedMiddle));
         out.append(",\"badLandings\":").append(strings(badLandings)).append(",\"splitAt\":").append(strings(splitAt));
+        // The goal and the way out: the orb's square on the bottom floor, and the square in front of the exit door on
+        // the top floor, each walked to from the start and back with no drop (a drop down the shaft is a way down,
+        // not a way back up).
+        int bottom = floors - 1;
+        boolean orbPlaced = p.bossX >= 0, exitPlaced = p.exitX >= 0;
+        float ox = l.originX[bottom] + p.bossX + 0.5f, oy = l.originY[bottom] + p.bossY + 0.5f;
+        float ex = l.originX[0] + p.exitStandX + 0.5f, ey = l.originY[0] + p.exitStandY + 0.5f;
+        int orbSquare = orbPlaced ? r.at(ox, oy) : -1;
+        Tile door = exitPlaced ? level.getTileOrNull(l.originX[0] + p.exitX, l.originY[0] + p.exitY) : null;
+        out.append(",\"orbPlace\":").append(DevServer.quote(orbPlaced ? Layout.name(bottom) + " " + p.bossX + "," + p.bossY : ""));
+        out.append(",\"orbReached\":").append(orbSquare >= 0 && reach[orbSquare]);
+        out.append(",\"orbWalkedBothWays\":").append(orbPlaced && r.walkedBothWays(ox, oy));
+        out.append(",\"exitPlace\":").append(DevServer.quote(exitPlaced ? "A " + p.exitX + "," + p.exitY + " from " + p.exitStandX + "," + p.exitStandY : ""));
+        out.append(",\"exitIsDoor\":").append(door instanceof com.interrupt.dungeoneer.tiles.ExitTile);
+        out.append(",\"exitWalkedBothWays\":").append(exitPlaced && r.walkedBothWays(ex, ey));
+        out.append(String.format(java.util.Locale.ROOT, ",\"exitFromStart\":%.1f", exitPlaced ? Math.hypot(p.exitStandX + 0.5f - p.startX, p.exitStandY + 0.5f - p.startY) : -1.0));
         int floorsReached = 0, floorsWalked = 0;
         for (int k = 0; k < floors; k++) {
             if (reached[k] > 0) floorsReached++;
@@ -706,24 +783,22 @@ final class PitTests {
     }
 
     /** Where a body standing at map square (x, y) ends up after the crossings (and any fall through the shaft). */
-    private static int settle(Pit p, Level level, int x, int y) {
-        Layout l = p.layout;
+    static int settle(Layout l, Level level, int x, int y) {
         int k = l.floorAt(x + 0.5f, y + 0.5f);
         int lx = x - l.originX[k], ly = y - l.originY[k];
-        boolean link = Pit.inMiddle(lx, ly);
         Tile t = level.getTileOrNull(x, y);
         float h = t == null ? 0f : ground(t, x, y, x + 0.5f, y + 0.5f);
-        if (link) {
+        {
             // Down while past the crossing under its floor; else up while past the one over it.
             boolean moved = false;
-            while (k + 1 < p.floors && h < p.cross[k]) {
+            while (k + 1 < l.floors && h < l.cross[k] && l.mayCross(k, lx + 0.5f, ly + 0.5f)) {
                 k++;
                 moved = true;
                 Tile below = level.getTileOrNull(l.originX[k] + lx, l.originY[k] + ly);
                 if (below == null || below.blockMotion || below.renderSolid) return -1;
                 h = ground(below, l.originX[k] + lx, l.originY[k] + ly, l.originX[k] + lx + 0.5f, l.originY[k] + ly + 0.5f);
             }
-            while (!moved && k > 0 && h > p.cross[k - 1]) {
+            while (!moved && k > 0 && h > l.cross[k - 1] && l.mayCross(k - 1, lx + 0.5f, ly + 0.5f)) {
                 k--;
                 Tile above = level.getTileOrNull(l.originX[k] + lx, l.originY[k] + ly);
                 if (above == null || above.blockMotion || above.renderSolid) return -1;

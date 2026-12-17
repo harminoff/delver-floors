@@ -29,7 +29,7 @@ final class ThingsTest {
 
     /** Puts the test's things in, if asked for. Called once the tower is the level. */
     static void populate(Level level) {
-        if (!WANTED || Main.DUNGEON) return;   // the test's places are the tower's
+        if (!WANTED || Goal.now() != null) return;   // the test's places are the tower's
         Layout layout = Layout.now;
         if (layout == null || layout.floors < 2) {
             Main.log("no test things: they need two floors or more");

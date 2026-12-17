@@ -156,9 +156,12 @@ final class Layout {
      */
     float[] ambient;
 
-    /** What made the level ("tower", "dungeon", "pit") and its seed, so a loaded one can be described again. */
+    /** What made the level ("tower", "dungeon", "pit", "maze") and its seed, so a loaded one can be described again. */
     String kind = "";
     long seed;
+    /** What it was made with, and what there is to do in it (null for the tower). Both saved beside the level. */
+    Settings settings;
+    Goal goal;
 
     /** Whether to draw a piece of floor `floor` (the map's squares x0 to x0 + size, y0 to y0 + size) seen from floor own. */
     boolean mayShow(int floor, int own, float x0, float y0, float size) {

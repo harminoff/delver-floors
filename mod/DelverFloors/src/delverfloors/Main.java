@@ -31,6 +31,10 @@ import java.util.Map;
  *                            which also reads DELVERFLOORS_SEED and DELVERFLOORS_ROOMS; floors 8 when not set)
  *   DELVERFLOORS_LEVEL=pit   one tall level round an open shaft, a ring of rooms on every floor, paths down the
  *                            shaft's wall (see Pit, which also reads DELVERFLOORS_SEED; floors 8 when not set)
+ *   DELVERFLOORS_LEVEL=maze  a maze that goes down, its floors joined by stairs and wells (see Maze; floors 8 when not set)
+ *   DELVERFLOORS_SETTINGS=.. any other setting the menu has, as "theme=cave;monsters=2" (see Settings)
+ *   DELVERFLOORS_MENU=1      with DELVERFLOORS_PLAY: the game starts at its own menu, with Delver Floors' settings in it
+ *                            (FloorsMenu), instead of starting a game at once
  *   DELVERFLOORS_THINGS=1    puts the test's monsters and items in the tower, held still (see ThingsTest)
  *   DELVERFLOORS_WATER=1     puts the test's water, falling water and torches in the tower (see WaterTest)
  *   DELVERFLOORS_SAMPLE=1    notes in the log where setting a new level going spends its time
@@ -40,7 +44,8 @@ import java.util.Map;
  *
  * Once a frame, before the game runs: the world's shader is made one that can cut at a height (FloorsProgram), the
  * dev server's jobs take their turn, the player is moved between floors' parts of the map when they pass a crossing
- * height, and the other floors' monsters, items and sounds cross and take their turns (Things).
+ * height, and the other floors' monsters, items and sounds cross and take their turns (Things). In the pit, once the
+ * orb is taken, the dead come after the player (Escape). In a test the game's Steam achievements are held back.
  */
 public final class Main implements Runnable {
     static Main instance;
@@ -53,10 +58,11 @@ public final class Main implements Runnable {
 
     /** The test tower, once it is the level being played. */
     Level tower;
-    /** DELVERFLOORS_LEVEL=dungeon: a stack of generated floors (Dungeon) instead of the tower. */
-    static final boolean DUNGEON = "dungeon".equalsIgnoreCase(System.getenv("DELVERFLOORS_LEVEL"));
-    /** DELVERFLOORS_LEVEL=pit: one tall level round an open shaft (Pit). */
-    static final boolean PIT = "pit".equalsIgnoreCase(System.getenv("DELVERFLOORS_LEVEL"));
+    /**
+     * DELVERFLOORS_MENU=1, with DELVERFLOORS_PLAY: the game starts at its own menu, where the player chooses what a new
+     * game is (FloorsMenu) and which save slot it goes in. Without it a game starts at once, as the options say.
+     */
+    static final boolean MENU = PLAY && "1".equals(System.getenv("DELVERFLOORS_MENU"));
 
     /** DELVERFLOORS_SAMPLE=1: while a new level is set going, note where the game spends the time (in the log). */
     static final boolean SAMPLE = "1".equals(System.getenv("DELVERFLOORS_SAMPLE"));
@@ -98,7 +104,7 @@ public final class Main implements Runnable {
             log("loaded; it does nothing without DELVERFLOORS_TEST");
             return;
         }
-        log("test run: a new game in slot " + slot + ", then the tower");
+        log(MENU ? "the game's own menu, with Delver Floors in it" : "test run: a new game in slot " + slot + ", then the tower");
         dev = DevServer.start(this);
         Thread waiter = new Thread(new Runnable() {
             @Override
@@ -132,6 +138,8 @@ public final class Main implements Runnable {
         }
     };
 
+    /** A game found to be the game's own (from the menu): no level of floors is made in it. */
+    private Game leftAlone;
     /** The pit made for this run (null for the tower, the dungeon or a loaded game), for its first frames. */
     private Pit builtPit;
 
@@ -139,14 +147,22 @@ public final class Main implements Runnable {
         // Normally given back as last frame was drawn (FloorsHook); here in case that frame was not drawn or failed.
         Things.releaseExperience();
         FloorsProgram.watch();
+        Escape.guardSteam();   // a test never grants a real Steam achievement
+        FloorsPaths.watch();
+        if (MENU && started) FloorsMenu.everyFrame();
         if (!started && GameApplication.instance != null && GameApplication.instance.getScreen() != null && ++framesWithScreen > 90) {
             started = true;
             if (!PLAY || !Options.instance.fullScreen) Gdx.graphics.setWindowedMode(1280, 720);
-            GameApplication.SetScreen(new LoadingScreen("LOADING", slot));
             if (PLAY) saveOnClose();
-            log("starting a game in slot " + slot);
+            if (MENU) Settings.loadMenu();
+            else {
+                Settings.menu = Settings.fromOptions();
+                GameApplication.SetScreen(new LoadingScreen("LOADING", slot));
+                log("starting a game in slot " + slot);
+            }
         }
         Game game = playing();
+        Escape.watchLeaving(this, game);
         if (PLAY && game != null && tower != null && game.level != tower) {
             // Back from the menu, or a new game after dying: the saved level is made one of floors again, or a new one put in.
             tower = null;
@@ -155,7 +171,9 @@ public final class Main implements Runnable {
             framesInTower = 0;
             thingLightsIn = false;
         }
-        if (game != null && tower == null && ++framesPlaying > 30) install(game);
+        // Not after the pit's way out has taken the player to the game's ending (a level reached by the game's warp):
+        // that is the game's own to the end, and no level of floors is made in it.
+        if (game != null && game != leftAlone && tower == null && ++framesPlaying > settleFrames() && !Escape.leftThePit(game)) install(game);
         boolean inTower = game != null && tower != null && game.level == tower;
         FloorsProgram.active = inTower;
         ambient(inTower);
@@ -174,6 +192,7 @@ public final class Main implements Runnable {
         }
         if (framesInTower == 1) firstFrameMs = (System.nanoTime() - installedAt) / 1e6f;
         else if (framesInTower > 1 && framesInTower < 300) slowestEarlyFrameMs = Math.max(slowestEarlyFrameMs, 1000f * Gdx.graphics.getRawDeltaTime());
+        if (Loading.KEEP && framesInTower >= 1 && framesInTower <= 4) DevServer.keep("load-after-" + framesInTower);
         framesInTower++;
         // Once the game has built the tower's pieces (and lit their walls and floors), the lights for things that move.
         // The game builds them all at once as it first draws the tower, after this runs on the frame it is put in.
@@ -202,6 +221,7 @@ public final class Main implements Runnable {
         }
         if (autoCross) crossIfDue(player, 0);
         Things.everyFrame(this, game);
+        Escape.everyFrame(this, game);
         FloorsProgram.ownFloor(Layout.now.floorAt(player.x, player.y));
     }
 
@@ -287,37 +307,74 @@ public final class Main implements Runnable {
     }
 
     /** Swaps the game's level for the tower, the way the game changes level, and stands the player in floor A. */
+    /**
+     * How many frames the game draws of its own first level before a level of floors is put in: none, so the player goes
+     * from the loading screen straight to it. (The test tower keeps the 30 its proofs were made with.)
+     */
+    private static int settleFrames() {
+        Settings wanted = MENU ? FloorsMenu.next : Settings.menu;
+        return wanted != null && Settings.TOWER.equals(wanted.style) ? 30 : 0;
+    }
+
     private void install(Game game) {
         if (ThingsSave.adopt(this, game)) {
+            FloorsMenu.next = null;
+            FloorsMenu.played = Layout.now.settings;
             // The lights for things that move are not saved with the level: a loaded tower's are worked out again.
             ownTower = Tower.remade(game.level, Layout.now);
             installedAt = System.nanoTime();
+            Escape.installed(game.level);
+            return;
+        }
+        // From the menu, only a game just begun is made one of floors, and only if the player chose that: one saved as
+        // the game's own is left as it is.
+        if (MENU && (FloorsMenu.next == null || Settings.NORMAL.equals(FloorsMenu.next.style))) {
+            leftAlone = game;
+            FloorsMenu.next = FloorsMenu.played = null;
+            Options.instance.hideUI = false;
+            log("the game's own level, left as it is");
             return;
         }
         long began = System.nanoTime();
+        Settings settings = (MENU ? FloorsMenu.next : Settings.menu).forNewLevel();
+        FloorsMenu.next = null;
+        FloorsMenu.played = settings;
+        Loading.begin("Custom Game: " + settings.describe());
+        Loading.part("Digging", 0f, 0.6f);
+        Finishing.quickCopies();
         Dungeon dungeon = null;
-        if (DUNGEON) {
+        if (Settings.DUNGEON.equals(settings.style)) {
             try {
-                dungeon = Dungeon.build();
+                dungeon = Dungeon.build(settings);
             } catch (Throwable failed) {
                 log("the dungeon could not be made, so the tower is used: " + failed);
                 failed.printStackTrace();
             }
         }
         Pit pit = null;
-        if (PIT) {
+        if (Settings.PIT.equals(settings.style)) {
             try {
-                pit = Pit.build();
+                pit = Pit.build(settings);
                 builtPit = pit;
             } catch (Throwable failed) {
                 log("the pit could not be made, so the tower is used: " + failed);
                 failed.printStackTrace();
             }
         }
-        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : Tower.build();
-        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : Tower.layout();
+        Maze maze = null;
+        if (Settings.MAZE.equals(settings.style)) {
+            try {
+                maze = Maze.build(settings);
+            } catch (Throwable failed) {
+                log("the maze could not be made, so the tower is used: " + failed);
+                failed.printStackTrace();
+            }
+        }
+        boolean goal = dungeon != null || pit != null || maze != null;
+        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : Tower.build();
+        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : Tower.layout();
         long built = System.nanoTime();
-        ownTower = dungeon == null && pit == null;
+        ownTower = !goal;
         Level old = game.level;
         try {
             old.preSaveCleanup();   // stops its sounds and lights, as leaving a level does
@@ -362,7 +419,13 @@ public final class Main implements Runnable {
         });
         sampler.setDaemon(true);
         if (SAMPLE) sampler.start();
-        level.init(dungeon != null || pit != null ? Level.Source.LEVEL_START : Level.Source.LEVEL_LOAD);
+        Loading.part("Waking the monsters", 0.6f, 0.7f);
+        level.init(goal ? Level.Source.LEVEL_START : Level.Source.LEVEL_LOAD);
+        if (goal && Layout.now.goal != null) {
+            Layout.now.goal.seeToWay(level, Layout.now);
+            Layout.now.goal.seeToBoss(level, Layout.now);
+        }
+        Loading.end();
         initMillis = (System.nanoTime() - lighting) / 1000000L;
         sampling.set(false);
         if (SAMPLE) {
@@ -387,16 +450,30 @@ public final class Main implements Runnable {
         player.godMode = !PLAY;
         player.ignoreStairs = true;
         tower = level;
-        if (pit != null) {
+        if (goal) {
+            // The pit (or the maze, or the dungeon) is the game's first level, from which the game's exit door leads out (ExitTile): the game
+            // opens that door only when the player is not inside a level reached by one of its warps (their travel
+            // path is empty), and a new game starts with a warp (its first cut scene, which the pit stands in for).
+            // So the player is taken off it, and the pit is saved and loaded as the first level itself.
+            int warps = 0;
+            try {
+                for (; warps < 16 && player.getCurrentTravelPath() != null; warps++) player.popTravelPath();
+            } catch (Throwable odd) {
+                log("could not take the player off the game's warp: " + odd);
+            }
+            if (warps > 0) log("the player taken off the game's opening warp (" + warps + "), so this is the first level and its door leads out");
             // The game puts in more monsters as it sets the level going: none of them may wait at a way's end either.
-            for (int k = 0; k < Layout.now.floors; k++) pit.clearEnds(level, k, Layout.now.originX[k], Layout.now.originY[k]);
+            for (int k = 0; pit != null && k < Layout.now.floors; k++) pit.clearEnds(level, k, Layout.now.originX[k], Layout.now.originY[k]);
         }
         Things.installed(game, level);
+        Escape.installed(level);
         if (dungeon != null) place(player, 0, dungeon.startX, dungeon.startY, Float.NaN, dungeon.startBearing, 0f, false);
         else if (pit != null) place(player, 0, pit.startX, pit.startY, Float.NaN, pit.startBearing, 0f, false);
+        else if (maze != null) place(player, 0, maze.startPlaceX(), maze.startPlaceY(), Float.NaN, 0f, 0f, false);
         else place(player, 0, 5.5f, 8.0f, Float.NaN, 90f, 0f, false);
         if (PLAY) holdLook = false;   // placed looking the right way, then the view is the player's
         if (dungeon != null) log("the dungeon's level was set going (things, light, paths) in " + initMillis + " ms");
+        if (maze != null) log("the maze's level was set going (things, light, paths) in " + initMillis + " ms");
         if (pit != null) log("the pit's level was set going (things, light, paths) in " + initMillis + " ms");
         level.rendererDirty = true;
         GameScreen.resetDelta = true;

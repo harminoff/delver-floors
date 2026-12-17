@@ -74,6 +74,8 @@ import java.util.concurrent.TimeUnit;
  *   /hold                                    if the player holds nothing, takes the first weapon in their pack in hand
  *                                            (/status says what is held)
  *   /thinglights?on=0|1                      the lights for things that move at the crossings (Tower), out or in
+ *   /movinglights?on=0|1                     the other floors' moving lights (the orb's glow, ThingsLights) lighting
+ *                                            their floors, off or on; says how many were noted last frame
  *
  * Monsters, items, sounds and saving (ThingsDev; things are named by id, the test's own by ThingsTest):
  *   /things                                  every monster, item and thing in flight: floor, local place, feet,
@@ -141,6 +143,45 @@ import java.util.concurrent.TimeUnit;
  *                                            pictures' folder (to compare two builds of a seed)
  *   /overlays?clear=1                        what the game shows over the picture (a level up, a menu), and with
  *                                            clear=1 takes it away; such a screen pauses the game and hides the view
+ *
+ * Any level with a goal (the pit, the maze, the dungeon):
+ *   /goal                                    whether the orb, the way out, every floor and everything to be had are
+ *                                            walked to, and whether the squares two floors share agree (GoalTests)
+ *   /mazemap?floor=A                         the maze's plan of a floor, in letters (Maze.map)
+ *   /menu[?press=TEXT|key=N|type=TEXT|title=1|again=1]  the game's own menu and Delver Floors' window in it: presses what says
+ *                                            that (or "Floors:", the control on that line; at=0..1 along it; button=1
+ *                                            the right mouse button) as the mouse does, and says what is shown
+ *
+ * The pit's goal and escape (see Escape and EscapeTests), in the others too:
+ *   /escape                                  where the game is (the pit, or the game's ending after the way out),
+ *                                            Steam (achievements held back), the orb (lying, carried), the bosses, the
+ *                                            way out, whether the game's escape effects were seen, the chase (pace,
+ *                                            cap, squares turned down and why) and every chaser (floor, place, how
+ *                                            far from the player, crossings, experience), and every square a chaser
+ *                                            came at checked again; also answered away from the pit
+ *   /boss?do=kill                            every live boss takes a killing blow from the player (the fight, short),
+ *                                            then /escape
+ *   /look?at=orb|boss|exit|chaser&back=2.5&pitch=-10
+ *                                            stands the player that far from it, in sight of it, looking at it (the
+ *                                            exit: back from the door along its facing; chaser: the nearest)
+ *   /look?at=shaft&floor=H                   stands the player on that floor under the open shaft of the one above,
+ *                                            looking up across it
+ *   /takeorb                                 the orb taken as a player takes it: stood beside it, looking down at it,
+ *                                            the game's use (Player.Use); refused while a boss stands at it
+ *   /useexit                                 the way out used as a player uses it: stood before the door, facing
+ *                                            it, the game's use; then what the level is 120 frames later (the game's
+ *                                            ending when the orb is carried); also answered away from the pit
+ *   /chase?on=0|1&every=180&cap=6&clear=1&keep=H
+ *                                            the chase off or on, one chaser every that many ticks, at most cap
+ *                                            within two floors of the player; clear=1 takes every chaser out (but
+ *                                            those on floor keep)
+ *   /chase?put=H&from=8&to=14                one chaser put on that floor, that many walking steps from its way
+ *                                            towards the player (answered as "put", with its walk)
+ *   /chase?trace=all|<ids>&traceEvery=30     each chaser named written to the game's output every that many frames:
+ *                                            place, feet, aim, flood steps, and why it was led or let be ("guideFrames"
+ *                                            in the answer counts those over all chasers)
+ *
+ * /shot is also taken away from the tower (the game's ending is pictured too).
  */
 final class DevServer {
     static final int PORT = Main.number(System.getenv("DELVERFLOORS_PORT"), 47830);
@@ -158,6 +199,14 @@ final class DevServer {
         try {
             final DevServer dev = new DevServer(main);
             HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), PORT), 0);
+            // A thread for each request: one that waits for the level of floors must not keep the next from being read.
+            server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(new java.util.concurrent.ThreadFactory() {
+                public Thread newThread(Runnable work) {
+                    Thread t = new Thread(work, "Delver Floors request");
+                    t.setDaemon(true);
+                    return t;
+                }
+            }));
             server.createContext("/", new HttpHandler() {
                 @Override
                 public void handle(HttpExchange exchange) {
@@ -180,6 +229,10 @@ final class DevServer {
         int frame;
         String body = "{}";
         int status = 200;
+        /** Taken when the tower is not the level played too (after the pit's way out, at the game's ending); game may be null then. */
+        boolean anywhere;
+        /** The asker was told it took too long: not done any more. */
+        volatile boolean givenUp;
 
         Job(Map<String, String> ask) {
             this.ask = ask;
@@ -216,6 +269,7 @@ final class DevServer {
             }
             jobs.add(job);
             if (!job.done.await(120, TimeUnit.SECONDS)) {
+                job.givenUp = true;
                 send(exchange, 504, "{\"error\":\"the game did not answer in time (not in the tower yet?)\"}");
                 return;
             }
@@ -249,16 +303,27 @@ final class DevServer {
         return ask;
     }
 
-    /** Called once a frame. Jobs wait while the tower is not being played. */
+    /** Called once a frame. Jobs wait while the tower is not being played, but for those taken anywhere. */
     void everyFrame() {
         Game game = Main.playing();
-        if (game == null || main.tower == null || game.level != main.tower) return;
-        if (current == null) current = jobs.poll();
-        if (current == null) return;
+        boolean inTower = game != null && main.tower != null && game.level == main.tower;
+        if (current != null && current.givenUp) current = null;
+        if (current == null) {
+            // The first that can be done here: one that waits for the level of floors doesn't hold up one that doesn't.
+            for (Job next : jobs) {
+                if (!next.givenUp && !next.anywhere && !inTower) continue;
+                jobs.remove(next);
+                if (next.givenUp) continue;
+                current = next;
+                break;
+            }
+            if (current == null) return;
+        }
         Job job = current;
+        if (!job.anywhere && !inTower) return;
         boolean finished;
         try {
-            finished = job.step(game);
+            finished = job.step(inTower ? game : Game.instance);
             job.frame++;
         } catch (Throwable problem) {
             job.status = 500;
@@ -269,6 +334,17 @@ final class DevServer {
         if (finished) {
             current = null;
             job.done.countDown();
+        }
+    }
+
+    /** Saves what is on the screen now (the last frame drawn). */
+    static void keep(String name) {
+        try {
+            Pixmap picture = screen();
+            save(picture, name);
+            picture.dispose();
+        } catch (Throwable problem) {
+            Main.log("no picture " + name + ": " + problem);
         }
     }
 
@@ -289,6 +365,14 @@ final class DevServer {
             boolean step(Game game) {
                 main.thingLights(!"0".equals(s("on", "1")));
                 body = "{\"thingLights\":" + main.thingLightsIn + "}";
+                return true;
+            }
+        };
+        if (path.equals("/movinglights")) return new Job(ask) {
+            boolean step(Game game) {
+                String on = s("on", "");
+                if (!on.isEmpty()) ThingsLights.on = !"0".equals(on);
+                body = "{\"on\":" + ThingsLights.on + ",\"notedLastFrame\":" + ThingsLights.notedLastFrame + "}";
                 return true;
             }
         };
@@ -318,16 +402,21 @@ final class DevServer {
                 return true;
             }
         };
-        if (path.equals("/shot")) return new Job(ask) {
-            boolean step(Game game) throws Exception {
-                if (frame < (int) f("frames", 6)) return false;
-                Pixmap picture = screen();
-                String file = save(picture, s("name", "shot"));
-                picture.dispose();
-                body = "{\"file\":" + quote(file) + ",\"player\":" + quote(Main.where(game.player)) + "}";
-                return true;
-            }
-        };
+        if (path.equals("/shot")) {
+            Job shot = new Job(ask) {
+                boolean step(Game game) throws Exception {
+                    if (frame < (int) f("frames", 6)) return false;
+                    Pixmap picture = screen();
+                    String file = save(picture, s("name", "shot"));
+                    picture.dispose();
+                    boolean inTower = game != null && game.level == main.tower;
+                    body = "{\"file\":" + quote(file) + ",\"player\":" + quote(inTower ? Main.where(game.player) : "not in the tower") + "}";
+                    return true;
+                }
+            };
+            shot.anywhere = true;   // the game's ending, after the pit's way out, is pictured too
+            return shot;
+        }
         if (path.equals("/auto")) return new Job(ask) {
             boolean step(Game game) {
                 main.autoCross = !"0".equals(s("on", "1"));
@@ -540,6 +629,48 @@ final class DevServer {
                 return true;
             }
         };
+        if (FloorsMenu.handles(path)) {
+            Job menu = new Job(ask) {
+                boolean step(Game game) throws Exception {
+                    body = FloorsMenu.dev(ask);
+                    return true;
+                }
+            };
+            menu.anywhere = true;
+            return menu;
+        }
+        if (path.equals("/paths")) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                body = FloorsPaths.compare(game.level);
+                return true;
+            }
+        };
+        if (path.equals("/mazemap")) return new Job(ask) {
+            boolean step(Game game) {
+                Layout l = Layout.now;
+                if (l == null || !Settings.MAZE.equals(l.kind)) body = "{\"error\":\"the level is not a maze\"}";
+                else body = "{\"floor\":" + floor("floor") + ",\"map\":" + quote(Maze.plan(l.settings).map(floor("floor"))) + "}";
+                return true;
+            }
+        };
+        if (path.equals("/goal")) return new Job(ask) {
+            boolean step(Game game) {
+                body = GoalTests.check(game);
+                return true;
+            }
+        };
+        if (EscapeTests.handles(path)) {
+            Job escape = new Job(ask) {
+                boolean step(Game game) throws Exception {
+                    String answer = EscapeTests.step(path, ask, main, game, frame);
+                    if (answer == null) return false;
+                    body = answer;
+                    return true;
+                }
+            };
+            escape.anywhere = EscapeTests.anywhere(path);
+            return escape;
+        }
         if (ThingsDev.handles(path)) return new Job(ask) {
             boolean step(Game game) throws Exception {
                 String answer = ThingsDev.step(path, ask, game, frame);

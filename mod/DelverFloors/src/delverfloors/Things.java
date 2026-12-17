@@ -85,6 +85,7 @@ final class Things {
         if (game.gameOver || (OverlayManager.instance != null && OverlayManager.instance.shouldPauseGame())) return;
         float delta = gameDelta(game);
         beginHolding(player);
+        ThingsLights.beginFrame(layout);
         takeTurns(layout, level, player, own, level.entities, delta);
         takeTurns(layout, level, player, own, level.non_collidable_entities, delta);
         ThingsEmitters.takeTurns(layout, level, own, delta);
@@ -221,6 +222,7 @@ final class Things {
             Entity e = list.get(i);
             if (e == null || !e.isActive) continue;
             if (holding && moves(e)) lookAt(e);
+            ThingsLights.look(layout, e, own);
             if (!asksForPlayer(e)) {
                 // Emitters (and torches) ask where the eye is, not the player: their turns are a floor at a time, later.
                 if (stackedTurns && ThingsEmitters.on && ThingsEmitters.emits(e)) {
@@ -267,6 +269,7 @@ final class Things {
     private static int[] hpThen = new int[512];
     /** Where the player's things in flight were this frame (x, y pairs). */
     private static float[] playersThings = new float[16];
+    private static final List<Entity> playersThingsSeen = new ArrayList<Entity>();
     private static int playersThingsCount;
     private static boolean holding, swingingThen;
     private static int expThen;
@@ -296,6 +299,8 @@ final class Things {
             if (playersThingsCount * 2 + 2 > playersThings.length) playersThings = java.util.Arrays.copyOf(playersThings, playersThings.length * 2);
             playersThings[playersThingsCount * 2] = e.x;
             playersThings[playersThingsCount * 2 + 1] = e.y;
+            if (playersThingsSeen.size() == playersThingsCount) playersThingsSeen.add(e);
+            else playersThingsSeen.set(playersThingsCount, e);
             playersThingsCount++;
         }
     }
@@ -329,7 +334,10 @@ final class Things {
             boolean swinging = swingingThen || player.handAnimateTimer > 0f;
             for (int i = 0; i < looked.size(); i++) {
                 Monster m = looked.get(i);
-                if (m.hp < hpThen[i] && !hurtByPlayer.containsKey(m) && byPlayer(m, player, swinging)) hurtByPlayer.put(m, Boolean.TRUE);
+                if (m.hp < hpThen[i] && !hurtByPlayer.containsKey(m) && byPlayer(m, player, swinging)) {
+                    hurtByPlayer.put(m, Boolean.TRUE);
+                    Main.log("marked hurt by the player: " + name(m) + " (health " + hpThen[i] + " to " + m.hp + ") " + byWhat);
+                }
             }
             if (player.exp != expThen) expRose(player.exp - expThen, "the game's own turn (the player's floor " + Layout.name(Layout.now == null ? 0 : Layout.now.floorAt(player.x, player.y)) + ")");
         }
@@ -337,10 +345,20 @@ final class Things {
         playersThingsCount = 0;
     }
 
+    private static String byWhat = "";
+
     private static boolean byPlayer(Monster m, Player player, boolean swinging) {
-        if (swinging && Math.abs(m.x - player.x) < REACH && Math.abs(m.y - player.y) < REACH) return true;
-        for (int i = 0; i < playersThingsCount; i++)
-            if (Math.abs(m.x - playersThings[i * 2]) < REACH && Math.abs(m.y - playersThings[i * 2 + 1]) < REACH) return true;
+        if (swinging && Math.abs(m.x - player.x) < REACH && Math.abs(m.y - player.y) < REACH) {
+            byWhat = "by the player's swing";
+            return true;
+        }
+        for (int i = 0; i < playersThingsCount; i++) {
+            if (Math.abs(m.x - playersThings[i * 2]) < REACH && Math.abs(m.y - playersThings[i * 2 + 1]) < REACH) {
+                Entity t = playersThingsSeen.get(i);
+                byWhat = "by a thing in flight near it: " + t.getClass().getSimpleName() + " " + name(t) + ", its owner " + (t.owner == null ? "none" : t.owner.getClass().getSimpleName());
+                return true;
+            }
+        }
         return false;
     }
 
@@ -395,6 +413,17 @@ final class Things {
                 }
                 lastSight = sight;
                 sights.put(e, sight);
+            }
+            // A chaser the pit's escape leads to the player (Escape.leads) takes its turn with the player unseen: one
+            // that saw them would stop to cast or shoot at the stacked spot (the game's monster stands still after each)
+            // instead of walking the way Escape aims it. Further off than 16 squares along the map, the player is also
+            // stood 16 squares from it, towards the stacked spot, so that the game moves it at all.
+            if (e instanceof Monster && Escape.leads((Monster) e, floor, own)) {
+                if (Math.abs(player.x - e.x) > 16f || Math.abs(player.y - e.y) > 16f) {
+                    player.x = e.x + Math.max(-16f, Math.min(16f, player.x - e.x));
+                    player.y = e.y + Math.max(-16f, Math.min(16f, player.y - e.y));
+                }
+                player.invisible = true;
             }
             float wasX = e.x, wasY = e.y, wasZ = e.z;
             int exp = player.exp;

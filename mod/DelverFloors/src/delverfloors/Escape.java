@@ -1,0 +1,724 @@
+package delverfloors;
+
+import com.badlogic.gdx.utils.Array;
+import com.interrupt.api.steam.SteamApi;
+import com.interrupt.api.steam.SteamApiInterface;
+import com.interrupt.dungeoneer.entities.Entity;
+import com.interrupt.dungeoneer.entities.Monster;
+import com.interrupt.dungeoneer.entities.Player;
+import com.interrupt.dungeoneer.entities.items.QuestItem;
+import com.interrupt.dungeoneer.game.Game;
+import com.interrupt.dungeoneer.game.Level;
+import com.interrupt.dungeoneer.overlays.OverlayManager;
+import com.interrupt.dungeoneer.tiles.Tile;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+
+/**
+ * The pit's goal and its escape, after the game's own: take the orb from the bottom floor, then get back up to the
+ * door by the start with the dead after you.
+ *
+ * The orb and its boss are the game's (Pit puts the game's boss marker on the bottom floor), and so is the way out
+ * (Pit makes a square by the start the game's exit door, ExitTile): with the orb in the pack it wins the game and goes
+ * to the game's ending, without it the door is stuck. Picking the orb up starts the game's own escape: its message,
+ * its music, the flashes, shakes and dust (Player.tickEscapeEffects).
+ *
+ * What the game's escape can't do here is send the dead after the player. Its spawner (Level.spawnMonstersIfNeeded)
+ * adds a monster only while the whole level has fewer than 15, and the pit has about 200; it picks squares anywhere
+ * in the level, which here is every floor's part side by side; and the pit has it off (Level.spawnMonsters). So
+ * this is the chase, in the spirit of the game's: while the player holds the orb, one of the game's UNDEAD monsters
+ * every SPAWN_EVERY ticks, alerted, made as the game makes them (Monster.Init with 20 for the player's level, which
+ * the game uses during its escape) at the depth of the floor it comes on (each floor of the pit is one of the game's
+ * levels, deeper going down, as the game's escape climbs through levels of falling depth). It comes on the player's
+ * floor or one or two floors above, 6 to 16 squares from where the player is (stacked), on ground the player can walk
+ * to from the start and back from: never in the air over the shaft, on a path or its lip, in rock or in a solid
+ * thing, nor in the player's sight ahead of them or within 9 squares on their own floor. At most CAP chasers at once within two floors of the player;
+ * those left further below don't count, so the chase keeps up as the player climbs. They are tagged by their id
+ * (CHASER...), which is saved with the level, so a game saved mid-escape goes on with the same chasers. Things moves
+ * and turns them across floors like any monster, and gives no experience for them unless the player hurt them.
+ *
+ * Also, while the mod runs a test: the game's Steam achievements are held back (NoAchievements), so a test never
+ * grants a real one.
+ */
+final class Escape {
+    private Escape() {
+    }
+
+    /** The id every chaser has, before its number. */
+    static final String CHASER = "delverfloors-chaser-";
+    /** One chaser every this many of the game's ticks (60 a second), while there are fewer than cap. */
+    static final float SPAWN_EVERY = 180f;
+    static final int CAP = 6;
+    /** Squares from the player (stacked) a chaser comes at, least and most. */
+    static final float NEAR = 6f, FAR = 16f;
+    /** Squares from the player within which a chaser never comes in their sight, even behind them. */
+    static final float SEEN = 9f;
+
+    /** For the dev server: the chase on or off, its pace and its cap. */
+    static boolean chase = true;
+    static float every = SPAWN_EVERY;
+    static int cap = CAP;
+
+    private static float timer;
+    private static int serial = -1;
+    static int spawned;
+    /** Why squares were turned down, counted, for the dev server. */
+    static final Map<String, Integer> refused = new LinkedHashMap<String, Integer>();
+    /** Every chaser made: its id, floor, local square, feet, its level, how far from the player and on which floor they were. */
+    static final List<String> spawns = new ArrayList<String>();
+    /** The same, as numbers: floor, map square x and y, the player's floor, how far from the player (stacked). */
+    static final List<float[]> spawnSquares = new ArrayList<float[]>();
+    private static final Random dice = new Random();
+
+    /** Getting about the pit from the start (PitTests.reach), worked out when the chase first needs it in a level. */
+    private static PitTests.Reach reach;
+    private static Level reachFor;
+    static long reachMillis = -1;
+
+    /** Frames' worth of chasers led along a way between floors (for the dev server). */
+    static long guided;
+
+    /**
+     * A chaser on another floor than the player's, at most two floors off, is led along the way between its floor and
+     * the next one towards the player: the game's path finding is one flat map and never leads across floors, so on
+     * its own a chaser that loses sight of the player stops. (The game moves a monster only within 17 squares of the
+     * player, so Things gives a led one its turn with the player stood nearer it, unseen: leads.) On the way (the path
+     * round the shaft's wall), it is aimed a little further along, up or down; off it, one square nearer the way's part
+     * on its floor, walking (toWay). Past the crossing height Things moves it to the next floor, and on the player's
+     * floor the game's own chase takes over. True if it was led.
+     */
+    static boolean guide(Ways ways, Layout layout, Level level, Player player, Monster m, int k, int own) {
+        float[] track = guideTrack.get(m);
+        if (track == null) guideTrack.put(m, track = new float[] {m.x, m.y, guideFrame, -1f, Float.NaN, Float.NaN});
+        // The aim given last frame, changed since by the game's own turn of the monster (traced).
+        if (!Float.isNaN(track[4]) && (m.targetx != track[4] || m.targety != track[5])) why(m, "aim changed in the game's turn");
+        track[4] = track[5] = Float.NaN;
+        if (k == own || k < 0 || own < 0) return why(m, "on the player's floor");
+        // One that hasn't moved for a second while led is let be for two, so the game's own way out of being stuck
+        // (wandering) works.
+        if (guideFrame < track[3]) return why(m, "let be, after being stuck");
+        if (guideFrame - track[2] >= 60f) {
+            boolean stuck = Math.hypot(m.x - track[0], m.y - track[1]) < 0.3f;
+            track[0] = m.x;
+            track[1] = m.y;
+            track[2] = guideFrame;
+            if (stuck) {
+                track[3] = guideFrame + 120f;
+                return why(m, "stuck: let be");
+            }
+        }
+        if (Math.abs(k - own) > LEAD_FLOORS) return why(m, "more than two floors from the player's");
+        boolean up = k > own;
+        int pathFloor = up ? k - 1 : k;   // the way from pathFloor down to pathFloor + 1
+        if (pathFloor < 0 || !ways.joined(pathFloor)) return why(m, "no way between the floors");
+        // One square nearer the way's end at the crossing, walking, by a flood over its floor (toWay); there, on along
+        // the way past the crossing.
+        int[] dist = toWay(ways, layout, level, k, pathFloor, up, true);
+        int w = layout.width[k], d = layout.depth[k];
+        int cx = (int) Math.floor(m.x) - layout.originX[k], cy = (int) Math.floor(m.y) - layout.originY[k];
+        if (cx < 0 || cy < 0 || cx >= w || cy >= d) return why(m, "off its floor");
+        int here = dist[cx + cy * w];
+        if (here < 0) return why(m, "on a square the flood did not reach");
+        float tx, ty;
+        String how;
+        if (here == 0) {
+            how = "led over the crossing";
+            ways.over(k, up, m.x - layout.originX[k], m.y - layout.originY[k], aim);
+            tx = layout.originX[k] + aim[0];
+            ty = layout.originY[k] + aim[1];
+        } else {
+            how = ways.onWay(k, up, cx, cy) ? "led up or down the way" : "led over the floor";
+            int best = -1;
+            for (int[] n : NEXT) {
+                int nx = cx + n[0], ny = cy + n[1];
+                if (nx < 0 || ny < 0 || nx >= w || ny >= d) continue;
+                int dn = dist[nx + ny * w];
+                if (dn >= 0 && dn < here && (best < 0 || dn < dist[best])) best = nx + ny * w;
+            }
+            if (best < 0) return why(m, "no square nearer the crossing");
+            tx = layout.originX[k] + best % w + 0.5f;
+            ty = layout.originY[k] + best / w + 0.5f;
+        }
+        // The game takes a monster's aim as reached, and chooses another itself, when it is within 0.12 along either
+        // the map's x or its y (Monster.tick's targetdist is the smaller of the two): kept 0.15 off on both.
+        if (Math.abs(tx - m.x) < 0.15f) tx = m.x + (tx >= m.x ? 0.15f : -0.15f);
+        if (Math.abs(ty - m.y) < 0.15f) ty = m.y + (ty >= m.y ? 0.15f : -0.15f);
+        m.alerted = true;
+        m.targetx = tx;
+        m.targety = ty;
+        Tile t = level.getTileOrNull((int) Math.floor(tx), (int) Math.floor(ty));
+        if (m.floating && t != null) m.targetz = t.getFloorHeight(tx, ty) + 0.3f;
+        m.canSafelyNavigateToTarget = true;
+        // The game's own chase would choose again at once (a new aim every 50 ticks, and wandering when stuck).
+        try {
+            if (nextTargetf == null) {
+                nextTargetf = Monster.class.getDeclaredField("nextTargetf");
+                nextTargetf.setAccessible(true);
+                stuckWanderTimer = Monster.class.getDeclaredField("stuckWanderTimer");
+                stuckWanderTimer.setAccessible(true);
+            }
+            nextTargetf.setFloat(m, 50f);
+            stuckWanderTimer.setFloat(m, 0f);
+        } catch (Exception e) {
+            return why(m, "the game's fields can't be set");
+        }
+        track[4] = m.targetx;
+        track[5] = m.targety;
+        why(m, how);
+        return true;
+    }
+
+    /** Chasers taken out, left more than two floors from the player's (for the dev server). */
+    static int retired;
+
+    /** How many floors from the player's a chaser is led to them, and kept. */
+    static final int LEAD_FLOORS = 2;
+
+    /**
+     * Whether a monster is a chaser that is led to the player now, from floor k (the player on own): Things then
+     * gives it its turn however far off it is (the game moves a monster only within 17 squares of the player).
+     */
+    static boolean leads(Monster m, int k, int own) {
+        Layout layout = Layout.now;
+        Game game = Game.instance;
+        if (layout == null || layout.goal == null || game == null || game.player == null || !game.player.isHoldingOrb) return false;
+        return m.id != null && m.id.startsWith(CHASER) && k != own && Math.abs(k - own) <= LEAD_FLOORS;
+    }
+
+    // ---- tracing the leading (/chase?trace=): why each chaser was led or let be, frame by frame
+
+    /** Frames of each reason, over all chasers, since the trace was cleared. */
+    static final Map<String, Integer> guideWhy = new LinkedHashMap<String, Integer>();
+    /** Each chaser's reasons since its last trace line. */
+    private static final Map<Monster, Map<String, Integer>> whySince = new java.util.IdentityHashMap<Monster, Map<String, Integer>>();
+    /** The chasers traced: ids, or "all"; a line each every traceEvery frames in the game's log. */
+    static String trace = "";
+    static int traceEvery = 30;
+
+    private static boolean why(Monster m, String why) {
+        Integer n = guideWhy.get(why);
+        guideWhy.put(why, n == null ? 1 : n + 1);
+        if (!trace.isEmpty()) {
+            Map<String, Integer> mine = whySince.get(m);
+            if (mine == null) whySince.put(m, mine = new LinkedHashMap<String, Integer>());
+            Integer c = mine.get(why);
+            mine.put(why, c == null ? 1 : c + 1);
+        }
+        return false;
+    }
+
+    /** A trace line for a chaser, and its reasons since the last. */
+    private static void traceLine(Ways ways, Layout layout, Level level, Player player, Monster m, int k, int own) {
+        float sx = player.x + layout.shiftX(own, k), sy = player.y + layout.shiftY(own, k);
+        String flood = "";
+        if (ways != null && k != own && k >= 0 && own >= 0) {
+            boolean up = k > own;
+            int pathFloor = up ? k - 1 : k;
+            if (pathFloor >= 0 && ways.joined(pathFloor)) {
+                int[] dist = toWay(ways, layout, level, k, pathFloor, up, true);
+                int cx = (int) Math.floor(m.x) - layout.originX[k], cy = (int) Math.floor(m.y) - layout.originY[k];
+                if (cx >= 0 && cy >= 0 && cx < layout.width[k] && cy < layout.depth[k]) flood = " flood " + dist[cx + cy * layout.width[k]];
+            }
+        }
+        float stuck = -1f;
+        try {
+            if (stuckWanderTimer != null) stuck = stuckWanderTimer.getFloat(m);
+        } catch (Exception ignored) {
+            // Left at -1.
+        }
+        Integer crossed = Things.crossedBy.get(m);
+        Map<String, Integer> mine = whySince.remove(m);
+        Main.log(String.format(Locale.ROOT, "chase trace %s %s: on %s (player %s) at (%.2f, %.2f) feet %.2f, aim (%.2f, %.2f) %.2f away, alerted %b, safe %b, stuck wander %.1f, from the stacked spot %.1f,%s crossed %d; %s",
+                m.id, m.name, Layout.name(k), Layout.name(own), m.x - layout.originX[k], m.y - layout.originY[k], m.z - 0.5f,
+                m.targetx - layout.originX[k], m.targety - layout.originY[k], Math.hypot(m.targetx - m.x, m.targety - m.y),
+                m.alerted, m.canSafelyNavigateToTarget, stuck, Math.hypot(m.x - sx, m.y - sy), flood, crossed == null ? 0 : crossed,
+                mine == null ? "{}" : mine.toString()));
+    }
+
+    private static java.lang.reflect.Field nextTargetf, stuckWanderTimer;
+    /** Each led chaser's place a while ago, the frame then, and the frame until which it is let be. */
+    private static final Map<Monster, float[]> guideTrack = new java.util.IdentityHashMap<Monster, float[]>();
+    private static long guideFrame;
+    private static final float[] aim = new float[2];
+    private static final int[][] NEXT = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    /** Per floor and way: walking steps from each square of the floor to the way's squares (-1: none), and the level. */
+    private static final Map<String, int[]> toWay = new java.util.HashMap<String, int[]>();
+    private static Level toWayFor;
+
+    /**
+     * Walking steps from every square of floor k to its part of the way towards the player (Ways.onWay), or, with end, to
+     * that part's end at the crossing (its squares within 0.6 of its top going up, of its bottom going down): a flood
+     * out from those squares, a step up or down at most, with room to stand (as the pit's checks walk). Up the way
+     * itself it goes by the same steps, so a chaser led by it keeps to the way's walkable squares.
+     */
+    static int[] toWay(Ways ways, Layout layout, Level level, int k, int pathFloor, boolean up, boolean end) {
+        if (toWayFor != level) {
+            toWay.clear();
+            toWayFor = level;
+        }
+        String key = k + "/" + pathFloor + (end ? "/end" : "");
+        int[] dist = toWay.get(key);
+        if (dist != null) return dist;
+        int w = layout.width[k], d = layout.depth[k], ox = layout.originX[k], oy = layout.originY[k];
+        dist = new int[w * d];
+        java.util.Arrays.fill(dist, -1);
+        java.util.ArrayDeque<Integer> todo = new java.util.ArrayDeque<Integer>();
+        float top = -1e9f, bottom = 1e9f;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int y = 0; y < d; y++) {
+                for (int x = 0; x < w; x++) {
+                    if (!ways.onWay(k, up, x, y)) continue;
+                    Tile t = level.getTileOrNull(ox + x, oy + y);
+                    if (!PitTests.stand(t)) continue;
+                    float h = t.getFloorHeight(ox + x + 0.5f, oy + y + 0.5f);
+                    if (pass == 0) {
+                        top = Math.max(top, h);
+                        bottom = Math.min(bottom, h);
+                        continue;
+                    }
+                    if (end && (up ? h < top - 0.6f : h > bottom + 0.6f)) continue;
+                    dist[x + y * w] = 0;
+                    todo.add(x + y * w);
+                }
+            }
+        }
+        float[] e = new float[3];
+        while (!todo.isEmpty()) {
+            int c = todo.poll(), cx = c % w, cy = c / w;
+            for (int[] n : NEXT) {
+                int nx = cx + n[0], ny = cy + n[1];
+                if (nx < 0 || ny < 0 || nx >= w || ny >= d || dist[nx + ny * w] >= 0) continue;
+                Tile there = level.getTileOrNull(ox + nx, oy + ny), here = level.getTileOrNull(ox + cx, oy + cy);
+                if (!PitTests.stand(there) || !PitTests.edge(there, ox + nx, oy + ny, here, ox + cx, oy + cy, e)) continue;
+                if (Math.abs(e[1] - e[0]) > PitTests.STEP || e[2] - Math.max(e[0], e[1]) < PitTests.ROOM) continue;
+                dist[nx + ny * w] = dist[c] + 1;
+                todo.add(nx + ny * w);
+            }
+        }
+        toWay.put(key, dist);
+        return dist;
+    }
+
+    /** The chasers that came within reach of the player on the player's floor after crossing between floors (ids). */
+    static final java.util.Set<String> reachedAcross = new java.util.LinkedHashSet<String>();
+
+    /** The game's escape effects seen while the orb is held (for the dev server): a flash, a shake. */
+    static boolean sawFlash, sawShake;
+    static float mostShake;
+    static int framesHolding;
+
+    // ------------------------------------------------------------------------------------------------ every frame
+
+    /** A level of floors has just become the one played (built or loaded): the chase starts afresh in it. */
+    static void installed(Level level) {
+        timer = 0f;
+        // The pace chosen for this level (Settings.chase).
+        int pace = Layout.now == null || Layout.now.settings == null ? 2 : Layout.now.settings.chase;
+        chase = pace > 0;
+        every = pace == 1 ? SPAWN_EVERY * 2f : pace == 3 ? SPAWN_EVERY / 2f : SPAWN_EVERY;
+        cap = pace == 1 ? CAP / 2 : pace == 3 ? CAP + 4 : CAP;
+        serial = -1;
+        reach = null;
+        reachFor = null;
+        sawFlash = sawShake = false;
+        mostShake = 0f;
+        reachedAcross.clear();
+        guideTrack.clear();
+        retired = 0;
+        framesHolding = 0;
+        int orbs = 0;
+        for (Array<Entity> list : Dungeon.lists(level)) {
+            for (Entity e : list) {
+                if (e instanceof QuestItem) {
+                    noAchievement((QuestItem) e);
+                    orbs++;
+                }
+            }
+        }
+        if (Goal.now() != null) Main.log("the pit's orb: " + orbs + " in the level");
+    }
+
+    /** Once a frame while the level of floors is played, after the crossings and the other floors' turns. */
+    static void everyFrame(Main main, Game game) {
+        Layout layout = Layout.now;
+        if (Goal.now() == null) return;
+        Player player = game.player;
+        if (!player.isHoldingOrb) return;
+        framesHolding++;
+        // The game's own effects, watched: they are its, and nothing here makes them.
+        if (Game.flashTimer > 0f) sawFlash = true;
+        if (player.screenshakeAmount > 0f) sawShake = true;
+        mostShake = Math.max(mostShake, player.screenshakeAmount);
+        // The orb carried: the game's flag to grant Steam's achievement for it stays off (it is off on the game's own).
+        for (int i = 0; i < player.inventory.size; i++) if (player.inventory.get(i) instanceof QuestItem) noAchievement((QuestItem) player.inventory.get(i));
+        if (player.isDead || game.gameOver) return;
+        if (OverlayManager.instance != null && OverlayManager.instance.shouldPauseGame()) return;
+        int own = layout.floorAt(player.x, player.y);
+        int near = 0;
+        Ways ways = Ways.now();
+        guideFrame++;
+        for (Monster m : chasers(game.level)) {
+            int k = layout.floorAt(m.x, m.y);
+            // One left more than two floors from the player's is out of the chase: taken out, so that new ones go on
+            // coming however deep the pit (a level of floors would otherwise fill up with them, far below).
+            if (Math.abs(k - own) > LEAD_FLOORS) {
+                game.level.entities.removeValue(m, true);
+                guideTrack.remove(m);
+                retired++;
+                Main.log("the chase: " + m.id + " (" + m.name + ") left behind on " + Layout.name(k) + ", the player on " + Layout.name(own) + ": taken out");
+                continue;
+            }
+            near++;
+            if (ways != null && guide(ways, layout, game.level, player, m, k, own)) {
+                guided++;
+            } else if (m.floating && m.alerted && k < own) {
+                // A flying chaser above the player, chasing by sight down the shaft, goes down to the player's height:
+                // the game sets a flyer's height only along a path it found, and its paths stay on one floor.
+                m.targetz = player.z;
+            }
+            if (!trace.isEmpty() && guideFrame % traceEvery == 0 && ("all".equals(trace) || (" " + trace + " ").contains(" " + m.id + " ")))
+                traceLine(ways, layout, game.level, player, m, k, own);
+            Integer crossed = Things.crossedBy.get(m);
+            if (crossed != null && crossed > 0 && k == own && Math.hypot(m.x - player.x, m.y - player.y) < 1.5f && reachedAcross.add(m.id)) {
+                Main.log("the chase: " + m.id + " (" + m.name + ") reached the player on " + Layout.name(own) + " after crossing " + crossed + " time(s)");
+            }
+        }
+        // (With the chase off for a test, those there are still led; no more come.)
+        if (!chase) return;
+        timer += Things.gameDelta(game);
+        if (timer < every) return;
+        if (near >= cap) {
+            timer = every;   // full: the next one as soon as one falls or is left behind
+            return;
+        }
+        timer = spawn(game.level, player, own) ? 0f : every - 20f;
+    }
+
+    /** The live chasers in a level. */
+    static List<Monster> chasers(Level level) {
+        List<Monster> out = new ArrayList<Monster>();
+        for (Entity e : level.entities) {
+            if (!(e instanceof Monster) || e.id == null || !e.id.startsWith(CHASER)) continue;
+            Monster m = (Monster) e;
+            if (m.isActive && m.hp > 0) out.add(m);
+        }
+        return out;
+    }
+
+    /** Tries squares round the player for a chaser; returns whether one was made. */
+    private static boolean spawn(Level level, Player player, int own) {
+        Ways ways = Ways.now();
+        Layout layout = Layout.now;
+        if (ways == null) {
+            count("the level could not be described");
+            return false;
+        }
+        workOutReach(ways, level);
+        if (reach.start < 0) {
+            count("the start is not a square to stand on");
+            return false;
+        }
+        for (int tries = 0; tries < 80; tries++) {
+            float roll = dice.nextFloat();
+            int k = Math.max(0, own - (roll < 0.5f ? 0 : roll < 0.85f ? 1 : 2));
+            float sx = player.x + layout.shiftX(own, k), sy = player.y + layout.shiftY(own, k);
+            double a = dice.nextDouble() * Math.PI * 2;
+            float r = NEAR + dice.nextFloat() * (FAR - NEAR);
+            int x = (int) Math.floor(sx + Math.cos(a) * r), y = (int) Math.floor(sy + Math.sin(a) * r);
+            String why = refusal(ways, layout, level, player, own, k, x, y);
+            if (why != null) {
+                count(why);
+                continue;
+            }
+            Monster m = make(layout, level, player, own, k, x, y);
+            if (m == null) return false;
+            if (!m.isActive) continue;
+            return true;
+        }
+        return false;
+    }
+
+    private static void workOutReach(Ways ways, Level level) {
+        if (reach == null || reachFor != level) {
+            long began = System.nanoTime();
+            reach = ways.reach(level);
+            reachFor = level;
+            reachMillis = (System.nanoTime() - began) / 1000000L;
+            Main.log("the chase: where the player can walk worked out in " + reachMillis + " ms");
+        }
+    }
+
+    /**
+     * For a test (/chase?put=): a chaser on floor k, on a square from which the walk to the way towards the player's
+     * floor (toWay) is from to until steps, ground a chaser may come on, with nothing there. Null if there is none.
+     */
+    static Monster put(Level level, Player player, int k, int from, int until) {
+        Ways ways = Ways.now();
+        Layout layout = Layout.now;
+        if (ways == null || layout == null) return null;
+        workOutReach(ways, level);
+        int own = layout.floorAt(player.x, player.y);
+        if (k == own || k < 0 || k >= layout.floors) return null;
+        boolean up = k > own;
+        int pathFloor = up ? k - 1 : k;
+        if (pathFloor < 0 || !ways.joined(pathFloor)) return null;
+        int[] dist = toWay(ways, layout, level, k, pathFloor, up, false);
+        int w = layout.width[k];
+        List<Integer> squares = new ArrayList<Integer>();
+        for (int i = 0; i < dist.length; i++) {
+            if (dist[i] < from || dist[i] > until) continue;
+            int x = layout.originX[k] + i % w, y = layout.originY[k] + i / w;
+            if (groundRefusal(ways, layout, level, k, x, y) != null) continue;
+            Tile t = level.getTileOrNull(x, y);
+            if (level.checkEntityCollision(x + 0.5f, y + 0.5f, t.getFloorHeight(x + 0.5f, y + 0.5f) + 0.5f, 0.5f) != null) continue;
+            squares.add(i);
+        }
+        for (int tries = 0; tries < 20 && !squares.isEmpty(); tries++) {
+            int i = squares.remove(dice.nextInt(squares.size()));
+            Monster m = make(layout, level, player, own, k, layout.originX[k] + i % w, layout.originY[k] + i / w);
+            if (m == null) return null;
+            if (m.isActive) return m;
+        }
+        return null;
+    }
+
+    /** For a test: the walk in steps from a chaser's square to the way towards the player's floor (-1: none, -2: on the player's floor). */
+    static int walkToWay(Monster m, Player player) {
+        Ways ways = Ways.now();
+        Layout layout = Layout.now;
+        if (ways == null || layout == null) return -1;
+        int k = layout.floorAt(m.x, m.y), own = layout.floorAt(player.x, player.y);
+        if (k == own) return -2;
+        boolean up = k > own;
+        int pathFloor = up ? k - 1 : k;
+        if (k < 0 || pathFloor < 0 || !ways.joined(pathFloor)) return -1;
+        int[] dist = toWay(ways, layout, Game.instance.level, k, pathFloor, up, false);
+        int cx = (int) Math.floor(m.x) - layout.originX[k], cy = (int) Math.floor(m.y) - layout.originY[k];
+        if (cx < 0 || cy < 0 || cx >= layout.width[k] || cy >= layout.depth[k]) return -1;
+        return dist[cx + cy * layout.width[k]];
+    }
+
+    /** Makes a chaser at a square of floor k (inactive if the game's placeMonster found no room); null if the game has none. */
+    private static Monster make(Layout layout, Level level, Player player, int own, int k, int x, int y) {
+        if (serial < 0) {
+            // Numbers go on from the highest a chaser in the level has (one loaded from a save too).
+            serial = 0;
+            for (Entity e : level.entities) {
+                if (e.id == null || !e.id.startsWith(CHASER)) continue;
+                try {
+                    serial = Math.max(serial, Integer.parseInt(e.id.substring(CHASER.length())));
+                } catch (NumberFormatException ignored) {
+                    // Not one of ours after all.
+                }
+            }
+        }
+        {
+            float sx = player.x + layout.shiftX(own, k), sy = player.y + layout.shiftY(own, k);
+            Monster m = Game.GetMonsterManager().GetRandomMonster("UNDEAD");
+            if (m == null) {
+                count("the game has no UNDEAD monsters");
+                return null;
+            }
+            Tile t = level.getTileOrNull(x, y);
+            m.x = x + 0.5f;
+            m.y = y + 0.5f;
+            m.z = t.getFloorHeight(m.x, m.y) + 0.5f;
+            // Made at the depth of its floor: the game's escape makes them at the depth of the level it is in.
+            int depth = level.dungeonLevel;
+            level.dungeonLevel = layout.goal.depths[k];
+            try {
+                m.Init(level, 20);
+            } finally {
+                level.dungeonLevel = depth;
+            }
+            if (!m.isActive) {
+                count("no room for it (the game's placeMonster)");
+                return m;
+            }
+            m.alerted = true;
+            m.id = CHASER + (++serial);
+            level.entities.add(m);
+            spawned++;
+            float dist = (float) Math.hypot(m.x - sx, m.y - sy);
+            String line = String.format(Locale.ROOT, "{\"id\":%s,\"name\":%s,\"level\":%d,\"floor\":\"%s\",\"place\":[%.1f,%.1f],\"feet\":%.2f,\"fromPlayer\":%.1f,\"playerFloor\":\"%s\"}",
+                    DevServer.quote(m.id), DevServer.quote(m.name), m.level, Layout.name(k), m.x - layout.originX[k], m.y - layout.originY[k], m.z - 0.5f, dist, Layout.name(own));
+            spawns.add(line);
+            spawnSquares.add(new float[] {k, x, y, own, dist});
+            if (spawns.size() > 200) {
+                spawns.remove(0);
+                spawnSquares.remove(0);
+            }
+            Main.log("the chase: " + m.name + " (level " + m.level + ") on " + Layout.name(k) + String.format(Locale.ROOT, " at (%.1f, %.1f), %.1f squares from the player on %s",
+                    m.x - layout.originX[k], m.y - layout.originY[k], dist, Layout.name(own)));
+            return m;
+        }
+    }
+
+    /**
+     * Why a chaser may not come at a square of floor k (null: it may): off the floor, not ground, outside the floor's
+     * band or below its crossing height, over the shaft, on a path or its lip, not walked to from the start and back,
+     * too near the player (stacked) or in their sight on their own floor (ahead of them, or near), or something already
+     * there.
+     */
+    static String refusal(Ways ways, Layout layout, Level level, Player player, int own, int k, int x, int y) {
+        int lx = x - layout.originX[k], ly = y - layout.originY[k];
+        if (lx < 1 || ly < 1 || lx >= layout.width[k] - 1 || ly >= layout.depth[k] - 1) return "off the floor";
+        String why = groundRefusal(ways, layout, level, k, x, y);
+        if (why != null) return why;
+        float sx = player.x + layout.shiftX(own, k), sy = player.y + layout.shiftY(own, k);
+        if (Math.hypot(x + 0.5f - sx, y + 0.5f - sy) < NEAR) return "too near the player";
+        // In sight on the player's floor: not ahead of them (within 70 degrees of their facing; the facing is (sin rot,
+        // cos rot), Main.rotFor), nor within SEEN squares. Behind them it may: on the open bottom floor every square
+        // is in sight, and the game's own spawner only keeps off the player's own square and those round it.
+        if (k == own && level.canSee(x + 0.5f, y + 0.5f, player.x, player.y)) {
+            float dx = x + 0.5f - player.x, dy = y + 0.5f - player.y, d = (float) Math.hypot(dx, dy);
+            float ahead = (dx * (float) Math.sin(player.rot) + dy * (float) Math.cos(player.rot)) / Math.max(0.01f, d);
+            if (d < SEEN) return "in the player's sight, near";
+            if (ahead > (float) Math.cos(Math.toRadians(70))) return "in the player's sight, ahead";
+        }
+        Tile t = level.getTileOrNull(x, y);
+        if (level.checkEntityCollision(x + 0.5f, y + 0.5f, t.getFloorHeight(x + 0.5f, y + 0.5f) + 0.5f, 0.5f) != null) return "something there";
+        return null;
+    }
+
+    /** The part of refusal that is about the square alone, the same whenever it is asked (the checks ask it again). */
+    static String groundRefusal(Ways ways, Layout layout, Level level, int k, int x, int y) {
+        int lx = x - layout.originX[k], ly = y - layout.originY[k];
+        Tile t = level.getTileOrNull(x, y);
+        if (t == null || !PitTests.stand(t) || !t.CanSpawnHere() || !t.hasRoomFor(0.65f)) return "not ground with room";
+        float h = t.getFloorHeight(x + 0.5f, y + 0.5f);
+        if (h < layout.bandLow(k) + 0.1f || h + 1f > layout.bandHigh(k)) return "outside the floor's band";
+        if (k < layout.floors - 1 && h < layout.cross[k] + 0.3f) return "below the crossing height";
+        String not = ways.refusal(k, lx, ly);
+        if (not != null) return not;
+        if (reach != null && reachFor == level) {
+            int i = x + y * reach.W;
+            if (reach.canon[i] != i || reach.blocked[i] || !reach.reach[i] || !reach.back[i]) return "not walked to from the start and back";
+        }
+        return null;
+    }
+
+    private static void count(String why) {
+        Integer n = refused.get(why);
+        refused.put(why, n == null ? 1 : n + 1);
+    }
+
+    /** The game's flag for Steam's achievement for the orb, off (it is a private field, off when the game makes one). */
+    static void noAchievement(QuestItem orb) {
+        try {
+            java.lang.reflect.Field f = QuestItem.class.getDeclaredField("giveAchievement");
+            f.setAccessible(true);
+            f.setBoolean(orb, false);
+        } catch (Exception none) {
+            // Not there in this version of the game.
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ Steam
+
+    /**
+     * While the mod runs a test, the game's Steam is wrapped so that achievements go nowhere (each is logged and
+     * counted instead); everything else is the game's. The game sets its Steam once the window is up
+     * (DesktopStarter), so this is checked every frame.
+     */
+    static void guardSteam() {
+        if (SteamApi.api == null || SteamApi.api instanceof NoAchievements) return;
+        SteamApiInterface game = SteamApi.api;
+        SteamApi.api = new NoAchievements(game);
+        String running;
+        try {
+            running = game.isAvailable() ? "is running for this game" : "is not running for this game";
+        } catch (Throwable notYet) {
+            running = "is not set going yet";
+        }
+        Main.log("Steam achievements are held back in this test (the game's " + game.getClass().getSimpleName() + "; Steam " + running + ")");
+    }
+
+    /** For the dev server: whether Steam is running for this game, or why that can't be asked. */
+    static String steamState() {
+        SteamApiInterface api = SteamApi.api;
+        try {
+            return (api instanceof NoAchievements ? "held back, " + ((NoAchievements) api).game.getClass().getSimpleName() : api.getClass().getSimpleName())
+                    + (api.isAvailable() ? ", running" : ", not running");
+        } catch (Throwable notYet) {
+            return api.getClass().getSimpleName() + ", " + notYet;
+        }
+    }
+
+    /** The achievements the game tried to grant in this run, held back. */
+    static final List<String> heldAchievements = new ArrayList<String>();
+
+    static final class NoAchievements implements SteamApiInterface {
+        final SteamApiInterface game;
+
+        NoAchievements(SteamApiInterface game) {
+            this.game = game;
+        }
+
+        public boolean init() {
+            return game.init();
+        }
+
+        public Array<String> getWorkshopFolders() {
+            return game.getWorkshopFolders();
+        }
+
+        public void runCallbacks() {
+            game.runCallbacks();
+        }
+
+        public void achieve(String name) {
+            heldAchievements.add(name);
+            Main.log("held back the Steam achievement " + name);
+        }
+
+        public void achieve(String name, int progress, int most) {
+            heldAchievements.add(name);
+            Main.log("held back the Steam achievement " + name + " (" + progress + " of " + most + ")");
+        }
+
+        public void dispose() {
+            game.dispose();
+        }
+
+        public void uploadToWorkshop(Long id, String image, String title, String folder) {
+            // Never from a test.
+        }
+
+        public boolean isAvailable() {
+            return game.isAvailable();
+        }
+    }
+
+    /** The game whose player left the pit holding the orb (through the way out, to the game's ending), or null. */
+    private static Game escapedGame;
+    /** The game whose player held the orb in the pit last frame, or null. */
+    private static Game holdingInPit;
+
+    /**
+     * Called every frame before a level of floors may be made: notes when the player leaves the pit holding the orb.
+     * Leaving the pit any other way (the game's intro warp before the pit is made, the menu, a death) is not an escape.
+     */
+    static void watchLeaving(Main main, Game game) {
+        if (game == null) return;
+        boolean inPit = main.tower != null && game.level == main.tower && Layout.now != null && Layout.now.goal != null;
+        if (inPit) {
+            holdingInPit = game.player.isHoldingOrb && !game.player.isDead ? game : null;
+        } else if (holdingInPit == game && main.tower != null && game.level != main.tower) {
+            // The same game, in another level: the game's warp. (A game loaded from the menu is another Game.)
+            holdingInPit = null;
+            escapedGame = game;
+            Main.log("the player left the pit with the orb: now in " + game.level.levelName + " (" + game.level.levelFileName + "), the game's own to the end");
+        }
+    }
+
+    /** Whether this game's player has left the pit with the orb: no level of floors is made in the game's ending. */
+    static boolean leftThePit(Game game) {
+        return game != null && game == escapedGame;
+    }
+}

@@ -449,6 +449,7 @@ final class FloorsProgram {
                 moved.set(movedMin.set(box.min.x + dx, bottom, box.min.z + dz), movedMax.set(box.max.x + dx, top, box.max.z + dz));
                 if (!renderer.camera.frustum.boundsInFrustum(moved)) continue;
                 moveTo(floor, own, layout, combined);
+                ThingsLights.use(floor, own, layout, kept, renderer.camera);
                 chunk.render();
                 drawnPieces.add(chunk);
                 pieces++;
@@ -458,9 +459,11 @@ final class FloorsProgram {
             // just drawn. It moves the eye for each floor itself, and it marks every other floor's things so that the
             // game doesn't draw them where they really are, so it is called whether or not a floor has a piece in view.
             combined.set(kept);
+            ThingsLights.putBack();
             ThingsSeen.draw(renderer, layout, own);
         } finally {
             combined.set(kept);
+            ThingsLights.putBack();
             band(low, high);
             drawing = false;
         }

@@ -58,7 +58,7 @@ final class DungeonTests {
                         + "\"generateMs\":%d,\"finishMs\":%d,\"joinMs\":%d,\"initMs\":%d,\"memoryUsedMb\":%.1f,\"memoryMaxMb\":%.1f,"
                         + "\"copiedLights\":%d,\"unshadowedLights\":%d,\"shaftLights\":%d,\"clearedThings\":%d,\"nearLinksOnly\":%b,\"start\":[%.2f,%.2f],"
                         + "\"kinds\":%s,",
-                d.seed, Dungeon.ROOMS, l.floors, d.level.width, d.level.height, l.width[0], l.depth[0], chunks, things,
+                d.seed, l.settings.rooms, l.floors, d.level.width, d.level.height, l.width[0], l.depth[0], chunks, things,
                 d.generateMillis, d.finishMillis, d.joinMillis, main.initMillis, (rt.totalMemory() - rt.freeMemory()) / 1048576.0,
                 rt.maxMemory() / 1048576.0, d.copiedLights, d.unshadowedLights, d.shaftLights, d.clearedThings, Layout.nearLinksOnly, d.startX, d.startY,
                 kindText));

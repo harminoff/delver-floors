@@ -74,7 +74,6 @@ import java.util.Set;
  * above came down, so every floor is a walk round the rim (or through the ring) between them.
  */
 final class Pit {
-    static final int FLOORS = Math.max(1, Math.min(16, Main.number(System.getenv("DELVERFLOORS_FLOORS"), 8)));
     /**
      * The floors' parts touch (no gap of rock between them): setting a level going costs the game's path finding time
      * that grows with the square of the level's size, and a gap of 17 squares made 8 floors take 14.7 s. At most 16
@@ -120,6 +119,20 @@ final class Pit {
     final float[] split, cross;
     float startX, startY, startBearing;
     int startFloorTunnel;
+    /**
+     * The goal: where the game's boss marker stands on the bottom floor (local square; -1 if none), which gives the
+     * orb (QuestItem) and a boss beside it, as the game's own levels do (placeBoss).
+     */
+    int bossX = -1, bossY = -1;
+    /**
+     * The way out: the top floor's square made the game's exit door (ExitTile; -1 if none), the square in front of
+     * it the player stands on to use it, and the bearing from there to the door (placeExit).
+     */
+    int exitX = -1, exitY = -1, exitStandX = -1, exitStandY = -1;
+    float exitBearing;
+    /** The exit's wall texture: the wooden door in the game's first wall atlas (t1, the one its exit doors use). */
+    static final byte EXIT_TEX = 6;
+    static final String EXIT_ATLAS = "t1";
     long shapeMillis, ringMillis, finishMillis, joinMillis;
     int copiedLights, removedOutOfBand;
     final List<String> notes = new ArrayList<String>();
@@ -188,9 +201,12 @@ final class Pit {
     /** Solid things the game's decoration put in the middle, taken out. */
     int decorTakenOut;
 
-    private Pit(long seed, int floors) {
-        this.seed = seed;
-        this.floors = floors;
+    final Settings settings;
+
+    private Pit(Settings settings) {
+        this.settings = settings;
+        seed = settings.seed;
+        floors = settings.floors;
         floor = new Floor[floors];
         split = new float[Math.max(0, floors - 1)];
         cross = new float[Math.max(0, floors - 1)];
@@ -260,23 +276,22 @@ final class Pit {
 
     // ------------------------------------------------------------------------------------------------ building
 
-    static Pit build() throws Exception {
-        long seed = Dungeon.seedFromSettings();
-        Main.log("making a pit of " + FLOORS + " floors with seed " + seed);
-        Pit pit = new Pit(seed, FLOORS);
+    static Pit build(Settings settings) throws Exception {
+        Main.log("making a pit of " + settings.floors + " floors with seed " + settings.seed);
+        Pit pit = new Pit(settings);
         pit.make();
         last = pit;
         return pit;
     }
 
-    /** The pit a seed and a number of floors make, described (its level made too, but not played). */
-    static Pit describe(long seed, int floors) throws Exception {
+    /** The pit its settings make, described (its level made too, but not played). */
+    static Pit describe(Settings settings) throws Exception {
         // Making the pit seeds the game's dice (Dungeon.seedAll) to repeat it: in a game being played their rolls
         // must go on as they would have, so where they stood is put back. (Nothing made here is set going or drawn:
         // its levels are blank ones, Finishing.blank.)
         long[][] dice = Dungeon.diceState();
         try {
-            Pit pit = new Pit(seed, floors);
+            Pit pit = new Pit(settings);
             pit.make();
             return pit;
         } finally {
@@ -287,16 +302,13 @@ final class Pit {
     private void make() throws Exception {
         long began = System.nanoTime();
         Dungeon.seedAll(Dungeon.mix(seed, 999, 0));
-        Array<Level> templates = new Array<Level>();
-        for (Level l : Game.buildLevelLayout()) if (l.generated) templates.add(l);
-        if (templates.size == 0) throw new IllegalStateException("the game's list of levels has no generated ones");
+        // Themes in bands down the stack: the game's generated levels in order, spread over the floors.
+        List<Level> templates = settings.templates(false);
         Random shapes = new Random(Dungeon.mix(seed, 11, 0));
         for (int k = 0; k < floors; k++) {
             Floor f = new Floor();
             f.index = k;
-            // Themes in bands down the stack: the game's generated levels in order, spread over the floors.
-            int t = Math.min(templates.size - 1, k * templates.size / floors);
-            f.template = (Level) KryoSerializer.copyObject(templates.get(t));
+            f.template = templates.get(k);
             f.theme = f.template.theme;
             f.roomType = f.template.roomGeneratorType;
             f.dungeonLevel = f.template.dungeonLevel;
@@ -353,6 +365,7 @@ final class Pit {
         Set<String> usedAbove = new HashSet<String>();
         for (int k = 0; k < floors; k++) {
             Floor f = floor[k];
+            Loading.floor("Digging", k, 2 * floors);
             usedAbove = ring(f, progression, usedAbove);
             progression.markDungeonAreaAsSeen(f.theme);
         }
@@ -374,7 +387,10 @@ final class Pit {
             startBearing = floor[0].viewBearing;
         }
         long ringed = System.nanoTime();
-        for (int k = 0; k < floors; k++) finish(floor[k], originX[k], originY[k], bigW, bigH);
+        for (int k = 0; k < floors; k++) {
+            Loading.floor("Furnishing", k, floors);
+            finish(floor[k], originX[k], originY[k], bigW, bigH);
+        }
         long finished = System.nanoTime();
 
         // 3. One level.
@@ -392,7 +408,7 @@ final class Pit {
             joined.static_entities.addAll(f.work.static_entities);
         }
         Level top = floor[0].template;
-        joined.levelName = "Delver Floors pit";
+        joined.levelName = "Custom Game: Pit";
         joined.theme = top.theme;
         joined.dungeonLevel = top.dungeonLevel;
         joined.darkness = top.darkness;
@@ -432,9 +448,12 @@ final class Pit {
             shown[k] = bits;
         }
         layout.shownPieces = shown;
-        layout.ambient = new float[] {AMBIENT, AMBIENT * 0.95f, AMBIENT * 1.1f};
+        float dim = AMBIENT * settings.light;
+        layout.ambient = new float[] {dim, dim * 0.95f, dim * 1.1f};
         layout.kind = "pit";
         layout.seed = seed;
+        layout.settings = settings;
+        layout.goal = goal();
         shareLight();
         // A fingerprint of each floor's things as built, before the game sets them going (they move after that).
         thingsAtBuild = new long[floors];
@@ -472,6 +491,8 @@ final class Pit {
                     Layout.name(f.index), f.name, f.theme, f.r0, Math.toDegrees(f.pathStart), f.handmade, f.madeUp, f.exits.size(), f.pillars,
                     f.boulders, f.lips, f.pools.size(), f.clampedTiles, f.pitsFilled, f.monsters, f.items, f.lights));
         }
+        Main.log("the orb and its boss on floor " + Layout.name(floors - 1) + " at (" + bossX + ", " + bossY + "); the way out on floor A at ("
+                + exitX + ", " + exitY + "), stood at from (" + exitStandX + ", " + exitStandY + ")");
         for (String note : notes) Main.log("pit: " + note);
         Main.log("the pit is " + bigW + " by " + bigH + " squares; shaped in " + shapeMillis + " ms, rings in " + ringMillis + " ms, finished in "
                 + finishMillis + " ms, joined in " + joinMillis + " ms; " + copiedLights + " lights copied across splits, "
@@ -484,8 +505,13 @@ final class Pit {
      * 4 by 2, 9 make 3 by 3.
      */
     static int columns(int floors) {
+        return columns(floors, COLS + 1);
+    }
+
+    /** The same, with at most so many to a row. */
+    static int columns(int floors, int most) {
         int best = 1, bestSlots = Integer.MAX_VALUE, bestOdd = Integer.MAX_VALUE;
-        for (int cols = 1; cols <= Math.min(floors, COLS + 1); cols++) {
+        for (int cols = 1; cols <= Math.min(floors, most); cols++) {
             int rows = (floors + cols - 1) / cols, slots = cols * rows, odd = Math.abs(cols - rows);
             if (slots < bestSlots || slots == bestSlots && odd <= bestOdd) {
                 best = cols;
@@ -1978,6 +2004,10 @@ final class Pit {
         Random r = new Random(Dungeon.mix(seed, 31, k));
         int monsters = k == 0 ? 2 : 3, loot = 2;
         float sx = startFloorTunnel > 0 ? startX : floor[0].viewX, sy = startFloorTunnel > 0 ? startY : floor[0].viewY;
+        if (k == floors - 1) {
+            placeBoss(f, sx, sy);
+            if (bossX >= 0) f.made.editorMarkers.add(new EditorMarker(GenInfo.Markers.boss, bossX, bossY));
+        }
         for (int tries = 0; tries < 400 && (monsters > 0 || loot > 0); tries++) {
             int x, y;
             // Every other monster tried first in front of an opening, two or three squares out on the rim.
@@ -1993,6 +2023,8 @@ final class Pit {
             int i = at(x, y);
             if (f.kind[i] != GROUND || f.what[i] != RIM || !flat(f.fl, i, 0.2f) || nearAny(f, x, y, 2f)) continue;
             if (k == 0 && Math.hypot(x + 0.5f - sx, y + 0.5f - sy) < 12f) continue;
+            // The boss keeps the orb alone: no other monster within 6 squares of it, nothing on its ground.
+            if (bossX >= 0 && k == floors - 1 && Math.hypot(x - bossX, y - bossY) < (monsters > 0 ? 6f : 2.5f)) continue;
             if (monsters > 0) {
                 if (nearPathEnd(k, x + 0.5f, y + 0.5f, 7f) || nearExit(f, x + 0.5f, y + 0.5f, 4f) || nearPath(f, x, y, 4)) continue;
                 if (Math.hypot(x + 0.5f - f.viewX, y + 0.5f - f.viewY) < 7f) continue;
@@ -2003,6 +2035,98 @@ final class Pit {
                 loot--;
             }
         }
+    }
+
+    /**
+     * The goal, on the bottom floor: the square for the game's boss marker, which gives the orb (the game's QuestItem)
+     * and a boss from the game's BOSS list beside it (Level.addEntitiesFromMarkers). Plain rim with level ground all
+     * round it (room for the boss to stand and fight), a roof well above it, beyond the fires and crystals round the
+     * middle (they are placed after, and keep off it), away from the foot of the way down from above (where the
+     * player comes in), the ways in and the paths, and as far round the rim from that foot as it can be, so the walk
+     * to it crosses the bottom floor. With one floor, also far from the start. The same seed gives the same square.
+     */
+    private void placeBoss(Floor f, float sx, float sy) {
+        int k = f.index;
+        float foot = k > 0 ? floor[k - 1].pathStart + SPAN : angle(sx, sy);
+        for (int pass = 0; pass < 2 && bossX < 0; pass++) {
+            // The second pass, if the first finds nothing, asks less: a level square of its own, a wider band of radius.
+            boolean strict = pass == 0;
+            float best = Float.MAX_VALUE;
+            for (int y = C0 + 2; y < C1 - 2; y++) {
+                for (int x = C0 + 2; x < C1 - 2; x++) {
+                    int i = at(x, y);
+                    if (f.kind[i] != GROUND || f.what[i] != RIM || !flat(f.fl, i, 0.2f)) continue;
+                    float px = x + 0.5f, py = y + 0.5f, d = dist(px, py);
+                    if (d < (strict ? 9.3f : 8.9f) || d > (strict ? 14.5f : 16f)) continue;
+                    boolean room = true;
+                    for (int c = 0; c < 4; c++) if (f.ce[i * 4 + c] - f.fl[i * 4 + c] < 1.5f) room = false;
+                    for (int oy = -1; oy <= 1 && room && strict; oy++) {
+                        for (int ox = -1; ox <= 1; ox++) {
+                            int j = at(x + ox, y + oy);
+                            if (f.kind[j] != GROUND || f.what[j] != RIM || !flat(f.fl, j, 0.3f) || Math.abs(average(f.fl, j) - average(f.fl, i)) > 0.3f) room = false;
+                        }
+                    }
+                    if (!room) continue;
+                    if (nearPathEnd(k, px, py, strict ? 10f : 8f) || nearExit(f, px, py, 4f) || nearPath(f, x, y, strict ? 3 : 2) || nearAny(f, x, y, 2.5f)) continue;
+                    if (k == 0 && Math.hypot(px - sx, py - sy) < 14f) continue;
+                    if (f.viewX >= 0 && Math.hypot(px - f.viewX, py - f.viewY) < 4f) continue;
+                    float off = Math.abs(wrap(angle(px, py) - foot - 3.1415927f));
+                    off = Math.min(off, 6.2831855f - off);
+                    float score = off + 0.15f * Math.abs(d - 11f);
+                    if (score < best) {
+                        best = score;
+                        bossX = x;
+                        bossY = y;
+                    }
+                }
+            }
+            if (bossX >= 0 && !strict) notes.add("floor " + Layout.name(k) + ": the orb's place had to ask less (no level ground all round it)");
+        }
+        if (bossX < 0) notes.add("floor " + Layout.name(k) + ": NO place for the orb and its boss");
+    }
+
+    /**
+     * The way out, on the top floor near the start: a square of the ring's rock, beside a square the player walks to
+     * from the start, made the game's exit door (ExitTile, the door it has in its first level's wall). Using it does
+     * what the game's exit does: with the orb in the pack the game is won (GameApplication.ShowGameOverScreen, which
+     * goes to the game's ending), without it the game's message that the door is stuck. It is a game class, saved
+     * and loaded with the level like any square. The door is a square of rock with one open side (so the door is
+     * drawn once), as near the start as can be, behind the player as they start (they look out at the shaft) and in
+     * a room about a square high, where the door's picture fills the wall once. A warm lamp hangs before it. Made
+     * after the game's painters have chosen the walls' textures, which would paint it over.
+     */
+    private void placeExit(Floor f, Level w, int ox, int oy) {
+        if (startX <= 0) return;
+        Goal g = new Goal();
+        int cleared = g.placeDoor(w, 0, ox, oy, PART, PART, startX, startY, startBearing, 14, (x, y) -> inMiddle(x, y));
+        if (cleared < 0) {
+            notes.add("NO square near the start for the way out");
+            return;
+        }
+        exitX = g.exitX;
+        exitY = g.exitY;
+        exitStandX = g.standX;
+        exitStandY = g.standY;
+        exitBearing = g.exitBearing;
+        if (cleared > 0) notes.add("the way out: " + cleared + " solid things (and what was on them) taken from before the door");
+    }
+
+    /** The goal as numbers, for the Layout. */
+    Goal goal() {
+        Goal g = new Goal();
+        g.orbFloor = floors - 1;
+        g.orbX = bossX;
+        g.orbY = bossY;
+        g.exitX = exitX;
+        g.exitY = exitY;
+        g.standX = exitStandX;
+        g.standY = exitStandY;
+        g.exitBearing = exitBearing;
+        g.fromX = startX;
+        g.fromY = startY;
+        g.depths = new int[floors];
+        for (int k = 0; k < floors; k++) g.depths[k] = floor[k].dungeonLevel;
+        return g;
     }
 
     /**
@@ -2674,6 +2798,8 @@ final class Pit {
                 float pathFoot = k > 0 ? floor[k - 1].pathStart + SPAN : -99f;
                 boolean[] marked = new boolean[PART * PART];
                 for (EditorMarker m : made.editorMarkers) if (inMiddle(m.x, m.y)) marked[at(m.x, m.y)] = true;
+                // The boss's ground: the squares round the orb too, so a fire or crystal never crowds the fight.
+                for (int oy = -1; oy <= 1 && bossX >= 0; oy++) for (int ox = -1; ox <= 1; ox++) marked[at(bossX + ox, bossY + oy)] = true;
                 int fireClumps = 2 + r.nextInt(2), crystalClumps = 2 + r.nextInt(2);
                 List<float[]> plan = new ArrayList<float[]>();   // angle, radius, 1 fire / 0 crystal
                 float a0 = r.nextFloat() * 6.2831855f;
@@ -2728,6 +2854,12 @@ final class Pit {
             prop.z = p[2] + 0.5f;
             made.entities.add(prop);
             made.entities.add(new Light(p[0], p[1], p[2] + 1.5f, new Color(b.light), 4.8f, false, false));
+        }
+        // The orb's place: a violet light no other place in the pit has, over the orb's own red glow, so the goal is
+        // seen from the rims above.
+        if (k == floors - 1 && bossX >= 0) {
+            float ox = bossX + 0.5f, oy = bossY + 0.5f;
+            made.entities.add(new Light(ox, oy, floorAt(k, ox, oy) + 1.6f, new Color(0.85f, 0.35f, 1.35f, 1f), 5f, false, false));
         }
         // The spire: crystals on its top under a cold light that reaches the rims round it, and lamps up its sides in
         // each floor it passes, so it is seen from every rim as a lit column.
@@ -2795,6 +2927,7 @@ final class Pit {
         Finishing.keepThings(w, dice);
         java.util.Set<Entity> before = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Entity, Boolean>());
         for (Array<Entity> list : Dungeon.lists(w)) for (Entity e : list) before.add(e);
+        settings.apply(w, Dungeon.mix(seed, 9, k));
         Finishing.Steps steps = Finishing.gameSteps(w);
         Array<Vector2> keepClear = steps.keepClear;
         // The game's decoration of the middle's ground: what stands in the way (a solid thing on a ledge two squares
@@ -2820,6 +2953,7 @@ final class Pit {
         // The middle's tiles again as made here: the game's painters choose textures at random, and the two
         // floors' parts must agree wherever a tile is open across a split.
         for (int y = C0; y < C1; y++) for (int x = C0; x < C1; x++) w.setTile(originX + x, originY + y, middleTile(k, x, y));
+        if (k == 0) placeExit(f, w, originX, originY);
         // Anything the game put outside this floor's band (on the shaft's clamped floor, or a path's lower part
         // that is drawn from the floor below) is taken out: that floor has its own.
         float low = splitBelow(k) - 0.05f, high = splitAbove(k) + 0.05f;

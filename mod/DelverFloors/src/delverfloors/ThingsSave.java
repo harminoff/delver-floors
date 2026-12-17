@@ -124,6 +124,8 @@ final class ThingsSave {
         }
         if (layout.ambient != null) numbers(out, "ambient", layout.ambient);
         if (!layout.kind.isEmpty()) out.append("kind ").append(layout.kind).append(' ').append(layout.seed).append('\n');
+        if (layout.settings != null) out.append("settings ").append(layout.settings.write().trim().replace('\n', ';')).append('\n');
+        if (layout.goal != null) out.append("goal ").append(layout.goal.write()).append('\n');
         return out.toString();
     }
 
@@ -135,7 +137,7 @@ final class ThingsSave {
         int[] lf = new int[0], lx = new int[0], ly = new int[0], lw = new int[0], ld = new int[0];
         float[] split = null, cross = null, ambient = null;
         long[] shown = null;
-        String kind = "";
+        String kind = "", settings = null, goal = null;
         long seed = 0;
         for (String line : text.split("\n")) {
             line = line.trim();
@@ -159,6 +161,8 @@ final class ThingsSave {
             else if (key.equals("linkY")) ly = ints(rest);
             else if (key.equals("linkW")) lw = ints(rest);
             else if (key.equals("linkD")) ld = ints(rest);
+            else if (key.equals("settings")) settings = rest;
+            else if (key.equals("goal")) goal = rest;
             else if (key.equals("ambient")) ambient = floats(rest);
             else if (key.equals("shownPieces")) {
                 String[] p = rest.split("\\s+");
@@ -178,6 +182,15 @@ final class ThingsSave {
         if (ambient != null && ambient.length == 3) layout.ambient = ambient;
         layout.kind = kind;
         layout.seed = seed;
+        layout.settings = new Settings();
+        if (settings != null) layout.settings.read(settings.replace(';', '\n'));
+        else {
+            // Saved before there were settings: what it was made with is its kind, its floors and its seed.
+            layout.settings.style = kind;
+            layout.settings.floors = layout.floors;
+            layout.settings.seed = seed;
+        }
+        if (goal != null) layout.goal = Goal.read(goal, layout.floors);
         return layout.floors == floors ? layout : null;
     }
 
@@ -217,7 +230,7 @@ final class ThingsSave {
     }
 
     /** Never writes in a Steam install's folder: only a copy of the game is tested. */
-    private static boolean safe(FileHandle file) throws Exception {
+    static boolean safe(FileHandle file) throws Exception {
         String path = file.file().getCanonicalPath().toLowerCase(Locale.ROOT);
         if (path.contains("steamapps")) {
             Main.log("not writing in a Steam install's folder: " + path);

@@ -65,8 +65,6 @@ import java.util.Random;
  * the band each floor is drawn in is split in the middle of that slab.
  */
 final class Dungeon {
-    static final int FLOORS = Math.max(1, Math.min(32, Main.number(System.getenv("DELVERFLOORS_FLOORS"), 8)));
-    static final boolean ROOMS = !"0".equals(System.getenv("DELVERFLOORS_ROOMS"));
     /** Empty squares round each floor inside its part, so no light reaches across into the next part. */
     static final int MARGIN = 9;
     static final float SLAB = 0.5f;
@@ -120,40 +118,31 @@ final class Dungeon {
         this.layout = layout;
     }
 
-    static long seedFromSettings() {
-        String text = System.getenv("DELVERFLOORS_SEED");
-        if (text != null && !text.trim().isEmpty()) {
-            try {
-                return Long.parseLong(text.trim());
-            } catch (NumberFormatException notNumber) {
-                return text.trim().hashCode();
-            }
-        }
-        return Math.abs(System.nanoTime() % 1000000L);
-    }
-
-    static Dungeon build() throws Exception {
-        long seed = seedFromSettings();
+    static Dungeon build(Settings settings) throws Exception {
+        final long seed = settings.seed;
+        final int FLOORS = settings.floors;
+        final boolean ROOMS = settings.rooms;
         Main.log("making a dungeon of " + FLOORS + " floors with seed " + seed + (ROOMS ? "" : ", without made-up rooms"));
         long began = System.nanoTime();
         seedAll(mix(seed, 999, 0));
-        Array<Level> templates = new Array<Level>();
-        for (Level l : Game.buildLevelLayout()) if (l.generated) templates.add(l);
-        if (templates.size == 0) throw new IllegalStateException("the game's list of levels has no generated ones");
+        List<Level> templates = settings.templates(true);
+        int round = 0;
+        for (Level l : Game.buildLevelLayout()) if (l.generated) round++;   // every generated level of the game, then again, deeper
         Progression progression = new Progression();
 
         // 1. Each floor's map, from the game's generator.
         List<Floor> floors = new ArrayList<Floor>();
         int[] ox = new int[FLOORS], oy = new int[FLOORS];
         for (int k = 0; k < FLOORS; k++) {
+            Loading.floor("Digging", k, FLOORS);
             Floor f = new Floor();
             f.index = k;
-            Level template = (Level) KryoSerializer.copyObject(templates.get(k % templates.size));
+            Level template = templates.get(k);
             f.work = template;
             f.theme = template.theme;
             f.roomType = template.roomGeneratorType;
-            f.dungeonLevel = template.dungeonLevel + (k / templates.size) * 8;
-            f.name = (template.levelName == null ? f.theme : template.levelName) + (k >= templates.size ? " (round " + (k / templates.size + 1) + ")" : "");
+            f.dungeonLevel = template.dungeonLevel + (k / round) * 8;
+            f.name = (template.levelName == null ? f.theme : template.levelName) + (k >= round ? " (round " + (k / round + 1) + ")" : "");
             // 2. Lined up as they come: each floor's way up under one of the ways down of the floor above. Of the
             // first few usable maps (CHOICES), and of the floor above's exits, the pair that keeps this floor most
             // nearly under the top one (so the parts stay small: the time the game takes to set the level going
@@ -245,7 +234,14 @@ final class Dungeon {
         }
 
         // 4. Finish each floor where it will stay, as the game finishes a generated level.
-        for (Floor f : floors) finish(f, originX[f.index], originY[f.index], bigW, bigH, partW, partD, floors);
+        Goal goal = new Goal();
+        goal.depths = new int[FLOORS];
+        for (Floor f : floors) goal.depths[f.index] = f.dungeonLevel;
+        placeOrb(floors.get(FLOORS - 1), goal);
+        for (Floor f : floors) {
+            Loading.floor("Furnishing", f.index, FLOORS);
+            finish(settings, f, originX[f.index], originY[f.index], bigW, bigH, partW, partD, floors);
+        }
         long finished = System.nanoTime();
 
         // 5. One level, the floors joined.
@@ -263,7 +259,7 @@ final class Dungeon {
             level.static_entities.addAll(f.work.static_entities);
         }
         Level top = floors.get(0).work;
-        level.levelName = "Delver Floors dungeon";
+        level.levelName = "Custom Game: Dungeon";
         level.theme = top.theme;
         level.dungeonLevel = top.dungeonLevel;
         level.darkness = top.darkness;
@@ -300,6 +296,26 @@ final class Dungeon {
         dungeon.shareLight();
         dungeon.lightShafts();
         dungeon.placeStart(floors.get(0), originX[0], originY[0]);
+        // The floors can't be climbed back, so the way out is on the bottom floor too, by where the player lands.
+        Floor last = floors.get(FLOORS - 1);
+        goal.fromFloor = last.index;
+        goal.fromX = FLOORS == 1 ? dungeon.startX : last.offX + last.upX + 0.5f;
+        goal.fromY = FLOORS == 1 ? dungeon.startY : last.offY + last.upY + 0.5f;
+        // As near as can be; else anywhere walked to from there; else anywhere walked to from the orb.
+        int door = goal.placeDoor(level, last.index, originX[last.index], originY[last.index], partW, partD, goal.fromX, goal.fromY, 0f, 30, null);
+        if (door < 0) door = goal.placeDoor(level, last.index, originX[last.index], originY[last.index], partW, partD, goal.fromX, goal.fromY, 0f, Integer.MAX_VALUE, null);
+        if (door < 0 && goal.orbX >= 0) door = goal.placeDoor(level, last.index, originX[last.index], originY[last.index], partW, partD, goal.orbX + 0.5f, goal.orbY + 0.5f, 0f, Integer.MAX_VALUE, null);
+        if (door < 0)
+            Main.log("the dungeon: NO square for the way out");
+        layout.kind = "dungeon";
+        layout.seed = seed;
+        layout.settings = settings;
+        layout.goal = goal;
+        if (settings.light > 1f) {
+            float dim = 0.035f * settings.light;
+            layout.ambient = new float[] {dim, dim, dim};
+        }
+        Main.log(goal.toString());
         long joined = System.nanoTime();
         dungeon.generateMillis = (generated - began) / 1000000L;
         dungeon.finishMillis = (finished - generated) / 1000000L;
@@ -317,8 +333,61 @@ final class Dungeon {
         }
         Main.log("the dungeon is " + bigW + " by " + bigH + " squares (" + cols + " by " + rows + " parts of " + partW + " by " + partD
                 + "); made in " + dungeon.generateMillis + " ms, finished in " + dungeon.finishMillis + " ms, joined in " + dungeon.joinMillis + " ms");
-        last = dungeon;
+        Dungeon.last = dungeon;
         return dungeon;
+    }
+
+    /** The orb's place on the bottom floor: the square furthest to walk to from where the player lands, level ground round it. */
+    private static void placeOrb(Floor f, Goal goal) {
+        Level made = f.made;
+        int sx = f.upX, sy = f.upY;
+        for (EditorMarker m : made.editorMarkers) {
+            if (sx >= 0) break;
+            if (m.type == GenInfo.Markers.playerStart) {
+                sx = m.x;
+                sy = m.y;
+            }
+        }
+        goal.orbFloor = f.index;
+        if (sx < 0 || sy < 0) return;
+        int[] steps = Goal.steps(made, 0, 0, f.width, f.depth, sx, sy, Integer.MAX_VALUE);
+        int furthest = 0;
+        for (int n : steps) furthest = Math.max(furthest, n);
+        // Room over the head, how uneven the ground round it may be, and how many of the 9 squares there are ground: the
+        // best there is in the further half of the floor (a cave has little flat ground), or else the furthest of any.
+        float[][] tiers = {{1.2f, 0.05f, 9}, {1f, 0.15f, 9}, {0.9f, 0.3f, 7}, {0.8f, 0.35f, 4}, {0.75f, 0.5f, 1}};
+        int best = -1;
+        for (float[] tier : tiers) {
+            int far = best < 0 ? 0 : steps[best];
+            for (int i = 0; i < steps.length; i++) {
+                int x = i % f.width, y = i / f.width;
+                Tile at = steps[i] < 1 ? null : made.getTileOrNull(x, y);
+                if (steps[i] <= far || !standable(at) || !at.hasRoomFor(tier[0])) continue;
+                int level = 0;
+                for (int b = -1; b <= 1; b++) {
+                    for (int a = -1; a <= 1; a++) {
+                        Tile t = made.getTileOrNull(x + a, y + b);
+                        if (standable(t) && Math.abs(t.floorHeight - at.floorHeight) < tier[1] && !anything(made, Entity.class, x + a, y + b)) level++;
+                    }
+                }
+                if (level < tier[2]) continue;
+                best = i;
+                far = steps[i];
+            }
+            if (best >= 0 && steps[best] * 2 >= furthest) break;
+        }
+        if (best < 0) {
+            Main.log("the dungeon: NO place for the orb and its boss");
+            return;
+        }
+        int x = best % f.width, y = best / f.width;
+        for (int i = made.editorMarkers.size - 1; i >= 0; i--) {
+            EditorMarker m = made.editorMarkers.get(i);
+            if (Math.abs(m.x - x) <= 2 && Math.abs(m.y - y) <= 2) made.editorMarkers.removeIndex(i);
+        }
+        made.editorMarkers.add(new EditorMarker(GenInfo.Markers.boss, x, y));
+        goal.orbX = f.offX + x;
+        goal.orbY = f.offY + y;
     }
 
     /** Whether a generated map has what a floor here needs: a way up (but the top) and a way down (but the bottom). */
@@ -365,7 +434,7 @@ final class Dungeon {
     }
 
     /** As Level.load finishes a generated level, but in a level the size of the whole stack, at the floor's place. */
-    private static void finish(Floor f, int originX, int originY, int bigW, int bigH, int partW, int partD, List<Floor> floors) throws Exception {
+    private static void finish(Settings settings, Floor f, int originX, int originY, int bigW, int bigH, int partW, int partD, List<Floor> floors) throws Exception {
         Level w = f.work;
         Level made = f.made;
         // Its heights moved down into its place in the stack, before anything is made from them.
@@ -379,6 +448,7 @@ final class Dungeon {
         seedAll(mix(f.seed, 7, 1));
         Random dice = new Random(mix(f.seed, 8, 1));
         Finishing.keepThings(w, dice);
+        settings.apply(w, mix(f.seed, 9, 1));
         Finishing.Steps steps = Finishing.gameSteps(w);
         Array<Vector2> keepClear = steps.keepClear;
 
@@ -546,6 +616,13 @@ final class Dungeon {
      * part of the map it is in (the item the player holds is lit by the light where they really are).
      */
     private void shareLight() {
+        int[] n = shareLight(level, layout, links);
+        unshadowedLights = n[0];
+        copiedLights = n[1];
+    }
+
+    static int[] shareLight(Level level, Layout layout, List<Link> links) {
+        int unshadowedLights = 0;
         List<Entity> copies = new ArrayList<Entity>();
         for (Link link : links) {
             for (Array<Entity> list : lists(level)) {
@@ -571,7 +648,7 @@ final class Dungeon {
             }
         }
         for (Entity copy : copies) level.non_collidable_entities.add(copy);
-        copiedLights = copies.size();
+        return new int[] {unshadowedLights, copies.size()};
     }
 
     /**
@@ -580,6 +657,11 @@ final class Dungeon {
      * itself both parts are open, so they light it the same in either.
      */
     private void lightShafts() {
+        shaftLights = lightShafts(level, layout, links);
+    }
+
+    static int lightShafts(Level level, Layout layout, List<Link> links) {
+        int shaftLights = 0;
         Color colour = new Color(0.5f, 0.42f, 0.3f, 1f);   // dim: they are up to 3 squares apart, and add up
         for (Link link : links) {
             float cx = link.x + link.w / 2f, cy = link.y + link.d / 2f;
@@ -595,6 +677,7 @@ final class Dungeon {
                 }
             }
         }
+        return shaftLights;
     }
 
     /** The player starts on the top floor: at its player-start marker, or where the game's way up would be. */
