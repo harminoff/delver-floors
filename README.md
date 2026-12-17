@@ -13,7 +13,10 @@ What it does now:
 - running together with Delver HD;
 - water, lava, torches and particles on other floors;
 - a stack of the game's own generated dungeon floors, joined by holes;
-- the pit: one tall level of random rooms round an open shaft, made to show all of it at once.
+- the pit: one tall level of random rooms round an open shaft, made to show all of it at once, with the game's own
+  goal: take the orb from the bottom floor and get back up to the door by the start, chased by the dead;
+- a downward maze of the same kind, joined by stairs and open wells;
+- **Custom Game**, a button on the game's main menu where the player chooses the kind of level and its settings.
 
 Each has limits, listed under [What is not done](#what-is-not-done).
 
@@ -136,6 +139,7 @@ run before the monsters, the dungeon and the Delver HD work were joined to it.
   256 floors against 14 with 64. The game sets up its path finding for the whole map when a level starts, empty
   rock included, and that grows much faster than the map (worked out from the game's code, not timed inside).
   About 64 floors is the most that starts in reasonable time.
+  (Those times are from before [the quicker start](#starting-a-level).)
 - **Drawing doesn't grow with the floors.** The view ends 32 squares off, so at most about 14 floors are ever
   drawn. From A down the holes with every floor on, the other floors take 0.10 to 0.11 ms of each frame (28
   pieces) with 16 floors and 0.10 to 0.18 ms with 64: about 0.004 ms a piece.
@@ -352,6 +356,8 @@ off: one tall cave with an open shaft down its middle, and on every floor a ring
   start. A monster on another floor gives experience only if the player hurt it, so one that dies on a trap gives
   none.
 - The same seed makes the same pit, and it saves and loads like any level.
+- **The goal** is the game's: the orb, guarded by a boss, on the bottom floor, and a way out by the start
+  (below).
 
 **What was proved.** `tools\test-pit.ps1` for seeds 1, 9 and 47 at 8 floors, run 2026-12-15. It checks that every
 floor can be reached and left on foot, walks every path down and up, steps off every path and landing, hugs every
@@ -379,6 +385,196 @@ monsters in, and saves and loads. It exits 1 if anything fails.
 - **Reviews.** It was reviewed, scored and improved three times: 33, 43 and 43 of 60. It was not scored again after
   the third improvement.
 
+### The pit's goal and escape
+
+The pit is played as the game itself is: go down to the bottom, kill the boss there and take the orb, then get back
+up with the dead after you and leave by the door near where you started, to the game's own ending. Nothing is won
+without the orb. (`Pit.java` places them, `Escape.java` runs the chase, `EscapeTests.java` has the test requests.)
+
+- **The orb and the boss** are the game's: the pit puts the game's boss marker on the bottom floor, and the game
+  makes its orb and a random boss there, as it does on its last level (seed 1's is a lich of level 14). The place is plain ground of the
+  rim, flat, with room round it, walked to from the start and back, away from the spire, its fires and crystals, and
+  round the shaft from the foot of the last path (10 squares or more from it, 8 if nothing else fits). A violet light hangs over it, and
+  the fires and crystals keep off it. The orb is taken the game's way, with the use key.
+- **The way out** is the game's exit door (`ExitTile`, with the game's own door picture), set in the rock wall of a
+  square walked to from the start, within a few steps of it and preferably behind the player as they start. A warm
+  light hangs before it, and the things the room had standing in front of it (shelves, chests) are taken out.
+  Without the orb the door says the game's "cannot leave without the orb"; with it, the game's win takes the player
+  to its ending level. The game's own door is used rather than a class of the mod's, so a save holds only game
+  classes. The new game's opening warp is taken off the player when a new pit is put in: the game's door would
+  otherwise lead back along it instead of out.
+- **The escape.** Taking the orb starts the game's own escape: its message, its chase music, the flashes, shakes and
+  falling dust. The game's own spawner can't send the dead here: it adds monsters only while the whole level has
+  fewer than 15 (the pit has about 200), picks squares anywhere in the map, which here is every floor side by side,
+  and the pit has it off. So the mod has its own, in the spirit of the game's: one of the game's UNDEAD monsters every
+  3 seconds, alerted, while fewer than 6 are within two floors of the player. (The game's adds one a second up to 15
+  in a level of one floor, most of them far off; here they all come near.) Each comes on the player's floor (half
+  the time) or one or two floors above, 6 to 16 squares away, on ground walked to from the start and back, inside
+  its floor's band; never over the shaft, on a path or its lip, in rock or in a solid thing, nor in the player's
+  sight ahead of them or within 9 squares. Chasers left more than two floors from the player's are taken out, so
+  more go on coming as the player climbs, however deep the pit. (At first no more came once 24 were kept anywhere in
+  the level, and those left far below still counted, so on a deep pit the chase would have dried up partway up.)
+  They are made at level 20 for the player, as in the game's escape, at their floor's depth: levels of
+  about 10 to 13 at the bottom, 4 or so near the top. They are kept by their id, saved with the level, so a game saved
+  mid-escape goes on with the same chasers.
+- **Chasers across floors.** The game's path finding is one flat map, so on its own a monster on another floor
+  follows only by sight and stops where it lost the player. A chaser on another floor, at most two from the
+  player's, is led to them. A flood over its floor's walkable squares (a step up or down at most, with room to
+  stand, as the pit's checks walk) gives the walk from each square to the end of the way towards the player, where
+  it crosses. Each frame the chaser is aimed one square along that walk, so it goes round to the way's foot, up or
+  down the way, and crosses as any monster does; on the player's floor the game's own chase takes over. The game
+  moves a monster only within 17 squares of the player along the map, so a led chaser further off is given its turn
+  with the player stood 16 squares from it, towards them. In its turn a led chaser doesn't see the player: one that
+  did would stop to cast or shoot at them from below, and stand still after each. A flying one above the player that
+  has seen them sinks to their height.
+- **Steam.** While the mod runs, the game's Steam achievements are held back (the orb's, the win's), so a test never
+  grants a real one. The test copy has no Steam id anyway, and the log says Steam is not running.
+- After the win the mod lets go: the ending is the game's, with no level of floors made in it.
+- **The orb's glow from above.** The orb carries the game's red, pulsing light, one of the lights the game works out
+  every frame (at most 4, those nearest the eye, where they really are in the map). Another floor's never lit that
+  floor as it is drawn stacked, so the glow on the ground round the orb showed only from the bottom floor and came on
+  as the player crossed: the pit's still crossing at G looking down failed on it. Now, as each other floor's pieces
+  are drawn, the lights given to the drawing are the nearest of the frame's own and that floor's, moved into place
+  (`ThingsLights.java`; `/movinglights?on=0` turns it off). Across that crossing the picture changed by 0.116 with
+  it and 1.856 without. The things of other floors are still lit without them: a monster by the orb turns red as the
+  player crosses.
+
+**What was proved.** `tools\test-escape.ps1`, run 2026-12-16. For each pit it checks the orb and the boss (once each,
+on the bottom floor, walked to from the start and back), uses the door without the orb, kills the boss with one
+blow from the test server, takes the orb with the use key and watches the chase start. Then the climb: the player is
+held three steps above the crossing of the last way up, and four times a chaser is put on the bottom floor, 8 to 14
+walking steps from the way, alone; each must find the way, climb it, cross and come within 3 squares of the player
+within 60 seconds (its walk is at most about 40 squares at about 1.1 a second, some 36 seconds; a skeleton mage
+stops about 2 squares off to cast). Then the player is taken up to the top a floor at a time, 20 seconds on each,
+checking that new chasers go on coming and that no more than six are kept. Then it saves, closes the game, starts it
+again from the save, and leaves by the door with the orb. It exits 1 if anything fails. `/pitcheck`, and so `test-pit.ps1` and its `-Sweep`, also check that the orb
+and the door are walked to from the start and back.
+
+| Check | Seed 1, 8 floors | Seed 9, 8 | Seed 47, 8 | Seed 5, 2 | Seed 11, 1 |
+|---|---|---|---|---|---|
+| The orb, once, on the bottom floor, walked to from the start and back | H (26, 43) | H (26, 26) | H (43, 40) | B (29, 23) | A (43, 28) |
+| Its boss, awake, on the orb | lich, level 14 | lich, 14 | lich, 13 | lich, 9 | lich, 6 |
+| The door, walked to from the start and back; things taken from before it | 1 square; 2 | 1; 4 | 1; 1 | 0; 2 | 1; 2 |
+| The door without the orb: the game's message, the level kept | yes | yes | yes | yes | yes |
+| The orb taken with the use key, the game's escape message | yes | yes | yes | yes | yes |
+| Chasers in the first seconds, at most 6 near; any on a wrong square | 4; none | 4; none | 4; none | 4; none | 4; none |
+| The game's flashes and shakes (the most shake) | 6.17 | 3.49 | 6.26 | 3.03 | 6.24 |
+| Chasers put on the bottom floor 8 to 14 steps from the way that climbed, crossed and reached the player | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | (one floor) |
+| Their times, in seconds | 10, 10, 8, 22 | 24, 20, 6, 26 | 24, 28, 31, 24 | 8, 10, 10, 20 | |
+| Up to the top a floor at a time: chasers made, taken out, most kept | 11, 5, 6 | 11, 5, 6 | 14, 8, 6 | 6, 0, 6 | |
+| Experience from monsters the player did not hurt (all experience) | 0 (0) | 0 (3) | 0 (0) | 0 (0) | 0 (3) |
+| Saved, closed, started again: the orb carried, the same chasers, the chase going on | 6 chasers | 6 | 6 | 6 | 4 |
+| The door with the orb: the game's ending, and no pit made in it | yes | yes | yes | yes | yes |
+| Exceptions in the game's output | 0 | 0 | 0 | 0 | 0 |
+
+- The table is the last run of all five, with the final code. Every new floor of the climb either had a new chaser or
+  already six within two floors of the player. All experience in the chase came from monsters killed by the game's
+  escape, which drops magic beams from the ceiling near the player and counts them as the player's (the game's
+  output names each); the game gives that experience too.
+- **How following across floors failed before.** The first check (a chaser that happened to be near followed the
+  player up) failed on seeds 9 and 47 before chasers were led to the ways, then on seed 5 (a chaser that had come
+  down was counted), and on seed 47 again in a later run of all five: chasers on the bottom floor 8 or more squares
+  from the way ended a minute where they started, with no crossing, though counted as led. Traced on seed 47, with
+  chasers put 8 to 14 steps from the way, 1 of 3 reached the player. The causes, each measured: (1) the game moves
+  no monster more than 17 squares from the player along the map, and the leading gave up past 16.5, so those
+  chasers never moved; (2) a square was judged on the way by its distance from the middle, which takes in the ground
+  beside the way's raised part, so chasers were aimed into its side; (3) along the way they were aimed round its
+  curve, which a corner of the next square blocked; (4) the game takes an aim as reached when it is within 0.12 on
+  either axis and picks another; (5) a chaser that saw the player at the stacked spot stopped to cast or shoot (a
+  skeleton mage stood 50 seconds at the top of a way). After the fixes, traced runs reached 6 of 6 and 8 of 8 on seed
+  47 and 8 of 8 on seed 5. In the run of all five before the last fix (5), seeds 47 and 5 each failed one of four
+  (a skeleton mage, a skeleton minion), both held at one spot; the run before that failed the experience check on
+  seeds 9, 47 and 5, which then counted the escape's beams as well (it now counts only experience not explained).
+- Every boss in these runs was a lich.
+- **The pit's own proof** (`test-pit.ps1`, seed 1, 8 floors) was run again with the orb, the boss and the door in:
+  the orb and the door were walked to from the start and back, the door 4.5 squares from it. The first run failed
+  the still crossing at G looking down (the orb's glow, above) and the fight (the known miss); the second, with the
+  glow carried across, held every check but the frame rate at the top rim looking down, 188.5 a second against a
+  mark of 200 (222.5 in the first run). Measured again at that view, it was 192 a second with the other floors'
+  moving lights on and 193 with them off, so the PC was slower, not the drawing. A third run, after the chasers'
+  turns were changed (`Things.java`), held every check: 216.1 frames a second at that view (with two other Java
+  programs running beside it), no exceptions, the pictures looked at. Seeds 9 and 47 were not run again.
+- **Pictures** (`test\shots\escape<seed>-<floors>-*.png`): the door before the room's light, the boss on the orb
+  under its violet light, the orb red over the boss's remains, chasers coming at the player, a chaser that
+  followed the player up (seed 9's has none in view: the skull was beside the player), and the game's ending. Looked
+  at for every pit.
+
+### Custom games
+
+`tools\play.ps1` with nothing given opens the game at its own main menu, with one more button on it: **Custom Game**,
+which also says what is chosen ("Custom Game: Pit, 8 floors"). It opens a window of settings. They are what a *new*
+game is, in any save slot, and are kept in `save\delverfloors-menu.txt`. (`FloorsMenu.java` is the window, `Settings.java`
+the settings.)
+
+| Setting | Choices |
+|---|---|
+| Style | Pit, Downward Maze, Stacked Dungeon, Normal Delver |
+| Floors | 1 to 16 |
+| Floor size, Passages, Open wells | For the maze only: how big, how winding or looped, how many holes through the floors |
+| Looks | All by depth, or one of the game's themes for every floor |
+| Monsters, Treasure, Light | None or little up to a lot |
+| Escape chase | How hard the dead come once the orb is taken, or not at all |
+| Seed | Empty for a new place each time, or a number for the same place again |
+
+- **A saved game keeps what it was made with**: its settings and goal are written beside the level. Changing the menu
+  changes only new games. After a death, beginning again makes the same kind of level.
+- **Normal Delver is left alone.** With that style, and in any save the mod didn't make, no level of floors is put in.
+- **The same goal in every style**: the orb and its boss at the bottom (the game switches a boss off where it
+  doesn't fit; `Goal.seeToBoss` then puts one on the nearest ground to the orb), the exit door, the chase (`Goal.java`,
+  `Ways.java`). In the pit and the maze the door is by the start. In the stacked dungeon it is on the bottom floor,
+  near where the last hole lands, since there is no way back up.
+
+**The maze** (`Maze.java`) is a maze of passages on every floor, with some dead ends opened into loops, rooms with
+doors, stairs down far from the stairs in, and wells open through several floors. Each floor is planned whole before
+it is built, so every floor is known to be joined to the next.
+
+**What was proved** (`test-styles.ps1`, 2026-12-16), with no failures and no exceptions:
+
+| Level | Settings |
+|---|---|
+| Maze, seed 3, 4 floors | small, looped, many wells |
+| Maze, seed 1, 8 floors | as it comes |
+| Dungeon, seed 1 at 3 floors and seed 3 at 5 | as it comes |
+| Pit, seed 9, 4 floors | one look, no monsters, little treasure, bright, hardest chase |
+
+In the maze runs every open square was walked to and back, and standing still across a crossing on each flight of stairs
+changed the picture by 0.012 or less on average. Four of four chasers climbed the stairs to the player in both. In every
+run the door refused without the orb, the undead came, a save in mid-escape came back, and the door won with the orb.
+For the dungeon the walk from the start to the orb is not checked there: the walker can't do the slopes and drops of
+the game's own floors.
+
+Three faults in the goal were found by starting many levels, and put right: the orb without its boss (it didn't fit
+where the game put it), a solid prop in the only way between the orb and the door in a dungeon (`Goal.seeToWay` clears
+it), and a dungeon with no place for the door near the landing (now looked for over the whole floor). After that, 18
+starts (12 dungeons, 3 mazes, 3 pits, of 1 to 10 floors) all had the orb's boss, the door, and a way walked between.
+
+The menu was worked through the mouse and keys by the test server, and looked at: choosing a maze and playing it,
+saving and coming back to it, a normal game in another slot, and dying in a pit and beginning again in a new one.
+
+### Starting a level
+
+A level of floors used to keep the game still while it was set going: 24 s for an 8-floor maze, nearly 8 minutes for the
+biggest of 16. Nearly all of it was one step of the game's path finding, which makes places at the same spot one by
+comparing every place with every other. `FloorsPaths`, put in the game's public field for its path finding, looks them
+up by their spot instead. `/paths` sets a level up both ways and compares every place and every way between them:
+
+| Level | The game's way | The quick way | Differing |
+|---|---|---|---|
+| Maze, seed 1, 8 floors | 23,926 ms | 33 ms | 0 of 88,257 |
+| Pit, seed 9, 4 floors | 3,121 ms | 37 ms | 0 of 32,374 |
+| Dungeon, seed 1, 3 floors | 763 ms | 25 ms | 0 of 10,825 |
+
+The tower of 256 floors is set going in 0.2 s (587 s before) and a 16-floor dungeon in 0.3 s (46 s). Only levels of floors use it; any other level is set up the game's own way.
+
+**The loading screen** (`Loading`) says what is being made, what is being done ("Digging floor 3 of 8") and has a bar that
+follows the work done. Making a level holds the game up, so the work itself puts a new picture on the screen as it goes.
+From the click to the level: 1.2 to 1.6 s for the 8-floor pit, 2.3 s for the biggest 16-floor maze, with never more than
+0.3 s between pictures, then up to 1.3 s more under the last one ("Raising the walls") as the game builds the walls for
+drawing. A saved game shows it too, for a twentieth of a second. The level is made before the game draws any of its own first level.
+
+A game made after another was saved in the same sitting took 11 s instead of 2: the game's copying of things keeps a list
+as big as the biggest level saved, and wipes it all for each thing copied. `Finishing.quickCopies` gives it a new one.
+
 ## Build and run
 
 PowerShell, from the repository's folder. Delver is looked for in
@@ -394,13 +590,14 @@ sound, no frame cap), builds the mod and puts it in the copy's `mods` folder. No
 changed, and the real saves are never read or written.
 
 ```powershell
-.\tools\play.ps1 [-Seed S] [-Level pit|dungeon|tower] [-Floors N] [-Continue]
+.\tools\play.ps1
 ```
-To play rather than test: the pit, seed 1, when nothing is given. The mouse turns the view, the UI and sound are on,
-and monsters can kill you. It runs in `test\play`, with options and saves of its own, and uses the game copied into
-`test\game` and the newest build of the mod. Each start is a new game and wipes the last one's save, unless
-`-Continue` is given; quitting from the menu and closing the window both save. Dying deletes the save, as in the game,
-and a new game from the menu makes a new level. Its output goes to `test\play.log`.
+To play rather than test: the game's main menu, with the Custom Game button. The mouse turns the view, the UI and sound
+are on, and monsters can kill you. It runs in `test\play`, with options and saves of its own, and uses the game copied
+into `test\game` and the newest build of the mod. Games saved there stay there. Its output goes to `test\play.log`.
+
+`-Seed S`, `-Level pit|maze|dungeon|tower` or `-Floors N` starts that level at once in the first save slot instead,
+wiping the game there. `-Continue` goes straight into the game saved there.
 
 ```powershell
 .\tools\run-test.ps1
@@ -409,7 +606,8 @@ For the tests, not for playing: the view is held still, the mouse let go, the UI
 Starts the copy with `DELVERFLOORS_TEST=1`. It starts a new game, swaps its level for the test tower and stands the
 player on floor A, and answers a dev server on `127.0.0.1:47830`. `-Floors N` builds a tower of N floors.
 `-Level dungeon -Seed S` puts in a generated dungeon (`-Rooms 0` to make the same one exactly again), and
-`-Level pit -Seed S` the pit. `-Slot N`
+`-Level pit -Seed S` the pit, and `-Level maze -Seed S` the maze. `-Settings 'size=3;monsters=2'` sets any of the
+menu's settings (`Settings.java` lists them). `-Slot N`
 picks the save slot; a level of floors saved there is loaded instead. The game's output goes to `test\game.log`.
 
 ```powershell
@@ -441,6 +639,20 @@ map and the pictures it names. `-Sample K` proves the first, the last and K-2 li
 Proves the pit: about 25 minutes, starting and stopping its own games. It writes
 `test\shots\pit<seed>-<floors>-results.txt` and its pictures, and exits 1 on any failure. `-Sweep` runs only the
 checks of the map over many seeds and sizes, and `-Repeat` builds a seed twice and compares.
+
+```powershell
+.\tools\test-escape.ps1 [-Seed S -Floors N]
+```
+The pit's goal and escape: seeds 1, 9 and 47 at 8 floors, seed 5 at 2 and seed 11 at 1, or the one pit given. It
+starts and stops its own games (in save slot 3, emptied first) and writes `test\shots\escape-results.txt` (or
+`escape<seed>-<floors>-results.txt`), pictures of the door, the orb and its boss, the orb, a chaser, a chaser that
+followed the player up, and the ending, and the game's output for each pit. It exits 1 on any failure.
+
+```powershell
+.\tools\test-styles.ps1 -Level maze|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d' -PlanOnly]
+```
+Any style with any settings: the map, the goal, the stairs, the chase, a save and the win. It starts and stops its own
+games (save slot 6, emptied first) and writes `test\shots\<name>-results.txt`. `-PlanOnly` checks only the map.
 
 ```powershell
 .\tools\test-water.ps1
@@ -482,8 +694,14 @@ The settings are listed at the top of `Main.java`, and the dev server's requests
 | `.../Layout.java` | Where each floor is, the one rule for crossing, each floor's band, and the links between floors. |
 | `.../Tower.java` | Builds the test tower: the floors and their heights, the holes, the stairwells, the looks and the lights. |
 | `.../Dungeon.java`, `DungeonTests.java` | Builds a stack of the game's generated floors joined by holes; its map, walker and figures for the tests. |
-| `.../Pit.java`, `PitTests.java` | Builds the pit; its map, checks and figures for the tests. |
+| `.../Pit.java`, `PitTests.java` | Builds the pit (with the orb's place and the way out); its map, checks and figures for the tests. |
+| `.../Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, Steam held back, the mod letting go after the win; its test requests. |
+| `.../Settings.java`, `FloorsMenu.java` | What the player can choose, kept and read back; the Custom Game button and window. |
+| `.../Maze.java` | Plans and builds the downward maze. |
+| `.../Goal.java`, `Ways.java`, `GoalTests.java` | The orb and the exit door in any style; the ways between floors chasers are led along; the walk that checks both. |
+| `.../Loading.java`, `FloorsPaths.java` | The loading screen and its bar; the game's path finding set up quickly. |
 | `.../Finishing.java` | The game's own finishing steps for a generated floor, used by the dungeon and the pit. |
+| `.../ThingsLights.java` | Other floors' lights that move or change (the orb's glow) lighting their floors as they are drawn. |
 | `.../FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and the sound of water and lava; the test's own. |
 | `.../ThingsDeaths.java` | Which monsters died, where and why, and which gave experience. |
 | `.../FloorsProgram.java` | The cut at the slabs in whatever world shader is in place, following changes to its files; hiding the other floors' real copies and drawing them moved. |
@@ -501,9 +719,6 @@ packaged as a mod.
 
 **Many floors**
 
-- Starting a big level is slow: 14 s for 64 floors of the tower, about ten minutes for 256, 46 s for a 16-floor
-  dungeon. It is the game setting the level going (path finding and light for the whole map). Not tried: packing
-  floors tighter, or setting up path finding only near the player.
 - 64 floors is the most run through every proof; 256 was looked at, not proved pair by pair. 16 and more floors
   were not run again after the other work was joined to it.
 - Floors beyond the fog (more than about 10 down the tower's holes) are black but still drawn.
@@ -556,12 +771,33 @@ packaged as a mod.
 - A sword swing sometimes misses a monster right in front of the player (above).
 - The stairs are only cut steps: no side walls and no straight flights.
 - Some rooms are dark.
-- Starting takes about 15 s at 8 floors, over a minute at 16, most of it the game's path finding over the whole map.
 - Only 8 floors were run through the full proof. Other sizes had the map checks only.
+
+**The pit's goal and escape**
+
+- **The fight with the boss is one blow from the test server**, not a fight. Whether a player at the level they
+  reach the bottom can beat a level 20 boss was not tried; nor were the boss's own tricks (a lich's summons).
+- **Chasers are led only from the two floors next to the player's**, along their floors to the ways round the shaft.
+  On the player's own floor it is the game's chase, by sight and the game's paths. Those left further off are taken
+  out.
+- **The proof of following across floors** stands the player still above the crossing, held: a walk up with the
+  chasers close behind stalls, as a blow knocks the player back even when they can't be hurt.
+- **Dying with the orb** wasn't tried. Dying without it was, from the Custom Game menu.
+- **Played by a person** (`play.ps1`): the way out and the win weren't tried there. From the code, the mod makes no
+  level of floors in the ending, and a new game from the menu is a new pit.
+- The win's last screen (the game's win screen after the ending level) wasn't waited for.
+
+**Custom games**
+
+- In some dungeons (seeds 21 and 23 at 3 floors) the orb is only a few steps from the way out: little escape.
+- The menu was worked by the test server, not by a person, and with a gamepad not at all.
+- Only the settings in the table above were run. The rest (other sizes, looks and amounts together) were not.
+- The loading bar stops at four fifths for up to 1.3 s as the game builds the walls, which can't be done in parts.
 
 **The generated dungeon**
 
-- **Holes only, and no way back up.** The game's stairs are taken out and the ways down are holes.
+- **Holes only, and no way back up.** The game's stairs are taken out and the ways down are holes. So the escape is
+  only from the orb to a door on the same floor.
 - The generator's made-up rooms can't be repeated with a seed (`RoomGenerator` keeps dice that can't be reached);
   with `-Rooms 0` they are left out and the floors repeat exactly.
 - Fog, darkness and music are the top floor's for the whole stack.
