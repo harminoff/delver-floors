@@ -803,7 +803,8 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 ## Co-op, a trial
 
 Two players can share a level of floors, with `DELVERFLOORS_COOP=1` and Delver Multiplayer's branch `floors-coop` (not
-released, so a player's co-op run is still normal Delver). The host's game sends the whole level, so the joiner doesn't
+released, so a player's co-op run is still normal Delver). That branch starts from Delver Multiplayer 0.3.3; the released
+0.5.3 is for up to 8 players and has an orb, way out and knock-outs of its own, so the trial has to be made again on it. The host's game sends the whole level, so the joiner doesn't
 make it; the layout goes with it. `Coop.java` is this mod's side, `Floors.java` the other's. `tools\coop-pair.ps1` starts
 two games on one PC. Tried on 2026-12-17:
 
@@ -880,7 +881,8 @@ with a controller, or with the game's own map replaced by another mod.
   really are, and none of its models are cut at the slabs.
 - **Its filter** (dust, mist, mirrors, shadows followed through the map) takes a pixel of another floor to be in
   the player's part of the map.
-- **Water** on other floors, and the pit, were not run with Delver HD.
+- **Water** on other floors was run once with Delver HD (`test-water.ps1`, its December 17 build): water, lava and falls
+  show on every floor. The pit was not run with it.
 - **F8** leaves the walls' shader as Delver HD's with the cut; live settings aren't followed while F8 is on.
 - Monsters, items, saving and the dungeon were run once each with Delver HD, without its clock held: looked at,
   not proved picture by picture.

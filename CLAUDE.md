@@ -354,7 +354,8 @@ Levels:
 - **Doors, traps and triggers on other floors** still take their turns against the player's real place.
 - **Writing in the world** on other floors is not drawn.
 - **The hand-made levels** (Camp, The Well, Lost City, The Breach, the boss) are not in the dungeon's stack.
-- **Multiplayer**: a trial works (README, "Co-op, a trial"), with Delver Multiplayer's branch `floors-coop`. The orb, way out,
+- **Multiplayer**: a trial works (README, "Co-op, a trial"), with Delver Multiplayer's branch `floors-coop`,
+  made from its old 0.3.3: to be made again on the released 0.5.3 before anything else. The orb, way out,
   chase and a knocked-out player's return are for two; over Steam, and things and doors across floors, are untried.
 - **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
   can probably go back to 34.

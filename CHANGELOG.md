@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released
+## 0.1.1 (2026-12-17)
 
 - An error the mod could have got over no longer closes the game: the note of what went wrong called itself without end.
 - A sword reaches a monster across the line between two floors, as the monster could always reach you.
