@@ -19,7 +19,9 @@ import java.util.Map;
 
 /**
  * Delver Floors: a proof that floors one above the other can be one level with no loading between them.
- * Started by the code mod loader (java/main.txt). It does nothing unless DELVERFLOORS_TEST is set:
+ * Started by the code mod loader (java/main.txt). Without DELVERFLOORS_TEST it is the mod
+ * as a player has it: the Custom Game button on the game's main menu (FloorsMenu), and nothing else until a custom game is
+ * started or gone on with. No dev server, no test settings, and normal Delver is left as it is. With it, a test:
  *
  *   DELVERFLOORS_TEST=1      start a new game in a save slot as soon as the menu is up, then swap its level for the
  *                            test tower (Tower) and stand the player in floor A
@@ -50,19 +52,20 @@ import java.util.Map;
 public final class Main implements Runnable {
     static Main instance;
 
-    final boolean testing = System.getenv("DELVERFLOORS_TEST") != null;
-    /** DELVERFLOORS_PLAY=1: played by a person, so the mouse, the view, the UI and the player's health are the game's own. */
-    static final boolean PLAY = "1".equals(System.getenv("DELVERFLOORS_PLAY"));
+    /** DELVERFLOORS_TEST: one of the project's own runs, with the dev server. Never so in a player's copy. */
+    static final boolean TEST = System.getenv("DELVERFLOORS_TEST") != null;
+    /** A player's copy, or DELVERFLOORS_PLAY=1 in a test: played by a person, so the mouse, the view, the UI and the player's health are the game's own. */
+    static final boolean PLAY = !TEST || "1".equals(System.getenv("DELVERFLOORS_PLAY"));
     private final int slot = number(System.getenv("DELVERFLOORS_SLOT"), 0);
-    private DevServer dev;
+    DevServer dev;
 
     /** The test tower, once it is the level being played. */
     Level tower;
     /**
-     * DELVERFLOORS_MENU=1, with DELVERFLOORS_PLAY: the game starts at its own menu, where the player chooses what a new
+     * A player's copy, or DELVERFLOORS_MENU=1 with DELVERFLOORS_PLAY: the game starts at its own menu, where the player chooses what a new
      * game is (FloorsMenu) and which save slot it goes in. Without it a game starts at once, as the options say.
      */
-    static final boolean MENU = PLAY && "1".equals(System.getenv("DELVERFLOORS_MENU"));
+    static final boolean MENU = !TEST || PLAY && "1".equals(System.getenv("DELVERFLOORS_MENU"));
 
     /** DELVERFLOORS_SAMPLE=1: while a new level is set going, note where the game spends the time (in the log). */
     static final boolean SAMPLE = "1".equals(System.getenv("DELVERFLOORS_SAMPLE"));
@@ -100,12 +103,9 @@ public final class Main implements Runnable {
     @Override
     public void run() {
         instance = this;
-        if (!testing) {
-            log("loaded; it does nothing without DELVERFLOORS_TEST");
-            return;
-        }
-        log(MENU ? "the game's own menu, with Delver Floors in it" : "test run: a new game in slot " + slot + ", then the tower");
-        dev = DevServer.start(this);
+        if (!TEST) log("Custom Game, " + new java.util.Date());
+        else log(MENU ? "the game's own menu, with Delver Floors in it" : "test run: a new game in slot " + slot + ", then the tower");
+        if (TEST) dev = DevServer.start(this);
         Thread waiter = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -130,13 +130,21 @@ public final class Main implements Runnable {
                 if (!failedOnce) {
                     failedOnce = true;
                     log("a frame failed: " + problem);
-                    problem.printStackTrace();
+                    Main.trace(problem);
                 }
             } finally {
                 Gdx.app.postRunnable(this);
             }
         }
     };
+
+    /**
+     * Whether a custom game has been started or gone on with since the game was opened: only then are the drawing and the
+     * path finding made ours, so someone who plays only normal Delver has the game's own throughout.
+     */
+    static boolean needed;
+    /** Whether the game being played (or just ended, its last screens still up) is a custom one. */
+    static boolean custom;
 
     /** A game found to be the game's own (from the menu): no level of floors is made in it. */
     private Game leftAlone;
@@ -146,13 +154,16 @@ public final class Main implements Runnable {
     private void everyFrame() {
         // Normally given back as last frame was drawn (FloorsHook); here in case that frame was not drawn or failed.
         Things.releaseExperience();
-        FloorsProgram.watch();
-        Escape.guardSteam();   // a test never grants a real Steam achievement
-        FloorsPaths.watch();
         if (MENU && started) FloorsMenu.everyFrame();
-        if (!started && GameApplication.instance != null && GameApplication.instance.getScreen() != null && ++framesWithScreen > 90) {
+        // Never a real Steam achievement from a test, nor from a custom game (one can be a single easy floor).
+        Escape.guardSteam(TEST || custom);
+        if (TEST || needed) {
+            FloorsProgram.watch();
+            FloorsPaths.watch();
+        }
+        if (!started && GameApplication.instance != null && GameApplication.instance.getScreen() != null && ++framesWithScreen > (TEST ? 90 : 0)) {
             started = true;
-            if (!PLAY || !Options.instance.fullScreen) Gdx.graphics.setWindowedMode(1280, 720);
+            if (TEST && (!PLAY || !Options.instance.fullScreen)) Gdx.graphics.setWindowedMode(1280, 720);
             if (PLAY) saveOnClose();
             if (MENU) Settings.loadMenu();
             else {
@@ -296,7 +307,7 @@ public final class Main implements Runnable {
             crossedOnFrame = Gdx.graphics.getFrameId();
             lastCrossing = Layout.name(from) + " to " + Layout.name(to) + " on frame " + crossedOnFrame + ": before " + before
                     + ", after " + where(player) + String.format(", moving %.4f %.4f %.4f", player.xa, player.ya, player.za);
-            log("crossed " + lastCrossing);
+            if (TEST) log("crossed " + lastCrossing);
             if (forced != 0) break;
         }
         return moved;
@@ -317,8 +328,18 @@ public final class Main implements Runnable {
         return wanted != null && Settings.TOWER.equals(wanted.style) ? 30 : 0;
     }
 
+    /** A level of floors is about to be played: the drawing and the path finding are made ready before its first frame. */
+    private static void ours() {
+        custom = true;
+        if (needed) return;
+        needed = true;
+        FloorsProgram.watch();
+        FloorsPaths.watch();
+    }
+
     private void install(Game game) {
         if (ThingsSave.adopt(this, game)) {
+            ours();
             FloorsMenu.next = null;
             FloorsMenu.played = Layout.now.settings;
             // The lights for things that move are not saved with the level: a loaded tower's are worked out again.
@@ -331,11 +352,13 @@ public final class Main implements Runnable {
         // the game's own is left as it is.
         if (MENU && (FloorsMenu.next == null || Settings.NORMAL.equals(FloorsMenu.next.style))) {
             leftAlone = game;
+            custom = false;
             FloorsMenu.next = FloorsMenu.played = null;
-            Options.instance.hideUI = false;
+            if (TEST) Options.instance.hideUI = false;
             log("the game's own level, left as it is");
             return;
         }
+        ours();
         long began = System.nanoTime();
         Settings settings = (MENU ? FloorsMenu.next : Settings.menu).forNewLevel();
         FloorsMenu.next = null;
@@ -349,7 +372,7 @@ public final class Main implements Runnable {
                 dungeon = Dungeon.build(settings);
             } catch (Throwable failed) {
                 log("the dungeon could not be made, so the tower is used: " + failed);
-                failed.printStackTrace();
+                Main.trace(failed);
             }
         }
         Pit pit = null;
@@ -359,7 +382,7 @@ public final class Main implements Runnable {
                 builtPit = pit;
             } catch (Throwable failed) {
                 log("the pit could not be made, so the tower is used: " + failed);
-                failed.printStackTrace();
+                Main.trace(failed);
             }
         }
         Maze maze = null;
@@ -368,7 +391,7 @@ public final class Main implements Runnable {
                 maze = Maze.build(settings);
             } catch (Throwable failed) {
                 log("the maze could not be made, so the tower is used: " + failed);
-                failed.printStackTrace();
+                Main.trace(failed);
             }
         }
         boolean goal = dungeon != null || pit != null || maze != null;
@@ -478,7 +501,7 @@ public final class Main implements Runnable {
         if (pit != null) log("the pit's level was set going (things, light, paths) in " + initMillis + " ms");
         level.rendererDirty = true;
         GameScreen.resetDelta = true;
-        Options.instance.hideUI = !PLAY;
+        if (TEST) Options.instance.hideUI = !PLAY;
         Runtime memory = Runtime.getRuntime();
         log("the tower is up: " + Layout.now.floors + " floors, " + level.width + " by " + level.height + " tiles, the player in floor A"
                 + String.format(java.util.Locale.ROOT, " (built in %.0f ms, started in %.0f ms; memory %d of %d MB)", (built - began) / 1e6,
@@ -548,7 +571,29 @@ public final class Main implements Runnable {
         }
     }
 
-    static void log(String line) {
+    /** A player's copy has no window for its messages, so it writes them in Delver's folder, afresh each time it starts. */
+    static final String LOG = "customgame-log.txt";
+    private static int logged;
+
+    static synchronized void log(String line) {
         System.out.println("[Delver Floors] " + line);
+        if (TEST || logged > 5000) return;
+        try {
+            java.io.PrintWriter out = new java.io.PrintWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream(LOG, logged > 0), "UTF-8"));
+            out.println(line);
+            out.close();
+            logged++;
+        } catch (java.io.IOException unwritable) {
+            logged = Integer.MAX_VALUE;   // the folder can't be written in: do without
+        }
+    }
+
+    /** Where something went wrong, in the log and on the console. */
+    static void trace(Throwable problem) {
+        Main.trace(problem);
+        if (TEST) return;
+        java.io.StringWriter text = new java.io.StringWriter();
+        problem.printStackTrace(new java.io.PrintWriter(text));
+        log(text.toString().trim());
     }
 }

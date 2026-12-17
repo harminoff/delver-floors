@@ -110,7 +110,7 @@ final class Loading {
             } catch (Throwable problem) {
                 broken = true;
                 Main.log("the loading screen can't be drawn: " + problem);
-                problem.printStackTrace();
+                Main.trace(problem);
             }
         }
         lastDrawn = System.nanoTime();

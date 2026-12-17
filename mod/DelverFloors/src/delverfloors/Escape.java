@@ -622,11 +622,15 @@ final class Escape {
     // ------------------------------------------------------------------------------------------------ Steam
 
     /**
-     * While the mod runs a test, the game's Steam is wrapped so that achievements go nowhere (each is logged and
-     * counted instead); everything else is the game's. The game sets its Steam once the window is up
-     * (DesktopStarter), so this is checked every frame.
+     * In a test, and while a custom game is played, the game's Steam is wrapped so that achievements go nowhere (each
+     * is logged and counted instead); everything else is the game's. The game sets its Steam once the window is up
+     * (DesktopStarter), so this is checked every frame. hold: false puts the game's own back.
      */
-    static void guardSteam() {
+    static void guardSteam(boolean hold) {
+        if (!hold) {
+            if (SteamApi.api instanceof NoAchievements) SteamApi.api = ((NoAchievements) SteamApi.api).game;
+            return;
+        }
         if (SteamApi.api == null || SteamApi.api instanceof NoAchievements) return;
         SteamApiInterface game = SteamApi.api;
         SteamApi.api = new NoAchievements(game);
@@ -636,7 +640,7 @@ final class Escape {
         } catch (Throwable notYet) {
             running = "is not set going yet";
         }
-        Main.log("Steam achievements are held back in this test (the game's " + game.getClass().getSimpleName() + "; Steam " + running + ")");
+        Main.log("Steam achievements are held back in this game (the game's " + game.getClass().getSimpleName() + "; Steam " + running + ")");
     }
 
     /** For the dev server: whether Steam is running for this game, or why that can't be asked. */
@@ -687,7 +691,7 @@ final class Escape {
         }
 
         public void uploadToWorkshop(Long id, String image, String title, String folder) {
-            // Never from a test.
+            if (!Main.TEST) game.uploadToWorkshop(id, image, title, folder);   // never from a test
         }
 
         public boolean isAvailable() {

@@ -26,7 +26,7 @@ import java.util.Locale;
  * level of floors again (Layout.now, Main.tower) instead of building a new one. Any level that sets Layout.now
  * is saved this way, not only the tower.
  *
- * It writes only in the save folder of the game it runs in, and never in a Steam install's.
+ * It writes only in the save folder of the game it runs in, and from a test never in a Steam install's.
  */
 final class ThingsSave {
     private ThingsSave() {
@@ -89,7 +89,7 @@ final class ThingsSave {
             level.isDirty = true;
             level.rendererDirty = true;
             GameScreen.resetDelta = true;
-            Options.instance.hideUI = !Main.PLAY;
+            if (Main.TEST) Options.instance.hideUI = !Main.PLAY;
             if (ThingsTest.WANTED) Things.frozen = true;   // the test's things hold still after loading, as after building
             Main.log("the saved tower is back: " + layout.floors + " floors from " + file.file().getName() + ", the player at "
                     + Main.where(player) + ", " + Things.all(level).size() + " things");
@@ -230,8 +230,9 @@ final class ThingsSave {
         return f.getInt(game);
     }
 
-    /** Never writes in a Steam install's folder: only a copy of the game is tested. */
+    /** A test never writes in a Steam install's folder: only a copy of the game is tested. A player's copy does, as the game. */
     static boolean safe(FileHandle file) throws Exception {
+        if (!Main.TEST) return true;
         String path = file.file().getCanonicalPath().toLowerCase(Locale.ROOT);
         if (path.contains("steamapps")) {
             Main.log("not writing in a Steam install's folder: " + path);

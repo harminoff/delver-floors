@@ -631,7 +631,7 @@ final class Things {
                     Layout.name(own), game[0], game[1], now[0], now[1]);
             soundLog.add(line);
             if (soundLog.size() > 40) soundLog.remove(0);
-            Main.log("a sound on another floor: " + line);
+            if (Main.TEST) Main.log("a sound on another floor: " + line);
         }
     }
 

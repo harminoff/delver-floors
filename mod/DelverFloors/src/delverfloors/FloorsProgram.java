@@ -371,7 +371,7 @@ final class FloorsProgram {
         } catch (Throwable problem) {
             active = false;
             Main.log("hiding the other floors failed, so they are no longer drawn: " + problem);
-            problem.printStackTrace();
+            Main.trace(problem);
         }
     }
 
@@ -407,7 +407,7 @@ final class FloorsProgram {
         } catch (Throwable problem) {
             active = false;
             Main.log("drawing the other floors failed, so they are no longer drawn: " + problem);
-            problem.printStackTrace();
+            Main.trace(problem);
         }
     }
 

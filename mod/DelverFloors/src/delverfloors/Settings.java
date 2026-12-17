@@ -151,10 +151,10 @@ final class Settings {
         return Game.getFile("save/delverfloors-menu.txt");
     }
 
-    /** What was last chosen in the menu; a pit of 8 floors the first time. */
+    /** What was last chosen in the menu; the first time, normal Delver (so nothing changes until the player asks), and a style picked then has 8 floors. */
     static void loadMenu() {
         Settings s = new Settings();
-        s.style = PIT;
+        s.style = NORMAL;
         try {
             if (file().exists()) s.read(file().readString("UTF-8"));
         } catch (Exception problem) {

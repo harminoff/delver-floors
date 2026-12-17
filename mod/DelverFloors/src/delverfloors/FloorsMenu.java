@@ -49,7 +49,7 @@ import java.util.Map;
  * It is for new games only. The player then picks an empty save slot, as always; a game already in a slot goes on as it
  * was, whatever the window says, and one begun again after a death is of the same kind as the one before it.
  *
- * Only with DELVERFLOORS_MENU (Main.MENU). No game class is changed: the button is added to the screen the game has
+ * Only in a player's copy, or a test with DELVERFLOORS_MENU (Main.MENU). No game class is changed: the button is added to the screen the game has
  * built, each time it builds it.
  */
 final class FloorsMenu {
@@ -60,6 +60,9 @@ final class FloorsMenu {
     static Settings next;
     /** What the last game played was, so one begun again after dying is the same. */
     static Settings played;
+
+    /** How many save slots the game's menu has. */
+    private static final int MENU_SLOTS = 3;
 
     private static Screen seen;
     private static boolean fromMenu;
@@ -81,11 +84,12 @@ final class FloorsMenu {
                 if (screen instanceof LoadingScreen) starting((LoadingScreen) screen);
                 if (screen != null) fromMenu = screen instanceof MainMenuScreen || fromMenu && screen instanceof OverlayWrapperScreen;
             }
+            if (screen instanceof MainMenuScreen) Main.custom = false;
             if (screen instanceof MainMenuScreen) onMainMenu((MainMenuScreen) screen);
         } catch (Throwable problem) {
             failed = true;
             Main.log("the menu is off: " + problem);
-            problem.printStackTrace();
+            Main.trace(problem);
         }
     }
 
@@ -93,8 +97,17 @@ final class FloorsMenu {
     private static void starting(LoadingScreen screen) throws Exception {
         if (slotField == null) slotField = field(LoadingScreen.class, "saveSlot");
         int slot = slotField.getInt(screen);
+        // The menu has three slots. Another mod's own (Delver Multiplayer keeps its shared run in 20 and 21) are left to it:
+        // both its games must make the same level, so a custom game there would part them.
+        if (slot < 0 || slot >= MENU_SLOTS) {
+            next = played = null;
+            Main.custom = false;
+            Main.log("a game in slot " + slot + ", which is not one of the menu's: left alone");
+            return;
+        }
         if (Game.getFile("save/" + slot + "/player.dat").exists()) {
             next = null;
+            if (Game.getFile("save/" + slot + "/delverfloors").exists()) Main.needed = true;   // before the game loads it
             Main.log("going on with the game in slot " + slot);
             return;
         }
@@ -104,6 +117,7 @@ final class FloorsMenu {
         if (!Settings.NORMAL.equals(next.style)) screen.text = "Custom Game: " + next.describe();
         Main.log("a new game in slot " + slot + ": " + next.describe());
         if (Settings.NORMAL.equals(next.style)) return;
+        Main.needed = true;
         // The game's first ever run in a slot starts its tutorial, empty-handed: say it has been seen, so the player
         // starts with the usual things. (The game reads this file a moment later, as it fades in.)
         FileHandle progress = Game.getFile("save/game_" + slot + ".dat");
@@ -128,7 +142,7 @@ final class FloorsMenu {
             Stage stage = (Stage) uiField.get(screen);
             slots = (Table) slotsField.get(screen);
             if (stage == null || slots == null || slots.getStage() == null || slots.getChildren().size == 0) return;   // not built yet
-            button = new TextButton(" Custom Game: " + Settings.menu.describe() + " ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
+            button = new TextButton(" Custom Game: " + (Settings.NORMAL.equals(Settings.menu.style) ? "off" : Settings.menu.describe()) + " ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
             button.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
