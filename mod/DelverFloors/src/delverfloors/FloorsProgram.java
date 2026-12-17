@@ -362,7 +362,7 @@ final class FloorsProgram {
             Layout layout = Layout.now;
             if (layout == null || game == null || game.player == null || renderer == null || renderer.chunks == null) return;
             fields();
-            int own = layout.floorAt(game.player.x, game.player.y);
+            int own = Coop.viewFloor(layout, game.player);
             for (int i = 0; i < renderer.chunks.size; i++) {
                 WorldChunk chunk = renderer.chunks.get(i);
                 if (chunk instanceof FloorsHook) continue;
@@ -423,7 +423,7 @@ final class FloorsProgram {
             warnedNoCut = true;
             Main.log("the world's shader has no cut, so the other floors are not drawn (they would show whole)");
         }
-        int own = layout.floorAt(game.player.x, game.player.y);
+        int own = Coop.viewFloor(layout, game.player);
         long began = System.nanoTime();
         Matrix4 combined = renderer.camera.combined;
         kept.set(combined);

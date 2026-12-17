@@ -165,7 +165,8 @@ public final class Main implements Runnable {
             started = true;
             if (TEST && (!PLAY || !Options.instance.fullScreen)) Gdx.graphics.setWindowedMode(1280, 720);
             if (PLAY) saveOnClose();
-            if (MENU) Settings.loadMenu();
+            if (MENU && Coop.TRIAL && TEST && System.getenv("DELVERFLOORS_LEVEL") != null) Settings.menu = Settings.fromOptions();
+            else if (MENU) Settings.loadMenu();
             else {
                 Settings.menu = Settings.fromOptions();
                 GameApplication.SetScreen(new LoadingScreen("LOADING", slot));
@@ -232,9 +233,9 @@ public final class Main implements Runnable {
         }
         if (autoCross) crossIfDue(player, 0);
         Things.everyFrame(this, game);
-        Escape.everyFrame(this, game);
+        if (!Coop.joined()) Escape.everyFrame(this, game);   // the host's game runs the chase
         FloorsMap.everyFrame(game);
-        FloorsProgram.ownFloor(Layout.now.floorAt(player.x, player.y));
+        FloorsProgram.ownFloor(Coop.viewFloor(Layout.now, player));
     }
 
     /** The game saves when its menu is used to quit, not when its window is closed: for a person playing, both do. */
@@ -248,7 +249,7 @@ public final class Main implements Runnable {
 
             public void dispose() {
                 Game game = playing();
-                if (game == null || tower == null || game.level != tower || game.gameOver || game.player.isDead) return;
+                if (game == null || tower == null || game.level != tower || Coop.joined() || game.gameOver || game.player.isDead) return;
                 try {
                     ThingsSave.save(game);
                     log("saved as the window closed");
@@ -335,6 +336,21 @@ public final class Main implements Runnable {
         needed = true;
         FloorsProgram.watch();
         FloorsPaths.watch();
+    }
+
+    /** Co-op's joiner: the level the host sent is the one being played from here on (Coop.take). */
+    void joined(Level level) {
+        ours();
+        Finishing.quickCopies();
+        tower = level;
+        builtPit = null;
+        ownTower = false;
+        framesInTower = 0;
+        installedAt = System.nanoTime();
+        level.isDirty = true;
+        level.rendererDirty = true;
+        ambient(true);
+        FloorsProgram.active = true;
     }
 
     private void install(Game game) {

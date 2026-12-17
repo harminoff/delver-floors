@@ -122,7 +122,7 @@ final class FloorsWater {
         Array<WorldChunk> pieces = FloorsProgram.drawnPieces;
         Matrix4 combined = renderer.camera.combined;
         kept.set(combined);
-        int own = layout.floorAt(game.player.x, game.player.y);
+        int own = Coop.viewFloor(layout, game.player);
         try {
             if (on && pieces.size > 0) {
                 for (int i = 0; i < pieces.size; i++) {

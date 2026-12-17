@@ -93,6 +93,7 @@ final class Things {
         ThingsTileSounds.everyFrame(layout, level, player, own);
         listenForNewSounds(layout, level, own);
         if (watching) watchJumps(layout, level, null);
+        ThingsReach.everyFrame(layout, level, player, own);
         beforeGamesTurn(player);
     }
 
@@ -173,7 +174,7 @@ final class Things {
         if (list == null) return;
         for (int i = 0; i < list.size; i++) {
             Entity e = list.get(i);
-            if (e != null && e.isActive && moves(e) && !isFrozen(e)) cross(layout, e, 0);
+            if (e != null && e.isActive && moves(e) && !isFrozen(e) && !Coop.placedByPartner(e)) cross(layout, e, 0);
         }
     }
 
@@ -238,7 +239,7 @@ final class Things {
                 continue;
             }
             int floor = layout.floorAt(e.x, e.y);
-            if (floor == own || !stackedTurns) continue;
+            if (floor == own || !stackedTurns || Coop.partnerRuns(e)) continue;
             takeStackedTurn(layout, level, player, e, floor, own, delta);
         }
     }
@@ -347,6 +348,15 @@ final class Things {
         playersThingsCount = 0;
     }
 
+    static boolean held(Monster m) {
+        return holding && held.contains(m);
+    }
+
+    /** Its experience stays off: it is another player's (Coop). */
+    static void letGo(Monster m) {
+        held.remove(m);
+    }
+
     private static String byWhat = "";
 
     private static boolean byPlayer(Monster m, Player player, boolean swinging) {
@@ -383,6 +393,7 @@ final class Things {
     /** One turn of a thing on another floor, with the player and the eye moved to the spot on its floor stacked with the player's. */
     private static void takeStackedTurn(Layout layout, Level level, Player player, Entity e, int floor, int own, float delta) {
         float sx = layout.shiftX(own, floor), sy = layout.shiftY(own, floor);
+        int view = Coop.viewFloor(layout, player);   // their own floor, but when they watch their partner
         PerspectiveCamera camera = GameManager.renderer == null ? null : GameManager.renderer.camera;
         boolean wasInvisible = player.invisible;
         float realX = player.x, realY = player.y, eyeX = 0f, eyeZ = 0f;
@@ -391,8 +402,8 @@ final class Things {
         if (camera != null) {
             eyeX = camera.position.x;
             eyeZ = camera.position.z;
-            camera.position.x += sx;
-            camera.position.z += sy;
+            camera.position.x += layout.shiftX(view, floor);
+            camera.position.z += layout.shiftY(view, floor);
         }
         // An emitter it carries also asks whether it is in the eye's view: that is worked out again for the moved eye.
         boolean carries = camera != null && ThingsEmitters.on && ThingsEmitters.carriesEmitter(e);
@@ -418,13 +429,9 @@ final class Things {
             }
             // A chaser the pit's escape leads to the player (Escape.leads) takes its turn with the player unseen: one
             // that saw them would stop to cast or shoot at the stacked spot (the game's monster stands still after each)
-            // instead of walking the way Escape aims it. Further off than 16 squares along the map, the player is also
-            // stood 16 squares from it, towards the stacked spot, so that the game moves it at all.
-            if (e instanceof Monster && Escape.leads((Monster) e, floor, own)) {
-                if (Math.abs(player.x - e.x) > 16f || Math.abs(player.y - e.y) > 16f) {
-                    player.x = e.x + Math.max(-16f, Math.min(16f, player.x - e.x));
-                    player.y = e.y + Math.max(-16f, Math.min(16f, player.y - e.y));
-                }
+            // instead of walking the way Escape aims it.
+            if (e instanceof Monster && Escape.leads((Monster) e)) {
+                standOff(player, e);
                 player.invisible = true;
             }
             float wasX = e.x, wasY = e.y, wasZ = e.z;
@@ -447,6 +454,18 @@ final class Things {
         }
         e.skipTick = true;   // the game's own loop is not to run it again this frame
         turnsLastFrame++;
+    }
+
+    /**
+     * Stands a player where a led chaser's turn moves it along: at most 16 squares off along the map, as the game moves no
+     * monster further from the player, and not within 4, as one right under or over the player would take itself to have
+     * reached them, and stand there hitting them through the slab. The caller puts the player back.
+     */
+    static void standOff(Player player, Entity chaser) {
+        float dx = player.x - chaser.x, dy = player.y - chaser.y;
+        if (Math.abs(dx) < 4f && Math.abs(dy) < 4f) dx = 8f;
+        player.x = chaser.x + Math.max(-16f, Math.min(16f, dx));
+        player.y = chaser.y + Math.max(-16f, Math.min(16f, dy));
     }
 
     /**
@@ -604,7 +623,7 @@ final class Things {
     private static void keepEyeOnPlayersFloor(Layout layout, Player player) {
         if (GameManager.renderer == null || GameManager.renderer.camera == null) return;
         PerspectiveCamera camera = GameManager.renderer.camera;
-        int eye = layout.floorAt(camera.position.x, camera.position.z), own = layout.floorAt(player.x, player.y);
+        int eye = layout.floorAt(camera.position.x, camera.position.z), own = Coop.viewFloor(layout, player);
         if (eye == own) return;
         camera.position.x += layout.shiftX(eye, own);
         camera.position.z += layout.shiftY(eye, own);

@@ -80,7 +80,7 @@ final class FloorsPaths extends Pathfinding {
     }
 
     @SuppressWarnings("unchecked")
-    private void quickly(Level level) throws Exception {
+    void quickly(Level level) throws Exception {
         scale = PER_SQUARE;
         offset = 0.5f;
         width = level.width * PER_SQUARE;

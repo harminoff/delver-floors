@@ -176,7 +176,13 @@ final class ThingsSeen {
                     else projected.truncate(projected0);
                     Gdx.gl.glDepthFunc(513);
                 }
+                DrawableText name = null;   // writing is left out, but for the other player's name in co-op
+                for (int i = text0; i < text.size && Coop.nameTag != null; i++) if (text.get(i) == Coop.nameTag.drawable) name = text.get(i);
                 text.truncate(text0);
+                if (name != null) {
+                    name.parentPosition.add(dx, dz, 0f);   // set afresh each frame by the other mod
+                    text.add(name);
+                }
                 // A shadow darkens whatever lies just under the thing, through the slab too: seen from below, a floor
                 // above would cast its things' shadows on the player's own ceiling. So only floors below keep theirs.
                 if (floor < own) shadows.truncate(shadows0);

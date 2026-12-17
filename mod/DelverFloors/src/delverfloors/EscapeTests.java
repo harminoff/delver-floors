@@ -91,7 +91,7 @@ final class EscapeTests {
         if (path.equals("/boss")) return boss(ask, main, game, frame);
         if (path.equals("/look")) return look(ask, main, game, goal, pit, layout);
         if (path.equals("/takeorb")) return takeOrb(main, game, layout, frame);
-        if (path.equals("/useexit")) return useExit(main, game, goal, layout, frame);
+        if (path.equals("/useexit")) return useExit(main, game, goal, layout, frame, ask.containsKey("key"));
         return "{\"error\":\"unknown\"}";
     }
 
@@ -273,7 +273,7 @@ final class EscapeTests {
      * (Player.Use, which finds the door ahead and calls its use). Then 120 frames for what follows (the game's
      * ending, if the orb is carried), and what the level is then.
      */
-    private static String useExit(Main main, Game game, Goal goal, Layout layout, int frame) {
+    private static String useExit(Main main, Game game, Goal goal, Layout layout, int frame, boolean key) {
         if (frame == 0) {
             if (game == null || main.tower == null || game.level != main.tower) return "{\"error\":\"the pit is not the level played\"}";
             if (goal.exitX < 0) return "{\"error\":\"no way out\"}";
@@ -287,7 +287,8 @@ final class EscapeTests {
             holdingBefore = game.player.isHoldingOrb;
             usedLookingAt = lines(Game.useMessage);
             Game.message.clear();
-            game.player.Use(game.level);
+            if (key) game.input.keyEvents.add(com.interrupt.dungeoneer.input.Actions.keyBindings.get(com.interrupt.dungeoneer.input.Actions.Action.USE));
+            else game.player.Use(game.level);
             usedMessage = lines(Game.message);
             usedLevelFile = String.valueOf(game.level == null ? null : game.level.levelFileName);
             return null;

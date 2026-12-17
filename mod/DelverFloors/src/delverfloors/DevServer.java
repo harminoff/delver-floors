@@ -172,7 +172,8 @@ import java.util.concurrent.TimeUnit;
  *                                            looking up across it
  *   /takeorb                                 the orb taken as a player takes it: stood beside it, looking down at it,
  *                                            the game's use (Player.Use); refused while a boss stands at it
- *   /useexit                                 the way out used as a player uses it: stood before the door, facing
+ *   /useexit[?key=1]                         the way out used as a player uses it (key=1: by the Use key itself, which
+ *                                            Delver Multiplayer sees first): stood before the door, facing
  *                                            it, the game's use; then what the level is 120 frames later (the game's
  *                                            ending when the orb is carried); also answered away from the pit
  *   /chase?on=0|1&every=180&cap=6&clear=1&keep=H

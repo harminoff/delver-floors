@@ -98,8 +98,8 @@ final class FloorsMenu {
         if (slotField == null) slotField = field(LoadingScreen.class, "saveSlot");
         int slot = slotField.getInt(screen);
         // The menu has three slots. Another mod's own (Delver Multiplayer keeps its shared run in 20 and 21) are left to it:
-        // both its games must make the same level, so a custom game there would part them.
-        if (slot < 0 || slot >= MENU_SLOTS) {
+        // sharing a level of floors is a trial (Coop), for the run this PC hosts; the joiner is sent the host's level.
+        if (slot < 0 || slot >= MENU_SLOTS && !(Coop.TRIAL && slot == Coop.RUN_SLOT)) {
             next = played = null;
             Main.custom = false;
             Main.log("a game in slot " + slot + ", which is not one of the menu's: left alone");
@@ -113,7 +113,7 @@ final class FloorsMenu {
         }
         Settings normal = new Settings();
         normal.style = Settings.NORMAL;
-        next = fromMenu ? Settings.menu.copy() : played != null ? played.copy() : normal;
+        next = fromMenu || slot == Coop.RUN_SLOT ? Settings.menu.copy() : played != null ? played.copy() : normal;
         if (!Settings.NORMAL.equals(next.style)) screen.text = "Custom Game: " + next.describe();
         Main.log("a new game in slot " + slot + ": " + next.describe());
         if (Settings.NORMAL.equals(next.style)) return;

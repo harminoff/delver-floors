@@ -99,6 +99,7 @@ final class Escape {
         if (!Float.isNaN(track[4]) && (m.targetx != track[4] || m.targety != track[5])) why(m, "aim changed in the game's turn");
         track[4] = track[5] = Float.NaN;
         if (k == own || k < 0 || own < 0) return why(m, "on the player's floor");
+        if (Coop.fightsOther(layout, level, m, k)) return why(m, "at the other player");
         // One that hasn't moved for a second while led is let be for two, so the game's own way out of being stuck
         // (wandering) works.
         if (guideFrame < track[3]) return why(m, "let be, after being stuck");
@@ -109,6 +110,7 @@ final class Escape {
             track[2] = guideFrame;
             if (stuck) {
                 track[3] = guideFrame + 120f;
+                track[2] = track[3];   // led again for a second after that before it is looked at again
                 return why(m, "stuck: let be");
             }
         }
@@ -180,15 +182,15 @@ final class Escape {
     static final int LEAD_FLOORS = 2;
 
     /**
-     * Whether a monster is a chaser that is led to the player now, from floor k (the player on own): Things then
+     * Whether a monster is a chaser that is led to the player with the orb now: Things then
      * gives it its turn however far off it is (the game moves a monster only within 17 squares of the player).
      */
-    static boolean leads(Monster m, int k, int own) {
-        Layout layout = Layout.now;
-        Game game = Game.instance;
-        if (layout == null || layout.goal == null || game == null || game.player == null || !game.player.isHoldingOrb) return false;
-        return m.id != null && m.id.startsWith(CHASER) && k != own && Math.abs(k - own) <= LEAD_FLOORS;
+    static boolean leads(Monster m) {
+        return led.containsKey(m);
     }
+
+    /** The chasers led, as last worked out in everyFrame (a turn moves the players about, so it can't be asked then). */
+    private static final Map<Monster, Boolean> led = new java.util.IdentityHashMap<Monster, Boolean>();
 
     // ---- tracing the leading (/chase?trace=): why each chaser was led or let be, frame by frame
 
@@ -346,6 +348,7 @@ final class Escape {
     /** Once a frame while the level of floors is played, after the crossings and the other floors' turns. */
     static void everyFrame(Main main, Game game) {
         Layout layout = Layout.now;
+        led.clear();
         if (Goal.now() == null) return;
         Player player = game.player;
         if (!player.isHoldingOrb) return;
@@ -356,7 +359,10 @@ final class Escape {
         mostShake = Math.max(mostShake, player.screenshakeAmount);
         // The orb carried: the game's flag to grant Steam's achievement for it stays off (it is off on the game's own).
         for (int i = 0; i < player.inventory.size; i++) if (player.inventory.get(i) instanceof QuestItem) noAchievement((QuestItem) player.inventory.get(i));
-        if (player.isDead || game.gameOver) return;
+        if (game.gameOver) return;
+        // Shared with another player: whoever carries the orb is the one chased.
+        player = Coop.chased(player);
+        if (player == game.player && player.isDead) return;
         if (OverlayManager.instance != null && OverlayManager.instance.shouldPauseGame()) return;
         int own = layout.floorAt(player.x, player.y);
         int near = 0;
@@ -366,7 +372,7 @@ final class Escape {
             int k = layout.floorAt(m.x, m.y);
             // One left more than two floors from the player's is out of the chase: taken out, so that new ones go on
             // coming however deep the pit (a level of floors would otherwise fill up with them, far below).
-            if (Math.abs(k - own) > LEAD_FLOORS) {
+            if (Math.abs(k - own) > LEAD_FLOORS && !Coop.otherOn(layout, k)) {
                 game.level.entities.removeValue(m, true);
                 guideTrack.remove(m);
                 retired++;
@@ -374,6 +380,7 @@ final class Escape {
                 continue;
             }
             near++;
+            if (k != own && Math.abs(k - own) <= LEAD_FLOORS && !Coop.fightsOther(layout, game.level, m, k)) led.put(m, Boolean.TRUE);
             if (ways != null && guide(ways, layout, game.level, player, m, k, own)) {
                 guided++;
             } else if (m.floating && m.alerted && k < own) {
@@ -431,6 +438,7 @@ final class Escape {
             float r = NEAR + dice.nextFloat() * (FAR - NEAR);
             int x = (int) Math.floor(sx + Math.cos(a) * r), y = (int) Math.floor(sy + Math.sin(a) * r);
             String why = refusal(ways, layout, level, player, own, k, x, y);
+            if (why == null && Coop.nearOther(layout, level, k, x + 0.5f, y + 0.5f, NEAR, SEEN)) why = "near the other player";
             if (why != null) {
                 count(why);
                 continue;
