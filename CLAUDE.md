@@ -8,7 +8,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
 
 ## Where it stands (2026-12-17)
 
-- **Released as Custom Game, privately.** Steam Workshop item **ITEMID**, private; the code is in the private GitHub repository
+- **Released as Custom Game, privately.** Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
   `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
 - **Four kinds of level.** The test tower (`Tower`, built by hand, 1 to 256 floors, 3 by default) and a stack of
   the game's own generated floors (`Dungeon`, `DELVERFLOORS_LEVEL=dungeon`, 1 to 32 floors, 8 by default, joined
