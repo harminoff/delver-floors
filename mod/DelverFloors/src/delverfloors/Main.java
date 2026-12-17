@@ -590,7 +590,7 @@ public final class Main implements Runnable {
 
     /** Where something went wrong, in the log and on the console. */
     static void trace(Throwable problem) {
-        Main.trace(problem);
+        problem.printStackTrace();
         if (TEST) return;
         java.io.StringWriter text = new java.io.StringWriter();
         problem.printStackTrace(new java.io.PrintWriter(text));
