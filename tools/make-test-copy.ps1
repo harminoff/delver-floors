@@ -4,11 +4,21 @@
 # steam_appid.txt, so Steam stays off and no Workshop mod is found. Run it again to refresh the mod after a
 # build; -Fresh also wipes the copy's saves.
 #
+# -WithHD also puts Delver HD in the copy's mods folder, taken from the built mod in its own repository (-HDDir;
+# never from the Workshop or the real game). -HDName is the folder it goes in: the game loads mods in the order of
+# their folders' names, so "HDDelver" comes after "DelverFloors" and "AHDDelver" before it. Without -WithHD, any
+# Delver HD in the copy is taken out again.
+#
 #   .\tools\make-test-copy.ps1
 #   .\tools\make-test-copy.ps1 -Fresh
+#   .\tools\make-test-copy.ps1 -WithHD
+#   .\tools\make-test-copy.ps1 -WithHD -HDName AHDDelver
 param(
     [switch]$Fresh,
-    [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Delver"
+    [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Delver",
+    [switch]$WithHD,
+    [string]$HDDir = "C:\Programming\Repos\Delver Texture Mods\dist\Workshop\HDDelver",
+    [string]$HDName = 'HDDelver'
 )
 $ErrorActionPreference = 'Stop'
 $copy = Join-Path $PSScriptRoot '..\test\game'
@@ -24,8 +34,21 @@ if ($Fresh) {
 }
 $appid = Join-Path $copy 'steam_appid.txt'
 if (Test-Path $appid) { Remove-Item -Force $appid }
-# Only this mod: anything else in the copy's mods folder goes.
-Get-ChildItem (Join-Path $copy 'mods') -Directory | Where-Object { $_.Name -ne 'DelverFloors' } | Remove-Item -Recurse -Force
+# Only this mod (and Delver HD with -WithHD): anything else in the copy's mods folder goes.
+$keep = @('DelverFloors')
+if ($WithHD) { $keep += $HDName }
+Get-ChildItem (Join-Path $copy 'mods') -Directory | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Recurse -Force
+if ($WithHD) {
+    if (-not (Test-Path -LiteralPath (Join-Path $HDDir 'java\main.txt'))) { throw "no built Delver HD in $HDDir (pass -HDDir)" }
+    $hd = Join-Path $copy "mods\$HDName"
+    if (Test-Path $hd) { Remove-Item -Recurse -Force $hd }
+    New-Item -ItemType Directory $hd | Out-Null
+    # The mod itself; not the DelverHD app that the Workshop copy carries beside it.
+    Get-ChildItem -LiteralPath $HDDir | Where-Object { $_.Name -ne 'DelverHD' } | Copy-Item -Destination $hd -Recurse
+    Write-Host "Put Delver HD from $HDDir in $((Resolve-Path $hd).Path)"
+}
+# With Delver HD, its filter is chosen too, as the DelverHD app does for players: much of its look is in the filter.
+$filter = if ($WithHD) { ",`n`"enablePostProcessing`": true,`n`"postProcessFilter`": `"post_filter_HD`"" } else { '' }
 [IO.File]::WriteAllText((Join-Path $copy 'save\options.txt'),
-    "{`n`"fullScreen`": false,`n`"musicVolume`": 0,`n`"sfxVolume`": 0,`n`"fpsLimit`": 0,`n`"vsyncEnabled`": false`n}`n")
+    "{`n`"fullScreen`": false,`n`"musicVolume`": 0,`n`"sfxVolume`": 0,`n`"fpsLimit`": 0,`n`"vsyncEnabled`": false$filter`n}`n")
 & (Join-Path $PSScriptRoot 'build.ps1') -GameDir $GameDir -Install -InstallTo (Resolve-Path $copy).Path

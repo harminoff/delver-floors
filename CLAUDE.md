@@ -6,45 +6,100 @@ through a hole to the floor below with no loading, and sees one floor from anoth
 the code mod loader. This file is the orientation for a new session. The depth is in `README.md`: the idea, what
 was proved with what figures, how to build and run, and what is not done. Read it before changing anything.
 
-## Where it stands (2026-12-14)
+## Where it stands (2026-12-17)
 
-- **A proof, not a mod to play.** No monsters, no saving, nothing to do but look and walk. Not on the Workshop.
-  The repository is local only, with no remote.
-- **Proved with three floors.** Each floor is seen from the others through the holes and stairwells. Crossing is
-  invisible going down and up, and a fall from the top floor crosses twice. Drawing the other floors costs about
-  0.01 ms a frame on the tiny test level. The figures are in the README.
-- **Run only with the current code at 3 floors.** Two floors were proved with the earlier code. 1 and 4 floors
-  are allowed by the setting but have not been run since floors became a setting.
-- **Clashes with Delver HD.** Both mods replace the game's world shader, so they can't run together yet. The test
-  copy runs this mod alone.
+- **Released as Custom Game, privately.** Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
+  `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
+- **Four kinds of level.** The test tower (`Tower`, built by hand, 1 to 256 floors, 3 by default) and a stack of
+  the game's own generated floors (`Dungeon`, `DELVERFLOORS_LEVEL=dungeon`, 1 to 32 floors, 8 by default, joined
+  by holes only), and the pit (`Pit`, `DELVERFLOORS_LEVEL=pit`, 1 to 16 floors, 8 by default): random rooms round an
+  open shaft, made to show the idea off. And the maze (`Maze`, `DELVERFLOORS_LEVEL=maze`, 1 to 16 floors, 8 by default). All are described to the rest of the code by one `Layout`.
+- **The tower is proved from 1 to 64 floors** by one script (`test-floors.ps1`): each floor seen from its
+  neighbours, crossing invisible standing still, walks and falls like the same runs with crossing off. 256 floors
+  build and run, and start in a moment since `FloorsPaths`.
+- **Monsters, items and sounds work across floors, and the game can be saved**, proved on the 3-floor tower
+  (`test-things.ps1`): seen through holes and stairwells, crossing as the player does, chasing down and up,
+  heard from the next floor, and a save and load round trip. A save and load of the dungeon was tried once by
+  hand.
+- **Runs with Delver HD**, in either order of loading (`test-floors-hd.ps1` on the 3-floor tower; monsters,
+  items, saving and a 3-floor dungeon were each run once with it). With Delver HD's look on, a crossing in the
+  tower is *not* invisible: Delver HD works much of its look out round the eye's real place in the map. Fixing
+  that needs changes inside Delver HD (the README says which).
+- **The pit** was built, then reviewed, scored and improved three times (33, 43 and 43 of 60; not scored after the
+  third improvement). Proved at 8 floors on seeds 1, 9 and 47 (`test-pit.ps1`). The README has what is still weak.
+- **The pit has the game's goal**: the orb and a boss on the bottom floor (the game's boss marker), the game's exit
+  door by the start (`ExitTile`: stuck without the orb, the game's win and ending with it), and a chase of the
+  game's undead while the orb is carried (`Escape`; the game's own spawner can't work in a level of floors). Proved
+  with `test-escape.ps1` on seeds 1, 9 and 47 at 8 floors, seed 5 at 2 and seed 11 at 1, including chasers put on
+  the bottom floor 8 to 14 steps from the way that climb to the player (4 of 4 on each pit in the last run; earlier
+  runs failed on seeds 9, 47 and 5, and the README says why). The boss fight is one blow from the test server.
+- **Water, lava and particles** show on other floors (`test-water.ps1`).
+- **The generated dungeon** was run with 3, 8 and 16 floors. Its ways down are holes with no way back up.
+- **The maze has rooms and set pieces**: furnished rooms of 30 kinds, the game's own hand-made rooms, and passages of
+  many kinds. The first, plain maze is kept for games saved with it (`Settings.maze`).
+- **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
+  orb, and a corner map of the player's own floor.
+- **Custom Game**, a button on the game's main menu (`play.ps1` with nothing given), chooses the kind of level and its
+  settings for new games: the pit, a downward maze (`Maze`), the stacked dungeon or normal Delver. Every style has the same
+  goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
+  Players see "Custom Game", never "Delver Floors": the user asked for that name.
 
 ## Rules that must hold
 
 1. **No game class is changed or replaced, and no game file is changed.** The mod works through public fields,
-   reflection and subclasses. `FloorsProgram` is a libGDX `ShaderProgram` built from the game's own shader text,
-   changed in memory; no shader file is shipped.
+   reflection and subclasses. The cut at the slabs is added, in memory, to the text of whatever world shader is in
+   place; no shader file is shipped.
 2. **No game code or art in the repository.** The decompiled game is read-only reference outside it (below). Never
    copy from it, from the game's extracted files or from other mods.
 3. **The user's real game is never touched by a test.** Tests run only from the copy in `test\game`. Scripts read
    `delver.jar`, `delver.jar.original` and `jre-x64-windows` from the Steam install and write nothing there. The
-   real saves and the Workshop folders are never read or written.
+   real saves and the Workshop folders are never read or written. Delver HD for a test is copied from its
+   repository's built mod, never from the Workshop.
 4. **Stop only the game you started.** `tools\stop-test.ps1` stops the one in `test\game.pid`. Ask before closing
    the user's own game or the DelverHD app.
-5. **Without `DELVERFLOORS_TEST` the mod does nothing.** Keep it that way while it is a test, so a copy left in a
-   real `mods` folder changes nothing.
+5. **Without `DELVERFLOORS_TEST` the mod is a player's copy.** It adds the Custom Game button and leaves normal Delver alone:
+   no dev server, no test settings, the drawing and path finding untouched until a custom game is played (`Main.needed`),
+   Steam achievements held back only during one, and never a custom game outside the menu's three slots (co-op uses 20 and 21),
+   but for the co-op trial (`DELVERFLOORS_COOP=1`).
 6. **Build output stays out of git**: `test\`, the compiled classes, `dist\`, every `build\`. Commit only when
-   asked. Ask before adding a remote or pushing.
+   asked. Ask before each push and each Workshop upload, and before changing who can see either.
 
 ## Where things are
 
+All of the mod is in `mod\DelverFloors\src\delverfloors\`.
+
+| File | What |
+|------|------|
+| `Main.java` | Started by the loader. Starts the test game, puts in the tower or the dungeon (or takes back a saved one), moves the player between floors (`crossIfDue`). The settings are listed at its top. |
+| `Layout.java` | Where each floor is: its part of the map, its slab and crossing heights, and the links between floors. The one rule for crossing (`crossTo`), each floor's band (`bandLow`, `bandHigh`), how far to move things (`shiftX`, `shiftY`), and what to draw (`mayShow`). `Layout.now` is the level being played. |
+| `Tower.java` | Builds the test tower: heights, holes, stairwells, looks, lights, and the lights for things that move. |
+| `Dungeon.java`, `DungeonTests.java` | A stack of the game's generated floors joined by holes, and its dev requests (map, walker, figures). |
+| `Pit.java`, `PitTests.java` | The pit, and its dev requests and checks. `Finishing.java` has the game's finishing steps, shared with the dungeon. The orb's place (`placeBoss`) and the way out (`placeExit`) are in `Pit`. |
+| `Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, the game's Steam achievements held back, the mod letting go after the win (`leftThePit`); its dev requests. |
+| `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level), and the Custom Game button and window. |
+| `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
+| `Maze.java` | The downward maze: planned whole, then built. |
+| `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
+| `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along, and `/goal`. |
+| `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
+| `FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and their sounds, and the test's own. |
+| `FloorsMap.java`, `FloorsMapPage.java` | The player's map: the game's page swapped for one of a floor at a time, the marks on it, the corner map; `/floorsmap`. |
+| `ThingsDeaths.java` | Which monsters died and which gave experience. |
+| `FloorsProgram.java`, `FloorsHook.java` | The cut at the slabs in whatever world shader is in place, and two empty pieces of the map in the game's list that hide the other floors' real copies and draw them moved. |
+| `Things.java` | Other floors' monsters, items, things in flight and sounds: crossing, their turns with the player moved to the stacked spot, sight across floors. |
+| `ThingsSeen.java` | Draws the other floors' things in place. |
+| `ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures, saving the layout beside the game's save, the test's own monsters and items, and their dev requests. |
+| `ThingsReach.java` | A blade's blow across the line between two floors, struck again where its target is. |
+| `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors (a trial). `tools\coop-pair.ps1` runs two games. |
+| `DevServer.java` | The test requests, all listed at the top of the file. |
+
+Elsewhere in the repository:
+
 | Path | What |
 |------|------|
-| `mod\DelverFloors\src\delverfloors\Main.java` | Started by the loader. Starts the test game, swaps in the tower, moves the player between floors (`crossIfDue`). |
-| `mod\DelverFloors\src\delverfloors\Tower.java` | Builds the test level and holds every height: `floorOf(k)`, `ceilingOf(k)`, each floor's band (`bandLow`, `bandHigh`, split in the slab at `splitUnder`), the crossing height (`crossUnder`, on the feet) and `OFFSET`. |
-| `mod\DelverFloors\src\delverfloors\FloorsProgram.java` | The world shader with the height band, and the drawing of the other floors, moved into place. |
-| `mod\DelverFloors\src\delverfloors\DevServer.java` | The test requests, listed at the top of the file. |
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
-| `tools\` | `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `test-floors.ps1` (every proof). |
+| `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -52,7 +107,7 @@ Outside the repository, on the user's PC:
 - `..\Doom Delver\reference\delver-decompiled`: the decompiled game, the source of truth for how it works.
   Check every signature there. Read only.
 - `..\Delver Texture Mods`: Delver HD (Workshop item 3848328436) and the code mod loader (`tools\modloader`).
-  Its `HeldMirror.java` and `WorldProgram.java` are where the drawing tricks used here were learnt.
+  Its built mod, `dist\Workshop\HDDelver`, is what `make-test-copy.ps1 -WithHD` copies into the test game.
 - `..\Delver Multiplayer`: two-player co-op (Workshop item 3855135530). It shares one level between two games,
   so a tower of floors in one level should suit it.
 - Don't change either of those repositories from here.
@@ -62,22 +117,29 @@ Outside the repository, on the user's PC:
 ## How it works, in one page
 
 - **Side by side, looking stacked.** A Delver level is a flat grid with one floor and one ceiling per square, so
-  the floors are laid side by side in one level: floor k is the map's columns `k*OFFSET` to `(k+1)*OFFSET`
-  (`OFFSET` is 51), each floor 3 squares lower than the one above. Every floor uses the same local places, so a
-  spot on floor B is the same spot on floor A moved `OFFSET` east.
+  the floors are laid side by side in one level, each lower than the one before. `Layout` says where: floor k's
+  part of the map is a rectangle from (`originX[k]`, `originY[k]`), and the same local place on every floor is one
+  spot above another. Origins are multiples of 17 squares, the size of the game's pieces of the map, so every
+  piece belongs to one floor. The tower's parts are 51 squares wide in rows of 16; the dungeon's are bigger and
+  laid in a grid.
 - **Drawing.** Each floor is drawn only as a band of heights, from the middle of the slab above it to the middle
-  of the slab below it. The game draws the floor the player is in, cut to its band. Once a frame,
-  `FloorsProgram.end()` runs as the game first ends the world shader (after its batched models, before the
-  level's pieces). It then does two things:
-  - hides every other floor's real pieces from the game's own pass (`chunk.visible = false`);
-  - draws each other floor's pieces that fall in the view, moved into place by changing `camera.combined`
-    around the draw, each cut to its own band.
-
-  The picture is therefore the same whichever floor's part of the map the player stands in.
+  of the slab below it. The cut is two numbers (`u_floorsLow`, `u_floorsHigh`) added to the text of the world
+  shader in place, the game's or Delver HD's, and handed to `GlRenderer.worldShaderInfo`. Two empty pieces of the
+  map (`FloorsHook`) sit in the game's list of pieces, which it draws nearest the eye first: the first, at the
+  eye, hides every other floor's real pieces (`chunk.visible = false`); the last, far off, draws each other
+  floor's pieces that fall in the view, moved into place by changing `camera.combined` around the draw, each cut
+  to its own band. The picture is therefore the same whichever floor's part of the map the player stands in.
+- **Things.** After the pieces, `ThingsSeen.draw` moves the eye the other way for each floor, asks the game's own
+  drawing for each thing standing on a piece just drawn (`GlRenderer.Render`), and moves what that queued. Every
+  thing of another floor is marked out of drawing distance for the frame, so the game never draws it off to the
+  side. Before the game runs each frame, `Things.everyFrame` moves monsters, items and things in flight across
+  (`Layout.crossTo`) and gives the other floors' things their turn with the player moved to the stacked spot.
 - **Crossing.** Every frame, before the game moves anything, `Main.crossIfDue` checks the height of the
-  player's feet. Past the crossing height in a stairwell or a hole, it moves the player by `OFFSET` to the
-  neighbouring floor, keeping speed, fall and facing. It keeps checking in the same frame, so one fall can cross
-  several floors.
+  player's feet. Past the crossing height, it moves the player to the same local place on the neighbouring floor,
+  keeping speed, fall and facing. It keeps checking in the same frame, so one fall can cross several floors. On a
+  level with links (the dungeon) a body crosses only over a hole.
+- **Saving.** The game saves the level as any other. The layout is written as plain numbers beside it
+  (`save\<slot>\delverfloors\`), and a loaded level with such a file is made a level of floors again.
 
 ## Build and test
 
@@ -85,64 +147,219 @@ PowerShell, from the repository's folder. `build.ps1` and `make-test-copy.ps1` t
 somewhere else.
 
 ```
-.\tools\make-test-copy.ps1 -Fresh   # copy the game and its Java into test\game, wipe its saves, build, install
-.\tools\run-test.ps1 [-Floors N]    # start the copy with DELVERFLOORS_TEST=1; output in test\game.log
-.\tools\test-floors.ps1             # every proof: pictures and results.txt in test\shots (expects 3 floors)
-.\tools\stop-test.ps1               # stop the copy run-test.ps1 started
-.\tools\build.ps1 [-Install]        # compile only (and copy into test\game)
+.\tools\make-test-copy.ps1 -Fresh [-WithHD]   # copy the game and its Java into test\game, wipe its saves, build, install
+.\tools\run-test.ps1 [-Floors N] [-Level dungeon -Seed S -Rooms 0] [-Slot N] [-HDDev]
+                                              # start the copy with DELVERFLOORS_TEST=1; output in test\game.log
+.\tools\play.ps1 [-Level L -Seed S] [-Continue] # for a person to play, in test\play: the main menu with nothing given; never give them run-test.ps1
+.\tools\test-floors.ps1                       # the tower's proofs, for the game run-test.ps1 started
+.\tools\stop-test.ps1                         # stop the copy run-test.ps1 started
+.\tools\test-things.ps1                       # monsters, items, sound, saving: starts and stops its own games
+.\tools\test-dungeon.ps1 -Seed S -Floors N    # a generated dungeon: starts and stops its own game
+.\tools\test-pit.ps1 -Seed S [-Sweep|-Repeat]  # the pit (25 minutes a seed): starts and stops its own games
+.\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
+.\tools\test-styles.ps1 -Level maze|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d']  # any style, any settings
+.\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
+.\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
+.\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
 ```
 
 - **Java versions.** The mod is compiled with `javac --release 8` against `delver.jar.original`, because the
   game runs on its own Java 8. The JDK on the path is newer. It compiles for 8, but it can't run the loader, so
   the game is run with `test\game\jre-x64-windows`.
 - **Test options**, as environment variables (see the top of `Main.java`): `DELVERFLOORS_TEST=1`,
-  `DELVERFLOORS_FLOORS` (1 to 4, 3 by default), `DELVERFLOORS_SLOT`, `DELVERFLOORS_PORT`,
-  `DELVERFLOORS_SHOTS`.
-- **Dev server.** It answers on `127.0.0.1:47830`, never 47811, which is Delver HD's. Its requests are
-  `/status`, `/place`, `/shot`, `/walk`, `/cross`, `/auto`, `/diff`, `/fps`, `/other` and `/limit`.
-- **A passing run** means three things: the figures in `results.txt` hold, `test\game.log` has no exceptions,
+  `DELVERFLOORS_FLOORS` (the tower 1 to 256, 3 by default; the dungeon 1 to 32, 8 by default),
+  `DELVERFLOORS_LEVEL=dungeon`, `pit` or `maze`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
+  `DELVERFLOORS_WATER=1`, `DELVERFLOORS_PLAY=1` (mouse, UI and health as in the game; set by `play.ps1` only),
+  `DELVERFLOORS_SLOT`, `DELVERFLOORS_PORT`, `DELVERFLOORS_SHOTS`.
+- **Dev server.** It answers on `127.0.0.1:47830`, never 47811, which is Delver HD's. Delver HD's own dev tools
+  in a test go on 47842 (`run-test.ps1 -HDDev`). The requests are listed at the top of `DevServer.java`: the
+  tower's (`/status`, `/layout`, `/place`, `/shot`, `/walk`, `/cross`, `/auto`, `/diff`, `/fps`, `/other`,
+  `/limit`, `/hold`, `/thinglights`, `/movinglights`), the things' (`/things`, `/thing`, `/thingcross`, `/freeze`, `/seen`,
+  `/turns`, `/hear`, `/hearrecord`, `/sounds`, `/save`, `/track`) and the dungeon's (`/dungeon`, `/map`, `/goto`,
+  `/monsters`, `/doors`, `/light`, `/squares`, `/cut`), and the pit's (`/pit`, `/pitmap`, `/pitcheck`, `/pitlight`,
+  `/pitthings`, `/exp`, `/deaths`, `/overlays`, `/clock`), and the escape's (`/escape`, `/boss`, `/takeorb`,
+  `/useexit`, `/chase`, `/look`). Jobs run only in the level of floors, except those marked to run anywhere
+  (`/escape`, `/useexit`, `/shot`, `/menu`), which see the game's ending too. `/menu` works the menus by mouse and key
+  (the Custom Game window too), `/goal` walks any style from start to orb to exit, `/mazemap` draws the maze, `/paths` compares
+  the quick path finding with the game's.
+- **A passing run** means three things: the figures in the results file hold, `test\game.log` has no exceptions,
   and you have looked at every picture yourself. A figure alone has misled before.
 - **Proving a crossing is invisible.** Picture the same eye before and after a forced crossing, standing still.
   For walks and falls, compare with the same run with crossing off (`/auto?on=0`).
 
 ## Lessons
 
+Tests and pictures:
+
+- To test a player's copy, start a copy of the game with no `DELVERFLOORS_*` set, under a folder named `steamapps`, through the
+  setup jar, with a second mod in the test folder that calls `DevServer.start(Main.instance)`: package-private works, as the
+  loader puts every mod on one class path. `ThingsSave.safe` once kept such a copy from saving at all.
 - `Start-Process` doesn't quote its arguments, and the repository's folder has a space in its name.
 - A picture read from the screen is the last frame shown, drawn before the current job ran. Wait 60 frames or
   more after moving the player. The first picture after a long move once differed from a later one.
-- With no frame cap the game runs at about 6,000 frames a second, so movement per frame is tiny. Use
+- The game fades in from black for about 15 seconds after a new game (`Game.flashTimer`). Pictures taken then
+  differ by up to 40 from one to the next. Wait until `/layout` says `fade` is 0 or less.
+- With no frame cap the game runs at thousands of frames a second, so movement per frame is tiny. Use
   `/limit?fps=60` when comparing frames of a walk.
+- The game's clock moves at most a twelfth of a second a frame. When frames are slow (saving pictures), a walk or
+  fall takes longer in real time, so give it more time.
+- A new game gives the player a dagger, held in view and lit by the light where the player really is. Any
+  difference in light between two floors' parts at a crossing shows on it. Check `/light` on both sides before
+  blaming the drawing.
+- A shaft seen from straight above or below is mostly its own wall close up, so pictures of a drop differ a lot
+  from frame to frame. Compare with the same drop with crossing off, not with zero.
+- Walking over an item picks it up: keep test items out of the player's walks.
+- Frame rates swing widely when other games are running on the PC. Measure alone.
+- `run-test.ps1` can't be played: it holds the view, lets the mouse go, hides the UI and mutes the sound.
+- To close a game from a script as its X does, post `WM_SYSCOMMAND`/`SC_CLOSE`. `CloseMainWindow` destroys the window
+  and leaves the game running without one.
+- Each test script takes `-Port`, so copies of `tools` and `test\game` in folders of their own can run side by side.
+  Frame rates and start-up times from such a run don't count.
+- A picture taken from inside solid rock shows the shaft through the walls. Check `/squares` for `#` at the eye
+  before blaming the drawing.
+- A monster can stand in the way of a test's walk or fall. Try again with `/monsters?on=0` before blaming the level.
+
+- To try the menu, `play.ps1 -In <folder> -Port N` uses `test\<folder>` instead of `test\play`, so the user's own saved games
+  there are left alone. Send the output to a file: a pipe waits for the game to close.
+- Begin again after a death needs `mainScreen.didStart = false`, as the game's own death screen sets it, or the game goes
+  on with the dead player (`/menu?again=1` does both).
+
+Drawing:
+
 - The world's height is the shader's y, so the cut is on `a_position.y`. `ShaderInfo.setAttributes` keeps a
   reference to `camera.combined`, so changing that matrix before a draw moves what is drawn. Put it back after.
+- The game's list of pieces of the map is drawn nearest the eye first, after the view test, so an empty piece at
+  the eye (and one far off) is a hook at the start (and end) of the drawing of the level's pieces, whatever shader
+  draws them. The list is made anew with each level; the hooks are put back each frame.
+- Delver HD binds and ends the world shader outside the drawing, every frame. A hook on the shader's `end()` runs
+  then too, with last frame's view, so the moment for the other floors must not come from the shader.
+- Delver HD and the DelverHD app find shaders by their exact text. Anything another mod adds to a shader's text
+  hides it from Delver HD's live settings and from F8. `FloorsProgram` follows the shader's files itself.
+- A shader's numbers are remembered by the game by position, per shader (`ShaderInfo.attributeLocations`). When
+  replacing a shader, clear those lists and give the values again by name.
 - Holes lined up straight down can't be seen through: a column 2 wide and 6 deep shows only its walls and the
   next floor. Nest them instead, each hole a ring bigger than the one below.
+- Walls are split every 1.25 squares of height, so a hole open through many floors costs many walls.
+- Drawing the other floors only checks what falls in the view (`frustum.boundsInFrustum`), not what hides what. A
+  floor behind a slab is still drawn if it is in the view. On a level with links, only pieces near a link are drawn.
+- Pieces of the map with no open square aren't kept, so `/status` shows few pieces for a wide tower. The two
+  hooks are counted too.
+- Far from the map's corner, pictures differ by single pixels along texture edges after a crossing (0.048 at x
+  about 700), from the precision of the numbers that place things. Mark the changed pixels before blaming light.
+
+Light:
+
 - A floor's colour in a picture is its texture times the light. The icy floor under plain light looks green. A
   green tint on floor B came from that, not from floor C's light leaking across, so check the light before
   blaming a leak.
+- Walls and floors are lit once, when the game builds the pieces of the map. Things that move are lit every frame
+  from the game's index of lights. So lights added to the index after the pieces are built light only things that
+  move (`Tower.addThingLights`). They are not saved with the level.
+- Lights that move or change (`DynamicLight`: the orb's glow, a burning thing's) are worked out every frame, and the
+  game gives the world's shader the 4 nearest the eye, at their real place. Another floor's is far off, so
+  `ThingsLights` swaps in that floor's, moved into place, as its pieces are drawn. Other floors' things are not lit
+  by them yet. A light that stands still (a campfire's, a candle's) lights only its own floor; a spell's or a monster's
+  lights the others too.
+- The game's candles and glowing crystals are items (`Decoration`) carrying a light, and a light gives nothing in a frame
+  without a turn: holding things still for a test must not stop them. `/movinglights?slots=1`, asked twice, lists the
+  lights each floor is drawn with.
+- The game's map is one picture of the whole level, 4 dots to a square (`GlRenderer.mapTextureRegion`), made as squares are
+  seen (`Level.dirtyMapTiles`, emptied each time). Cut from it rather than drawing squares again. The game sets its corner
+  map's part by shares of that picture, so a replacement (`FloorsMap.Corner`) has to turn them into its own.
+- The game's light index numbers a square `x + 3000 * y`, so a map wider than 3,000 squares mixes up its lights.
+- A shaft with no light of its own is black from both ends. Many lights close together add up and glare.
+
+Things:
+
+- To draw another floor's thing in place, move the eye the other way (camera position, then `camera.update()`),
+  ask `GlRenderer.Render(entity)`, and move what it queued: pictures (`usedDecals`) and shadows are drawn later in
+  the frame, models must be drawn at once while the eye is moved. Then mark the thing `outOfDrawDistance` so the
+  game's own pass skips it, and put that back before the game's next turn: left on, it also stops the thing moving.
+- `Entity.skipTick` makes the game's loop skip a thing for one frame; set it after taking its turn yourself.
+- A monster only moves when the player is within 17 squares (`Monster.tick`), so a monster on another floor
+  freezes unless the player is moved to the stacked spot for its turn.
+- A level has tens of thousands of things. Anything done for every thing of every other floor every frame shows:
+  asking the game to draw them all cost 2 ms a frame at 8 floors. Look at each thing once, and ask only for those
+  on pieces that are drawn.
 - Going up stairs, the game lifts the player a whole step at once and eases the eye up over about 27 frames
   (`Actor.stepUpTick`; `GlRenderer` adds `getStepUpValue()` to the eye). The frames after a step change the most,
   with or without a crossing.
-- Drawing the other floors only checks what falls in the view (`frustum.boundsInFrustum`), not what hides what. A
-  floor behind a slab is still drawn if it is in the view.
-- Pieces of the map with no open square aren't kept, so `/status` shows 6 pieces for the 153-wide tower.
+- There is no greatest falling speed: a fall through many floors crosses some of them two in one frame.
+
+Levels:
+
+- The maze's plan (`Maze.plan`, with `MazeShape`) is made again from the settings alone, by `Ways`, `/mazemap`, `/goal` and a
+  loaded save: anything in it must come from the seed, never from the level. Changing how it is laid changes saved mazes
+  under the player, so a new way needs a new `Settings.maze` number and the old way kept.
+- The game's hand-made rooms are 17 squares a side, their ways in three squares wide at the middle of a side, which is
+  six of the maze's cells. `Level.paste` and `rotate90` do the placing.
+- Many of the game's props are solid though they look like trifles (a pilaster, a headstone, a crystal), and one stood over
+  the line between two squares blocks both. `MazeSets.HARD` lists them; a new prop that is solid must go in it.
+- Marking the drawing dirty (`level.rendererDirty`) empties the level's pieces; only a level marked changed
+  (`level.isDirty`) builds them again. A loaded level marked only dirty is drawn with no walls at all.
+- Setting a level going (`Level.init`) costs far more than the map's size: 0.7 s for the tower at 16 floors, 14 s
+  at 64, 587 s at 256, and 46 s for a 16-floor dungeon. That was one step of the game's path finding, comparing every
+  place with every other; `FloorsPaths` does it in a blink (a 16-floor maze went from 463 s to 0.4 s). To find such a
+  thing, sample the main thread with `jstack` while it is stuck.
+- After a big level is saved, the game's copying (`LevelSerializer`'s kryo) is slow until given a new reference resolver
+  (`Finishing.quickCopies`).
+- `Monster.placeMonster` switches a monster off, without a word, where it doesn't fit. `Goal.seeToBoss` puts the orb's boss
+  nearby then. The game's decoration can also block a narrow way (`Goal.seeToWay`). One seed passing proves little for the
+  dungeon, whose floors differ from start to start: sweep many, with `/goal` and `/boss`.
+- A level is put in before the game's first frame (the tower after 30). The game's opening warp comes from its own first level
+  being played, so it no longer happens; `Main.install` still takes it off the player if it has.
+- Work inside one frame can show progress by drawing and calling LWJGL's `Display.update()` itself (`Loading`).
+  `DELVERFLOORS_LOADSHOTS=1` saves each picture.
+- The game has no `data/dungeons.dat`; the list of levels is built from the themes' `section.dat` files
+  (`Game.buildLevelLayout`).
+- `Level.load` makes a new, unseeded generator, so to repeat a floor call `DungeonGenerator.MakeDungeon` yourself
+  and then the same finishing steps. `RoomGenerator` keeps dice of its own that can't be reached, and the
+  managers for monsters, items and prefabs keep theirs (seed those by reflection).
+- Generated floors drift apart unless each is chosen to line up with the one above; the level's size, and so its
+  start-up time, follows the drift.
+- A new game in the test copy starts in the camp and warps to the intro level, which leaves a travel path on the
+  player (`getCurrentTravelKey`). The game's exit door follows that path back instead of winning, so `Main.install`
+  takes it off for a new pit. In an empty slot the game is the tutorial (level number -1), so the pit saves as
+  `levels/-1.bin` and its layout as `level--1.txt`.
+- The game's escape spawner (`Level.spawnMonstersIfNeeded`) counts every monster in the level against 15 and picks
+  squares anywhere in the map, so it does nothing in a level of floors. `Escape` has its own.
+- Monsters follow across floors by sight only, and take no turns more than 17 squares from the player along either
+  axis. `Escape.guide` leads a chaser up to two floors off by a flood over its floor (`toWay`, walkable steps) to the
+  end of the way towards the player, setting its aim one square on each frame and holding off the game's own choice
+  (`nextTargetf`, `stuckWanderTimer`, private, by reflection). A led chaser further than 17 squares off is given its
+  turn with the player stood 16 squares from it and unseen (`Things.takeStackedTurn`, `Escape.leads`). A flying
+  monster sets its height only along a path it found, so a flying chaser above the player is sunk to their height.
+- The game takes a monster's aim as reached when it is within 0.12 along x or along y, the smaller of the two
+  (`Monster.tick`'s `targetdist`), and chooses another itself: keep an aim 0.15 off on both axes. Judge whether a
+  square is on a pit's way by the pit's own map (`PATH_ABOVE`, `PATH_OWN`), not by distance from the middle: the
+  ground beside the way's raised part is at the same distance.
+- An alerted monster stops to cast or shoot whenever it sees the player in range, and stands still after each. In a
+  stacked turn it sees the player at the stacked spot, so a led chaser takes its turn with `player.invisible` on.
+- The game's escape drops magic beams near the player that count as the player's: monsters they kill give
+  experience. The checks count only experience from monsters the player didn't hurt (`/exp` `unexplainedExp`).
+- To see why chasers do what they do, `/chase?trace=all` (or ids) logs each one's place, aim and the reasons it was
+  led or let be; `/chase?put=H&from=8&to=14` puts one that far from the way.
+- Winning calls Steam (`SteamApi.api.achieve`), and so does the orb if its `giveAchievement` is set. `Escape`
+  wraps `SteamApi.api` every frame so a test never grants one.
+- A blow knocks the player back even when they can't be hurt, so a test's walk stalls once monsters reach the
+  player. Walk first, then let them come.
 
 ## Open questions (do not act on these unasked)
 
-- **Working with Delver HD.** Either Delver HD's shader takes the same height band (two numbers) and Delver HD
-  draws the other floors, or this mod adds the band to whatever world shader is in place.
-- **Draw a floor only through the holes and stairwells that lead to it**, so a floor that can't be seen costs
-  nothing on a full-size level.
-- **Everything on other floors but walls, floors and ceilings**: monsters, items, sprites, decals, water. None of
-  it is drawn there yet.
-- **Monsters, paths, sound and light across floors.** To the game, another floor is 51 squares or more away. A
-  real builder would copy lights near the stairs and holes.
-- **Saving** the tower, with the player possibly in another floor's part of the map.
-- **Real dungeon floors.** The game generates each floor on its own; they would need lining up, with the ladders
-  turned into stairwells or holes.
-- **Multiplayer**, with Delver Multiplayer.
-- **Floor width.** Floors were widened from 34 to 51 squares while chasing the green tint above, and can probably
-  go back to 34.
-- Whether this becomes a mod of its own to play, or part of another.
+- **A crossing that is invisible with Delver HD's look on.** Delver HD would have to work out what it makes round
+  the eye for each floor in view, and know the floors. That is a change in the Delver HD repository.
+- **Delver HD's models, water and filter on other floors.** Not carried across yet.
+- **Paths across floors.** A monster on another floor follows by sight only.
+- **A way back up in the dungeon**, and stairwells there instead of holes.
+- **Doors, traps and triggers on other floors** still take their turns against the player's real place.
+- **Writing in the world** on other floors is not drawn.
+- **The hand-made levels** (Camp, The Well, Lost City, The Breach, the boss) are not in the dungeon's stack.
+- **Multiplayer**: a trial works (README, "Co-op, a trial"), with Delver Multiplayer's branch `floors-coop`,
+  made from its old 0.3.3: to be made again on the released 0.5.3 before anything else. The orb, way out,
+  chase and a knocked-out player's return are for two; over Steam, and things and doors across floors, are untried.
+- **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
+  can probably go back to 34.
+- **When to make the Workshop item public.**
 
 ## Conventions
 

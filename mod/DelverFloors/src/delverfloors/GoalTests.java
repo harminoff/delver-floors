@@ -1,0 +1,122 @@
+package delverfloors;
+
+import com.interrupt.dungeoneer.entities.Entity;
+import com.interrupt.dungeoneer.entities.Item;
+import com.interrupt.dungeoneer.game.Game;
+import com.interrupt.dungeoneer.game.Level;
+import com.interrupt.dungeoneer.tiles.ExitTile;
+import com.interrupt.dungeoneer.tiles.Tile;
+import com.badlogic.gdx.utils.Array;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The checks any level with a goal must pass, whatever its style (/goal): by the same walk as the pit's checks
+ * (PitTests.reach), that the orb and the way out are walked to and back, that every floor is got to and left, and that
+ * the squares two floors share (stairs, wells) are the same in both floors' parts.
+ */
+final class GoalTests {
+    private GoalTests() {
+    }
+
+    static String check(Game game) {
+        Goal g = Goal.now();
+        if (g == null) return "{\"error\":\"the level has no goal\"}";
+        Layout l = Layout.now;
+        Level level = game.level;
+        int floors = l.floors, W = level.width;
+        Maze maze = Settings.MAZE.equals(l.kind) ? Maze.plan(l.settings) : null;
+        int inPieces = 0;
+        PitTests.Reach r = PitTests.reach(l, g.fromFloor, g.fromX, g.fromY, level);
+        if (r.start < 0) return "{\"error\":\"where the goal is got to from is not a square to stand on\"}";
+        int k = l.floorAt(game.player.x, game.player.y);
+        PitTests.Reach p = PitTests.reach(l, k, game.player.x - l.originX[k], game.player.y - l.originY[k], level);
+        int[] nodes = new int[floors], walked = new int[floors], got = new int[floors], stuck = new int[floors], items = new int[floors], itemsShut = new int[floors];
+        List<String> stuckAt = new ArrayList<String>(), shutAt = new ArrayList<String>(), notWalkedAt = new ArrayList<String>();
+        for (int i = 0; i < r.n; i++) {
+            if (!r.isNode[i]) continue;
+            int f = l.floorAt(i % W + 0.5f, i / W + 0.5f);
+            nodes[f]++;
+            if (r.walkReach[i] && r.walkBack[i]) walked[f]++;
+            else if (inPiece(maze, l, f, i % W, i / W)) inPieces++;   // a ledge or a pool of the game's own rooms, as it made them
+            else if (notWalkedAt.size() < 20) notWalkedAt.add(at(l, f, i % W, i / W));
+            if (p.start >= 0 && p.reach[i]) {
+                got[f]++;
+                // Got to, with no way on to the way out.
+                if (!r.backJumping[i]) {
+                    stuck[f]++;
+                    if (stuckAt.size() < 20) stuckAt.add(at(l, f, i % W, i / W));
+                }
+            }
+        }
+        for (Array<Entity> list : Dungeon.lists(level)) {
+            for (Entity e : list) {
+                if (!(e instanceof Item) || !e.isActive) continue;
+                int x = (int) Math.floor(e.x), y = (int) Math.floor(e.y);
+                if (x < 0 || y < 0 || x >= W || y >= level.height) continue;
+                int f = l.floorAt(e.x, e.y);
+                items[f]++;
+                // In reach: on a square got to, or beside one (a thing on a shelf or a table).
+                boolean near = false;
+                for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) {
+                    int c = r.at(x + a + 0.5f, y + b + 0.5f);
+                    near |= c >= 0 && p.start >= 0 && p.reachJumping[c];
+                }
+                if (!near && !inPiece(maze, l, f, x, y)) {
+                    itemsShut[f]++;
+                    if (shutAt.size() < 20) shutAt.add(at(l, f, x, y) + " " + e.getClass().getSimpleName());
+                }
+            }
+        }
+        // The squares floors share: the same heights on both sides of a crossing, at every square of every link.
+        int shared = 0, differ = 0;
+        List<String> differAt = new ArrayList<String>();
+        for (int u = 0; u + 1 < floors; u++) {
+            for (int y = 0; y < Math.min(l.depth[u], l.depth[u + 1]); y++) {
+                for (int x = 0; x < Math.min(l.width[u], l.width[u + 1]); x++) {
+                    if (!l.mayCross(u, x + 0.5f, y + 0.5f)) continue;
+                    Tile a = level.getTileOrNull(l.originX[u] + x, l.originY[u] + y), b = level.getTileOrNull(l.originX[u + 1] + x, l.originY[u + 1] + y);
+                    shared++;
+                    boolean same = a != null && b != null && a.renderSolid == b.renderSolid && Math.abs(a.floorHeight - b.floorHeight) < 0.01f && Math.abs(a.ceilHeight - b.ceilHeight) < 0.01f
+                            && a.floorTex == b.floorTex && a.ceilTex == b.ceilTex;
+                    if (!same) {
+                        differ++;
+                        if (differAt.size() < 20) differAt.add(at(l, u, l.originX[u] + x, l.originY[u] + y));
+                    }
+                }
+            }
+        }
+        Tile door = level.getTileOrNull(l.originX[g.exitFloor] + g.exitX, l.originY[g.exitFloor] + g.exitY);
+        float ox = l.originX[g.orbFloor] + g.orbX + 0.5f, oy = l.originY[g.orbFloor] + g.orbY + 0.5f;
+        float ex = l.originX[g.exitFloor] + g.standX + 0.5f, ey = l.originY[g.exitFloor] + g.standY + 0.5f;
+        int orb = r.at(ox, oy);
+        return "{\"kind\":" + DevServer.quote(l.kind) + ",\"floors\":" + floors + ",\"seed\":" + l.seed + ",\"size\":\"" + level.width + "x" + level.height + "\""
+                + ",\"orb\":" + DevServer.quote(Layout.name(g.orbFloor) + " " + g.orbX + "," + g.orbY)
+                + ",\"orbGotToFromPlayer\":" + (g.orbX >= 0 && orb >= 0 && p.start >= 0 && p.reach[orb]) + ",\"orbWalkedBothWays\":" + (g.orbX >= 0 && r.walkedBothWays(ox, oy))
+                + ",\"exit\":" + DevServer.quote(Layout.name(g.exitFloor) + " " + g.exitX + "," + g.exitY) + ",\"exitIsDoor\":" + (door instanceof ExitTile)
+                + ",\"exitWalkedBothWays\":" + (g.standX >= 0 && r.walkedBothWays(ex, ey))
+                + ",\"squares\":" + ints(nodes) + ",\"walkedBothWays\":" + ints(walked) + ",\"notWalkedInTheGamesRooms\":" + inPieces + ",\"notWalkedAt\":" + strings(notWalkedAt)
+                + ",\"gotToFromPlayer\":" + ints(got) + ",\"stuck\":" + ints(stuck) + ",\"stuckAt\":" + strings(stuckAt)
+                + ",\"items\":" + ints(items) + ",\"itemsOutOfReach\":" + ints(itemsShut) + ",\"itemsOutOfReachAt\":" + strings(shutAt)
+                + ",\"sharedSquares\":" + shared + ",\"sharedDiffer\":" + differ + ",\"sharedDifferAt\":" + strings(differAt) + "}";
+    }
+
+    private static boolean inPiece(Maze maze, Layout l, int f, int x, int y) {
+        return maze != null && maze.floor[f].shape != null && maze.floor[f].shape.kindAt(x - l.originX[f], y - l.originY[f]) == MazeShape.PIECE;
+    }
+
+    private static String at(Layout l, int f, int x, int y) {
+        return Layout.name(f) + " " + (x - l.originX[f]) + "," + (y - l.originY[f]);
+    }
+
+    private static String ints(int[] v) {
+        return java.util.Arrays.toString(v).replace(" ", "");
+    }
+
+    private static String strings(List<String> v) {
+        StringBuilder out = new StringBuilder("[");
+        for (String s : v) out.append(out.length() > 1 ? "," : "").append(DevServer.quote(s));
+        return out.append(']').toString();
+    }
+}

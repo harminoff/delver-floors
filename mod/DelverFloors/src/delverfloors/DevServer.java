@@ -32,6 +32,13 @@ import java.util.concurrent.TimeUnit;
  * C...), so the same numbers name the same spot on any floor. Answers are JSON.
  *
  *   /status                                  where the player is, the frame rate, how many crossings
+ *   /run?do=hurt&by=999 | do=again&wait=0    hurts the player as a monster would (with DELVERFLOORS_PLAY it can
+ *                                            kill); or after that many seconds goes to the main menu and, 3
+ *                                            seconds later, back into the save slot, as a person would
+ *   /layout                                  where each floor is (part of the map, slab and crossing heights), the
+ *                                            map's size, its pieces and lights, the memory used, how long the first
+ *                                            frame in the tower took (the game builds the pieces then) and the slowest
+ *                                            of the next 300, and the game's fade from black (fade > 0)
  *   /place?floor=A&x=5.5&y=8&feet=&bearing=90&pitch=0
  *                                            stands the player there (feet: the floor's height when left out),
  *                                            looking that way (bearing 0 east, 90 south; pitch above level
@@ -47,17 +54,139 @@ import java.util.concurrent.TimeUnit;
  *                                            the frame two before (N-c1-0), the one before (N-c1-1) and the one after
  *                                            (N-c1-2), and measures how much each differs from the one before. It
  *                                            stops 10 frames after the first crossing (crossings=2: the second).
+ *                                            "crossed" is every crossing on the way, two in one frame included (those
+ *                                            are pictured once)
  *   /walk?route=25.5,8;25.5,12;12,12&speed=0.05&seconds=30&name=N
  *                                            walks to each local place in turn, facing the way it walks, and stops
  *                                            10 frames after the last
  *   /walk?...&marks=-5.15,-2.15              also saves and measures the frames where the feet pass those heights,
  *                                            as at a crossing (N-m1-0/1/2): with /auto?on=0, the same walk without
  *                                            crossing, to compare with one that crosses there
- *   /diff?a=N&b=M                            how much two saved pictures differ
+ *   /deaths                                  every monster's death in this level: where, what was round it
+ *   /diff?a=N&b=M[&noise=P,Q,R&block=16&grow=2]  how much two saved pictures differ; with noise, how many pixels
+ *                                            change in clumps, in blocks (and within grow blocks of them) where nothing
+ *                                            changed in the pictures taken with nothing done; and the share left out
  *   /fps?seconds=4                           the frame rate over that time
  *   /other?on=0|1&reach=2                    drawing the other floors, off or on, and only those at most reach
  *                                            floors away (to measure what each costs)
  *   /limit?fps=60                            caps the frame rate (0: no cap)
+ *   /bob?on=0|1                              the game's head bob off or on
+ *   /hold                                    if the player holds nothing, takes the first weapon in their pack in hand
+ *                                            (/status says what is held)
+ *   /thinglights?on=0|1                      the lights for things that move at the crossings (Tower), out or in
+ *   /movinglights?on=0|1                     the other floors' moving lights (the orb's glow, ThingsLights) lighting
+ *                                            their floors, off or on; says how many were noted last frame, and asked
+ *                                            twice with slots=1, the lights each floor is drawn with
+ *
+ * Monsters, items, sounds and saving (ThingsDev; things are named by id, the test's own by ThingsTest):
+ *   /things                                  every monster, item and thing in flight: floor, local place, feet,
+ *                                            speed, crossings, held still or not, and for monsters hostile,
+ *                                            alerted, health and where they head; and what drawing the other
+ *                                            floors' things did last frame
+ *   /thing?id=X&floor=B&x=&y=&feet=&xa=&ya=&za=&hostile=1&alert=1&freeze=1
+ *                                            puts a thing at a local place (feet: the floor's height when left
+ *                                            out), and sets its speed, a monster's hostility and alert, and
+ *                                            whether it is held still, each only when given
+ *   /thingcross?id=X&dir=down|up             moves a thing to the floor below (above) now, as a crossing does
+ *   /freeze?on=0|1&id=X                      things hold still (take no turns), all of them or one (&clear=1
+ *                                            forgets the ones set one by one)
+ *   /seen?on=0|1&far=17.5                    drawing the other floors' things moved into place, off or on; how far
+ *                                            above or below the eye only glowing small things are drawn (999: all); last
+ *                                            frame's figures
+ *   /turns?on=0|1                            other floors' things taking their turns with the player moved to
+ *                                            the stacked spot, off (the game's own way) or on
+ *   /hear?floor=B&x=10&y=10&feet=&radius=12  puts a silent test sound there; /hear alone gives its volume and pan
+ *                                            as the game would play it, stacked, and as its last turn had them;
+ *                                            /hear?remove=1 takes it away
+ *   /hearrecord?on=1|0                       records the test sound's volume and pan on every turn; on=0 stops
+ *                                            and gives them
+ *   /sounds                                  the last sounds started on another floor, as the game would play
+ *                                            them and as they play (&clear=1 empties the list)
+ *   /save                                    saves the game (the game's own save) and the layout beside it
+ *   /exp?hold=0|1&kill=N&tag=ID&hp=N&id=ID&swing=1
+ *                                            the player's experience, and tests of who earns it: experience only for
+ *                                            monsters the player hurt, or by the game's rule; N monsters killed by
+ *                                            nobody's blow (ids exp-1...); a monster given an id; its health; a swing
+ *                                            of the held weapon (see ThingsDev.exp)
+ *   /track?id=X&frames=120                   where a thing is on each frame for that many frames
+ *   /water?on=0|1                            drawing the other floors' water, lava and falling water, off or on; what
+ *                                            it drew last frame and whether each water shader has the cut
+ *   /emitters?on=0|1                         other floors' flames, drips and sparks taking their turns, off or on;
+ *                                            particles and emitters by floor
+ *   /clock?scale=0|1                         holds the game's clock (things, particles, ripples, flames) or lets it go
+ *   /tilesounds?on=0|1                       the other floors' water and lava heard, off or on; each one's loudness
+ *
+ * For a generated dungeon (DELVERFLOORS_LEVEL=dungeon):
+ *   /dungeon                                 its seed, floors (theme, place, heights, ways up and down, monsters,
+ *                                            items, lights), links (hole, rim, exit, heights), times, size, memory
+ *   /map?name=N&scale=3&reach=1              saves a map of the whole level to <shots>/N.png (see DungeonTests.map);
+ *                                            with reach=1, a dot in each square the player can walk to
+ *   /goto?x=12.5&y=30.5&speed=0.08&seconds=100
+ *                                            walks the player across their floor to that local place by a path
+ *                                            round walls and solid things (finding it again when stuck)
+ *   /monsters?on=0|1                         takes the monsters out of the level, or puts them back (for pictures)
+ *   /doors                                   opens every door
+ *   /light                                   the light where the player is
+ *   /squares?floor=B&x=60&y=20&r=5&all=0     the floor's squares round a local place: heights, # walls, ~ water,
+ *                                            / slopes, * solid things (all=1: and the things listed, solid or not)
+ *   /cut?on=0|1                              drawing only the other floors' pieces near the links that lead to them
+ *
+ * For the pit (DELVERFLOORS_LEVEL=pit; see PitTests):
+ *   /pit                                     its seed, size, times, start, and every floor: theme, heights, the ring's
+ *                                            pieces, the ways onto the rim, pools of light, a place to look from, its
+ *                                            path down (ends, a route along it, the heights it crosses); fingerprints
+ *   /pitmap?name=N&scale=4                   saves a map of every floor to <shots>/N.png
+ *   /pitcheck                                the checks on the tiles: getting about from the start (walking, drops,
+ *                                            crossings) and the split between every two floors
+ *   /pitlight                                the light at 18 places round every rim and 7 down every path (the
+ *                                            brightest colour; places under 0.15 and over 1.6 counted)
+ *   /pitthings?name=N                        the top two floors' things as built, one a line, to N.txt in the
+ *                                            pictures' folder (to compare two builds of a seed)
+ *   /overlays?clear=1                        what the game shows over the picture (a level up, a menu), and with
+ *                                            clear=1 takes it away; such a screen pauses the game and hides the view
+ *
+ * Any level with a goal (the pit, the maze, the dungeon):
+ *   /goal                                    whether the orb, the way out, every floor and everything to be had are
+ *                                            walked to, and whether the squares two floors share agree (GoalTests)
+ *   /mazemap?floor=A                         the maze's plan of a floor, in letters (Maze.map)
+ *   /floorsmap[?open=1|key=N|wheel=1|click=K|reveal=1|shut=1|ui=1]  the map of the floors: opens it as the map key
+ *                                            does, turns its pages, clicks floor K's bar, casts the game's map-filling
+ *                                            spell (reveal), shows the corner map (ui); says what is on it
+ *   /menu[?press=TEXT|key=N|type=TEXT|title=1|again=1]  the game's own menu and Delver Floors' window in it: presses what says
+ *                                            that (or "Floors:", the control on that line; at=0..1 along it; button=1
+ *                                            the right mouse button) as the mouse does, and says what is shown
+ *
+ * The pit's goal and escape (see Escape and EscapeTests), in the others too:
+ *   /escape                                  where the game is (the pit, or the game's ending after the way out),
+ *                                            Steam (achievements held back), the orb (lying, carried), the bosses, the
+ *                                            way out, whether the game's escape effects were seen, the chase (pace,
+ *                                            cap, squares turned down and why) and every chaser (floor, place, how
+ *                                            far from the player, crossings, experience), and every square a chaser
+ *                                            came at checked again; also answered away from the pit
+ *   /boss?do=kill                            every live boss takes a killing blow from the player (the fight, short),
+ *                                            then /escape
+ *   /look?at=orb|boss|exit|chaser&back=2.5&pitch=-10
+ *                                            stands the player that far from it, in sight of it, looking at it (the
+ *                                            exit: back from the door along its facing; chaser: the nearest)
+ *   /look?at=shaft&floor=H                   stands the player on that floor under the open shaft of the one above,
+ *                                            looking up across it
+ *   /takeorb                                 the orb taken as a player takes it: stood beside it, looking down at it,
+ *                                            the game's use (Player.Use); refused while a boss stands at it
+ *   /useexit[?key=1]                         the way out used as a player uses it (key=1: by the Use key itself, which
+ *                                            Delver Multiplayer sees first): stood before the door, facing
+ *                                            it, the game's use; then what the level is 120 frames later (the game's
+ *                                            ending when the orb is carried); also answered away from the pit
+ *   /chase?on=0|1&every=180&cap=6&clear=1&keep=H
+ *                                            the chase off or on, one chaser every that many ticks, at most cap
+ *                                            within two floors of the player; clear=1 takes every chaser out (but
+ *                                            those on floor keep)
+ *   /chase?put=H&from=8&to=14                one chaser put on that floor, that many walking steps from its way
+ *                                            towards the player (answered as "put", with its walk)
+ *   /chase?trace=all|<ids>&traceEvery=30     each chaser named written to the game's output every that many frames:
+ *                                            place, feet, aim, flood steps, and why it was led or let be ("guideFrames"
+ *                                            in the answer counts those over all chasers)
+ *
+ * /shot is also taken away from the tower (the game's ending is pictured too).
  */
 final class DevServer {
     static final int PORT = Main.number(System.getenv("DELVERFLOORS_PORT"), 47830);
@@ -75,6 +204,14 @@ final class DevServer {
         try {
             final DevServer dev = new DevServer(main);
             HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), PORT), 0);
+            // A thread for each request: one that waits for the level of floors must not keep the next from being read.
+            server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(new java.util.concurrent.ThreadFactory() {
+                public Thread newThread(Runnable work) {
+                    Thread t = new Thread(work, "Delver Floors request");
+                    t.setDaemon(true);
+                    return t;
+                }
+            }));
             server.createContext("/", new HttpHandler() {
                 @Override
                 public void handle(HttpExchange exchange) {
@@ -97,6 +234,10 @@ final class DevServer {
         int frame;
         String body = "{}";
         int status = 200;
+        /** Taken when the tower is not the level played too (after the pit's way out, at the game's ending); game may be null then. */
+        boolean anywhere;
+        /** The asker was told it took too long: not done any more. */
+        volatile boolean givenUp;
 
         Job(Map<String, String> ask) {
             this.ask = ask;
@@ -119,7 +260,7 @@ final class DevServer {
         int floor(String name) {
             String v = s(name, "A").trim().toUpperCase(Locale.ROOT);
             int k = Character.isDigit(v.charAt(0)) ? Integer.parseInt(v) : v.charAt(0) - 'A';
-            return Math.max(0, Math.min(Tower.FLOORS - 1, k));
+            return Math.max(0, Math.min(Layout.now.floors - 1, k));
         }
     }
 
@@ -133,6 +274,7 @@ final class DevServer {
             }
             jobs.add(job);
             if (!job.done.await(120, TimeUnit.SECONDS)) {
+                job.givenUp = true;
                 send(exchange, 504, "{\"error\":\"the game did not answer in time (not in the tower yet?)\"}");
                 return;
             }
@@ -166,16 +308,27 @@ final class DevServer {
         return ask;
     }
 
-    /** Called once a frame. Jobs wait while the tower is not being played. */
+    /** Called once a frame. Jobs wait while the tower is not being played, but for those taken anywhere. */
     void everyFrame() {
         Game game = Main.playing();
-        if (game == null || main.tower == null || game.level != main.tower) return;
-        if (current == null) current = jobs.poll();
-        if (current == null) return;
+        boolean inTower = game != null && main.tower != null && game.level == main.tower;
+        if (current != null && current.givenUp) current = null;
+        if (current == null) {
+            // The first that can be done here: one that waits for the level of floors doesn't hold up one that doesn't.
+            for (Job next : jobs) {
+                if (!next.givenUp && !next.anywhere && !inTower) continue;
+                jobs.remove(next);
+                if (next.givenUp) continue;
+                current = next;
+                break;
+            }
+            if (current == null) return;
+        }
         Job job = current;
+        if (!job.anywhere && !inTower) return;
         boolean finished;
         try {
-            finished = job.step(game);
+            finished = job.step(inTower ? game : Game.instance);
             job.frame++;
         } catch (Throwable problem) {
             job.status = 500;
@@ -189,9 +342,58 @@ final class DevServer {
         }
     }
 
+    /** Saves what is on the screen now (the last frame drawn). */
+    static void keep(String name) {
+        try {
+            Pixmap picture = screen();
+            save(picture, name);
+            picture.dispose();
+        } catch (Throwable problem) {
+            Main.log("no picture " + name + ": " + problem);
+        }
+    }
+
     private Job jobFor(String path, Map<String, String> ask) {
         if (path.equals("/status")) return new Job(ask) {
             boolean step(Game game) {
+                body = status(game);
+                return true;
+            }
+        };
+        if (path.equals("/layout")) return new Job(ask) {
+            boolean step(Game game) {
+                body = layout(game);
+                return true;
+            }
+        };
+        if (path.equals("/thinglights")) return new Job(ask) {
+            boolean step(Game game) {
+                main.thingLights(!"0".equals(s("on", "1")));
+                body = "{\"thingLights\":" + main.thingLightsIn + "}";
+                return true;
+            }
+        };
+        if (path.equals("/movinglights")) return new Job(ask) {
+            boolean step(Game game) {
+                String on = s("on", "");
+                if (!on.isEmpty()) ThingsLights.on = !"0".equals(on);
+                body = "{\"on\":" + ThingsLights.on + ",\"notedLastFrame\":" + ThingsLights.notedLastFrame + (ThingsLights.keep ? ",\"slots\":\"" + ThingsLights.describe() + "\"" : "") + "}";
+                ThingsLights.keep = "1".equals(s("slots", "0"));
+                return true;
+            }
+        };
+        if (path.equals("/hold")) return new Job(ask) {
+            boolean step(Game game) {
+                Player player = game.player;
+                if (player.GetHeldItem() == null) {
+                    for (int i = 0; i < player.inventory.size; i++) {
+                        com.interrupt.dungeoneer.entities.Item item = player.inventory.get(i);
+                        if (item instanceof com.interrupt.dungeoneer.entities.items.Weapon) {
+                            player.equip(item, false);
+                            break;
+                        }
+                    }
+                }
                 body = status(game);
                 return true;
             }
@@ -206,16 +408,21 @@ final class DevServer {
                 return true;
             }
         };
-        if (path.equals("/shot")) return new Job(ask) {
-            boolean step(Game game) throws Exception {
-                if (frame < (int) f("frames", 6)) return false;
-                Pixmap picture = screen();
-                String file = save(picture, s("name", "shot"));
-                picture.dispose();
-                body = "{\"file\":" + quote(file) + ",\"player\":" + quote(Main.where(game.player)) + "}";
-                return true;
-            }
-        };
+        if (path.equals("/shot")) {
+            Job shot = new Job(ask) {
+                boolean step(Game game) throws Exception {
+                    if (frame < (int) f("frames", 6)) return false;
+                    Pixmap picture = screen();
+                    String file = save(picture, s("name", "shot"));
+                    picture.dispose();
+                    boolean inTower = game != null && game.level == main.tower;
+                    body = "{\"file\":" + quote(file) + ",\"player\":" + quote(inTower ? Main.where(game.player) : "not in the tower") + "}";
+                    return true;
+                }
+            };
+            shot.anywhere = true;   // the game's ending, after the pit's way out, is pictured too
+            return shot;
+        }
         if (path.equals("/auto")) return new Job(ask) {
             boolean step(Game game) {
                 main.autoCross = !"0".equals(s("on", "1"));
@@ -225,8 +432,8 @@ final class DevServer {
         };
         if (path.equals("/cross")) return new Job(ask) {
             boolean step(Game game) {
-                int from = Tower.regionOf(game.player.x);
-                String dir = s("dir", from < Tower.FLOORS - 1 ? "down" : "up");
+                int from = Layout.now.floorAt(game.player.x, game.player.y);
+                String dir = s("dir", from < Layout.now.floors - 1 ? "down" : "up");
                 int moved = main.crossIfDue(game.player, dir.equals("up") ? -1 : 1);
                 body = "{\"crossing\":" + (moved == 0 ? "null" : quote(main.lastCrossing)) + "}";
                 return true;
@@ -238,6 +445,40 @@ final class DevServer {
                 FloorsProgram.drawOther = !"0".equals(s("on", "1"));
                 FloorsProgram.reach = (int) f("reach", 99f);
                 body = "{\"drawOther\":" + FloorsProgram.drawOther + ",\"reach\":" + FloorsProgram.reach + "}";
+                return true;
+            }
+        };
+        if (path.equals("/run")) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                if ("hurt".equals(s("do", ""))) {
+                    int took = game.player.takeDamage((int) f("by", 1f), com.interrupt.dungeoneer.entities.items.Weapon.DamageType.PHYSICAL, null);
+                    body = "{\"took\":" + took + ",\"hp\":" + game.player.hp + "}";
+                } else if ("again".equals(s("do", ""))) {
+                    final int slot = game.getSaveSlot();
+                    final long wait = (long) (1000f * f("wait", 0f));
+                    Thread later = new Thread(new Runnable() {
+                        public void run() {
+                            try {
+                                Thread.sleep(wait);
+                                Gdx.app.postRunnable(new Runnable() {
+                                    public void run() {
+                                        com.interrupt.dungeoneer.GameApplication.ShowMainMenuScreen();
+                                    }
+                                });
+                                Thread.sleep(3000);
+                            } catch (InterruptedException closing) {
+                                return;
+                            }
+                            Gdx.app.postRunnable(new Runnable() {
+                                public void run() {
+                                    com.interrupt.dungeoneer.GameApplication.SetScreen(new com.interrupt.dungeoneer.screens.LoadingScreen("LOADING", slot));
+                                }
+                            });
+                        }
+                    });
+                    later.setDaemon(true);
+                    later.start();
+                }
                 return true;
             }
         };
@@ -254,11 +495,101 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/bob")) return new Job(ask) {
+            boolean step(Game game) {
+                // The game's head bob: off for the walks, whose frames either side of a crossing are compared with the
+                // same walk with crossing off, where the bob is at another point of its swing. The game writes its
+                // options on every save (Game.save), so a save while it is off keeps it off in the test copy's
+                // options; test-pit.ps1 turns it back on after the walks.
+                com.interrupt.dungeoneer.game.Options.instance.headBobEnabled = !"0".equals(s("on", "1"));
+                body = "{\"headBob\":" + com.interrupt.dungeoneer.game.Options.instance.headBobEnabled + "}";
+                return true;
+            }
+        };
+        if (path.equals("/deaths")) return new Job(ask) {
+            boolean step(Game game) {
+                Player p = game.player;
+                body = "{\"deaths\":[" + String.join(",", ThingsDeaths.deaths) + "],\"takenOut\":" + ThingsDeaths.takenOut
+                        + ",\"playerExp\":" + (p == null ? -1 : p.exp) + ",\"playerLevel\":" + (p == null ? -1 : p.level) + "}";
+                return true;
+            }
+        };
         if (path.equals("/diff")) return new Job(ask) {
             boolean step(Game game) {
-                Pixmap a = new Pixmap(Gdx.files.absolute(new File(SHOTS, s("a", "a") + ".png").getAbsolutePath()));
-                Pixmap b = new Pixmap(Gdx.files.absolute(new File(SHOTS, s("b", "b") + ".png").getAbsolutePath()));
+                Pixmap a = new Pixmap(Gdx.files.absolute(shotFile(s("a", "a")).getAbsolutePath()));
+                Pixmap b = new Pixmap(Gdx.files.absolute(shotFile(s("b", "b")).getAbsolutePath()));
                 body = difference(a, b);
+                // With noise=N,M,...: also the pixels that change from a to b where nothing changed in any pair of the
+                // pictures taken with nothing done (every one against every other): the picture is cut in blocks of
+                // block pixels (16 when not given), and a block where any pair differs, and the blocks within grow
+                // of it (2 when not given), are left out: a flame near the eye flares past where it was in four
+                // pictures with nothing done (the bottom's fires seen from 4 squares above, on seed 9). Counted only where a pixel has three or more changed beside
+                // it: a lone pixel along a texture's edge is the precision of the numbers placing things far from the
+                // map's corner; a thing come or gone is a clump.
+                String noise = s("noise", "");
+                if (!noise.isEmpty()) {
+                    String[] names = noise.split(",");
+                    Pixmap[] ns = new Pixmap[names.length];
+                    for (int i = 0; i < names.length; i++) ns[i] = new Pixmap(Gdx.files.absolute(shotFile(names[i]).getAbsolutePath()));
+                    boolean[] moving = new boolean[a.getWidth() * a.getHeight()];
+                    int block = Math.max(1, Integer.parseInt(s("block", "16"))), grow = Math.max(0, Integer.parseInt(s("grow", "2")));
+                    for (int i = 0; i < ns.length; i++) for (int j = i + 1; j < ns.length; j++) differing(ns[i], ns[j], moving, 0);
+                    boolean[] changed = new boolean[moving.length];
+                    differing(a, b, changed, 0);
+                    boolean[] left = new boolean[changed.length];
+                    int alone = 0, count = 0, w = a.getWidth(), h = a.getHeight();
+                    int bw = w / block + 1, bh = h / block + 1, masked = 0;
+                    boolean[] busy = new boolean[bw * bh], near = new boolean[bw * bh];
+                    for (int i = 0; i < moving.length; i++) if (moving[i]) busy[(i % w) / block + (i / w) / block * bw] = true;
+                    for (int by = 0; by < bh; by++) for (int bx = 0; bx < bw; bx++) {
+                        if (!busy[bx + by * bw]) continue;
+                        for (int oy = -grow; oy <= grow; oy++) for (int ox = -grow; ox <= grow; ox++) {
+                            int qx = bx + ox, qy = by + oy;
+                            if (qx >= 0 && qy >= 0 && qx < bw && qy < bh) near[qx + qy * bw] = true;
+                        }
+                    }
+                    for (int i = 0; i < changed.length; i++) {
+                        boolean out = near[(i % w) / block + (i / w) / block * bw];
+                        if (out) masked++;
+                        left[i] = changed[i] && !out;
+                    }
+                    for (int i = 0; i < left.length; i++) {
+                        if (!left[i]) continue;
+                        alone++;
+                        int px = i % w, py = i / w, beside = 0;
+                        for (int oy = -1; oy <= 1; oy++) for (int ox = -1; ox <= 1; ox++) {
+                            int qx = px + ox, qy = py + oy;
+                            if ((ox != 0 || oy != 0) && qx >= 0 && qy >= 0 && qx < w && qy < h && left[qx + qy * w]) beside++;
+                        }
+                        if (beside >= 3) count++;
+                    }
+                    // The same, leaving out pixels a shift of up to two pixels explains (each picture's colour there is
+                    // found within two pixels of it in the other). With the clock held, grass still moves a little across
+                    // a crossing: the game sways each blade by its real east-west place, and another floor's grass is
+                    // drawn moved into place, so it leans as if it stood where it is drawn, not where it is. Close to
+                    // the eye that is up to two pixels. A thing come, gone or lit differently is not explained so.
+                    int shifted = 0;
+                    boolean[] unshifted = new boolean[left.length];
+                    for (int i = 0; i < left.length; i++) {
+                        if (!left[i]) continue;
+                        if (withinPixel(a, b, i, w, h) && withinPixel(b, a, i, w, h)) shifted++;
+                        else unshifted[i] = true;
+                    }
+                    int unshiftedCount = 0;
+                    for (int i = 0; i < unshifted.length; i++) {
+                        if (!unshifted[i]) continue;
+                        int px = i % w, py = i / w, beside = 0;
+                        for (int oy = -1; oy <= 1; oy++) for (int ox = -1; ox <= 1; ox++) {
+                            int qx = px + ox, qy = py + oy;
+                            if ((ox != 0 || oy != 0) && qx >= 0 && qy >= 0 && qx < w && qy < h && unshifted[qx + qy * w]) beside++;
+                        }
+                        if (beside >= 3) unshiftedCount++;
+                    }
+                    body = body.substring(0, body.length() - 1) + ",\"changedNotShifted\":" + unshiftedCount + ",\"shiftedByAPixel\":" + shifted
+                            + ",\"changedNotInNoise\":" + count + ",\"changedNotInNoiseAll\":" + alone
+                            + String.format(Locale.ROOT, ",\"leftOut\":\"%.1f%%\"", 100.0 * masked / changed.length) + "}";
+                    for (Pixmap m : ns) m.dispose();
+                }
                 a.dispose();
                 b.dispose();
                 return true;
@@ -268,20 +599,196 @@ final class DevServer {
             float time;
             int frames;
             float slowest;
+            long gcCount0 = -1, gcMs0, gcLast;
+            int slowFrames, slowWithGc;
 
             boolean step(Game game) {
+                // The Java collector's runs beside the frames: a slow frame with a run in it was the collector's.
+                long gcCount = 0, gcMs = 0;
+                for (java.lang.management.GarbageCollectorMXBean b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
+                    gcCount += Math.max(0, b.getCollectionCount());
+                    gcMs += Math.max(0, b.getCollectionTime());
+                }
+                if (gcCount0 < 0) {
+                    gcCount0 = gcCount;
+                    gcMs0 = gcMs;
+                    gcLast = gcCount;
+                }
                 if (frame > 0) {
                     float delta = Gdx.graphics.getRawDeltaTime();
                     time += delta;
                     frames++;
                     slowest = Math.max(slowest, delta);
+                    if (delta > 0.02f) {
+                        slowFrames++;
+                        if (gcCount != gcLast) slowWithGc++;
+                    }
                 }
+                gcLast = gcCount;
                 if (time < f("seconds", 4f)) return false;
-                body = String.format(Locale.ROOT, "{\"frames\":%d,\"seconds\":%.3f,\"fps\":%.1f,\"averageMs\":%.3f,\"slowestMs\":%.2f,"
+                body = String.format(Locale.ROOT, "{\"gcRuns\":%d,\"gcMs\":%d,\"framesOver20ms\":%d,\"ofThoseWithGc\":%d,", gcCount - gcCount0, gcMs - gcMs0, slowFrames, slowWithGc)
+                        + String.format(Locale.ROOT, "\"frames\":%d,\"seconds\":%.3f,\"fps\":%.1f,\"averageMs\":%.3f,\"slowestMs\":%.2f,"
                                 + "\"otherFloors\":\"%s\",\"otherFloorPieces\":%d,\"otherFloorCpuMs\":%.3f,\"fpsLimit\":%d,\"vsync\":%b,\"window\":\"%dx%d\"}",
                         frames, time, frames / time, 1000f * time / frames, 1000f * slowest, FloorsProgram.otherFloors, FloorsProgram.otherPieces,
                         FloorsProgram.otherMillis,
                         Options.instance.fpsLimit, Options.instance.vsyncEnabled, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+                return true;
+            }
+        };
+        if (FloorsMenu.handles(path)) {
+            Job menu = new Job(ask) {
+                boolean step(Game game) throws Exception {
+                    body = FloorsMenu.dev(ask);
+                    return true;
+                }
+            };
+            menu.anywhere = true;
+            return menu;
+        }
+        if (path.equals("/floorsmap")) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                body = FloorsMap.dev(game, ask);
+                return true;
+            }
+        };
+        if (path.equals("/paths")) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                body = FloorsPaths.compare(game.level);
+                return true;
+            }
+        };
+        if (path.equals("/mazemap")) return new Job(ask) {
+            boolean step(Game game) {
+                Layout l = Layout.now;
+                if (l == null || !Settings.MAZE.equals(l.kind)) body = "{\"error\":\"the level is not a maze\"}";
+                else body = "{\"floor\":" + floor("floor") + ",\"map\":" + quote(Maze.plan(l.settings).map(floor("floor"))) + "}";
+                return true;
+            }
+        };
+        if (path.equals("/goal")) return new Job(ask) {
+            boolean step(Game game) {
+                body = GoalTests.check(game);
+                return true;
+            }
+        };
+        if (EscapeTests.handles(path)) {
+            Job escape = new Job(ask) {
+                boolean step(Game game) throws Exception {
+                    String answer = EscapeTests.step(path, ask, main, game, frame);
+                    if (answer == null) return false;
+                    body = answer;
+                    return true;
+                }
+            };
+            escape.anywhere = EscapeTests.anywhere(path);
+            return escape;
+        }
+        if (ThingsDev.handles(path)) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                String answer = ThingsDev.step(path, ask, game, frame);
+                if (answer == null) return false;
+                body = answer;
+                return true;
+            }
+        };
+        // For the pit (DELVERFLOORS_LEVEL=pit); see PitTests.
+        if (path.equals("/pit")) return new Job(ask) {
+            boolean step(Game game) {
+                body = PitTests.info(main);
+                return true;
+            }
+        };
+        if (path.equals("/pitmap")) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                body = PitTests.map(s("name", "pitmap"), (int) f("scale", 4f));
+                return true;
+            }
+        };
+        if (path.equals("/pitthings")) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                body = PitTests.listThings(s("name", "pitthings"));
+                return true;
+            }
+        };
+        if (path.equals("/pitlight")) return new Job(ask) {
+            boolean step(Game game) {
+                body = PitTests.light(main);
+                return true;
+            }
+        };
+        if (path.equals("/pitcheck")) return new Job(ask) {
+            boolean step(Game game) {
+                body = PitTests.check(main);
+                return true;
+            }
+        };
+        if (path.equals("/overlays")) return new Job(ask) {
+            boolean step(Game game) {
+                com.interrupt.dungeoneer.overlays.Overlay now = com.interrupt.dungeoneer.overlays.OverlayManager.instance.current();
+                String shown = now == null ? "" : now.getClass().getSimpleName();
+                boolean cleared = false;
+                if ("1".equals(s("clear", "0")) && now != null) {
+                    com.interrupt.dungeoneer.overlays.OverlayManager.instance.clear();
+                    cleared = true;
+                }
+                body = "{\"shown\":\"" + shown + "\",\"cleared\":" + cleared + "}";
+                return true;
+            }
+        };
+        // For a generated dungeon (DELVERFLOORS_LEVEL=dungeon); see DungeonTests.
+        if (path.equals("/dungeon")) return new Job(ask) {
+            boolean step(Game game) {
+                body = DungeonTests.info(main);
+                return true;
+            }
+        };
+        if (path.equals("/map")) return new Job(ask) {
+            boolean step(Game game) {
+                body = DungeonTests.map(s("name", "map"), (int) f("scale", 3f), "1".equals(s("reach", "0")) ? game.player : null);
+                return true;
+            }
+        };
+        if (path.equals("/monsters")) return new Job(ask) {
+            boolean step(Game game) {
+                body = DungeonTests.monsters(game.level, !"0".equals(s("on", "1")));
+                return true;
+            }
+        };
+        if (path.equals("/doors")) return new Job(ask) {
+            boolean step(Game game) {
+                body = DungeonTests.openDoors(game.level);
+                return true;
+            }
+        };
+        if (path.equals("/light")) return new Job(ask) {
+            boolean step(Game game) {
+                body = DungeonTests.light(game.level, game.player);
+                return true;
+            }
+        };
+        if (path.equals("/squares")) return new Job(ask) {
+            boolean step(Game game) {
+                body = DungeonTests.squares(game.level, floor("floor"), (int) f("x", 0f), (int) f("y", 0f), (int) f("r", 5f), "1".equals(s("all", "0")));
+                return true;
+            }
+        };
+        if (path.equals("/cut")) return new Job(ask) {
+            boolean step(Game game) {
+                Layout.nearLinksOnly = !"0".equals(s("on", "1"));
+                body = "{\"nearLinksOnly\":" + Layout.nearLinksOnly + "}";
+                return true;
+            }
+        };
+        if (path.equals("/goto")) return new Job(ask) {
+            DungeonTests.Goto walk;
+
+            boolean step(Game game) {
+                if (walk == null) {
+                    main.holdPlace = false;
+                    walk = new DungeonTests.Goto(f("x", 0f), f("y", 0f), f("speed", 0.08f), f("seconds", 100f));
+                }
+                if (!walk.step(game.level, game.player, main)) return false;
+                body = walk.result;
                 return true;
             }
         };
@@ -295,7 +802,7 @@ final class DevServer {
         float olderFeet = Float.NaN, lastFeet = Float.NaN;
         float[][] route;
         float[] marks;
-        int waypoint, seen, found, wanted, afterFrames = -1;
+        int waypoint, seen, found, wanted, afterFrames = -1, crossingsBefore;
         final StringBuilder results = new StringBuilder();
         float time;
 
@@ -308,6 +815,7 @@ final class DevServer {
             if (frame == 0) {
                 main.holdPlace = false;
                 seen = main.crossings;
+                crossingsBefore = main.crossings;
                 String heights = s("marks", "");
                 if (!heights.isEmpty()) {
                     String[] parts = heights.split(",");
@@ -393,15 +901,15 @@ final class DevServer {
             player.ya = 0f;
             if (older != null) older.dispose();
             if (last != null) last.dispose();
-            body = "{\"crossings\":[" + results + "],\"end\":" + quote(Main.where(player))
+            body = "{\"crossings\":[" + results + "],\"crossed\":" + (main.crossings - crossingsBefore) + ",\"end\":" + quote(Main.where(player))
                     + (route != null ? ",\"routeFinished\":" + (waypoint >= route.length) : "") + ",\"seconds\":" + String.format(Locale.ROOT, "%.2f", time) + "}";
             return true;
         }
 
         /** Heads for the next place on the route (local to whichever floor the player is on), facing that way. */
         private void steer(Player player) {
-            int floor = Tower.regionOf(player.x);
-            float lx = player.x - floor * Tower.OFFSET, ly = player.y;
+            int floor = Layout.now.floorAt(player.x, player.y);
+            float lx = player.x - Layout.now.originX[floor], ly = player.y - Layout.now.originY[floor];
             float speed = f("speed", 0.05f);
             while (waypoint < route.length) {
                 float dx = route[waypoint][0] - lx, dy = route[waypoint][1] - ly;
@@ -422,14 +930,52 @@ final class DevServer {
 
     private String status(Game game) {
         Player player = game.player;
-        int floor = Tower.regionOf(player.x);
+        Layout layout = Layout.now;
+        int floor = layout.floorAt(player.x, player.y);
         return String.format(Locale.ROOT, "{\"floor\":\"%s\",\"floors\":%d,\"local\":[%.3f,%.3f],\"feet\":%.3f,\"x\":%.3f,\"y\":%.3f,\"rot\":%.4f,\"yrot\":%.4f,"
                         + "\"moving\":[%.4f,%.4f,%.4f],\"auto\":%b,\"crossings\":%d,\"lastCrossing\":%s,\"fps\":%d,\"frame\":%d,"
-                        + "\"otherFloors\":\"%s\",\"otherFloorPieces\":%d,\"chunks\":%d}",
-                Tower.letter(floor), Tower.FLOORS, player.x - floor * Tower.OFFSET, player.y, player.z - 0.5f, player.x, player.y, player.rot, player.yrot,
+                        + "\"otherFloors\":\"%s\",\"otherFloorPieces\":%d,\"chunks\":%d,\"held\":%s,"
+                        + "\"mouseTurns\":%b,\"ui\":%b,\"hp\":%d,\"canBeHurt\":%b}",
+                Layout.name(floor), layout.floors, player.x - layout.originX[floor], player.y - layout.originY[floor], player.z - 0.5f, player.x, player.y, player.rot, player.yrot,
                 player.xa, player.ya, player.za, main.autoCross, main.crossings, quote(main.lastCrossing), Gdx.graphics.getFramesPerSecond(),
                 Gdx.graphics.getFrameId(), FloorsProgram.otherFloors, FloorsProgram.otherPieces,
-                com.interrupt.dungeoneer.GameManager.renderer.chunks == null ? -1 : com.interrupt.dungeoneer.GameManager.renderer.chunks.size);
+                com.interrupt.dungeoneer.GameManager.renderer.chunks == null ? -1 : com.interrupt.dungeoneer.GameManager.renderer.chunks.size,
+                player.GetHeldItem() == null ? "null" : quote(player.GetHeldItem().name),
+                Gdx.input.isCursorCatched() && !main.holdLook, !com.interrupt.dungeoneer.game.Options.instance.hideUI, player.hp, !player.godMode);
+    }
+
+    /** Where each floor is (Layout), how big the map is, and what the game holds for it. */
+    private String layout(Game game) {
+        Layout layout = Layout.now;
+        StringBuilder names = new StringBuilder(), x = new StringBuilder(), y = new StringBuilder(), split = new StringBuilder(), cross = new StringBuilder();
+        for (int k = 0; k < layout.floors; k++) {
+            String comma = k > 0 ? "," : "";
+            names.append(comma).append(quote(Layout.name(k)));
+            x.append(comma).append(layout.originX[k]);
+            y.append(comma).append(layout.originY[k]);
+            if (k < layout.floors - 1) {
+                split.append(comma).append(String.format(Locale.ROOT, "%.3f", layout.split[k]));
+                cross.append(comma).append(String.format(Locale.ROOT, "%.3f", layout.cross[k]));
+            }
+        }
+        Runtime memory = Runtime.getRuntime();
+        int lights = 0;
+        for (com.badlogic.gdx.utils.Array<com.interrupt.dungeoneer.entities.Entity> list : java.util.Arrays.asList(game.level.entities,
+                game.level.non_collidable_entities, game.level.static_entities)) {
+            if (list == null) continue;
+            for (int i = 0; i < list.size; i++) if (list.get(i) instanceof com.interrupt.dungeoneer.entities.Light) lights++;
+        }
+        return String.format(Locale.ROOT, "{\"floors\":%d,\"names\":[%s],\"originX\":[%s],\"originY\":[%s],\"split\":[%s],\"cross\":[%s],"
+                        + "\"map\":\"%dx%d\",\"chunks\":%d,\"lights\":%d,\"memoryMb\":%d,\"maxMemoryMb\":%d,\"firstFrameMs\":%.1f,\"slowestEarlyFrameMs\":%.1f,\"fade\":%.1f,"
+                        + "\"drawnFog\":[%.1f,%.1f],\"drawnFogColour\":[%.3f,%.3f,%.3f],\"ambient\":[%.3f,%.3f,%.3f],\"drawnLevelIsPlayed\":%b}",
+                layout.floors, names, x, y, split, cross, game.level.width, game.level.height,
+                com.interrupt.dungeoneer.GameManager.renderer.chunks == null ? -1 : com.interrupt.dungeoneer.GameManager.renderer.chunks.size, lights,
+                (memory.totalMemory() - memory.freeMemory()) >> 20, memory.maxMemory() >> 20, main.firstFrameMs, main.slowestEarlyFrameMs, Game.flashTimer,
+                com.interrupt.dungeoneer.gfx.GlRenderer.fogStart, com.interrupt.dungeoneer.gfx.GlRenderer.fogEnd,
+                com.interrupt.dungeoneer.gfx.GlRenderer.fogColor.r, com.interrupt.dungeoneer.gfx.GlRenderer.fogColor.g,
+                com.interrupt.dungeoneer.gfx.GlRenderer.fogColor.b, com.interrupt.dungeoneer.game.Level.ambientColor.r,
+                com.interrupt.dungeoneer.game.Level.ambientColor.g, com.interrupt.dungeoneer.game.Level.ambientColor.b,
+                com.interrupt.dungeoneer.GameManager.renderer.loadedLevel == game.level);
     }
 
     /** The last frame shown (the front buffer): read before the game draws the next one. */
@@ -456,11 +1002,58 @@ final class DevServer {
         }
         from.position(0);
         to.position(0);
-        File file = new File(SHOTS, name + ".png");
+        File file = shotFile(name);
         FileHandle handle = Gdx.files.absolute(file.getAbsolutePath());
         PixmapIO.writePNG(handle, upright);
         upright.dispose();
         return file.getAbsolutePath();
+    }
+
+    /**
+     * The picture file for a name, always in the pictures' folder: a name with anything but letters, digits, '-', '_'
+     * and '.' in it, or starting with '.', is refused, so no request can write or read outside that folder.
+     */
+    static File shotFile(String name) {
+        if (name == null || name.isEmpty() || name.startsWith(".") || !name.matches("[A-Za-z0-9._-]+"))
+            throw new IllegalArgumentException("a picture's name may have only letters, digits, '-', '_' and '.', and not start with '.': " + name);
+        return new File(SHOTS, name + ".png");
+    }
+
+    /** Whether picture a's colour at pixel i is found (each part within 24) at i or within two pixels of it in b. */
+    static boolean withinPixel(Pixmap a, Pixmap b, int i, int w, int h) {
+        ByteBuffer x = a.getPixels(), y = b.getPixels();
+        int sa = a.getFormat() == Pixmap.Format.RGBA8888 ? 4 : 3, sb = b.getFormat() == Pixmap.Format.RGBA8888 ? 4 : 3;
+        int px = i % w, py = i / w;
+        for (int oy = -2; oy <= 2; oy++) {
+            for (int ox = -2; ox <= 2; ox++) {
+                int qx = px + ox, qy = py + oy;
+                if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
+                int j = qx + qy * w;
+                boolean same = true;
+                for (int c = 0; c < 3 && same; c++) same = Math.abs((x.get(i * sa + c) & 0xff) - (y.get(j * sb + c) & 0xff)) <= 24;
+                if (same) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Marks the pixels where two pictures differ by more than 24 in a colour, and those within grow pixels of them. */
+    static void differing(Pixmap a, Pixmap b, boolean[] into, int grow) {
+        int w = a.getWidth(), h = a.getHeight();
+        if (b.getWidth() != w || b.getHeight() != h) return;
+        ByteBuffer x = a.getPixels(), y = b.getPixels();
+        int sa = a.getFormat() == Pixmap.Format.RGBA8888 ? 4 : 3, sb = b.getFormat() == Pixmap.Format.RGBA8888 ? 4 : 3;
+        for (int i = 0; i < w * h; i++) {
+            boolean d = false;
+            for (int c = 0; c < 3 && !d; c++) d = Math.abs((x.get(i * sa + c) & 0xff) - (y.get(i * sb + c) & 0xff)) > 24;
+            if (!d) continue;
+            into[i] = true;
+            int px = i % w, py = i / w;
+            for (int oy = -grow; oy <= grow; oy++) for (int ox = -grow; ox <= grow; ox++) {
+                int qx = px + ox, qy = py + oy;
+                if (qx >= 0 && qy >= 0 && qx < w && qy < h) into[qx + qy * w] = true;
+            }
+        }
     }
 
     /** How much two pictures of the same size differ: the mean difference of a colour (0 to 255), and the share of pixels that differ by more than 24 in any colour. */

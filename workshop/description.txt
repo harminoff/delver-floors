@@ -1,0 +1,68 @@
+;; The Steam Workshop page of Custom Game, in Steam's BBCode. tools\upload-workshop.ps1 sends it as the item's
+;; description. Lines starting with ";;" (like these) are notes for whoever edits this file: they are never sent.
+;; {ITEM_ID} is replaced with the Workshop item's id. Steam takes under 8000 bytes.
+[h1]Custom Game[/h1]
+
+Choose what your next run is: a huge open pit, a maze that goes down and down, or Delver's own dungeon floors stacked one above another. Every floor is in one level. Look over the edge and you see the floors below, with their monsters. Walk down, or jump. [b]There is no loading between floors.[/b]
+
+[b]An early release.[/b] It has been tested a lot by its maker and not yet by many players. It needs one line in Delver's launch options (below).
+
+[h2]Three kinds of game[/h2]
+[list]
+[*][b]The Pit.[/b] An open shaft with paths winding down its walls, and rooms and caves off every floor.
+[*][b]Downward Maze.[/b] A maze on every floor, joined by stairs and open wells, with rooms to find on the way: libraries, crystal caves, temples, gardens, mines and more, and some of Delver's own hand-made rooms.
+[*][b]Stacked Dungeon.[/b] Floors made by Delver's own generator, one above another, joined by holes. There is no way back up: the way out is at the bottom.
+[/list]
+
+The goal is the one you know. Take the orb from the boss on the bottom floor, then get out alive. In the pit and the maze that means going all the way back up, with the dead coming after you.
+
+[h2]Make it yours[/h2]
+A [b]Custom Game[/b] button on the main menu opens the settings:
+[list]
+[*][b]Floors:[/b] 1 to 16
+[*][b]Looks:[/b] dungeon, caves, sewers or ruins, or all of them by depth
+[*][b]Monsters:[/b] none to swarming
+[*][b]Treasure[/b] and [b]light[/b]
+[*][b]Escape chase:[/b] off, slow, normal or relentless
+[*][b]Seed:[/b] a new place every time, or type a number to play the same place again or share it
+[*][b]For the maze:[/b] the size of its floors, how winding its passages are, how many rooms, how many open wells
+[/list]
+
+Then choose an empty save slot and play. Settings are for new games only: a game you have already started stays as it was. Custom games save and load like any other, and the map shows one floor at a time (mouse wheel or arrow keys for the others).
+
+[b]Normal Delver is left alone.[/b] The button starts on "off", and new games are Delver as it comes until you choose something else.
+
+[h2]Setting it up[/h2]
+[olist]
+[*][b]Subscribe[/b] to this item.
+[*]In Steam, right-click Delver > [i]Properties > General > Launch Options[/i], and paste this one line:
+[/olist]
+[code]"C:\Program Files (x86)\Steam\steamapps\common\Delver\jre-x64-windows\bin\javaw.exe" -jar "C:\Program Files (x86)\Steam\steamapps\workshop\content\249630\{ITEM_ID}\setup\CustomGameSetup.jar" launch %command%[/code]
+
+Then start Delver as usual. Each time, the setup checks in a moment that the game can run code mods (and puts that right after a Delver update), then starts the game. There is nothing else to download.
+
+That line is for Steam's usual folder. If Delver is in another Steam library (say D:\SteamLibrary), put that folder in place of [i]C:\Program Files (x86)\Steam[/i], in both places, and keep the quotes. Right-click Delver > [i]Manage > Browse local files[/i] shows where it is.
+
+[b]Already using Delver HD's or Delver Multiplayer's launch line?[/b] Then you need nothing more: they put in the same code mod loader, and Steam takes only one line. Just subscribe.
+
+[h2]Good to know[/h2]
+[list]
+[*]Windows only. Not tested with a controller.
+[*]Custom games give no Steam achievements, as one can be a single easy floor. Normal Delver gives them as always.
+[*][b]Delver Multiplayer:[/b] both mods can be on, but a co-op run is always normal Delver.
+[*][b]Delver HD:[/b] works, but you can see its look change a little as you pass from floor to floor.
+[*]Monsters follow you to other floors only when they can see you, except the ones that chase you for the orb.
+[*]If something goes wrong, please send [i]customgame-log.txt[/i] and [i]modloader-log.txt[/i] from Delver's folder.
+[/list]
+
+The pictures were taken in the game with Light set to Bright.
+
+[h2]What the setup changes[/h2]
+Delver loads only data, art and shaders from mods. This mod is Java, so it needs a [b]code mod loader[/b]: two small files added to delver.jar, with the untouched jar kept beside it as delver.jar.original. None of the game's own code is changed. Code mods are not sandboxed: any mod with a [i]java[/i] folder has the same access to your PC as the game, so switch on only those you trust. What the setup did last is in [i]customgame-setup-log.txt[/i] in Delver's folder.
+
+[h2]Uninstalling[/h2]
+[olist]
+[*]Finish or erase your custom games first: they need this mod to be played.
+[*]Take the line out of Delver's launch options, and unsubscribe.
+[*]To take the code mod loader out too: right-click Delver > [i]Properties > Installed Files > Verify integrity of game files[/i]. (Keep it if you use Delver HD or Delver Multiplayer.)
+[/olist]

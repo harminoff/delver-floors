@@ -1,0 +1,5 @@
+;; What Steam shows as this upload's change notes. Lines starting with ";;" are not sent.
+0.1.1:
+- Your sword reaches a monster across the line between two floors, as the monster could always reach you.
+- A monster chasing you for the orb no longer stops right under you on the floor below, and is led on again if it gets stuck.
+- An error the mod could have got over no longer closes the game.
