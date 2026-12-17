@@ -759,7 +759,7 @@ The settings are listed at the top of `Main.java`, and the dev server's requests
 - the Custom Game button starts on "off", so new games are Delver as it comes. The drawing and the path finding are
   made the mod's own only once a custom game is started or gone on with, so a normal game has the game's own;
 - only the menu's three save slots can have a custom game. Delver Multiplayer keeps its shared run in slots 20 and 21,
-  and both its games must make the same level, so those are left alone;
+  and sharing a level of floors is still a trial (below), so those are left alone;
 - Steam achievements are held back while a custom game is played, and the game's own Steam is put back after.
 
 Checked in a copy of the game under a `steamapps` folder, started through the setup's launch line, its menus worked by a
@@ -800,6 +800,40 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `tools/package-workshop.ps1`, `upload-workshop.ps1`, `tools/workshop/` | Make and check the upload folder, and upload it. |
 | `tools/*.ps1` | Build, the test copy, start and stop, and the proofs. |
 
+## Co-op, a trial
+
+Two players can share a level of floors, with `DELVERFLOORS_COOP=1` and Delver Multiplayer's branch `floors-coop` (not
+released, so a player's co-op run is still normal Delver). The host's game sends the whole level, so the joiner doesn't
+make it; the layout goes with it. `Coop.java` is this mod's side, `Floors.java` the other's. `tools\coop-pair.ps1` starts
+two games on one PC. Tried on 2026-12-17:
+
+- a 3-floor pit (seed 9): the joiner matched all 87 monsters, 126 items and 280 doors and the like; a 16-floor maze (seed 5):
+  37 MB sent, paths set up in 0.12 s, and the saved run went on with both players on floor D;
+- each player sees the other, name and all, on another floor. With the joiner hung in the shaft, the host's picture before
+  and after they crossed differed by 0.23, as two pictures with nothing done did (0.23);
+- the joiner walked from A to B, and the host fell from A to C, crossing by themselves;
+- with the host on A and the joiner on C, C's monsters hunted and hit the joiner, and A's the host;
+- three monsters killed by the joiner with the host on another floor: the experience went to the joiner, once, and none to
+  the host.
+
+The goal is for two, on the 3-floor pit, with each player as the one carrying the orb:
+
+- **The chase** comes for whoever carries the orb. A chaser with the other player in sight within 8 squares on its own floor
+  fights them instead. With the carrier stood on B and the other player on A, 4 of 4 chasers put on C crossed to B in 24 s,
+  whichever player carried it. They then wait about 20 squares off until the carrier comes nearer: the game moves no monster
+  more than 17 squares from a player on its floor.
+- **The way out** opens when both players are at it and one carries the orb; both reach the game's ending. A player who is
+  out doesn't count, and comes along. Delver Multiplayer holds this rule, and the same one for the stairs out of the normal
+  dungeon (tried there with each player carrying).
+- **A carrier who runs out of time** drops the orb where they fell. One whose game is gone leaves it where they stood, and it
+  is taken out of their kept character, so there is only ever one.
+- **A player who is out** watches their partner on any floor (it was black on another), and is back beside them, with a
+  quarter of their health, once the partner stands on a floor below the deepest the party has been on. Once the orb is
+  taken, it is a floor above the highest it has been carried to, and the partner must be carrying it.
+
+Not done: nobody has tried it over Steam, where 37 MB may take long; picking things up, doors and reviving across floors, and
+frame rates, were not tried.
+
 ## What is not done
 
 **An early release.** As a player has it, it was tried on one PC (see [The Workshop](#the-workshop)). It was not tried
@@ -817,8 +851,9 @@ with a controller, or with the game's own map replaced by another mod.
   floor follows by sight only: once it can't see the player, it stops chasing where it last saw them.
 - **Only monsters, items, things in flight and sounds take stacked turns.** Doors, traps, triggers and others on
   another floor take their turns the game's way, against the player's real place.
-- **Hitting across a split.** The game's sword looks for what it hits where the player really is, so a swing can't
-  hurt a monster on the other side of the line between two floors.
+- **Hitting across a split.** The game's sword looks for what it hits where the player really is, so `ThingsReach` strikes
+  a swing that met nothing again on the floor above or below, if the way there is open (6 of 6 swings hit across the line,
+  0 of 6 before; 0 of 6 at a monster out of reach). Only a blade's blow: a wand's or a bow's shot crosses by itself.
 - **Not drawn on other floors:** writing in the world, and anything the game draws outside its drawing of things and
   water. A waterfall into a hole stops at the slab's middle. Particles are not cut at the slabs.
 - **Grass** leans by its real place in the map, so another floor's grass can shift by up to two pixels at a crossing.
@@ -856,7 +891,7 @@ with a controller, or with the game's own map replaced by another mod.
 - **The low walls that stop falls hide part of the view down** from the rim on several floors.
 - **Some pits have a floor or two whose rooms can't be seen from across the shaft** (seed 47's G).
 - The way out of the start's tunnel shows little of the shaft until a few steps on.
-- A sword swing sometimes misses a monster right in front of the player (above).
+- A sword swing sometimes misses a monster right in front of the player on their own floor (see seed 1's fight).
 - The stairs are only cut steps: no side walls and no straight flights.
 - Some rooms are dark.
 - Only 8 floors were run through the full proof. Other sizes had the map checks only.
@@ -895,8 +930,7 @@ with a controller, or with the game's own map replaced by another mod.
 - Wandering monsters are not sent, and nothing stops a monster walking into a hole.
 - 32 floors is allowed by the setting but was not run.
 
-**Multiplayer.** Not tried. One level holds every floor, so it should suit Delver Multiplayer, which shares one
-level between players; each player's picture would need cutting for the floor they're on.
+**Multiplayer.** A trial only (see "Co-op, a trial").
 
 ### What Delver HD would have to change
 

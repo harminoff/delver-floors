@@ -52,7 +52,6 @@ That line is for Steam's usual folder. If Delver is in another Steam library (sa
 [*][b]Delver Multiplayer:[/b] both mods can be on, but a co-op run is always normal Delver.
 [*][b]Delver HD:[/b] works, but you can see its look change a little as you pass from floor to floor.
 [*]Monsters follow you to other floors only when they can see you, except the ones that chase you for the orb.
-[*]A sword can't reach a monster across the line between two floors, and traps on other floors don't notice you until you are on theirs.
 [*]If something goes wrong, please send [i]customgame-log.txt[/i] and [i]modloader-log.txt[/i] from Delver's folder.
 [/list]
 

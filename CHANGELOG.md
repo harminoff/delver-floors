@@ -1,5 +1,11 @@
 # Changelog
 
+## Not released
+
+- An error the mod could have got over no longer closes the game: the note of what went wrong called itself without end.
+- A sword reaches a monster across the line between two floors, as the monster could always reach you.
+- A monster chasing you for the orb no longer stops right under you, on the floor below, and is led on again if it gets stuck.
+
 ## 0.1.0 (2026-12-17)
 
 The first release, on the Steam Workshop as Custom Game (private).
