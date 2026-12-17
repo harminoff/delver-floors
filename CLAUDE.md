@@ -8,8 +8,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
 
 ## Where it stands (2026-12-17)
 
-- **A test, not a mod to play.** It does nothing without `DELVERFLOORS_TEST`. `tools\play.ps1` starts it for a person. Not on the Workshop. The repository
-  is local only, with no remote.
+- **Released as Custom Game, privately.** Steam Workshop item **ITEMID**, private; the code is in the private GitHub repository
+  `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
 - **Four kinds of level.** The test tower (`Tower`, built by hand, 1 to 256 floors, 3 by default) and a stack of
   the game's own generated floors (`Dungeon`, `DELVERFLOORS_LEVEL=dungeon`, 1 to 32 floors, 8 by default, joined
   by holes only), and the pit (`Pit`, `DELVERFLOORS_LEVEL=pit`, 1 to 16 floors, 8 by default): random rooms round an
@@ -57,10 +57,11 @@ was proved with what figures, how to build and run, and what is not done. Read i
    repository's built mod, never from the Workshop.
 4. **Stop only the game you started.** `tools\stop-test.ps1` stops the one in `test\game.pid`. Ask before closing
    the user's own game or the DelverHD app.
-5. **Without `DELVERFLOORS_TEST` the mod does nothing.** Keep it that way while it is a test, so a copy left in a
-   real `mods` folder changes nothing.
+5. **Without `DELVERFLOORS_TEST` the mod is a player's copy.** It adds the Custom Game button and leaves normal Delver alone:
+   no dev server, no test settings, the drawing and path finding untouched until a custom game is played (`Main.needed`),
+   Steam achievements held back only during one, and never a custom game outside the menu's three slots (co-op uses 20 and 21).
 6. **Build output stays out of git**: `test\`, the compiled classes, `dist\`, every `build\`. Commit only when
-   asked. Ask before adding a remote or pushing.
+   asked. Ask before each push and each Workshop upload, and before changing who can see either.
 
 ## Where things are
 
@@ -94,7 +95,8 @@ Elsewhere in the repository:
 | Path | What |
 |------|------|
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
-| `tools\` | `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`. |
+| `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -186,6 +188,9 @@ somewhere else.
 
 Tests and pictures:
 
+- To test a player's copy, start a copy of the game with no `DELVERFLOORS_*` set, under a folder named `steamapps`, through the
+  setup jar, with a second mod in the test folder that calls `DevServer.start(Main.instance)`: package-private works, as the
+  loader puts every mod on one class path. `ThingsSave.safe` once kept such a copy from saving at all.
 - `Start-Process` doesn't quote its arguments, and the repository's folder has a space in its name.
 - A picture read from the screen is the last frame shown, drawn before the current job ran. Wait 60 frames or
   more after moving the player. The first picture after a long move once differed from a later one.
@@ -349,7 +354,7 @@ Levels:
 - **Multiplayer**, with Delver Multiplayer.
 - **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
   can probably go back to 34.
-- Whether this becomes a mod of its own to play, or part of another.
+- **When to make the Workshop item public.**
 
 ## Conventions
 

@@ -1,0 +1,2 @@
+;; What Steam shows as this upload's change notes. Lines starting with ";;" are not sent.
+0.1.0: the first release. A Custom Game button on the main menu: the pit, a downward maze or a stacked dungeon, 1 to 16 floors, with no loading between them.

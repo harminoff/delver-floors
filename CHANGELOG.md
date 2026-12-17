@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 (2026-12-17)
+
+The first release, on the Steam Workshop as Custom Game (private).
+
+- A Custom Game button on the main menu chooses what a new game is: the pit, a downward maze, the game's own floors
+  stacked up, or normal Delver.
+- Floors one above another in one level: walk or fall from one to the next with no loading, and see one from another.
+- The game's goal in every style: the orb at the bottom, the way out, and a chase while the orb is carried.
+- The map shows a floor at a time.
+- Works without any test setting. Normal Delver is left as it is until a custom game is started.

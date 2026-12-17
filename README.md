@@ -2,8 +2,9 @@
 
 A test of one idea for [Delver](https://store.steampowered.com/app/249630/Delver/) (1.08): floors stacked one above the
 other in a single level, so the player can walk down a stairwell or drop through a hole to the floor below with no
-loading, and see one floor from another. It is still a test, not a mod to play: it does nothing unless it is
-started for testing. It needs the code mod loader (the one Delver HD installs into `delver.jar`).
+loading, and see one floor from another. Players get it as **Custom Game**, on the Steam Workshop: a button on the main
+menu that chooses what a new game is. It needs the code mod loader (the one Delver HD installs into `delver.jar`),
+which its own setup puts in.
 
 What it does now:
 
@@ -746,6 +747,25 @@ their folders' names, so the default `HDDelver` loads after `DelverFloors` and `
 
 The settings are listed at the top of `Main.java`, and the dev server's requests at the top of `DevServer.java`.
 
+## The Workshop
+
+`workshop\UPLOAD.md` has the steps. `tools\package-workshop.ps1` makes and checks `dist\Workshop\CustomGame`, and
+`tools\upload-workshop.ps1` sends it, with the page's text and pictures from `workshop\`. Both, and the setup in
+`setup\`, come from the Delver Multiplayer project.
+
+**A player's copy** is the same code with no `DELVERFLOORS_TEST` set:
+
+- no dev server and no test settings; its messages go to `customgame-log.txt` in Delver's folder;
+- the Custom Game button starts on "off", so new games are Delver as it comes. The drawing and the path finding are
+  made the mod's own only once a custom game is started or gone on with, so a normal game has the game's own;
+- only the menu's three save slots can have a custom game. Delver Multiplayer keeps its shared run in slots 20 and 21,
+  and both its games must make the same level, so those are left alone;
+- Steam achievements are held back while a custom game is played, and the game's own Steam is put back after.
+
+Checked in a copy of the game under a `steamapps` folder, started through the setup's launch line, its menus worked by a
+small test-only driver: a normal game (the game's own drawing throughout), a pit made, saved by closing the window and
+gone on with, a normal game after it in the same sitting, and Delver HD and Delver Multiplayer switched on beside it.
+
 ## Files
 
 | File | What it does |
@@ -775,12 +795,15 @@ The settings are listed at the top of `Main.java`, and the dev server's requests
 | `.../ThingsSeen.java` | Draws the other floors' things in place. |
 | `.../ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures; the layout saved beside the game's save; the test's monsters and items; their test requests. |
 | `.../DevServer.java` | The test requests. |
+| `setup/` | What a subscriber's launch line runs: puts the code mod loader into `delver.jar`, then starts the game. `setup/loader` must stay the same as Delver HD's. |
+| `workshop/` | The Workshop page: its text, pictures, change notes and the steps to upload. |
+| `tools/package-workshop.ps1`, `upload-workshop.ps1`, `tools/workshop/` | Make and check the upload folder, and upload it. |
 | `tools/*.ps1` | Build, the test copy, start and stop, and the proofs. |
 
 ## What is not done
 
-**Still a test.** It does nothing without `DELVERFLOORS_TEST`. `tools\play.ps1` starts it to be played, but it isn't
-packaged as a mod.
+**An early release.** As a player has it, it was tried on one PC (see [The Workshop](#the-workshop)). It was not tried
+with a controller, or with the game's own map replaced by another mod.
 
 **Many floors**
 
