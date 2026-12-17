@@ -29,8 +29,9 @@ The map shows one floor at a time: the mouse wheel or the arrow keys show the ot
 
 GOOD TO KNOW
 
-Windows only. Custom games give no Steam achievements. With Delver Multiplayer on as well, a co-op run is always
-normal Delver. With Delver HD, its look changes a little as you pass from floor to floor. If something goes
+Windows only. Custom games give no Steam achievements. With Delver Multiplayer 0.6.0 or later on as well, a new co-op
+run is a custom game when its host has a style chosen in the Custom Game menu (set it to "off" for normal Delver);
+every player needs both mods. This is new, and was tried on one PC only. With Delver HD, its look changes a little as you pass from floor to floor. If something goes
 wrong, please send customgame-log.txt and modloader-log.txt from Delver's folder.
 
 Code mods are not sandboxed: they run with the same access to your PC as the game.

@@ -759,7 +759,7 @@ The settings are listed at the top of `Main.java`, and the dev server's requests
 - the Custom Game button starts on "off", so new games are Delver as it comes. The drawing and the path finding are
   made the mod's own only once a custom game is started or gone on with, so a normal game has the game's own;
 - only the menu's three save slots can have a custom game. Delver Multiplayer keeps its shared run in slots 20 and 21,
-  and sharing a level of floors is still a trial (below), so those are left alone;
+  so those are left alone, but for a new run this PC hosts (see "Co-op");
 - Steam achievements are held back while a custom game is played, and the game's own Steam is put back after.
 
 Checked in a copy of the game under a `steamapps` folder, started through the setup's launch line, its menus worked by a
@@ -800,40 +800,51 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `tools/package-workshop.ps1`, `upload-workshop.ps1`, `tools/workshop/` | Make and check the upload folder, and upload it. |
 | `tools/*.ps1` | Build, the test copy, start and stop, and the proofs. |
 
-## Co-op, a trial
+## Co-op
 
-Two players can share a level of floors, with `DELVERFLOORS_COOP=1` and Delver Multiplayer's branch `floors-coop` (not
-released, so a player's co-op run is still normal Delver). That branch starts from Delver Multiplayer 0.3.3; the released
-0.5.3 is for up to 8 players and has an orb, way out and knock-outs of its own, so the trial has to be made again on it. The host's game sends the whole level, so the joiner doesn't
-make it; the layout goes with it. `Coop.java` is this mod's side, `Floors.java` the other's. `tools\coop-pair.ps1` starts
-two games on one PC. Tried on 2026-12-17:
+Players can share a level of floors, from Custom Game 0.2.0 with Delver Multiplayer 0.6.0. A new co-op run is a custom
+game when its host has a style chosen in the Custom Game menu (`DELVERFLOORS_COOP=0` switches that off); every player
+needs both mods. The host's game sends the whole level,
+so a joiner doesn't make it; its layout goes just before it, as a message of its own (`FLOORS`), and only to a game whose
+greeting says it knows that message: a game that doesn't is sent away with a line saying why. Delver Multiplayer's check
+of mods already turns away a joiner without the same Custom Game. `Coop.java` is this mod's side, `Floors.java` the
+other's. `tools\coop-pair.ps1` starts the games on one PC (`-Players 3` for three, `-Again join` to start a joiner again,
+`-HostOptions save=N` to have the host save and leave, `-Continue` to go on). The rules are Delver Multiplayer's own, for
+any number of players: its way out, orb, knock-outs and kept characters, with what a level of floors needs added.
+Tried on 2026-12-17, on the 3-floor pit (seed 9) unless said:
 
-- a 3-floor pit (seed 9): the joiner matched all 87 monsters, 126 items and 280 doors and the like; a 16-floor maze (seed 5):
-  37 MB sent, paths set up in 0.12 s, and the saved run went on with both players on floor D;
-- each player sees the other, name and all, on another floor. With the joiner hung in the shaft, the host's picture before
-  and after they crossed differed by 0.23, as two pictures with nothing done did (0.23);
-- the joiner walked from A to B, and the host fell from A to C, crossing by themselves;
-- with the host on A and the joiner on C, C's monsters hunted and hit the joiner, and A's the host;
-- three monsters killed by the joiner with the host on another floor: the experience went to the joiner, once, and none to
-  the host.
+- the joiner matched all 87 monsters, 126 items and 279 doors and the like; with three players, both joiners did;
+- each player sees the others, name and all, on another floor (Ava on A sees Ben on B below, and he sees her);
+- the joiner walked from A to B and the host fell from A to C, each crossing by themselves;
+- with the host on A and the joiner on C, a goblin on C hunted and hit the joiner only; with three on three floors, one on
+  C hit only the player on C;
+- the joiner killed an eye on C with the host on A: 9 experience to the joiner, once, and none to the host;
+- **the chase** comes for whoever carries the orb, host or joiner: 6 chasers by the carrier on C, hitting them and not the
+  other player on A. With the carrier stood on B and the others on A, 4 of 4 chasers put on C crossed to B in 24 to 28 s,
+  with the host, the joiner and (of three) the third player carrying it; they then wait about 20 squares off until the
+  carrier comes nearer, as the game moves no monster more than 17 squares from a player on its floor;
+- **the way out** waits for everyone not out ("Waiting at the way out for ...") and opens when anyone carries the orb; every
+  game reached the ending, with the host carrying, the joiner carrying, and with three (the third carrying);
+- **a carrier who runs out of time** puts the orb down where they fell, and **one whose game closes or who leaves** leaves it
+  where they stood, taken out of their kept character: with three players, every game saw it lie there and another player
+  took it (a joiner out, the host out, and a joiner's game closed, who then joined again without it). There is only ever
+  one. A player who is only knocked down keeps it. Delver Multiplayer's branch holds this rule, in the normal dungeon too
+  (seen there for the host out and a joiner leaving);
+- **a player who is out** watches another player and is back beside the player who got there, with a quarter of their
+  health, when a standing player stands on a floor the party has not been on: before the orb is taken, deeper than any a
+  standing player has stood on (the host, out on A, came back when Cy stood on C); once it is taken, higher than any since
+  (the joiner carrying the orb, out on C, came back when the host stood on B; with three, Ben came back when Cy carried it
+  up to B). Otherwise they are back when the party gets out, as Delver Multiplayer has it for the last floor;
+- a 3-floor maze (seed 9: 54 monsters, 421 items, 452 doors and the like matched) and a 3-floor dungeon (seed 3: 123 items,
+  318 matched) were joined, walked, and the joiner put on the floor below; each game showed the other player where they were;
+- the host saved and left with the players on B and C; the run went on with the layout back, the host where they had been
+  and the joiner beside them.
 
-The goal is for two, on the 3-floor pit, with each player as the one carrying the orb:
+What differs from the first trial, made on Delver Multiplayer 0.3.3: once the orb is taken, any standing player going higher brings an out player back, not
+only the carrier; and a player already on a higher floor when it is taken means an out player is back only at the end.
 
-- **The chase** comes for whoever carries the orb. A chaser with the other player in sight within 8 squares on its own floor
-  fights them instead. With the carrier stood on B and the other player on A, 4 of 4 chasers put on C crossed to B in 24 s,
-  whichever player carried it. They then wait about 20 squares off until the carrier comes nearer: the game moves no monster
-  more than 17 squares from a player on its floor.
-- **The way out** opens when both players are at it and one carries the orb; both reach the game's ending. A player who is
-  out doesn't count, and comes along. Delver Multiplayer holds this rule, and the same one for the stairs out of the normal
-  dungeon (tried there with each player carrying).
-- **A carrier who runs out of time** drops the orb where they fell. One whose game is gone leaves it where they stood, and it
-  is taken out of their kept character, so there is only ever one.
-- **A player who is out** watches their partner on any floor (it was black on another), and is back beside them, with a
-  quarter of their health, once the partner stands on a floor below the deepest the party has been on. Once the orb is
-  taken, it is a floor above the highest it has been carried to, and the partner must be carrying it.
-
-Not done: nobody has tried it over Steam, where 37 MB may take long; picking things up, doors and reviving across floors, and
-frame rates, were not tried.
+Not done: nobody has tried it over Steam, where the level (5 MB for the pit, 37 MB for a 16-floor maze) may take long;
+picking things up, doors and reviving across floors, and frame rates, were not tried; a joiner forced down a floor in the dungeon, away from a hole, saw only dark.
 
 ## What is not done
 
@@ -932,7 +943,7 @@ with a controller, or with the game's own map replaced by another mod.
 - Wandering monsters are not sent, and nothing stops a monster walking into a hole.
 - 32 floors is allowed by the setting but was not run.
 
-**Multiplayer.** A trial only (see "Co-op, a trial").
+**Multiplayer.** Tried on one PC only, never over Steam (see "Co-op").
 
 ### What Delver HD would have to change
 

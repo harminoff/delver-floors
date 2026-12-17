@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-12-17)
+
+- Custom games in co-op, with Delver Multiplayer 0.6.0: a new co-op run is a custom game when its host has a style chosen in
+  the Custom Game menu. Players see each other on other floors, monsters hunt whoever is on their floor, the chase comes for
+  whoever carries the orb, and the way out waits for the party. Every player needs both mods. Tried with two and three games
+  on one PC, not over Steam.
+
 ## 0.1.1 (2026-12-17)
 
 - An error the mod could have got over no longer closes the game: the note of what went wrong called itself without end.

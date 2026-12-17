@@ -5,37 +5,41 @@ import com.interrupt.dungeoneer.GameManager;
 import com.interrupt.dungeoneer.entities.Entity;
 import com.interrupt.dungeoneer.entities.Monster;
 import com.interrupt.dungeoneer.entities.Player;
+import com.interrupt.dungeoneer.entities.items.QuestItem;
 import com.interrupt.dungeoneer.game.Game;
 import com.interrupt.dungeoneer.game.Level;
 import com.interrupt.dungeoneer.game.Pathfinding;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * What Delver Multiplayer asks of a level of floors, so two players can share one. It is a trial: a shared run is made one
- * of floors only with DELVERFLOORS_COOP=1. Delver Multiplayer finds this class by name (its Floors.java), so nothing here
- * may be renamed without it, and neither mod needs the other to run.
+ * What Delver Multiplayer asks of a level of floors, so several players can share one. A new co-op run is made one of
+ * floors when the host has chosen a style in the Custom Game menu (DELVERFLOORS_COOP=0 switches that off). Delver Multiplayer finds this class by name (its Floors.java), so nothing
+ * here may be renamed without it, and neither mod needs the other to run.
  *
- * The host's game runs the world and sends the level; with it goes the layout, as text (layout), which the joiner's game
+ * The host's game runs the world and sends the level; with it goes the layout, as text (layout), which a joiner's game
  * takes up (take) before it sets the level going. Each player's game moves its own player between floors, and the host's
  * game alone moves the monsters and the items lying about.
  *
- * Delver Multiplayer also says who carries the orb and where (other), so the host's chase goes for them (Escape), and
- * whose floor a player who is out of the game is watching (watching). It holds the way out for both itself.
+ * Delver Multiplayer also says where every other player stands, whether each is down and whether each carries the orb
+ * (others), so the host's chase goes for the one carrying it (Escape), and whose floor a player who is out of the game is
+ * watching (watching). It holds the way out for the party itself.
  */
 public final class Coop {
-    /** The trial's switch, and Delver Multiplayer's slot for the run this PC hosts. */
-    static final boolean TRIAL = "1".equals(System.getenv("DELVERFLOORS_COOP"));
+    /** Whether a co-op run may be a custom game (off with DELVERFLOORS_COOP=0), and Delver Multiplayer's slot for the run this PC hosts. */
+    static final boolean TRIAL = !"0".equals(System.getenv("DELVERFLOORS_COOP"));
     static final int RUN_SLOT = 20;
 
     /** Set by Delver Multiplayer: whether it gives this thing its turn this frame, so it gets none here. */
     private static Predicate<Object> partnerRuns;
     /** Whether the level being played is the other game's, sent here: what lies and walks in it is moved by that game. */
     private static Level joined;
-    /** The other player's name, over their head: the one piece of writing drawn on other floors. */
-    static Entity nameTag;
+    /** The other players' names, over their heads: the only writing drawn on other floors. */
+    private static Entity[] nameTags = new Entity[0];
 
     private Coop() {
     }
@@ -90,17 +94,19 @@ public final class Coop {
         Finishing.quickCopies();
     }
 
+    /** Set while other players share this game's level (null when none do): whether that mod gives a thing its turn, or places it. */
     public static void partner(Predicate<Object> runs) {
         partnerRuns = runs;
         if (runs == null) {
-            nameTag = null;
+            nameTags = new Entity[0];
             watching = false;
-            other(null, false, false);
+            others(null, null, null);
         }
     }
 
-    public static void nameTag(Entity tag) {
-        nameTag = tag;
+    /** The other players' name tags as they are this frame (none: an empty list). */
+    public static void nameTags(Entity[] tags) {
+        nameTags = tags == null ? new Entity[0] : tags;
     }
 
     /** How far along the map something at (fromX, fromY) is moved to stand on (toX, toY)'s floor, at the same stacked spot. */
@@ -112,7 +118,7 @@ public final class Coop {
     }
 
     /**
-     * Host: a monster's turn against the other player, who sits in the game's player seat, already moved to the spot on
+     * Host: a monster's turn against another player, who sits in the game's player seat, already moved to the spot on
      * the monster's floor stacked with where they really are (realX, realY). What the monster sees through is checked,
      * and what it sounds like is heard from where the host's own player is.
      */
@@ -185,55 +191,88 @@ public final class Coop {
         watchY = y;
     }
 
-    /** Host: the other player as they stand now (null: not in this level), and whether they carry the orb. One who is down is left alone. */
-    public static void other(Player at, boolean down, boolean carries) {
-        other = at;
-        otherDown = down;
-        otherCarries = at != null && carries;
+    /**
+     * Host: every other player in this level as they stand now (null or empty: none), whether each is down (knocked down
+     * or out: monsters leave them alone) and whether each carries the orb. The lists are the same length, and are kept as
+     * given until the next call.
+     */
+    public static void others(Player[] at, boolean[] down, boolean[] carries) {
+        int n = at == null ? 0 : at.length;
+        if (down == null || down.length < n || carries == null || carries.length < n) n = 0;
+        others = n == 0 ? new Player[0] : at;
+        othersDown = n == 0 ? new boolean[0] : down;
+        othersCarry = n == 0 ? new boolean[0] : carries;
     }
 
     // ---- for this mod ----
 
-    private static boolean watching, otherDown, otherCarries;
+    private static boolean watching;
     private static float watchX, watchY;
-    private static Player other;
+    private static Player[] others = new Player[0];
+    private static boolean[] othersDown = new boolean[0], othersCarry = new boolean[0];
 
-    /** The floor the player's eyes are on: their own, or their partner's while they watch them. */
+    /** The floor the player's eyes are on: their own, or the floor of the player they watch while out. */
     static int viewFloor(Layout layout, Player player) {
         return watching ? layout.floorAt(watchX, watchY) : layout.floorAt(player.x, player.y);
     }
 
-    /** The player the chase is after: this game's, unless the other carries the orb. */
+    /** Whether one of the other players' name tags is this piece of writing. */
+    static boolean nameTag(Object drawable) {
+        for (Entity tag : nameTags) if (tag != null && tag.drawable == drawable) return true;
+        return false;
+    }
+
+    private static boolean carries(Player player) {
+        for (int i = 0; player != null && i < player.inventory.size; i++) if (player.inventory.get(i) instanceof QuestItem) return true;
+        return false;
+    }
+
+    /**
+     * The player the chase is after: whoever carries the orb, while they stand. When the one carrying it is down (a player
+     * who is out keeps it in their pack) or nobody carries it, this game's player if they stand, else the first other who does.
+     */
     static Player chased(Player mine) {
-        return otherCarries ? other : mine;
+        if (others.length == 0) return mine;
+        if (!mine.isDead && carries(mine)) return mine;
+        for (int i = 0; i < others.length; i++) if (othersCarry[i] && !othersDown[i]) return others[i];
+        if (!mine.isDead) return mine;
+        for (int i = 0; i < others.length; i++) if (!othersDown[i]) return others[i];
+        return mine;
     }
 
-    /** The player the chase is not after, if there is one standing; else null. */
-    private static Player bystander() {
-        if (other == null) return null;
-        if (!otherCarries) return otherDown ? null : other;
+    /** The players standing whom the chase is not after: this game's and the others (none when nobody else is here). */
+    private static List<Player> bystanders() {
+        List<Player> out = new ArrayList<Player>();
+        if (others.length == 0 || Game.instance == null) return out;
         Player mine = Game.instance.player;
-        return mine == null || mine.isDead ? null : mine;
+        Player chased = chased(mine);
+        if (mine != null && !mine.isDead && mine != chased) out.add(mine);
+        for (int i = 0; i < others.length; i++) if (!othersDown[i] && others[i] != chased) out.add(others[i]);
+        return out;
     }
 
-    /** Whether a chaser on floor k is at the player who doesn't carry the orb, and so fights them rather than being led past. */
+    /** Whether a chaser on floor k is at a player who isn't chased, and so fights them rather than being led past. */
     static boolean fightsOther(Layout layout, Level level, Monster m, int k) {
-        Player by = bystander();
-        return by != null && layout.floorAt(by.x, by.y) == k && Math.hypot(by.x - m.x, by.y - m.y) < 8f && level.canSee(m.x, m.y, by.x, by.y);
+        for (Player by : bystanders()) {
+            if (layout.floorAt(by.x, by.y) == k && Math.hypot(by.x - m.x, by.y - m.y) < 8f && level.canSee(m.x, m.y, by.x, by.y)) return true;
+        }
+        return false;
     }
 
+    /** Whether a player who isn't chased stands on floor k. */
     static boolean otherOn(Layout layout, int k) {
-        Player by = bystander();
-        return by != null && layout.floorAt(by.x, by.y) == k;
+        for (Player by : bystanders()) if (layout.floorAt(by.x, by.y) == k) return true;
+        return false;
     }
 
-    /** Whether a place on floor k is too near the player who isn't chased, or in their sight, for a chaser to come there. */
+    /** Whether a place on floor k is too near a player who isn't chased, or in their sight, for a chaser to come there. */
     static boolean nearOther(Layout layout, Level level, int k, float x, float y, float near, float seen) {
-        Player by = bystander();
-        if (by == null) return false;
-        int own = layout.floorAt(by.x, by.y);
-        double far = Math.hypot(by.x + layout.shiftX(own, k) - x, by.y + layout.shiftY(own, k) - y);
-        return far < near || (own == k && far < seen && level.canSee(x, y, by.x, by.y));
+        for (Player by : bystanders()) {
+            int own = layout.floorAt(by.x, by.y);
+            double far = Math.hypot(by.x + layout.shiftX(own, k) - x, by.y + layout.shiftY(own, k) - y);
+            if (far < near || (own == k && far < seen && level.canSee(x, y, by.x, by.y))) return true;
+        }
+        return false;
     }
 
     static boolean partnerRuns(Entity e) {
