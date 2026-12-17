@@ -122,7 +122,8 @@ function Test-Tiles($c, [int]$n, [string]$where) {
         "middle squares meant for walking not reached $($c.middleUnreachedWalkable -join ' '), reached but not walked both ways $($c.middleNotWalkedBothWays -join ' '); " +
         "drops $($c.drops), landings $($c.landings) (no way up $($c.landingsWithNoWayUp)); squares under the shaft a fall can end on $($c.landingsUnderShaft) " +
         "(no way up $($c.underShaftNoWayUpEvenJumping)); splits open on one side $($c.splitOpenOneSide -join ' '), air beyond its band $($c.splitAirBeyondBand -join ' '); " +
-        "squares with solid things $($c.squaresWithSolidThings), ladder squares $($c.ladderSquares); reached only with a jump $($c.reachedOnlyByJumping -join ' ')")
+        "squares with solid things $($c.squaresWithSolidThings), ladder squares $($c.ladderSquares); reached only with a jump $($c.reachedOnlyByJumping -join ' '); " +
+        "the orb at $($c.orbPlace) walked to and back $($c.orbWalkedBothWays); the way out at $($c.exitPlace), a door $($c.exitIsDoor), walked to and back $($c.exitWalkedBothWays), $($c.exitFromStart) squares from the start")
     if ($c.error) { Fail "$($where)the tile checks: $($c.error)"; return $line }
     if ($c.floorsReached -ne $n) { Fail "$($where)only $($c.floorsReached) floors reached" }
     if ((Sum $c.middleNotWalkedBothWays) -gt 0) { Fail "$($where)a floor cut in two: squares of the rim or paths reached only by a drop: $(($c.middleNotWalkedBothWaysAt | Select-Object -First 8) -join '; ')" }
@@ -139,12 +140,20 @@ function Test-Tiles($c, [int]$n, [string]$where) {
     $oneWay = @($c.stuck | Where-Object { [int]$_ -gt 6 })
     if ($oneWay.Count -gt 0) { Fail "$($where)squares reached with no way back walking: $($c.stuck -join ' '), for example $(($c.stuckAt | Select-Object -First 6) -join '; ')" }
     if ((Sum $c.splitOpenOneSide) + (Sum $c.splitAirBeyondBand) -gt 0) { Fail "$($where)the splits: $(($c.splitAt | Select-Object -First 8) -join '; ')" }
+    # The goal and the way out (Escape): the orb's square on the bottom floor and the square before the exit door by
+    # the start, each walked to from the start and back with no drop.
+    if (-not $c.orbPlace) { Fail "$($where)no orb" } elseif (-not $c.orbWalkedBothWays) { Fail "$($where)the orb at $($c.orbPlace) is not walked to from the start and back" }
+    if (-not $c.exitPlace) { Fail "$($where)no way out" } else {
+        if (-not $c.exitIsDoor) { Fail "$($where)the way out at $($c.exitPlace) is not the game's exit door" }
+        if (-not $c.exitWalkedBothWays) { Fail "$($where)the way out at $($c.exitPlace) is not walked to from the start and back" }
+        if ([double]$c.exitFromStart -gt 8) { Fail "$($where)the way out is $($c.exitFromStart) squares from the start" }
+    }
     return $line
 }
 # The pit's own notes that are faults.
 function Test-Notes($p, [string]$where) {
     foreach ($n in @($p.notes)) {
-        if ($n -match 'no piece at all|no way open towards the shaft|no doors|could not|was not walked|no way onto the shaft for the start|no room for a fire|used twice|beside a fall of two floors') { Fail "$($where)the pit says: $n" } else { Note "note: $n" }
+        if ($n -match 'no piece at all|no way open towards the shaft|no doors|could not|was not walked|no way onto the shaft for the start|no room for a fire|used twice|beside a fall of two floors|NO place for the orb|NO square near the start') { Fail "$($where)the pit says: $n" } else { Note "note: $n" }
     }
 }
 

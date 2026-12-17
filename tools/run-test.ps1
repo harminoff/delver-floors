@@ -20,11 +20,14 @@ param(
     # -Floors is not given; -Seed as for the dungeon.
     [string]$Level = 'tower',
     [string]$Seed = '',
-    [string]$Rooms = '1'
+    [string]$Rooms = '1',
+    # -Level maze: a maze going down (tools\test-styles.ps1). -Settings: any other setting of the in-game menu, as
+    # 'theme=cave;monsters=2' (the names are in Settings.java).
+    [string]$Settings = ''
 )
 if ($HDDev -and $HDPort -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
 $ErrorActionPreference = 'Stop'
-if ($Level -eq 'pit' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 8 }
+if ($Level -in 'pit', 'maze' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 8 }
 $test = (Resolve-Path (Join-Path $PSScriptRoot '..\test')).Path
 $game = Join-Path $test 'game'
 $pidFile = Join-Path $test 'game.pid'
@@ -40,6 +43,8 @@ $env:DELVERFLOORS_SLOT = "$Slot"
 $env:DELVERFLOORS_LEVEL = $Level
 $env:DELVERFLOORS_SEED = $Seed
 $env:DELVERFLOORS_ROOMS = $Rooms
+$env:DELVERFLOORS_SETTINGS = $Settings
+Remove-Item Env:DELVERFLOORS_MENU -ErrorAction SilentlyContinue
 $env:DELVERFLOORS_SHOTS = (Join-Path $test 'shots')
 # Set for this game only: a value left in this window by an earlier run must not carry over.
 if ($HDDev) {

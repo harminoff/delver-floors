@@ -1,0 +1,190 @@
+# Proves the levels with a goal whatever their style, the maze above all (-Level maze, pit or dungeon): every floor is
+# walked to and back, the orb and the way out with them, the squares two floors share agree; the maze's stairs are
+# walked down and up, and a crossing on them is not seen; the orb is taken, the undead chase and climb the stairs, the
+# game is saved and started again mid-escape, and the way out wins. Pictures and results go to test\shots.
+#
+#   .\tools\test-styles.ps1 -Level maze -Seed 1 -Floors 8
+#   .\tools\test-styles.ps1 -Level maze -Seed 3 -Floors 4 -Settings 'size=3;tangle=2;wells=2;theme=cave'
+#   .\tools\test-styles.ps1 -Level dungeon -Seed 1 -Floors 3
+#   .\tools\test-styles.ps1 -Level maze -Seed 3 -Floors 16 -PlanOnly     # only the walks and the start-up time
+param(
+    [ValidateSet('maze', 'pit', 'dungeon')][string]$Level = 'maze',
+    [string]$Seed = '1',
+    [int]$Floors = 8,
+    [string]$Settings = '',
+    [string]$Name = '',
+    [int]$Port = 47830,
+    [switch]$PlanOnly
+)
+$ErrorActionPreference = 'Stop'
+if ($Port -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
+$tools = $PSScriptRoot
+$test = (Resolve-Path (Join-Path $tools '..\test')).Path
+$shots = Join-Path $test 'shots'
+New-Item -ItemType Directory -Force $shots | Out-Null
+$tag = if ($Name) { $Name } else { "$Level$Seed-$Floors" }
+$results = Join-Path $shots "$tag-results.txt"
+$u = "http://127.0.0.1:$Port"
+$log = Join-Path $test 'game.log'
+$slot = 6
+function Get-Dev([string]$path) {
+    try { (Invoke-WebRequest -UseBasicParsing "$u$path" -TimeoutSec 600).Content | ConvertFrom-Json }
+    catch {
+        $text = $_.ErrorDetails.Message
+        if ($text) { $text | ConvertFrom-Json } else { [pscustomobject]@{ error = "$_" } }
+    }
+}
+function Note([string]$text) {
+    for ($try = 0; $try -lt 20; $try++) {
+        try { Add-Content -Path $results -Value $text -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 100 }
+    }
+    Write-Host $text
+}
+$fails = 0
+function Check([bool]$ok, [string]$what) { if ($ok) { Note "ok: $what" } else { $script:fails++; Note "FAIL: $what" } }
+function F([double]$v) { $v.ToString('0.###', [Globalization.CultureInfo]::InvariantCulture) }
+function Clear-Screens { for ($i = 0; $i -lt 3; $i++) { if (-not (Get-Dev '/overlays?clear=1').cleared) { break }; Start-Sleep -Milliseconds 300 } }
+function Shot([string]$what, [int]$frames = 90) { Clear-Screens; Get-Dev "/shot?name=$tag-$what&frames=$frames" | Out-Null }
+function Start-Level {
+    & (Join-Path $tools 'run-test.ps1') -Port $Port -Level $Level -Floors $Floors -Seed $Seed -Slot $slot -Settings $Settings | Out-Null
+    for ($waited = 0; $waited -lt 600; $waited += 2) {
+        Start-Sleep 2
+        if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'the tower is up|the saved tower is back|a frame failed' -Quiet)) { break }
+    }
+    for ($i = 0; $i -lt 120; $i++) { if ((Get-Dev '/layout').fade -le 0) { break }; Start-Sleep -Milliseconds 500 }
+    Get-Dev '/limit?fps=60' | Out-Null
+    Clear-Screens
+}
+function Wait-Escape([int]$seconds, [scriptblock]$until) {
+    $e = $null
+    for ($t = 0; $t -le $seconds; $t += 2) { $e = Get-Dev '/escape'; if (& $until $e) { break }; Clear-Screens; Start-Sleep 2 }
+    $e
+}
+# The middle of a letter's squares on a floor's plan of the maze (Maze.map): the treads of a flight are lettered.
+function Find-Tread([string[]]$rows, [char]$letter) {
+    $xs = @(); $ys = @()
+    for ($y = 0; $y -lt $rows.Count; $y++) { for ($x = 0; $x -lt $rows[$y].Length; $x++) { if ($rows[$y][$x] -ceq $letter) { $xs += $x; $ys += $y } } }
+    if (-not $xs.Count) { return $null }
+    , @((($xs | Measure-Object -Average).Average + 0.5), (($ys | Measure-Object -Average).Average + 0.5))
+}
+
+Set-Content -Path $results -Value "$Level, seed $Seed, $Floors floors, settings '$Settings' ($(Get-Date -Format s))"
+$dir = Join-Path $test "game\save\$slot"
+if (Test-Path $dir) { Remove-Item -Recurse -Force -LiteralPath $dir }
+Start-Level
+Note ((Select-String -Path $log -Pattern 'the tower is up' | Select-Object -Last 1).Line)
+$g = Get-Dev '/goal'
+Note ($g | ConvertTo-Json -Compress)
+if ($g.error) { Check $false "a $Level with a goal ($($g.error))"; & (Join-Path $tools 'stop-test.ps1') | Out-Null; exit 1 }
+Check ($g.kind -eq $Level -and $g.floors -eq $Floors) "a $Level of $Floors floors"
+Check $g.orbWalkedBothWays 'the orb and the way out are walked between'
+# (The dungeon's floors are the game's own, with slopes and things a body slips past that this walk, by whole squares,
+# takes for shut: that its floors are got to through the holes is proved by test-dungeon.ps1, which walks and falls.)
+if ($Level -ne 'dungeon') { Check $g.orbGotToFromPlayer 'the orb is got to from the start' }
+Check ($g.exitIsDoor -and $g.exitWalkedBothWays) 'the way out is the game''s exit door, walked to and back'
+if ($Level -ne 'dungeon') { Check (@($g.gotToFromPlayer | Where-Object { $_ -lt 50 }).Count -eq 0) "every floor is got to from the start ($($g.gotToFromPlayer -join ', ') squares)" }
+if ($Level -eq 'maze') {
+    Check (@($g.notWalkedAt).Count -eq 0) "every open square is walked to and back ($(@($g.notWalkedAt) -join '; '))"
+    Check (($g.stuck | Measure-Object -Sum).Sum -eq 0) 'nowhere got to is without a way out'
+    Check ($g.sharedDiffer -eq 0 -and ($g.sharedSquares -gt 0 -or $Floors -eq 1)) "stairs and wells are the same from both floors ($($g.sharedSquares) squares)"
+    Check (($g.itemsOutOfReach | Measure-Object -Sum).Sum -eq 0) "everything to find can be got to ($(@($g.itemsOutOfReachAt) -join '; '))"
+}
+Get-Dev '/look?at=exit&back=2.5&pitch=0' | Out-Null
+Shot 'exit'
+Get-Dev '/look?at=orb&back=5&pitch=-12' | Out-Null
+Shot 'orb'
+
+if (-not $PlanOnly) {
+    Get-Dev '/look?at=orb&back=3&pitch=-10' | Out-Null
+    $there = @((Get-Dev '/boss').bosses | Where-Object { $_.active -and [double]$_.hp -gt 0 }).Count
+    $b = Get-Dev '/boss?do=kill'
+    Check ($there -eq 1 -and @($b.bosses | Where-Object { $_.active -and $_.hp -gt 0 }).Count -eq 0) 'the boss was there, and dies to the blow'
+    if ($Level -eq 'maze') {
+        Get-Dev '/monsters?on=0' | Out-Null
+        for ($k = 0; $k + 1 -lt $Floors; $k++) {
+            $rows = @((Get-Dev "/mazemap?floor=$k").map -split '\s+' | Where-Object { $_ })
+            $top = Find-Tread $rows 'a'; $two = Find-Tread $rows 'b'; $end = Find-Tread $rows 'n'
+            $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]
+            $hx = $top[0] - 2 * $dx; $hy = $top[1] - 2 * $dy; $fx = $end[0] + 2 * $dx; $fy = $end[1] + 2 * $dy
+            Clear-Screens
+            Get-Dev "/place?floor=$k&x=$(F $hx)&y=$(F $hy)&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-12" | Out-Null
+            if ($k -eq 0) { Shot 'stairs-down' }
+            $w = Get-Dev "/walk?route=$(F $fx),$(F $fy)&speed=0.06&seconds=25&name=$tag-down$k"
+            $s = Get-Dev '/status'
+            $down = $s.floor -eq "$([char](66 + $k))"
+            Clear-Screens
+            $w = Get-Dev "/walk?route=$(F $hx),$(F $hy)&speed=0.06&seconds=25&name=$tag-up$k"
+            $s2 = Get-Dev '/status'
+            Check ($down -and $s2.floor -eq "$([char](65 + $k))") "floor $([char](65 + $k))'s stairs are walked down and back up (down to $($s.floor) $($s.local -join ','), up to $($s2.floor) $($s2.local -join ','))"
+            # A crossing halfway down, standing still: the same picture from either floor's part.
+            $mx = $top[0] + 7 * $dx; $my = $top[1] + 7 * $dy
+            Get-Dev "/freeze?on=1" | Out-Null
+            Get-Dev '/auto?on=0' | Out-Null
+            Get-Dev "/place?floor=$k&x=$(F $mx)&y=$(F $my)&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-8&hold=1" | Out-Null
+            Shot "cross$k-a"; Shot "cross$k-n" 20
+            Get-Dev '/cross?dir=down' | Out-Null
+            Shot "cross$k-b"
+            $noise = Get-Dev "/diff?a=$tag-cross$k-a&b=$tag-cross$k-n"; $d = Get-Dev "/diff?a=$tag-cross$k-a&b=$tag-cross$k-b"
+            Get-Dev '/auto?on=1' | Out-Null
+            Get-Dev "/freeze?on=0" | Out-Null
+            Note "crossing on floor $([char](65 + $k))'s stairs: $($d | ConvertTo-Json -Compress); with nothing done: $($noise | ConvertTo-Json -Compress)"
+            Check ($null -ne $d.meanDifference -and [double]$d.meanDifference -le [double]$noise.meanDifference + 0.05) "the crossing on floor $([char](65 + $k))'s stairs is not seen (mean change $($d.meanDifference), $($noise.meanDifference) with nothing done)"
+        }
+        Get-Dev '/monsters?on=1' | Out-Null
+    }
+    Clear-Screens
+    $x = Get-Dev '/useexit'
+    Check ($x.message -match 'ORB' -and $x.levelChanged -eq $false) "without the orb the door refuses ($($x.message))"
+    Start-Sleep 2
+    Clear-Screens
+    $t = Get-Dev '/takeorb'
+    Check ($t.holdingOrb -eq $true -and $t.orbInPack -eq 1) 'the orb is picked up'
+    Clear-Screens
+    $e = Wait-Escape 30 { param($q) $q.chase.spawned -ge 3 }
+    Check ($e.chase.spawned -ge 3 -and $e.spawnsOnBadGround -eq 0 -and $e.spawnsTooNear -eq 0) "the undead come, on good ground and not too near ($($e.chase.spawned) so far; $($e.spawnsOnBadGroundAt -join '; '))"
+    if ($Level -eq 'maze' -and $Floors -ge 2) {
+        # Put on the bottom floor near the stairs' foot, a chaser climbs to the player stood at their head.
+        $k = $Floors - 2
+        $rows = @((Get-Dev "/mazemap?floor=$k").map -split '\s+' | Where-Object { $_ })
+        $top = Find-Tread $rows 'a'; $two = Find-Tread $rows 'b'
+        $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]
+        Get-Dev '/chase?on=0&clear=1' | Out-Null
+        Get-Dev "/place?floor=$k&x=$(F ($top[0] - 2 * $dx))&y=$(F ($top[1] - 2 * $dy))&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-20&hold=1" | Out-Null
+        $climbed = 0
+        for ($r = 1; $r -le 4; $r++) {
+            Get-Dev '/chase?clear=1' | Out-Null
+            Start-Sleep 1
+            $put = Get-Dev "/chase?put=$([char](65 + $k + 1))&from=4&to=12"
+            if (-not $put.put) { Note "no ground for a chaser: $($put | ConvertTo-Json -Compress -Depth 4)"; continue }
+            $id = $put.put.id
+            $up = { param($c) $c.id -eq $id -and $c.floor -eq "$([char](65 + $k))" -and [double]$c.fromPlayer -lt 7 }   # a mage stops to cast from some way off
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $e = Wait-Escape 75 { param($q) @($q.chasers | Where-Object { & $up $_ }).Count -gt 0 }
+            $ok = @($e.chasers | Where-Object { & $up $_ }).Count -gt 0
+            if ($ok) { $climbed++ }
+            $c = @($e.chasers | Where-Object { $_.id -eq $id }) | Select-Object -First 1
+            Note "chaser ${r}, $($put.put.name), $($put.put.walkToWay) steps from the stairs: $(if ($ok) { 'climbed to the player' } else { 'NOT up' }) in $([Math]::Round($clock.Elapsed.TotalSeconds)) s, on $($c.floor), $($c.fromPlayer) away"
+            if ($ok -and $climbed -eq 1) { Shot 'chaser' }
+        }
+        Check ($climbed -ge 3) "chasers find the stairs and climb to the player ($climbed of 4)"
+        Get-Dev '/chase?clear=1&on=1' | Out-Null
+    }
+    Clear-Screens
+    Get-Dev '/save' | Out-Null
+    $errors = @(Select-String -Path $log, (Join-Path $test 'game-errors.log') -Pattern 'Exception|a frame failed' -ErrorAction SilentlyContinue)
+    Check ($errors.Count -eq 0) "no exceptions before saving$(if ($errors.Count) { ": $($errors[0].Line)" })"
+    Copy-Item $log (Join-Path $shots "$tag-game.log") -Force
+    & (Join-Path $tools 'stop-test.ps1') | Out-Null
+    Start-Level
+    $e = Get-Dev '/escape'; $g2 = Get-Dev '/goal'
+    Check ($e.inPit -and $e.holdingOrb -and $g2.kind -eq $Level -and $g2.orb -eq $g.orb -and $g2.exitIsDoor) 'saved and started again: the same level, the orb carried'
+    $e = Wait-Escape 45 { param($q) $q.chase.spawned -ge 1 -or $q.chasersNearPlayer -ge $q.chase.cap }
+    Check ($e.chase.spawned -ge 1 -or $e.chasersNearPlayer -ge $e.chase.cap) 'and the chase goes on'
+    $x = Get-Dev '/useexit'
+    Check ($x.levelChanged -and $x.after.levelFile -eq 'levels/camp-ending.bin' -and -not $x.after.inPit) "with the orb the door wins ($($x.after.levelFile))"
+}
+$errors = @(Select-String -Path $log, (Join-Path $test 'game-errors.log') -Pattern 'Exception|a frame failed' -ErrorAction SilentlyContinue)
+Check ($errors.Count -eq 0) "no exceptions$(if ($errors.Count) { ": $($errors[0].Line)" })"
+& (Join-Path $tools 'stop-test.ps1') | Out-Null
+Note "failures: $fails"
+exit $(if ($fails -eq 0) { 0 } else { 1 })
