@@ -45,8 +45,9 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **An outdoor level with dungeons behind entrances** is a trial (`Overworld`, `DELVERFLOORS_LEVEL=overworld`; not in the
   menu): 170 squares a side under the game's sky, seven kinds of land with crags, a river and mountains at the edge, a
   town with an elder and four of the game's shops, three ruins, roads, and four cave mouths by walking distance from the
-  town (one of the game's dungeons, a maze, a pit, a stacked dungeon). The elder gives a chain of eight quests: in each
-  place a small task first (kill so many of a kind, go down to the bottom, slay the guardian), then a thing to fetch.
+  town (one of the game's dungeons, a maze, a pit, a stacked dungeon), and nine lairs of the game's beasts (no people).
+  The elder gives a chain of eleven quests: three lairs near the town to clear, then in each place a small task (kill so
+  many of a kind, go down to the bottom, slay the guardian), then a thing to fetch.
   Proved with `test-overworld.ps1` on seeds 9 and 1 (walking, every quest done, in and out, save and load); the user
   walked into and out of the first version's entrances. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests
   fetched from random dungeons, with trade outdoors.
@@ -103,6 +104,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `ThingsReach.java` | A blade's blow across the line between two floors, struck again where its target is. |
 | `Overworld.java` | The trial's outdoor level: the entrances (the game's warps), what is behind each (`behind`), coming back out; `/overworld`, `/enter`, `/leave`, `/land`. `Main.install` puts a level of floors in behind an entrance. |
 | `OverworldLand.java`, `OverworldTown.java` | The outdoor level made from its seed: heights, the town's site, entrances by rings of walking distance, ruins, the kinds of land, roads, trees and props; and the town: streets, houses, the elder and the traders. |
+| `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the game's spawner off. |
 | `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
 | `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
@@ -334,6 +336,9 @@ Levels:
 - A level file of the game's can be read outside the game with `KryoSerializer.loadLevel` from a small program
   compiled against `delver.jar.original`, given a stand-in `Gdx.app` (a `java.lang.reflect.Proxy`): the tutorial was
   read so (`OVERWORLD.md`). Things it can't make (its triggers) end the list early.
+- A level's `spawnMonsters` puts a monster of the level's theme in, now and then, while it has fewer than 3. Outdoors the
+  theme is DUNGEON, so the outdoor level, which had it on, would fill with thieves and mages (read from the code; now off).
+- A monster's `id` is saved with it, so it can carry what it belongs to (`OverworldCreatures`: its lair).
 - The game's monster names are ids (THIEF, THIEF2, DRUIDETTE), not words for the player: `OverworldQuests` has plain names.
 - The game's level-up window (`LevelUpOverlay`) holds the game still, so a warp doesn't fire in a test until it is closed.
 - Things put in a level after it is set going go in by `Level.SpawnEntity`, which sets them going too.

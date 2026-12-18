@@ -356,3 +356,71 @@ The test now closes the window, as a player would.
 - Any death of the kind in the place counts: traps and other monsters included.
 - The monsters put in are always of the dungeon's kind, and the plain names know only the DUNGEON theme's monsters.
 - There is one task at a time, no choice, no failing, and gold only.
+
+## Beasts outdoors, and the elder's first quests to clear them (2026-12-18, fifth step)
+
+Asked for next: enemies outdoors, only ones that are not people, put where they would live, and quests to clear some
+of them as the first quests.
+
+**The game's spawner would have brought people out.** The outdoor level had the game's `spawnMonsters` on. The game
+then puts a monster of the level's theme in now and then, where the player can't see, while there are fewer than 3.
+Outdoors the theme is DUNGEON, so these would be thieves, druids and mages. This was read from the game's code, not
+watched. It is off now, in new games and in loaded ones.
+
+**What it is (`OverworldCreatures`).** Lairs of the game's beasts, each kind where it would live:
+
+| Kind | Where |
+|---|---|
+| spiders | in the woods, among their eggs (the game's `Spider_Egg`) |
+| slimes | on the marsh and the shore |
+| bats | under the crags and on the hills |
+| worms | in the burnt land, with stones turned up |
+| floating eyes | round a ruin, among bones |
+| vampire bats | on the far heights only |
+
+Nine lairs are looked for: one of each kind, the first five preferring ground nearer the town, then more spiders, bats
+and slimes, and the vampire bats past 0.6 of the farthest walk. A lair is 2 to 7 of one kind: 3 near the town, more
+further out, and stronger, as the game works out a monster's level from the player's level it is given (1 near the
+town, more further out). It must be:
+
+- on ground walked to from the town, 24 squares or more from it;
+- 12 from an entrance, 20 from another lair, and 5 from a road;
+- on one step of the land, its creatures within 3 squares of the middle.
+
+Every creature carries its lair's name as its id (`dfo-lair-N-at-X-Y-PLACE`), which the game saves with it. Seed 9:
+nine lairs, 38 creatures, 6 eggs, and no other monster.
+
+**The first quests.** The elder's chain begins outdoors with the three lairs nearest the town on foot, of different kinds
+where there are, nearest first: "Slimes have made a lair in the marsh to the north-east of the town. Kill all 4 of
+them." It pays 5 gold and 2 a creature (13 for 4), less than the first dungeon's kill. Then come the eight before:
+eleven quests in all. A clear is watched outdoors as a kill is watched inside: a creature of the lair seen alive and then
+with no health left counts, and others count nothing. A lair thinned before it was asked for has its dead counted when
+it is given, so it can always be finished.
+
+**What was found.** Every kind showed where it was put (pictures of each lair). `tools\test-overworld.ps1` checks:
+
+- the lairs, with no other monster and the spawner off;
+- the chain beginning with three clears;
+- a creature of another lair counting for nothing;
+- a lair's first kill kept over a save outdoors and a start again;
+- each lair cleared and paid;
+- no monster but the lairs' outdoors at the end.
+
+It passed on seeds 9 and 1:
+
+- nine lairs each (38 and 36 creatures) and no other monster, at the start or the end;
+- the clears were slimes, worms and bats on seed 9, and bats, slimes and floating eyes on seed 1;
+- all 11 quests were paid, from 40 gold to 694 and 678;
+- the walks to all four entrances arrived, there were no exceptions, and the town ran at 995 and 870 frames a second.
+
+On both seeds the first clear's creature of another lair was of the next lair to be cleared, and the elder counted it
+when he gave that lair.
+
+**What is weak.**
+
+- Nobody has played it: the kills were by `/questkill`.
+- Lairs cleared stay empty, and nothing comes back.
+- The beasts don't keep to their lairs: once they see the player they follow like any of the game's monsters.
+- Floating eyes cast from afar, so the old ruins are dangerous early on.
+- The game's own decoration and the land are not changed round a lair, but for the spiders' eggs and the bones.
+
