@@ -1,4 +1,4 @@
-# Putting Custom Game on the Steam Workshop
+# Putting Delver: Expeditions on the Steam Workshop
 
 Uploading is done with your own Steam account by `tools\upload-workshop.ps1`. Steam must be running and signed in; the
 script asks for no name or password. Close Delver first: the uploader uses the Steam library in DelvEdit.jar, which

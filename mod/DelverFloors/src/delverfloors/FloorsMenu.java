@@ -66,7 +66,10 @@ final class FloorsMenu {
 
     private static Screen seen;
     private static boolean fromMenu;
-    private static TextButton button;
+    private static TextButton button, adventureButton;
+    /** The next new game, begun by the Adventure button, is an Adventure (the outdoor level), whatever Custom Game says. */
+    static boolean adventure;
+    private static AdventureWindow adventureOpen;
     private static Table slots;
     private static Field uiField, slotsField, entriesField, slotField;
     private static boolean failed;
@@ -114,7 +117,9 @@ final class FloorsMenu {
         Settings normal = new Settings();
         normal.style = Settings.NORMAL;
         next = fromMenu || slot == Coop.RUN_SLOT ? Settings.menu.copy() : played != null ? played.copy() : normal;
-        if (!Settings.NORMAL.equals(next.style)) screen.text = "Custom Game: " + next.describe();
+        if (adventure && slot < MENU_SLOTS) next = adventureSettings();
+        adventure = false;
+        if (!Settings.NORMAL.equals(next.style)) screen.text = Overworld.STYLE.equals(next.style) ? "A new " + Settings.ADVENTURE : "Custom Game: " + next.describe();
         Main.log("a new game in slot " + slot + ": " + next.describe());
         if (Settings.NORMAL.equals(next.style)) return;
         Main.needed = true;
@@ -150,25 +155,177 @@ final class FloorsMenu {
                 }
             });
             stage.addActor(button);
-            Main.log("the Custom Game button is on the main menu: " + Settings.menu.describe());
+            adventureButton = new TextButton(" " + Settings.ADVENTURE + " ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
+            adventureButton.addListener(new ClickListener() {
+                @Override
+                public void clicked(InputEvent event, float x, float y) {
+                    GameApplication.SetScreen(new OverlayWrapperScreen(new AdventureWindow()));
+                }
+            });
+            stage.addActor(adventureButton);
+            Main.log("the Custom Game and " + Settings.ADVENTURE + " buttons are on the main menu: " + Settings.menu.describe());
         }
         // A line of its own under the game's row of buttons, which other mods add theirs to. Gone while the menu asks
         // something (Erase), when that row is not shown.
         button.setVisible(slots.getStage() != null);
+        adventureButton.setVisible(button.isVisible());
         if (!button.isVisible()) return;
+        // Side by side, the Adventure first, between what the game has in that row at either side (its version number,
+        // the Discord button); the Custom Game button says only its name if there is no room for what it is set to.
         Vector2 at = slots.localToStageCoordinates(new Vector2(slots.getWidth() / 2f, 0f));
+        float y = Math.round(Math.max(4f, at.y - 24f));
+        float[] room = {0f, button.getStage().getWidth()};
+        room(button.getStage().getRoot(), y, y + 20f, at.x, room);
+        String what = Settings.NORMAL.equals(Settings.menu.style) ? "off" : Settings.menu.describe();
+        float wide = room[1] - room[0] - 12f;
+        for (String says : new String[] {" Custom Game: " + what + " ", " Custom Game: " + what.split(",")[0] + " ", " Custom Game "}) {
+            if (!button.getText().toString().equals(says)) button.setText(says);
+            if (adventureButton.getPrefWidth() + 6f + button.getPrefWidth() <= wide) break;
+        }
         button.setSize(button.getPrefWidth(), 20f);
-        button.setPosition(Math.round(at.x - button.getWidth() / 2f), Math.round(Math.max(4f, at.y - 24f)));
-        // The game makes its list of what a controller can reach anew with the menu; ours goes last in it.
+        adventureButton.setSize(adventureButton.getPrefWidth(), 20f);
+        float both = adventureButton.getWidth() + 6f + button.getWidth();
+        float left = Math.round(Math.max(room[0] + 6f, Math.min(at.x - both / 2f, room[1] - 6f - both)));
+        adventureButton.setPosition(left, y);
+        button.setPosition(left + adventureButton.getWidth() + 6f, y);
+        // The game makes its list of what a controller can reach anew with the menu; ours go last in it.
         @SuppressWarnings("unchecked")
         Array<BaseScreen.GamepadEntry> entries = (Array<BaseScreen.GamepadEntry>) entriesField.get(screen);
         for (BaseScreen.GamepadEntry entry : entries) if (entry.table == button) return;
-        entries.add(screen.new GamepadEntry(button, screen.new GamepadEntryListener() {
-            @Override
-            public void onPress() {
-                click(button);
+        for (final TextButton b : new TextButton[] {adventureButton, button}) {
+            entries.add(screen.new GamepadEntry(b, screen.new GamepadEntryListener() {
+                @Override
+                public void onPress() {
+                    click(b);
+                }
+            }, screen.new GamepadEntryListener()));
+        }
+    }
+
+    /**
+     * The room in the row from y0 to y1 about x: room[0] is raised to the right edge of whatever the game has in that row
+     * (over half of it, or of the row) to the left of x, room[1] lowered to the left edge of what is to the right. Buttons and words
+     * count; ours do not, nor what fills the screen behind the menu.
+     */
+    private static void room(Group group, float y0, float y1, float x, float[] room) {
+        for (Actor a : group.getChildren()) {
+            if (!a.isVisible() || a == button || a == adventureButton) continue;
+            boolean leaf = a instanceof com.badlogic.gdx.scenes.scene2d.ui.Button || !(a instanceof Group);
+            if (!leaf) {
+                room((Group) a, y0, y1, x, room);
+                continue;
             }
-        }, screen.new GamepadEntryListener()));
+            Vector2 lo = a.localToStageCoordinates(new Vector2(0f, 0f)), hi = a.localToStageCoordinates(new Vector2(a.getWidth(), a.getHeight()));
+            float overlap = Math.min(hi.y, y1) - Math.max(lo.y, y0);
+            if (overlap < Math.min(y1 - y0, hi.y - lo.y) / 2f || hi.x - lo.x <= 0f || hi.x - lo.x > group.getStage().getWidth() / 2f) continue;
+            if ((lo.x + hi.x) / 2f < x) room[0] = Math.max(room[0], hi.x);
+            else room[1] = Math.min(room[1], lo.x);
+        }
+    }
+
+    /** What an Adventure is made as: the outdoor level, from a new seed each time. */
+    static Settings adventureSettings() {
+        Settings s = new Settings();
+        s.style = Overworld.STYLE;
+        s.seedFixed = false;
+        return s;
+    }
+
+    /**
+     * The Adventure button's window: an Adventure begins in the town, so there is nothing to choose but the save slot. An
+     * empty one begins at once; one with a game in it must be erased first from the game's own menu.
+     */
+    static final class AdventureWindow extends WindowOverlay {
+        AdventureWindow() {
+            dimScreen = false;
+        }
+
+        @Override
+        public void onShow() {
+            super.onShow();
+            ui.addListener(new InputListener() {
+                @Override
+                public boolean keyDown(InputEvent event, int keycode) {
+                    if (keycode == 131 || keycode == 4) OverlayManager.instance.remove(AdventureWindow.this);   // Escape, or Back
+                    return false;
+                }
+            });
+            adventureOpen = this;
+        }
+
+        @Override
+        public void onHide() {
+            super.onHide();
+            adventureOpen = null;
+        }
+
+        Stage ui() {
+            return ui;
+        }
+
+        private Label label(String text, Color colour) {
+            Label.LabelStyle style = new Label.LabelStyle(UiSkin.getSkin().get(Label.LabelStyle.class));
+            style.fontColor = colour;
+            Label l = new Label(text, style);
+            l.setWrap(true);
+            return l;
+        }
+
+        private TextButton button(String text, final Runnable action) {
+            TextButton b = new TextButton(" " + text + " ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
+            b.addListener(new ClickListener() {
+                @Override
+                public void clicked(InputEvent event, float x, float y) {
+                    action.run();
+                }
+            });
+            return b;
+        }
+
+        @Override
+        public Table makeContent() {
+            buttonOrder.clear();
+            buttonLabels.clear();
+            Table content = new Table();
+            content.add(label(Settings.ADVENTURE, Color.WHITE)).width(WIDTH).align(Align.left).padBottom(4f);
+            content.row();
+            content.add(label("You begin in a town under the open sky. Its elder has work for you, its folk post their troubles on a board, "
+                    + "and the old ways under the hills lead down into the dark. Bring back what was lost, and the land opens further.", HINT)).width(WIDTH).padBottom(6f);
+            content.row();
+            for (int i = 0; i < MENU_SLOTS; i++) {
+                final int slot = i;
+                boolean used = Game.getFile("save/" + slot + "/player.dat").exists();
+                if (used) {
+                    content.add(label("Slot " + (slot + 1) + ": a game is saved here (erase it from the menu to use it)", DIM)).width(WIDTH).padTop(2f);
+                } else {
+                    TextButton b = button("Begin in slot " + (slot + 1), new Runnable() {
+                        public void run() {
+                            begin(slot);
+                        }
+                    });
+                    content.add(b).width(WIDTH).height(18f).padTop(2f);
+                    addGamepadButtonOrder(b, null);
+                }
+                content.row();
+            }
+            TextButton back = button("Back", new Runnable() {
+                public void run() {
+                    OverlayManager.instance.remove(AdventureWindow.this);
+                }
+            });
+            content.add(back).align(Align.right).padTop(8f);
+            addGamepadButtonOrder(back, null);
+            return content;
+        }
+
+        /** A new Adventure in an empty slot, as the game's own play button starts a game there. */
+        private void begin(int slot) {
+            adventure = true;
+            fromMenu = true;
+            Main.log("a new " + Settings.ADVENTURE + " asked for, in slot " + slot);
+            OverlayManager.instance.remove(this);
+            GameApplication.SetScreen(new LoadingScreen("A new " + Settings.ADVENTURE, slot));
+        }
     }
 
     private static void click(Actor actor) {
@@ -535,7 +692,7 @@ final class FloorsMenu {
     static String dev(Map<String, String> ask) throws Exception {
         String did = "";
         Screen screen = GameApplication.instance == null ? null : GameApplication.instance.getScreen();
-        Stage stage = open != null ? open.ui() : screen instanceof BaseScreen && uiField != null ? (Stage) uiField.get(screen) : null;
+        Stage stage = open != null ? open.ui() : adventureOpen != null ? adventureOpen.ui() : screen instanceof BaseScreen && uiField != null ? (Stage) uiField.get(screen) : null;
         InputProcessor input = Gdx.input.getInputProcessor();
         if (ask.containsKey("title")) {
             GameApplication.ShowMainMenuScreen();
@@ -563,7 +720,7 @@ final class FloorsMenu {
             input.touchUp((int) at.x, (int) at.y, 0, mouse);
             did = "pressed at " + (int) at.x + "," + (int) at.y;
         }
-        return "{\"did\":" + DevServer.quote(did) + ",\"screen\":" + DevServer.quote(screen == null ? "none" : screen.getClass().getSimpleName()) + ",\"window\":" + (open != null)
+        return "{\"did\":" + DevServer.quote(did) + ",\"screen\":" + DevServer.quote(screen == null ? "none" : screen.getClass().getSimpleName()) + ",\"window\":" + (open != null || adventureOpen != null)
                 + ",\"settings\":" + DevServer.quote(Settings.menu.write().trim().replace('\n', ' ')) + ",\"shown\":" + (stage == null ? "\"\"" : shown(stage)) + "}";
     }
 

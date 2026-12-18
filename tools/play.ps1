@@ -14,7 +14,7 @@
 #   .\tools\play.ps1 -Continue           # straight into the game saved in the first slot
 param(
     [string]$Seed = '1',
-    [ValidateSet('pit', 'maze', 'dungeon', 'tower')][string]$Level = 'pit',
+    [ValidateSet('pit', 'maze', 'dungeon', 'tower', 'overworld')][string]$Level = 'pit',
     [int]$Floors = 0,
     [switch]$Continue,
     [int]$Port = 47831,
@@ -73,5 +73,5 @@ try {
     foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name, $before[$name]) }
 }
 Set-Content -Path $pidFile -Value $p.Id
-$what = if ($menu) { 'the game''s main menu: the Custom Game button there chooses what a new game is' } elseif ($Continue) { 'your saved game' } else { "a new $Level, seed $Seed, $Floors floors" }
+$what = if ($menu) { 'the game''s main menu: its Adventure and Custom Game buttons begin new games' } elseif ($Continue) { 'your saved game' } else { "a new $Level, seed $Seed, $Floors floors" }
 Write-Host "Starting $what. It takes up to a minute; the window stands still while the level is made."

@@ -1,10 +1,13 @@
 # Delver Floors
 
+Players know it as **Delver: Expeditions**, with two buttons on Delver's main menu: **Adventure** (the outdoor run of
+quests and dungeons, `OVERWORLD.md`) and **Custom Game** (a one-off level of floors). Below is the idea it began as.
+
 A test of one idea for [Delver](https://store.steampowered.com/app/249630/Delver/) (1.08): floors stacked one above the
 other in a single level, so the player can walk down a stairwell or drop through a hole to the floor below with no
-loading, and see one floor from another. Players get it as **Custom Game**, on the Steam Workshop: a button on the main
-menu that chooses what a new game is. It needs the code mod loader (the one Delver HD installs into `delver.jar`),
-which its own setup puts in.
+loading, and see one floor from another. Players get it on the Steam Workshop (released as Custom Game up to 0.2.0, and as
+Delver: Expeditions from 0.3.0): a Custom Game button on the main menu chooses what a new game is. It needs the code
+mod loader (the one Delver HD installs into `delver.jar`), which its own setup puts in.
 
 What it does now:
 
@@ -502,7 +505,8 @@ and the door are walked to from the start and back.
 
 ### Custom games
 
-`tools\play.ps1` with nothing given opens the game at its own main menu, with one more button on it: **Custom Game**,
+`tools\play.ps1` with nothing given opens the game at its own main menu, with two more buttons on it: **Adventure**
+(a new outdoor run, `OVERWORLD.md`, in an empty slot chosen in its small window) and **Custom Game**,
 which also says what is chosen ("Custom Game: Pit, 8 floors"). It opens a window of settings. They are what a *new*
 game is, in any save slot, and are kept in `save\delverfloors-menu.txt`. (`FloorsMenu.java` is the window, `Settings.java`
 the settings.)

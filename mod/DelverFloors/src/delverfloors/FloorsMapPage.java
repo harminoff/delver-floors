@@ -115,7 +115,7 @@ final class FloorsMapPage extends Overlay {
         root = new Group();
         root.setSize(PAGE_W, PAGE_H);
         root.addActor(new Drawn());
-        String style = Settings.PIT.equals(layout.kind) ? "The Pit" : Settings.MAZE.equals(layout.kind) ? "The Maze" : Settings.DUNGEON.equals(layout.kind) ? "The Dungeon" : "The Tower";
+        String style = Settings.PIT.equals(layout.kind) ? "The Pit" : Settings.MAZE.equals(layout.kind) ? "The Maze" : Settings.DUNGEON.equals(layout.kind) ? "The Dungeon" : Overworld.STYLE.equals(layout.kind) ? "The Wilds" : "The Tower";
         write(style, 0.8f, 289f, 38.5f, true, INK);
         floorName = write("", 0.65f, 289f, 50.5f, true, INK);
         for (int i = 0; i < kinds.size(); i++) write(name(kinds.get(i)), 0.55f, 269f, KEY_Y + i * KEY_STEP, false, INK);

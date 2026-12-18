@@ -6,9 +6,9 @@ through a hole to the floor below with no loading, and sees one floor from anoth
 the code mod loader. This file is the orientation for a new session. The depth is in `README.md`: the idea, what
 was proved with what figures, how to build and run, and what is not done. Read it before changing anything.
 
-## Where it stands (2026-12-17)
+## Where it stands (2026-12-18)
 
-- **Released as Custom Game, privately: 0.2.0** (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
+- **Released privately: 0.3.0 as Delver: Expeditions** (2026-12-18), after 0.2.0 as Custom Game (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
   `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
 - **Four kinds of level.** The test tower (`Tower`, built by hand, 1 to 256 floors, 3 by default) and a stack of
   the game's own generated floors (`Dungeon`, `DELVERFLOORS_LEVEL=dungeon`, 1 to 32 floors, 8 by default, joined
@@ -42,10 +42,35 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when its host has a style chosen in
   the menu (`Coop`; `DELVERFLOORS_COOP=0` switches it off). Tried with two and three games on one PC, never over Steam; with
   the host carrying the orb, four of five runs reached the ending and the fifth's cause was not found.
+- **The mod is called Delver: Expeditions** for players (from 0.3.0): its two buttons on the main menu are
+  **Adventure** (the outdoor level, a run of its own: a window to choose an empty slot, a new seed each time, `FloorsMenu.AdventureWindow`)
+  and **Custom Game** (a one-off level of floors). The launch line's jar and the log files keep their old names.
+- **An outdoor level with dungeons behind entrances**, the Adventure (`Overworld`, `DELVERFLOORS_LEVEL=overworld`, or the Adventure
+  button): 170 squares a side under the game's sky, in regions (Voronoi cells, about 22 squares across, wavy borders) of
+  meadow, forest, marsh, highland and blight, each shaping its heights and plants, with crags, a river and mountains at
+  the edge; a town (in a meadow) with an elder and four of the game's shops; a place of interest in each region where it
+  fits (the ruined watchtower on a highland peak, a woodsman's camp in a forest clearing, a shrine by marsh water,
+  standing stones, a cairn, a burned altar, an old mine), each with a cache to break; roads, and four cave mouths by
+  walking distance from the town (one of the game's dungeons, a maze, a pit, a stacked dungeon), and four more far out
+  sealed by fallen rock, one opening after 10 quests done and one every 5 more, deeper each time, while a place whose
+  quests are all done falls in and leads somewhere new (`OverworldOpenings`); and nine lairs of the game's beasts (no people).
+  The elder gives a chain of eleven quests: three lairs near the town to clear, then in each place a small task (kill so
+  many of a kind, go down to the bottom, slay the guardian), then one of the town's keepsakes to fetch. He tells why (the
+  old ways under the hills opened, beasts came up, the keepsakes were carried down) and teaches: each lair pays a starter
+  gift, and after the third he opens the board. The notice board never runs out: clear, kill, deep, gather, rescue and
+  deliver (to a hermit's camp out in the land), a new notice for each paid. Each notice is put up by one of the town's
+  folk with a reason, and pays in what they make (blades, bows, armour, jewels, potions, scrolls, wands): one of the
+  game's items chosen for the player as they are, a step better than their best of that kind and never weaker
+  (`OverworldRewards`). In play the board opens a window of its three notices side by side, to choose by the reward.
+  A quest log (J), in three pages, shows the elder's task and the notice in hand, the quests done and the player's deeds, anywhere, and
+  the tasks in hand stay on screen at the top left with how far they have gone.
+  Proved with `test-overworld.ps1` on seeds 9 and 1 (walking, every quest done, in and out, save and load); the user
+  walked into and out of the first version's entrances. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests
+  fetched from random dungeons, with trade outdoors.
 - **Custom Game**, a button on the game's main menu (`play.ps1` with nothing given), chooses the kind of level and its
   settings for new games: the pit, a downward maze (`Maze`), the stacked dungeon or normal Delver. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
-  Players see "Custom Game", never "Delver Floors": the user asked for that name.
+  Players see "Delver: Expeditions", "Adventure" and "Custom Game", never "Delver Floors": the user asked for those names.
 
 ## Rules that must hold
 
@@ -60,7 +85,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
    repository's built mod, never from the Workshop.
 4. **Stop only the game you started.** `tools\stop-test.ps1` stops the one in `test\game.pid`. Ask before closing
    the user's own game or the DelverHD app.
-5. **Without `DELVERFLOORS_TEST` the mod is a player's copy.** It adds the Custom Game button and leaves normal Delver alone:
+5. **Without `DELVERFLOORS_TEST` the mod is a player's copy.** It adds the Adventure and Custom Game buttons and leaves normal Delver alone:
    no dev server, no test settings, the drawing and path finding untouched until a custom game is played (`Main.needed`),
    Steam achievements held back only during one, and never a custom game outside the menu's three slots, but for the co-op run
    this PC hosts (Delver Multiplayer's slot 20): that is a custom game when the menu has a style chosen (`Coop`).
@@ -79,7 +104,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Dungeon.java`, `DungeonTests.java` | A stack of the game's generated floors joined by holes, and its dev requests (map, walker, figures). |
 | `Pit.java`, `PitTests.java` | The pit, and its dev requests and checks. `Finishing.java` has the game's finishing steps, shared with the dungeon. The orb's place (`placeBoss`) and the way out (`placeExit`) are in `Pit`. |
 | `Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, the game's Steam achievements held back, the mod letting go after the win (`leftThePit`); its dev requests. |
-| `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level), and the Custom Game button and window. |
+| `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level), the Custom Game button and window, and the Adventure button and its window of save slots. |
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
 | `Maze.java` | The downward maze: planned whole, then built. |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
@@ -93,6 +118,16 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `ThingsSeen.java` | Draws the other floors' things in place. |
 | `ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures, saving the layout beside the game's save, the test's own monsters and items, and their dev requests. |
 | `ThingsReach.java` | A blade's blow across the line between two floors, struck again where its target is. |
+| `Overworld.java` | The trial's outdoor level: the entrances (the game's warps), what is behind each (`behind`), coming back out; `/overworld`, `/enter`, `/leave`, `/land`, `/landcheck` (water above its banks, heights and things near a place). `Main.install` puts a level of floors in behind an entrance. |
+| `OverworldLand.java`, `OverworldTown.java` | The outdoor level made from its seed: heights, the town's site, entrances by rings of walking distance and the sealed ones far out, ruins and places of interest with their caches, the kinds of land, roads, trees and props; and the town: streets, houses, the elder and the traders. |
+| `OverworldRegions.java` | The land's regions: a jittered site in each cell of a grid, every square in the region of the nearest (measured from a place moved by noise, so borders wave), each region's kind (the town's meadow, highland under the mountains, the rest shared out by climate) and its own seed for trees, pines and stones. |
+| `OverworldOpenings.java` | The sealed entrances opened as quests are done (rocks taken away, the game's warp put in, the board and the elder's chain told), a finished place fallen in to lead somewhere new, the elder's news; its record in a hidden trigger; `/openings`. |
+| `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the game's spawner off. |
+| `OverworldBoard.java`, `OverworldBoardWindow.java` | The town's notice board: three notices at a time, a new one for each paid (clear, kill, deep, gather, rescue, deliver), each with its poster, reason and item; shut until the elder opens it; its record in a hidden trigger; the hermit's camp, the gathering grounds, the lost townsfolk; and its window in play; `/board`, `/boardtake`, `/boardwindow`, `/hermit`, `/questgather`, `/questfind`. |
+| `OverworldRewards.java` | What quests pay besides gold: one of the game's items, picked for the player as they are (a step better than their best of the kind, by the reward level of the player and the place), the townsfolk who pay in each kind; `/rewards` (with `sweep=1`, a made-up run through levels 1 to 12 checked). |
+| `OverworldLog.java` | The quest log, opened with J, in three pages (Current, Done, Deeds): the tasks in hand in full and how far they have gone, the quests done, the player's deeds and the game's own figures; kept on the player beside the tasks; `/questlog`. |
+| `OverworldTrack.java` | The tasks in hand on screen while playing, at the top left, in the game's own screen stage (`Game.ui`); `/questtrack`. |
+| `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his story, starter gifts and items, his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill, the elder's task and the board's notice watched at once; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
 | `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
 
@@ -101,9 +136,9 @@ Elsewhere in the repository:
 | Path | What |
 |------|------|
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
-| `OVERWORLD.md` | A trial of the game's own unfinished overworld (2026-12-17): what works, what is broken, and why an outdoor level of our own is the better base. Nothing of it is built. |
+| `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
-| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -163,6 +198,7 @@ somewhere else.
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
 .\tools\test-styles.ps1 -Level maze|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d']  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
+.\tools\test-overworld.ps1 -Seed S            # the outdoor level, its town, quests and entrances (8 minutes): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
 ```
@@ -172,7 +208,7 @@ somewhere else.
   the game is run with `test\game\jre-x64-windows`.
 - **Test options**, as environment variables (see the top of `Main.java`): `DELVERFLOORS_TEST=1`,
   `DELVERFLOORS_FLOORS` (the tower 1 to 256, 3 by default; the dungeon 1 to 32, 8 by default),
-  `DELVERFLOORS_LEVEL=dungeon`, `pit` or `maze`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
+  `DELVERFLOORS_LEVEL=dungeon`, `pit`, `maze` or `overworld`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
   `DELVERFLOORS_WATER=1`, `DELVERFLOORS_PLAY=1` (mouse, UI and health as in the game; set by `play.ps1` only),
   `DELVERFLOORS_SLOT`, `DELVERFLOORS_PORT`, `DELVERFLOORS_SHOTS`.
 - **Dev server.** It answers on `127.0.0.1:47830`, never 47811, which is Delver HD's. Delver HD's own dev tools
@@ -199,6 +235,8 @@ Tests and pictures:
   setup jar, with a second mod in the test folder that calls `DevServer.start(Main.instance)`: package-private works, as the
   loader puts every mod on one class path. `ThingsSave.safe` once kept such a copy from saving at all.
 - `Start-Process` doesn't quote its arguments, and the repository's folder has a space in its name.
+- Never pipe `run-test.ps1` into another command (`| tail`, `| Select-Object`): the game it starts holds the pipe open,
+  and the command waits until the game is closed. Send its output to a file.
 - A picture read from the screen is the last frame shown, drawn before the current job ran. Wait 60 frames or
   more after moving the player. The first picture after a long move once differed from a later one.
 - The game fades in from black for about 15 seconds after a new game (`Game.flashTimer`). Pictures taken then
@@ -227,6 +265,8 @@ Tests and pictures:
   there are left alone. Send the output to a file: a pipe waits for the game to close.
 - Begin again after a death needs `mainScreen.didStart = false`, as the game's own death screen sets it, or the game goes
   on with the dead player (`/menu?again=1` does both).
+- What the user is playing in `test\play` (its style and seed) is in `test\play\save\<slot>\delverfloors\level-<n>.txt`,
+  `settings`. Read it before reproducing something they saw: a land made from another seed looks nothing like theirs.
 
 Drawing:
 
@@ -299,6 +339,60 @@ Levels:
   six of the maze's cells. `Level.paste` and `rotate90` do the placing.
 - Many of the game's props are solid though they look like trifles (a pilaster, a headstone, a crystal), and one stood over
   the line between two squares blocks both. `MazeSets.HARD` lists them; a new prop that is solid must go in it.
+- The game's only rock, `Rock Debris` (`meshes/debris_0.obj`), is made to lean on a wall and has no back: free-standing, it
+  shows a thin edge from behind. `OverworldLand.prop` puts a second one back to back with it.
+- The game draws a water square's surface at its floor height (and wades a body 0.4 below it), with a dark strip down
+  its edge. Water level with the ground beside it looks laid on top of it: keep water below its banks (`OverworldLand.SINK`).
+- A level of ours must be named "Custom Game: ..." (`Loading.ours`): only then is its path finding set up quickly. The
+  outdoor level, named otherwise, took 10 s to start and 10 s on every return to it.
+- A square is under the sky when its ceiling texture is 36 of the first atlas (`tiles.dat`: no ceiling drawn, lit by
+  `Level.skyLightColor`); the sky itself is `Level.skybox`. A square's four corner heights are `floorHeight` plus
+  `slopeNE` (at its x, y), `slopeNW` (x + 1), `slopeSE` (y + 1) and `slopeSW`.
+- A raised square's sides are drawn with that square's own bottom wall textures (`wallBottomTex`, or `bottomNorthTex` and
+  the rest), from the lower square's floor up to its own, and a wall's picture repeats every unit of height from heights
+  a half above a whole number: a house on ground at k + 0.5 with eaves 1 higher shows its door once (`OverworldTown`).
+- The game draws a wall from a square's ceiling down to a neighbour's lower ceiling unless that neighbour is drawn as
+  sky (`Tile.drawWalls` off), so a roofed room beside open sky stands under a wall as high as the sky. `drawWalls` comes
+  from the tile data of the square's *wall* picture: give every open square the sky's wall picture (36) and the faces
+  of its steps their bottom pictures, and a cave mouth (`OverworldLand.entranceRocks`) has only a short lintel over it.
+- Each side of a raised square can have its own picture (`bottomNorthTex` and the rest). Seen from the square at y - 1
+  that side is north, from y + 1 south, from x + 1 west, from x - 1 east (`OverworldTown.side`). A gable's side runs up
+  into the roof, so it repeats its picture there: give it a plain one.
+- The player climbs 0.5 (`Entity.stepHeight`) and stands on solid things (`standingOn`): the game's `Wood Bridge` piece
+  (`Misc Meshes`) is a plank a square long to cross a gap on, at its z the deck's height plus 0.35. `Wood Post` there
+  is a small trim for a wall; the upright post is `Wood Beam`.
+- A level file of the game's can be read outside the game with `KryoSerializer.loadLevel` from a small program
+  compiled against `delver.jar.original`, given a stand-in `Gdx.app` (a `java.lang.reflect.Proxy`): the tutorial was
+  read so (`OVERWORLD.md`). Things it can't make (its triggers) end the list early.
+- A level's `spawnMonsters` puts a monster of the level's theme in, now and then, while it has fewer than 3. Outdoors the
+  theme is DUNGEON, so the outdoor level, which had it on, would fill with thieves and mages (read from the code; now off).
+- A monster's `id` is saved with it, so it can carry what it belongs to (`OverworldCreatures`: its lair).
+- The game's lists (`level.entities`, a libGDX `Array`) hand out two iterators in turn: a for-each inside another over the
+  same list throws "#iterator() cannot be used nested". Count through with an index where the body may look at the list.
+- The game's monster names are ids (THIEF, THIEF2, DRUIDETTE), not words for the player: `OverworldQuests` has plain names.
+- The game's level-up window (`LevelUpOverlay`) holds the game still, so a warp doesn't fire in a test until it is closed.
+- A window of the game's that holds the game still (`pausesGame`) stays in `OverlayManager`'s list until the next frame is
+  drawn after it is shut. A warp asked for in that frame (`Game.doLevelExit`) was lost: wait a frame after shutting one.
+- The game's display is a screen stage (`Game.ui`, in screen dots), drawn unless the player hides it (`Options.hideUI`, which
+  `run-test.ps1` sets), and emptied when the game makes its display anew (`GlRenderer.initHud`): something of ours put
+  there must be put back. The quick slots sit at its top in the middle.
+- A game window (`WindowOverlay`) draws its content anew with `makeLayout()`, which calls `makeContent()` again: that is
+  how the quest log turns its pages. A wrapped `Label` knows its height only once it has its width, so lay a table out
+  (`setSize`, `validate`) before asking its height.
+- Things put in a level after it is set going go in by `Level.SpawnEntity`, which sets them going too.
+- One of the game's models made by `EntityManager.getEntity` and put straight in the level's list was not drawn; put in
+  by a `Prefab` it is. What a prefab makes does not keep the prefab's id, so find it again by place (`OverworldLand.inSeal`).
+- The pack has 23 places, the quick slots among them. The game's `ItemStack` (its arrows) takes one place for many: a stack picked up joins one of the
+  same `stackType` (`Player.addToInventory`). Things gathered for a notice are stacks (`OverworldBoard.gathered`).
+- A solid thing that stands still is in the level's index of them (`staticSpatialhash`) as well as its lists: taken
+  out of the lists it still blocks until `Level.updateStaticSpatialHash()` is called.
+- The game's items are found by name with `ItemManager.FindItem(name, condition)` (a copy), from its lists by tier
+  (`melee`, `ranged`, `armor`; `Weapon.getBaseDamage`, `getRandDamage`, `Armor.GetArmor`). A potion's kind has a colour
+  of its own in each game (`Player.shuffledPotions`, dealt out on the first `GetRandomPotion`). The game's font has no
+  semicolon.
+- One of the game's warps (`TriggeredWarp`) keeps its travel path if given one, and the game saves the level behind it
+  under that name, but only a level with `needsSaving` set. Arriving in a saved level with no stairs up and no start,
+  the player is left at the place they came from in the other level; and the way they face is carried over.
 - Marking the drawing dirty (`level.rendererDirty`) empties the level's pieces; only a level marked changed
   (`level.isDirty`) builds them again. A loaded level marked only dirty is drawn with no walls at all.
 - Setting a level going (`Level.init`) costs far more than the map's size: 0.7 s for the tower at 16 floors, 14 s
@@ -361,8 +455,10 @@ Levels:
 - **Multiplayer**: released in 0.2.0 with Delver Multiplayer 0.6.0 (README, "Co-op"), tried on one PC
   with two and three players: the orb, way out, chase and knock-outs are Delver Multiplayer's own rules. Over Steam,
   and things, doors and reviving across floors, are untried.
-- **An overworld with dungeons behind entrances** (like Caves of Qud). `OVERWORLD.md` has the trial and the
-  recommendation: an outdoor level of our own, of a fixed size, with the game's warps. Not started.
+- **An overworld with dungeons behind entrances** (like Caves of Qud), towards a roguelike of quests and trade. The
+  trial works, with a town, quests and ruins (`Overworld*.java`); `OVERWORLD.md` lists what is not done: nobody has
+  played the town or its quests, houses that can be gone into, quests other than fetching, monsters outdoors, the
+  menu, Delver HD and co-op.
 - **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
   can probably go back to 34.
 - **When to make the Workshop item public.**

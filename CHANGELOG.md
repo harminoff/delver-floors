@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (2026-12-18)
+
+- The mod is now called **Delver: Expeditions**. The launch line and the log files keep their names.
+- **Adventure**, a new button on the main menu: a run that begins in a town in a land made new each time, with quests
+  from the elder and a notice board, places to find, and caves and ruins to go down into, more opening as the work gets
+  done. Early: tried by its maker only.
+- Custom Game is the other button, for a one-off run of your own making, as before.
+
 ## 0.2.0 (2026-12-17)
 
 - Custom games in co-op, with Delver Multiplayer 0.6.0: a new co-op run is a custom game when its host has a style chosen in

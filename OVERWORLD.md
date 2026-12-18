@@ -1,8 +1,9 @@
 # The game's overworld: a trial
 
 A trial run on 2026-12-17 to answer one question: could an overworld with our random dungeons behind entrances, as in
-Caves of Qud, be built on the unfinished overworld that is still inside Delver 1.08? Nothing here is built. This is what
-was found, so the next session need not find it again.
+Caves of Qud, be built on the unfinished overworld that is still inside Delver 1.08? This is what was found, so the
+next session need not find it again. The second half is the trial that followed the same day: an outdoor level of our
+own, which is built (`Overworld.java`, `DELVERFLOORS_LEVEL=overworld`) and works.
 
 **The answer: no. Build an outdoor level of our own, of a fixed size, and use the game's warps for the entrances.** The
 warps are the part that works, and they work for any level.
@@ -76,3 +77,683 @@ The three big pieces of work:
 
 A dungeon behind a warp is another level, reached with a short load. Looking down into one from the surface, as the
 floors of one level are seen from each other, is not part of this.
+
+## The outdoor level of our own: a trial (2026-12-17)
+
+Built as the recommendation says, as a test level only (`-Level overworld`; the Custom Game menu doesn't offer it). The
+end it is a step towards: a roguelike where the player goes from the land into random dungeons to fetch things, brings
+them back for rewards, and buys and trades outdoors.
+
+### What it is
+
+- **The land** (first `Overworld.make`, now `OverworldLand`, below): one ordinary level of 136 by 136 squares (8 by 8 of
+  the game's pieces; 170 by 170 since the town) under the game's sky. Heights come from the seed as sloped squares, every corner shared by the four squares round it, so the
+  ground has no steps; no corner is more than 0.42 above the next, so all of it can be walked. Water lies in the low
+  places, three squares of rock ring the edge, and trees stand in clumps (pines on the high ground). The grass, stones
+  and mist are the game's own decoration for its outdoor theme (`Level.decorateLevel` with `generator/Outdoor`).
+- **To the mod it is a level of one floor** (`Layout`, kind `overworld`), so the map, the saving and the quick path
+  finding work on it as they are.
+- **An entrance** is a rock five squares a side with a notch in its south face, and in the notch one of the game's
+  warps (`TriggeredWarp`), fired by walking into it. The warp's travel path says what is behind it: `dfo-game-...` one of the game's own
+  generated levels, left to the game from end to end; `dfo-maze-FLOORS-SEED`, `dfo-pit-...` or `dfo-dungeon-...` a level
+  of floors of ours, which `Main.install` puts in where the game's warp arrives. The game saves each under its travel
+  path, and the layout goes beside it under the same key (`ThingsSave` already wrote the key into the file's name).
+- **The way back** is the game's: its exit door (`ExitTile`) leads back along a travel path instead of ending the game,
+  and every level behind an entrance has one by its start.
+- **A stand-in for a quest** (`Overworld.everyFrame`): an orb carried back out is taken from the pack and paid for with
+  100 gold, and the game's end of the game, which taking the orb starts, is called off. The chase is off in a level
+  behind an entrance. Since the town, the orb is replaced by the quest's thing (below); the stand-in is kept for games
+  saved before.
+
+### What was found
+
+`tools\test-overworld.ps1 -Seed S` is the proof; it passed on seed 9, and the same steps were run by hand on seeds 1, 7
+and 23. One PC, no frame cap, without Delver HD.
+
+| | State | What was seen |
+|---|---|---|
+| Making and starting | works | Made in 160 to 200 ms, started in 225 to 280 ms. About 21,000 things, 20,000 of them the game's decoration, 460 to 570 trees. |
+| Drawing | works | 550 to 690 frames a second standing. The sky, the water, the far land fading into the sky's colour. |
+| Walking | works | From the start to all three entrances on seeds 7, 9 and 23 (one entrance on seed 1), over slopes and through water, never stuck. The steepest square rises 0.59 across. |
+| The map | works | The page and the corner map fill in as the land is seen, water in blue. |
+| One of the game's dungeons behind an entrance | works | 68 by 68 squares, 33 to 52 monsters. Left and come back to: the same level, and the player back at the entrance. |
+| A maze and a pit of ours behind an entrance | works | Three floors each, with their orb, boss and exit door; `/goal` walked the pit's orb and door both ways. Left by the door, come back to: the saved one, not a new one. |
+| Bringing the orb back | works | Taken in the maze, carried out by the door, paid for outdoors (40 gold to 140), and gone from the maze on going in again. |
+| Saving | works | Saved inside the maze, the game started again: loaded inside, at the same spot, the gold kept; then out by the way out to the entrance. |
+| Monsters outdoors | weak | The game's spawner put none in during 45 s in the open (it wants a square the player can't see, and outdoors most can be seen). It put one in while the orb was carried. |
+
+Four things went wrong on the way and are mended:
+
+- The level's name must start "Custom Game: ". Named otherwise it started in 10 s, all of it the game's path finding
+  (`Pathfinding.reduce`), and so did every return from a dungeon. `FloorsPaths` takes only levels named so; its places
+  and joins are the game's exactly (`/paths`: 0 of 67,070 differ, 9.7 s against 0.04 s).
+- A level the game saves on leaving must have `needsSaving` set, or it is made anew on going in again.
+- The game's warp leaves the player where they stood outdoors when the level it loads has no stairs up and no start of
+  its own, as a saved level of ours has not. Coming in again, the player is put before the exit door (`Goal`'s
+  `standX`, `standY`).
+- The way the player faces is carried between levels. Coming out, they are turned to face out of the notch.
+
+### What is not done, and what is weak
+
+- **Played once, and the entrances did nothing.** They were first opened by Use, which the game aims only at a thing
+  within 0.7 of the player and under the middle of the screen, and a warp can't be seen: the user stood at two of them
+  and saw nothing. Now walking into the notch goes in (`PLAYER_TOUCHED`), a torch burns at each side of its mouth, the
+  entrance's name shows when near, and coming back the player is stood outside the notch so as not to go straight in
+  again. Walked in on foot by the test on seed 9, and then by the user, who went in, left and went back in.
+- **The game makes a dungeon of its own, and it is thrown away**, each first time a maze or pit of ours is gone into
+  (the warp is marked generated). The time that costs was not measured apart.
+- **The orb is the wrong thing to fetch.** Taking it shows the game's "return to the surface and escape" and starts its
+  end of the game, which the stand-in has to call off. Mended by the town's quests (below).
+- **Monsters outdoors need a spawner of our own**, and none was seen fighting or finding its way over the slopes.
+- **The game's dungeon behind an entrance is always of the first depth** (the warp sets no `dungeonLevel`), and its
+  theme is always the dungeon's.
+- **A game stopped without saving after leaving a dungeon loads inside it again**: the game writes the player's file
+  as it leaves, before it takes the travel path off. Quitting by the menu saves again. Seen once, by killing the game.
+- **Dying behind an entrance** was not tried. The game's death deletes the whole save.
+- **The look**: always dusk; the rock at the edge shows as a dark wall against the sky (still so: drawing the outdoor
+  squares as the game's own sky, `Tile.drawWalls` off, did not take it away).
+- **With Delver HD, in co-op, and from the menu**: not tried. (It is on the menu now, as its own Adventure button: see
+  the tenth step below.)
+
+## The land, the town and the quests (2026-12-17, second step)
+
+Asked for next: the things to fetch, a town to trade in, land of many kinds, buildings and ruins, all placed so they
+seem put there for a reason. Ways of doing it were read first (Red Blob Games on noise, biomes and roads; Martin
+O'Leary's scoring of town sites; least-cost roads with slope squared; Caves of Qud's villages and their quests; Pixel
+Dungeon's one-giver, one-thing quests). The numbers are our own.
+
+### What it is
+
+- **`OverworldLand`** makes the land in six steps, all from the seed:
+  1. Heights from noise, highlands where a second noise is high, a rim of hills round the edge, marsh pools where the
+     land is low and wet, eased so all of it can be walked.
+  2. The town where the land is flattest near the middle, near water but not at it (every place scored).
+  3. Four entrances by how far they are to walk from the town (the game's own path cost: steps lengthened by slope
+     squared, water 25 times over), one in each ring at 30, 48, 66 and 84 hundredths of the farthest walk, each on the
+     most raised ground in its ring: the game's own dungeon nearest, then a maze of 3 floors, a pit of 4, a stacked
+     dungeon of 3. Three ruins where their builders would have put them: a watchtower on the highest hilltop, a chapel
+     4 to 9 squares from water, a farmstead on flat open ground about 36 squares from the town.
+  4. Seven kinds of land by height, wetness (noise and nearness to water) and a blight: water, sand on the shore,
+     meadow, forest, marsh, highland (the highest fifth and the steepest), and ash. The lookups are moved by noise so the
+     borders wind, and a little dither. Flattened places are plain ground.
+  5. Roads from the town to each entrance, nearest first, each the cheapest way over slope squared (woods, highland,
+     marsh dearer, water 40 times, a winding noise) and along the roads before it, which cost a third; two wide where a
+     noise says. Overgrown tracks from the nearest road to each ruin, patchy.
+  6. Trees thick in forest, in clumps and alone on meadow, a few on marsh and highland (pines high up), none near roads
+     and thinning for five squares from them; rocks on highland and steep ground, bushes by water, logs, and bones in the
+     ash. The game's own grass and mist are kept off roads, the town, buildings, stone, sand and ash.
+- **`OverworldTown`**: a cobbled square with the well, four streets, and up to 16 houses along them, their doors to the
+  street. A house is raised ground under a pitched roof (each square's four corners its own), its sides the game's
+  timbered walls, with a door (texture 42) on the street and windows (38) elsewhere. The elder stands by the well; four
+  traders stand at the square's sides, each the game's own shop (`TriggeredShop`: weapons, armour, potions, scrolls)
+  with a barrel, crate, pot or table beside them; a bard sits by the well. Lamps over the square, torches by some doors
+  and on posts at the ends of the streets.
+- **Ruins** are walls of raised ground that have fallen: lower towards a noise, gaps where it is high (corners kept
+  more often), rubble (the game's `Rock Debris`) where they fell and round them, grass growing in. The watchtower's walls
+  are tall and grey with vines, the chapel's carved, with an altar and a churchyard of headstones, the farmstead's low
+  and plastered, with a barrel, a log and bones.
+- **`OverworldQuests`**: the elder asks for one thing at a time, nearest entrance first ("The Blue Gem was carried into
+  The Old Cellars, to the south-east"), and pays 40, 80, 120 or 160 gold for it by ring. Which thing is behind an
+  entrance is the last number of its travel path, so the level behind knows without the outdoor level. The first time a
+  level behind an entrance is made or gone into, its thing is put in: where the orb was, guarded by the orb's boss, in
+  our maze, pit or stacked dungeon (the orb taken out); at the farthest square walked to from the way in, in the game's
+  own dungeon. A trigger marks the level so it is never put in twice. The elder's word on each quest lives in the elder's
+  own trigger, saved with the outdoor level by the game. The things are plain items of the game's (a lantern, a
+  candlestick, a map, a gem, a scroll, a strongbox), six of them, four chosen by the seed.
+
+### What was found
+
+`tools\test-overworld.ps1 -Seed 9` passed: the land, the town and the ruins all there, walks from the town to all four
+entrances, the elder spoken to, each entrance gone into, its thing there once in place of the orb, taken, brought out
+and handed in (40 gold to 440, all four quests done), the maze gone into again with nothing put in again, saved there,
+the game started again, and the elder's quests all done after the load. Seeds 1 and 23 were made and looked at.
+
+| | State | What was seen |
+|---|---|---|
+| Making and starting | works | Made in 400 to 455 ms, started in 520 to 580 ms. About 20,000 things, 10,800 of them the game's decoration, 550 trees, 500 rocks, 760 things of ours. |
+| Drawing | works | 780 frames a second standing in the town on seed 9, without Delver HD. |
+| Path finding | works | `/paths`: 0 of 105,525 places differ from the game's own; the game's way took 37.8 s, the quick one 64 ms. |
+| The land | works | Seed 9: meadow 37 hundredths, highland 22, ash 15, forest 17, water, shore and marsh 2 each. Seed 23: forest 23, ash 4. |
+| The town | works | 8 to 12 houses. Their roofs and walls draw as meant; the people stand where put. |
+| Walking | works | From the town to all four entrances on seed 9, along the roads, no replans. |
+| Quests | works | All four on seed 9, by the dev requests (`/talk`, `/takething`), not by a person. |
+| The shops | not tried | Placed and listed; nobody has bought anything. |
+
+### What is not done, and what is weak
+
+- **Nobody has played the town.** The elder is spoken to by `/talk` and the things taken by `/takething`; a person
+  has not walked up and pressed Use on the elder or a trader, nor picked a thing up from the floor.
+- **The houses can't be gone into.** The game draws a wall from the sky's height down to any square whose roof is lower
+  than the sky, so a house with a room inside stands under a wall 12 high. It would need the rooms' squares drawn as
+  sky with their ceiling kept (`drawWalls` off, `drawCeiling` on), which was not tried.
+- **Crag tops can't be reached**: no ramp or stair leads up their cliffs yet, so they are scenery. The river's gorge
+  can be walked along but not climbed out of except at a ford.
+- **The town is always the same shape**: a square and a cross of streets; only the houses vary.
+- **The quests are all "fetch one thing"**, and the rewards are gold only. The traders' stock never changes.
+- **Houses still can't be gone into**, and the gable ends are plain plaster all the way up (no small gable window).
+- **The town stands on a raised, flat plateau** with a skirt of steep ground round it, from how the ground is
+  flattened (raised to its highest corner).
+- **Monsters outdoors**: still none.
+- **The ruins hold nothing to find**, and the land's things (rocks, logs, bushes) are the game's own few; there is
+  no dead tree.
+
+## Houses rebuilt and the land made wilder (2026-12-17, third step)
+
+The user played it and saw torches floating in the air and windows above the eaves of the houses. Both were real:
+
+- **The torches at the ends of the streets** stood on the game's `Wood Post`, which is a small trim for a wall, a
+  quarter of a unit high. They now stand on its upright beam (`Misc Meshes`, `Wood Beam`, a unit high), on its street
+  side. The torch by a door is now beside the door, not over the next window.
+- **The windows in the gables**: a raised square's sides are one picture from the ground up to its roof, repeating
+  each unit of height, so the end of a gabled house showed its window again in the triangle of the gable. Each side of
+  a square can have its own picture (`bottomNorthTex` and the rest; from the square at y - 1 that side is north, at
+  y + 1 south, at x + 1 west, at x - 1 east), and the houses now use that.
+
+The houses follow how village houses are built: long and low with the eaves to the street, the door in the long side,
+one storey under the eaves so the door and windows show once; the roof pitched about 37 degrees (it was about 25); the
+gable ends plain timbered plaster, as a gable is, or the roof hipped (sloping on all four sides, every wall one storey,
+windows round it), always hipped when the house is not longer than it is deep. Most have a stone chimney stack against
+one end standing above the ridge, and some a woodpile, barrel or crate against the other end and a garden of dug rows
+behind. Seed 9: 8 houses, 6 hipped, 5 chimneys, 4 gardens.
+
+The land, after the game's tutorial level (read from its file, `levels/tutorial.bin`, offline: 60 by 60 squares, a
+valley whose floor is 8 units below its rim, cliffs and ledges round a winding way down, a cave into the rock and a
+chasm crossed by three of the game's wooden bridge pieces; the player climbs 0.5, so its walls are walls):
+
+- **Mountains at the edge**: the land rises over 26 squares to near the height of the sky, and the edge of the map is
+  solid rock (dark slate) instead of the game's plain wall, so the far view is of mountains and a rock face.
+- **Crags**: where a noise is high, the land stands up in flat-topped blocks one or two steps of 1.6 above it, with
+  cliffs round them (seed 9: 2,047 squares). None near the middle (the town) or the mountains. Walking and the roads
+  don't go up or down a cliff, so the town, entrances and ruins are put only where they can be walked to.
+- **A river** from one side of the map to the other, along the lowest ground with a noise to make it wind, two or three
+  squares wide. Where the land beside it is low its banks slope down to it and it can be waded (a ford); where the land
+  is high it runs between cliffs in a gorge, up to 4.4 deep on seed 9. Where a road or a track crosses water it goes on
+  the game's wooden bridge pieces (`Misc Meshes`, `Wood Bridge`, a solid plank a square long that the player stands
+  on), rising evenly from bank to bank. Seed 9: a river of 520 squares, 178 of them fords, one bridge of 3 pieces.
+- **Cliff faces** take one rock picture for a stretch (dark slate, or dark stone with vines), not a square-by-square
+  patchwork, which looked like a chessboard.
+
+`tools\test-overworld.ps1 -Seed 9` passed with all of it: walks from the town to all four entrances arrived with no
+replans, every quest done and paid (440 gold), save and load, no exceptions; made in about 0.5 s, started in 0.66 s,
+860 frames a second in the town; `/paths` 0 of 105,253 places differ.
+
+### The entrances made cave mouths
+
+The user found the entrances plain: a block of rock with three walls of a notch. The game's own cave mouths were read
+from its files (`levels/tutorial.bin` and the start level's): in both a short roofed tunnel goes into the foot of a
+cliff whose top nearly meets the sky, about 1.3 to 2.5 high inside (the tutorial's) or 4 (the start's), dark stone with
+vines on the walls, and the land round it high.
+
+An entrance is now a crag of rough rock, 10 to 13 squares across and 4 to 5 high in its middle, its top uneven, its
+face a rock picture for the land (dark slate, or dark stone with vines). In its south face is a cave mouth three squares
+wide under a low, uneven roof (1.75 at the mouth), widening to a small hall behind and narrowing to a tunnel one square
+wide that goes down into the dark; walking into its end goes in. A torch burns on the rock at each side of the mouth,
+rubble lies by the way in, and in the deeper ones bones lie in the hall. Coming out, the player is stood in the hall
+facing out.
+
+The game draws a wall from a square's ceiling down to a lower roof beside it unless that square's wall picture is the
+sky's (36, `drawWalls` off in the game's tile data). The first try had slabs of rock floating over the crag and over
+the mouth, as high as the sky: the sky's walls down to the roof. Every open square's wall picture is now the sky's (the
+pictures of steps and cliffs are their bottom pictures, which were already set), the sky over the mouth comes down to
+the top of the rock, and the wall over the mouth is a short lintel of rock. That also took away the plain wall that
+stood over the mountains at the edge of the map.
+
+`tools\test-overworld.ps1 -Seed 9` passed with it: walks to all four entrances arrived with no replans, every quest done
+and paid, save and load, no exceptions; 913 frames a second in the town; `/paths` 0 of 104,861 places differ.
+
+## The elder's chain of quests (2026-12-17, fourth step)
+
+Asked for next: smaller tasks first, such as "kill so many in that dungeon", working up to the fetches. Ways of doing it
+were read first (Pixel Dungeon's Imp asks for so many of one kind; the first errands in Caves of Qud's villages are
+near and small; quest-givers start the player close to the town and send them further and deeper as they go). The
+numbers are our own. It was built by a second agent alongside the land and houses, then put together with them.
+
+**What it is.** The elder gives one task at a time from a chain of eight laid down with the outdoor level: for every
+entrance a small task and then its fetch. The small tasks are:
+
+- a **kill**: so many of one kind of the game's monsters, 3 in the nearest place and one more for each ring out;
+- a **deep**: down to the bottom floor of a level of floors and back;
+- a **slay**: the guardian at the bottom, the orb's boss, one of the game's bosses.
+
+The nearest entrance always has a kill, and the other three have a kill, a deep and a slay in an order from the seed.
+They are given by ring, with a fetch counted a ring and a half further out than its small task: the nearest's kill, the
+next's small task, the nearest's fetch, and so on to the farthest's fetch. The gold grows with the ring and the size of
+the task (seed 9: 15, 30, 40, 70, 80, 100, 120 and 160), and a small task always pays less than the fetch from the same
+place. The elder says plainly what and where ("Kill 3 mages in The Old Cellars, to the south-east."), and when spoken
+to again, how far it has got. A thing fetched before it was asked for is still paid for.
+
+**How it is kept and counted (`OverworldQuestWatch`).**
+
+- **Where it is kept.** The task in hand, and how far it has gone, is kept on the player, in the game's own saved list
+  of notes read (`Player.seenMessages`, under "dfo-quest", a name none of the game's notes has). It goes with them
+  through the game's warps and is saved with them at the same moments as the place they are in. The elder's record of
+  the chain stays in his trigger (`type|key|ring|state|need|reward|what` per quest; saves in the old three-field form
+  are read as fetches).
+- **Counting kills.** In the place the task names, the monsters are looked at every 15 frames, in the game's own dungeon
+  as in ours: one seen alive and then with no health left has died there.
+  - Only that place counts, and only the kind asked for, by a plain name. The game calls its monsters THIEF, THIEF2 and
+    DRUIDETTE, so "thieves" covers THIEF and THIEF2.
+  - A body already dead when the player arrives is never counted.
+- **Topping up.** A kill short of monsters of its kind has them put in on arriving, 8 to 40 steps from the player on
+  their floor. A slay with no boss alive has the orb's boss seen to (`Goal.seeToBoss`).
+- **Deep** is done on reaching the bottom floor (`Layout.floorAt`).
+
+**What was found.** `tools\test-overworld.ps1` passed on seeds 9 and 1:
+
+- the chain was checked, and monsters killed in the wrong place counted for nothing;
+- every quest was taken, done (by `/questkill`, `/questdeep`, `/takething`), handed in and paid what it named;
+- a kill made in the game's own dungeon was kept over a save made there and a start again.
+- put together with the cave mouths, the new land and the houses, both seeds passed again: walks to all four entrances
+  arrived, all 8 quests were paid (seed 9 from 40 gold to 655, seed 1 to 645), no exceptions, 897 and 760 frames a
+  second in the town, `/paths` with no place different.
+
+The game's level-up window holds the game still, so no warp fires. A monster struck far off by `/questkill` dies
+properly only when the player comes near, and its experience once stopped the test's next entrance (two runs of five).
+The test now closes the window, as a player would.
+
+**What is weak.** Nobody has played it.
+
+- The kills are the game's own blow from the player, given by a dev request, not a swing.
+- Any death of the kind in the place counts: traps and other monsters included.
+- The monsters put in are always of the dungeon's kind, and the plain names know only the DUNGEON theme's monsters.
+- There is one task at a time, no choice, no failing, and gold only.
+
+## Beasts outdoors, and the elder's first quests to clear them (2026-12-18, fifth step)
+
+Asked for next: enemies outdoors, only ones that are not people, put where they would live, and quests to clear some
+of them as the first quests.
+
+**The game's spawner would have brought people out.** The outdoor level had the game's `spawnMonsters` on. The game
+then puts a monster of the level's theme in now and then, where the player can't see, while there are fewer than 3.
+Outdoors the theme is DUNGEON, so these would be thieves, druids and mages. This was read from the game's code, not
+watched. It is off now, in new games and in loaded ones.
+
+**What it is (`OverworldCreatures`).** Lairs of the game's beasts, each kind where it would live:
+
+| Kind | Where |
+|---|---|
+| spiders | in the woods, among their eggs (the game's `Spider_Egg`) |
+| slimes | on the marsh and the shore |
+| bats | under the crags and on the hills |
+| worms | in the burnt land, with stones turned up |
+| floating eyes | round a ruin, among bones |
+| vampire bats | on the far heights only |
+
+Nine lairs are looked for: one of each kind, the first five preferring ground nearer the town, then more spiders, bats
+and slimes, and the vampire bats past 0.6 of the farthest walk. A lair is 2 to 7 of one kind: 3 near the town, more
+further out, and stronger, as the game works out a monster's level from the player's level it is given (1 near the
+town, more further out). It must be:
+
+- on ground walked to from the town, 24 squares or more from it;
+- 12 from an entrance, 20 from another lair, and 5 from a road;
+- on one step of the land, its creatures within 3 squares of the middle.
+
+Every creature carries its lair's name as its id (`dfo-lair-N-at-X-Y-PLACE`), which the game saves with it. Seed 9:
+nine lairs, 38 creatures, 6 eggs, and no other monster.
+
+**The first quests.** The elder's chain begins outdoors with the three lairs nearest the town on foot, of different kinds
+where there are, nearest first: "Slimes have made a lair in the marsh to the north-east of the town. Kill all 4 of
+them." It pays 5 gold and 2 a creature (13 for 4), less than the first dungeon's kill. Then come the eight before:
+eleven quests in all. A clear is watched outdoors as a kill is watched inside: a creature of the lair seen alive and then
+with no health left counts, and others count nothing. A lair thinned before it was asked for has its dead counted when
+it is given, so it can always be finished.
+
+**What was found.** Every kind showed where it was put (pictures of each lair). `tools\test-overworld.ps1` checks:
+
+- the lairs, with no other monster and the spawner off;
+- the chain beginning with three clears;
+- a creature of another lair counting for nothing;
+- a lair's first kill kept over a save outdoors and a start again;
+- each lair cleared and paid;
+- no monster but the lairs' outdoors at the end.
+
+It passed on seeds 9 and 1:
+
+- nine lairs each (38 and 36 creatures) and no other monster, at the start or the end;
+- the clears were slimes, worms and bats on seed 9, and bats, slimes and floating eyes on seed 1;
+- all 11 quests were paid, from 40 gold to 694 and 678;
+- the walks to all four entrances arrived, there were no exceptions, and the town ran at 995 and 870 frames a second.
+
+On both seeds the first clear's creature of another lair was of the next lair to be cleared, and the elder counted it
+when he gave that lair.
+
+**What is weak.**
+
+- Nobody has played it: the kills were by `/questkill`.
+- Lairs cleared stay empty, and nothing comes back on its own (a notice of the board's fills one again: the sixth step).
+- The beasts don't keep to their lairs: once they see the player they follow like any of the game's monsters.
+- Floating eyes cast from afar, so the old ruins are dangerous early on.
+- The game's own decoration and the land are not changed round a lair, but for the spiders' eggs and the bones.
+
+## The town's notice board (2026-12-18, sixth step)
+
+The elder's chain ends after eleven quests. To keep the player going out and coming back for gold, the town has a notice
+board (`OverworldBoard.java`) that never runs out. Kinds of quest were looked at in other games first: Doran and
+Parberry's study of quests in four online role-playing games (each quest serves what the giver wants, as a verb and a
+thing), the made-up village quests of Caves of Qud, and what is said of escort and timed quests (fragile and disliked).
+
+**What it is.** A board on the north side of the town's square: two posts, a plank, three notices. Each notice is its own
+thing to use: looking at it says what it asks and pays ("Take the notice: Clear the spiders in the woods (4): 26 gold"),
+using it takes it. Using the notice in hand says how far it has gone, or hands it in. One notice is carried at a time,
+beside the elder's task; taking another puts the first back up. When one is paid, a new one goes up in its place.
+
+| Kind | What the player does |
+|---|---|
+| clear | kill every beast of a lair outdoors; a lair emptied before is filled again when its notice goes up |
+| kill | kill so many of a kind behind an entrance (as the elder's kill) |
+| deep | go down to the bottom floor of a level of floors |
+| gather | bring so many things: wild apples in the woods or old skulls by a ruin, put down when the notice is taken; or spider fangs, slime jelly or worm hide, left by the beasts of a lair where they die while the notice is in hand |
+| rescue | find someone of the town at the far end of a place behind an entrance (by the orb's place in a level of floors); coming within reach finds them, they go out ahead, and they stand in the town afterwards |
+| deliver | take a parcel to the hermit, who lives by a campfire out in the land (a tent, a fire, a log), and who pays |
+
+Escorting was left out on purpose: the one rescued goes out alone, so there is no one to keep alive on the way.
+
+A new notice's kind and place come from the seed and how many were put up before it, each kind as likely as another and
+nearer places likelier. None asks for the same kind and place as another up, nor for a lair the elder has asked about and
+not been told is clear. The pay grows with the distance and the size of the task: about 18 gold for a gather nearby, 70
+for the bottom of a far pit.
+
+The board's record (the notices, how many were put up and paid, the lairs, the gathering grounds, the entrances and the
+hermit's camp) is in a hidden trigger of its own, saved with the outdoor level. The notice in hand is kept on the player
+beside the elder's task (`OverworldQuestWatch.JOB`), and both are watched at once.
+
+**What was found.** By hand on seed 9, every kind was done once, a notice swapped, and the game saved and loaded with a
+gather half done (2 of 4): the board, the count and the rescued herb-wife in the town were all as they were. The first
+try put no hermit's camp and no woods to gather in: the farthest walk had been measured over the water, so every square
+looked near. The hermit's camp also had trees through it, since it is put after them; their trees, rocks and bushes are
+now cleared. A dev request holding the beasts out of the level (`/monsters?on=0`) makes a lair look empty, and a notice
+put up then fills it again, so the test keeps the beasts in while it uses the board.
+
+`tools\test-overworld.ps1` now does the board after the elder's chain: two notices swapped, then notices taken as they
+come up until every kind has been done, each paid and a new one up in its place, and the board unchanged over the save
+made in the maze. It passed on seeds 9 and 1, with no exceptions:
+
+- seed 9: eight notices (two deliveries, a deep, a clear, two rescues, slime jelly, a kill), 297 gold, two of the town in
+  the square afterwards;
+- seed 1: six (a clear, a kill of mages, a rescue, wild apples, the bottom of the pit, a delivery), 218 gold.
+
+**What is weak.**
+
+- Nobody has played it: the kills, the gathering and the finding were by dev requests.
+- In a level of floors the lost one sits by the orb's place, which is where its guardian is.
+- The same person can go missing again once brought home (seed 1 asked for Old Hob twice running).
+- The board is plain: a plank and three papers, and what a notice says is read only by looking at it.
+- Things lying to be gathered stay in the land if the notice is put back up.
+- The hermit's camp is only somewhere to deliver to; the hermit has nothing else to say or sell.
+
+## The quest log (2026-12-18, seventh step)
+
+With the elder's chain and a notice in hand at once, the player had no way to see either again but by going back to the
+elder or the board. The quest log (`OverworldLog.java`) opens with J (L if J is given to something else in the game's
+keys), anywhere in the outdoor level or behind its entrances, and shuts with J or Esc. It holds the game still while open,
+in the look of the game's own windows. The first task given says which key opens it.
+
+It shows:
+
+- the elder's task in hand: its short line and gold, what the elder said in full, and how far it has gone ("Killed 2 of
+  4", "Down to floor 3 of 8", "You have it. Take it back to the elder."), in green once done;
+- the notice in hand, the same way;
+- the quests done, newest first (the last seven of up to fifty kept), with their gold and who gave them;
+- the player's deeds: the elder's quests done of all, notices done, gold from quests, lairs cleared, guardians slain,
+  things fetched, townsfolk rescued, parcels delivered, places gone into of all, the deepest floor reached; and the
+  game's own monsters killed, secrets found, level and gold.
+
+The elder's and the board's records are in the outdoor level, which a level behind an entrance can't read. So the log is
+kept on the player, as the tasks in hand are: what a task says is written when it is given, and a quest done when it is
+paid. Talking to the elder or using the board sets the counts of quests done from their records, so a game saved before
+the log counts the quests done before it, though not their gold or their lines in the list.
+
+**What was found.** On seed 9, by dev requests: the log read the elder's first clear and a rescue notice outdoors, then the
+same inside the Old Cellars with the herb-wife found; the clear and the rescue in the list of quests done once paid; the
+third floor of the Sunken Maze as the deepest; and all of it the same after a save inside the maze and a start again.
+`tools\test-overworld.ps1` checks that the log holds every quest the elder and the board paid, with the gold, the
+counts and the rescued all tallying, and the same after its save and load. It passed on seeds 9 and 1 (19 and 17 quests
+done, 951 and 856 gold from them), with no exceptions; the pictures of the log were looked at.
+
+**What is weak.**
+
+- The tests open the window with `/questlog`. The user has seen it in play, which led to its pages (below).
+- The quests done list says what was asked ("Kill 4 slimes in The Sunken Maze"), not what was done.
+
+### The tasks on screen
+
+The tasks in hand also stay on screen while playing (`OverworldTrack.java`): at the top left, short of the game's quick
+slots, the elder's task and the notice, each its short line and a shorter word on how far it has gone ("Killed 2 of 4",
+"Floor 3 of 8", "Take it to the hermit"), green once done ("Done. Back to the elder."), over a see-through dark ground,
+with the log's key below. They are part of the game's own display, so they hide with it, and they hide while a window or
+the inventory is open, after death, and when nothing is in hand. Pictured on seed 9 in the Sunken Maze and in the town;
+`tools\test-overworld.ps1` checks the notice is on screen while it is held and nothing is once none is.
+
+### The log's pages
+
+At the user's asking, the log is in three pages, with tabs at its top: **Current** (the elder's task and the notice in
+hand), **Done** (the quests done, the last twelve, each with its gold and who gave it, and the count and gold of all of
+them) and **Deeds** (the figures, in two columns). A click on a tab turns to it, as do left and right (or A and D), Tab,
+and 1 to 3. Every page is drawn the size of the tallest, so the window doesn't jump, and the page open is kept to the
+next opening. `/questlog?tab=current|done|deeds` turns it for a test.
+`tools\test-overworld.ps1` turns the window to each page by name and pictures it; on seeds 1 and 9 each page read
+right (17 quests done on both, 868 and 831 gold), and the pictures were looked at.
+
+## Water and rocks outdoors (2026-12-18)
+
+The user, playing seed 1, found two things wrong.
+
+- **Water looked laid on the land.** Low land had been raised to the waterline, so a lake's bed was a flat of sand at
+  the water's height, and only squares with all four corners at the line were water: small pools level with the sand
+  round them. The game draws water at its floor height with a dark strip down its edge, so such a pool looked like a
+  sheet lying on the sand. Now a square with three of its four corners at the waterline is water, and every water square
+  lies 0.15 below the waterline (`OverworldLand.SINK`), so its banks stand above it. The flats on seed 1 became ponds and
+  streams with sandy banks. `/landcheck` counts water not clearly below the ground beside it, and the outdoor test fails
+  on any.
+- **A rock with one face.** The game's only rock (`Rock Debris`, `meshes/debris_0.obj`) is made to lean on a wall and has
+  no back, so from behind or the side it was a thin edge. Each is now two, back to back, and has a face from every
+  side.
+
+Seed 1 was pictured where the user stood: the pools now lie below sandy banks, and the rock shows a face from three
+sides. `tools\test-overworld.ps1` passed on seeds 1 and 9 with every walk, quest, entrance and the save and load, with
+no exceptions; seed 9, run with the water check, had none above its banks (3 pools).
+
+A saved outdoor level keeps the land it was made with: the game saves its squares and things (`levels\<n>.bin`) and
+loads them back, and they are not made again from the seed. The user's game, saved before the fix, still had 399 water
+edges level with the sand after a restart, so they began a new one. A change to the land reaches only new games until a
+saved land is brought up to date on loading.
+
+
+## A purpose, and rewards that grow with the player (2026-12-18, eighth step)
+
+The user asked for a reason to do the quests, and for rewards that are items, not only gold, which grow with the
+adventure: always something better, or as good but different, never far too strong nor below the player. The elder was
+to be the first steps, then send the player to the board, and go on giving his own quests beside it.
+
+**Why.** The elder keeps what is left of the town's memory. When the ground split and the old ways under the hills
+opened, beasts came up out of them, and the town's keepsakes were carried down. Each keepsake says why it matters when he
+asks for it (the gate's lantern kept the beasts back; the founding stone has been cold since its gem was taken; the
+town's purse pays the smith who arms the player), and he says what each did when it comes home. His smaller tasks each
+give a reason too (the spiders take the sheep; the slimes foul the water).
+
+**The elder first.** His first words tell the story. His three lairs by the town are the first steps, each with a
+starter gift: a better weapon than the starting dagger, a body armour, two health potions. When the third is paid he
+tells the player about the board, which is shut until then (its notices hidden, a line in his hand on it), and says he
+will still have tasks. His chain goes on beside the board, each of his later quests paying an item for whatever the
+player is weakest in.
+
+**Who pays in what.** Every notice is put up by one of seven of the town's folk, with a reason of their own, and pays
+in what they make:
+
+| Poster | Pays in |
+|---|---|
+| Bran the smith | blades (the game's swords, maces, hammers and daggers) |
+| Odo the fletcher | bows (with ten arrows) |
+| Hesk the armourer | armour: body, legs, head or shield, the slot most in need |
+| Mirelle the jeweller | rings and amulets |
+| Sabine the apothecary | potions, named for the player so they know them again |
+| Father Aldo | scrolls |
+| Old Quill the hedge-mage | wands |
+
+A gather is put up by whoever wants the thing (spider fangs and wild apples the apothecary, slime jelly the hedge-mage,
+worm hide the armourer, old skulls the priest); a rescue by the lost one's kin; the others by someone with nothing else
+on the board. In play, using the board opens a window of its three notices side by side: who put each up and why, what
+it asks, what it pays, and the item's figures beside the best the player has of the same ("Damage 3 to 6; yours: damage
+2 to 3"), in green when it is better. A button (or 1 to 3) takes a notice or hands it in.
+
+**How good** (`OverworldRewards.java`). The reward level is the player's level, one more for a place two rings out and
+two for the farthest, and one more for the elder's slayings and keepsakes. It sets the best tier of the game's items
+that may be given (weapons in five tiers, bows in six, armour in seven), the conditions (fine from level 3, excellent
+from 6) and whether an enchantment may come (from 4). Of what that allows, the reward is better than the best the player
+has of that kind or slot by at most about a third (half again for a starter gift), the smaller steps likelier; if
+nothing is, the same strength in a different thing; and a player far behind their level is given the weakest of it, to
+catch up. When the player already has better than the level allows, there is no item and the gold is doubled. A
+notice's item is chosen when it is first seen and chosen again, until it is taken, if the player has come to have
+better. Potions, scrolls and wands grow by level in kind and number rather than by measure.
+
+`/rewards?sweep=1` runs a made-up player from level 1 to 12, taking every reward of the smith, fletcher, armourer and
+jeweller as it comes and keeping the best: no reward may be weaker than what was had (by more than a twentieth, for a
+different thing as good) nor more than a third better.
+
+**What was found.** The first run on seed 1 found two faults. The second starter gift, a body armour, found nothing
+better than what the player wore and paid double gold instead; a starter gift with nothing in its slot now goes to
+whatever the player is weakest in (a Buckler there). And the board's window offered a Shortbow (damage 1 to 3) to a player
+who had been given a Composite Bow (4 to 8) since the notice went up; the items are now chosen again when the window
+opens and when `/board` is asked. The game's font has no semicolon, so the log's done list says "..., for a Buckler".
+
+`tools\test-overworld.ps1` now checks that the board is shut before the elder's lairs and open after the third, with the
+elder's words about it; that every quest that promised an item gave it; that the window shows three notices, each with
+its poster, reason and pay; and the sweep. It passed on seeds 1 and 9 with no exceptions, and the pictures of the window
+and the log were looked at:
+
+- the sweep: 94 rewards given from level 1 to 12, 50 times nothing better, none breaking the rule;
+- seed 1: the elder gave an Iron mace, a Buckler, two health potions, a Shortbow, a Skullcap, leather pants, a Ring and
+  a Fine Amulet of Protection, a Composite Bow, an Iron cap and quilted leather pants; the board potions, a scroll, and
+  double gold three times; 950 gold and 14 items from 17 quests;
+- seed 9: much the same from the elder (an Unholy Amulet of Health among them); the board scrolls, a Lesser ice wand,
+  and double gold three times; 921 gold and 14 items.
+
+**What is weak.**
+
+- Nobody has played it. The elder's and the notices' words, the gifts and the window were read in the test's pictures
+  and figures only.
+- The test player stays at level 1 (its kills are by dev requests), so after the elder's eleven gifts the smith,
+  fletcher, armourer and jeweller had nothing better to give, and paid double gold. A player who levels up as they go
+  will see more items; how fast items come against levels has not been tried in play.
+- The elder gives an item for every quest, which may be too generous beside the board.
+- Strength is one figure per kind (a weapon's middle damage, armour's protection): a weapon's speed and reach, and what
+  an enchantment does beyond its numbers, are not weighed.
+- A saved game from before keeps its board open from the start, and the elder's quests already given pay gold only.
+- Nothing is sold yet: the gold has no use but the game's own shops in the town.
+
+## Regions, places worth finding, and ways that open (2026-12-18, ninth step)
+
+The user asked whether the places behind the entrances are made once or change, and chose two answers: new entrances
+that open further out as quests are done, and finished places that fall in and lead somewhere new. With it, the land was
+to be made at random but with a purpose, by three ideas from a short video on worlds worth exploring (which could not be
+read, so these were worked from their names): seeding each of the world's things from the land's seed, places of interest
+put where they would be for a reason, and Voronoi cells for the kinds of land.
+
+**Regions** (`OverworldRegions.java`). The land is cut into cells of 22 squares, each with a site at a random spot in
+it; every square belongs to the region of the nearest site, measured from a place moved a little by noise so the
+borders wave, and near a border the land is mixed with the next region's over a few squares. The town's region is
+meadow, those under the mountains at the edge highland, and the rest are shared out: the blight (at most two, far out,
+never beside the town), then marsh (only in the low middle: on the mountains' lower slopes a marsh came out dry), then
+highland and forest, by a climate of wet and high read at each site; the rest meadow. Each kind shapes its heights
+(meadow gentle and low, forest rolling, marsh at the water with pools and hummocks, highland in ridges, the blight
+broken) and its crags, and each region has a seed of its own for how thick its trees are, how many are pines and how
+many stones lie about. Seeds 1 and 9 have 64 regions: 12 or 13 meadow, 11 forest, 5 marsh, 7 highland, 2 blight and 26
+or 27 under the mountains.
+
+**Places of interest.** One in each inner region but the town's, up to twelve, put where it would be: the ruined
+watchtower on a highland's peak, the chapel by the water in a marsh (a shrine in the others), the farmstead on flat
+meadow about 36 squares from the town (standing stones on a low hill in the others), a woodsman's camp (tent, fire,
+logs) in a forest's clearing, a cairn or an old mine on the other highlands, a burned altar in the hollow of the blight.
+Each is made of the game's own things, flattened ground and an old track to it, and each has a crate to break holding
+gold and a scroll, more the further out it is.
+
+**Sealed entrances.** Four more cave mouths stand far out (beyond 58 squares from the town, on raised ground, each in a
+region of its own), filled with fallen rock: the game's rocks heaped in the mouth and spilling out, and a hidden solid
+block, so the player can't go in. They are rings 4 to 7, nearest first: one each of the game's own dungeon, a maze, a
+pit and a stacked dungeon, in an order from the seed, at least a floor deeper than the first four and deeper further
+out, the first two keeping the two keepsakes the first four do not. Quests there reward up to four levels above the
+player's (`OverworldRewards.level`).
+
+**The ground splits** (`OverworldOpenings.java`). After 10 quests done (the elder's and the board's together), and
+every 5 after, the next sealed entrance opens: its rocks are taken away, its torches lit and the game's warp put in; the
+board can send the player there; the elder's chain grows by a slaying or a descent there (a kill in the game's own
+dungeon) and, while it keeps a keepsake, a fetch after it; a message says where it opened; and the elder tells of it
+when next spoken to. At the same time the nearest of the first places whose quests are all done (nothing of the elder's
+left there, no notice up or in hand for it, the player not in it) falls in: its warp is given a new way down, a new seed
+and a floor more, so going in finds a place never seen, and the board's notices send the player there afresh. The
+record is a hidden trigger saved with the outdoor level.
+
+**What was found.**
+
+- The first regions left the middle of the land mostly highland, and the marshes came out dry: the mountains at the edge
+  rise over 26 squares, and a marsh on that slope is lifted out of the water. Regions are now shared out by kind, and a
+  marsh goes only in the low middle. For the same reason, places of interest stay 26 squares from the edge: the first
+  watchtower stood on the mountains' flank at (21, 33), where too few squares were level to strew the skulls a notice
+  asks for (4 of 6 were found). It is now put on a hilltop that stands above what is round it, and the strewing looks
+  wider when it finds too few spots.
+- The rocks sealing a mouth were at first made one by one without the game's prefab, and were not drawn: the mouth
+  looked open. They are now prefabs, taken away by where they lie. Taken out of the level, a solid rock still blocked
+  until the game's index of still things was made again.
+- The test starts its game again partway through, which let the openings fire in the middle of the elder's chain; it
+  now holds them shut from the start of every game (`DELVERFLOORS_HOLDOPENINGS=1`) until the end.
+- With the elder's eleven gifts carried, the pack had six places free, and six apples gathered filled it, so the next
+  delivery could not be taken. Things gathered for a notice are now one of the game's stacks, as its arrows are: one
+  place in the pack however many. `/quests` now lists the pack and its free places.
+- The first sealed dungeon was no deeper than the first; every sealed place is now at least a floor deeper.
+
+`tools\test-overworld.ps1` now checks the regions and places (each with its cache, each kind pictured), the four
+sealed entrances shut with their rocks, a walk into one stopped at the rock; and at the end, once let go, that as many
+opened as the quests done call for, with no rocks left and a warp in each, those not due still shut; that the elder has
+a task in the first, that as many places fell in as the record says (their ways down changed), that the elder speaks
+of it, that the first opened can be gone into, and that all of it is the same over a save outdoors and a start again.
+It passed on seeds 1 and 9 with no exceptions, and the pictures were looked at:
+
+- seed 1: 64 regions (13 meadow, 11 forest, 5 marsh, 7 highland, 2 blight, 26 under the mountains), 9 places of
+  interest besides the 3 ruins; the sealed The Barrow Deeps (the game's own), The Black Well (a pit of 5), The Drowned
+  Vaults and The Lost Galleries; after 17 quests two opened, and The Sunken Maze and The Shaft fell in (a maze of 4
+  and a pit of 5 now); 942 gold.
+- seed 9: 64 regions (12 meadow, 11 forest, 5 marsh, 7 highland, 2 blight, 27 under the mountains), 9 places; after
+  17 quests The Drowned Vaults (a stacked dungeon) and The Long Drop opened, and The Sunken Maze and The Deep Halls fell
+  in; 1,000 gold. The dungeon's depth was raised to 4 after that run, and it was opened, gone into and left again on
+  its own.
+
+**What is weak.**
+
+- Nobody has played it. The land was looked at from above (`/land`) and in a few pictures of each kind of place.
+- Places of interest are seen from six squares off in the test's pictures; some (the cairn, the burned altar) are small
+  among the trees and rocks, and their caches are plain crates.
+- A cave falling in is told by a message and the elder only: nothing is seen at the mouth, and a level saved behind
+  the old way is left in the save unused.
+- The far places' rewards are a level or more above the first four's, but the elder's new tasks there pay gold by a
+  rule of thumb, not by how deep they are.
+- Gathered things carried in a game saved before this are single things; they still count, but do not stack with new ones.
+- The video the ideas came from could not be read; the three ideas were worked from their names alone.
+
+## Adventure, and the mod's new name (2026-12-18, tenth step)
+
+The user found the outdoor level could only be started by `play.ps1`, and asked for it to be a thing of its own beside
+Custom Game: a run of its own rather than one more style among the one-off games, which have settings it has no use for.
+They named the mod **Delver: Expeditions** and the outdoor run **Adventure**.
+
+- **An Adventure button** on the main menu, beside the Custom Game button (`FloorsMenu`). It opens a small window that
+  says what an Adventure is and offers the menu's empty save slots ("Begin in slot 1"); a slot with a game in it says
+  so, to be erased from the game's own menu first. Beginning one starts the game's loading as its Play button does,
+  and the new game is the outdoor level from a new seed, whatever the Custom Game menu says. The loading screen says
+  "A new Adventure", the save slot "Adventure" (the level's name, `Overworld.NAME`, was "Custom Game: Outdoors"; a game
+  saved under that name is still known, `Overworld.named`). Begun again after a death, it is a new Adventure.
+- The two buttons sit in the row under the slots, between whatever the game has there (its version number, the Discord
+  button); when there is no room for all the Custom Game button says ("Custom Game: Pit, 8 floors"), it says
+  "Custom Game: Pit", then "Custom Game".
+- **The name.** What players read of the mod (its title in `modInfo.json`, the Workshop page and its title, the players'
+  README, the setup's messages) is now Delver: Expeditions. The files a subscriber's launch line and logs name
+  (`setup\CustomGameSetup.jar`, `customgame-log.txt`) keep their names, or every launch line would break. The code,
+  the folders and the repository keep theirs.
+- The map's page for the outdoor level says "The Wilds".
+
+Tried by its menu in a test folder of its own (`play.ps1 -In advtest`): the two buttons pictured, the window pictured,
+an Adventure begun in slots 2 and 3 (the town, seeds 983000 and 503200), saved, shown as "Adventure" in its slot and
+gone on with by the game's Play; a Custom Game pit begun after it in another slot. Going back to the main menu from
+outdoors had failed a frame (the outdoor level's work ran with no level); it no longer does. No exceptions after that.
+
+**What is weak.** The Adventure has no settings: its size, its monsters and its light are as the trial made them. Not
+tried with a controller, nor with Delver Multiplayer: a co-op run is still made from the Custom Game menu only.

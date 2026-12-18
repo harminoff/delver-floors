@@ -236,7 +236,7 @@ final class GameFolder {
             report.problem(problem.getMessage());
         } catch (Throwable unexpected) {
             report.problem("The code mod loader could not be put into delver.jar: " + unexpected
-                    + ". delver.jar is as it was. Delver starts without code mods, so Custom Game will not run.");
+                    + ". delver.jar is as it was. Delver starts without code mods, so Delver: Expeditions will not run.");
         }
     }
 
@@ -409,7 +409,7 @@ final class GameFolder {
         } catch (IOException held) {
             throw new Problem("Could not " + what + " (" + held + "). Another program may have " + to.getName()
                     + " open (close Delver, and any tool that works on the game's files), or it can't be written. Nothing was changed; "
-                    + "Delver starts without code mods this time, so Custom Game will not run.");
+                    + "Delver starts without code mods this time, so Delver: Expeditions will not run.");
         }
     }
 
@@ -468,7 +468,7 @@ final class GameFolder {
         if (!jar().canWrite()) throw new Problem("delver.jar is read-only; clear that in its Properties first.");
         move(backup(), jar(), "put delver.jar.original back");
         report.line("Put delver.jar.original back as delver.jar: the code mod loader is out, and code mods are off.");
-        report.line("If Custom Game's or Delver HD's line is still in Delver's launch options, the next start puts the loader back: take the line out too.");
+        report.line("If the line of Delver: Expeditions or Delver HD is still in Delver's launch options, the next start puts the loader back: take the line out too.");
     }
 
     // ---- A second copy of the mod ------------------------------------------------------------------------
@@ -499,7 +499,7 @@ final class GameFolder {
             }
             boolean off = Pattern.compile("\"mods/" + Pattern.quote(mod.getName()) + "\"\\s*:\\s*false").matcher(switches).find();
             if (off) continue;
-            report.problem("Custom Game is in Delver's own mods folder (" + mod + ") as well as on the Steam Workshop, and both are switched on: "
+            report.problem("Delver: Expeditions is in Delver's own mods folder (" + mod + ") as well as on the Steam Workshop, and both are switched on: "
                     + "both copies would start. Switch the one in the mods folder off in Delver's Mods menu, or move that folder out of the mods folder.");
         }
     }
