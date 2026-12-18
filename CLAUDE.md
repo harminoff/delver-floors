@@ -8,7 +8,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
 
 ## Where it stands (2026-12-17)
 
-- **Released as Custom Game, privately.** Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
+- **Released as Custom Game, privately: 0.2.0** (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
   `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
 - **Four kinds of level.** The test tower (`Tower`, built by hand, 1 to 256 floors, 3 by default) and a stack of
   the game's own generated floors (`Dungeon`, `DELVERFLOORS_LEVEL=dungeon`, 1 to 32 floors, 8 by default, joined
@@ -39,6 +39,9 @@ was proved with what figures, how to build and run, and what is not done. Read i
   many kinds. The first, plain maze is kept for games saved with it (`Settings.maze`).
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
+- **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when its host has a style chosen in
+  the menu (`Coop`; `DELVERFLOORS_COOP=0` switches it off). Tried with two and three games on one PC, never over Steam; with
+  the host carrying the orb, four of five runs reached the ending and the fifth's cause was not found.
 - **Custom Game**, a button on the game's main menu (`play.ps1` with nothing given), chooses the kind of level and its
   settings for new games: the pit, a downward maze (`Maze`), the stacked dungeon or normal Delver. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -98,6 +101,7 @@ Elsewhere in the repository:
 | Path | What |
 |------|------|
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
+| `OVERWORLD.md` | A trial of the game's own unfinished overworld (2026-12-17): what works, what is broken, and why an outdoor level of our own is the better base. Nothing of it is built. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
 | `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
@@ -108,7 +112,7 @@ Outside the repository, on the user's PC:
   Check every signature there. Read only.
 - `..\Delver Texture Mods`: Delver HD (Workshop item 3848328436) and the code mod loader (`tools\modloader`).
   Its built mod, `dist\Workshop\HDDelver`, is what `make-test-copy.ps1 -WithHD` copies into the test game.
-- `..\Delver Multiplayer`: co-op for up to 8 players (Workshop item 3855135530, 0.5.3). It shares one level between the
+- `..\Delver Multiplayer`: co-op for up to 8 players (Workshop item 3855135530, public, 0.6.0). It shares one level between the
   games; from 0.6.0 it shares a level of floors (its `Floors.java`).
 - Don't change either of those repositories from here.
 - `C:\Program Files (x86)\Steam\steamapps\common\Delver`: the real game. Its `delver.jar` has the loader;
@@ -357,6 +361,8 @@ Levels:
 - **Multiplayer**: released in 0.2.0 with Delver Multiplayer 0.6.0 (README, "Co-op"), tried on one PC
   with two and three players: the orb, way out, chase and knock-outs are Delver Multiplayer's own rules. Over Steam,
   and things, doors and reviving across floors, are untried.
+- **An overworld with dungeons behind entrances** (like Caves of Qud). `OVERWORLD.md` has the trial and the
+  recommendation: an outdoor level of our own, of a fixed size, with the game's warps. Not started.
 - **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
   can probably go back to 34.
 - **When to make the Workshop item public.**
