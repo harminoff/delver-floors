@@ -70,7 +70,7 @@ final class OverworldBoard {
         {"Spider Fang", "35", "Still sharp. The apothecary pays for these."},
         {"Slime Jelly", "4", "It wobbles in its jar."},
         null,
-        {"Worm Hide", "75", "Tough and leathery. The tanner wants it."},
+        {"Worm Hide", "75", "Tough and leathery. The armourer wants it."},
         null,
         null,
     };
@@ -95,6 +95,8 @@ final class OverworldBoard {
     static final class Record {
         int posted, paid, rescued, tx, ty;
         float ground;
+        /** Whether the elder has sent the player to the board yet; until then it shows no notices. Old boards were open. */
+        boolean open = true;
         /** id, kind, ring, how many it began with. */
         final List<String[]> lairs = new ArrayList<String[]>();
         /** id ("dfo-ground-N-at-X-Y-PLACE"), what lies there (LYING), ring. */
@@ -107,7 +109,7 @@ final class OverworldBoard {
 
         String write() {
             StringBuilder out = new StringBuilder();
-            out.append("board 1|").append(posted).append('|').append(paid).append('|').append(rescued).append('|').append(tx).append('|').append(ty).append('|').append(ground).append('\n');
+            out.append("board 2|").append(posted).append('|').append(paid).append('|').append(rescued).append('|').append(tx).append('|').append(ty).append('|').append(ground).append('|').append(open ? 1 : 0).append('\n');
             out.append("lairs ").append(join(lairs)).append('\n');
             out.append("grounds ").append(join(grounds)).append('\n');
             out.append("entrances ").append(join(entrances)).append('\n');
@@ -124,7 +126,7 @@ final class OverworldBoard {
         }
 
         static Record read(String text) {
-            if (text == null || !text.startsWith("board 1|")) return null;
+            if (text == null || !text.startsWith("board 1|") && !text.startsWith("board 2|")) return null;
             Record r = new Record();
             for (String line : text.split("\n")) {
                 int space = line.indexOf(' ');
@@ -138,6 +140,7 @@ final class OverworldBoard {
                     r.tx = Main.number(p[4], 0);
                     r.ty = Main.number(p[5], 0);
                     r.ground = p.length > 6 ? Float.parseFloat(p[6]) : 0f;
+                    r.open = p.length <= 7 || !"0".equals(p[7]);
                 } else if (name.equals("notices")) {
                     String[] p = rest.split("~", -1);
                     for (int k = 0; k < SLOTS && k < p.length; k++) r.notices[k] = p[k].equals("-") ? null : OverworldQuests.Quest.read(p[k]);
@@ -185,7 +188,7 @@ final class OverworldBoard {
         return b == null ? null : Record.read(b.triggerValue);
     }
 
-    private static void write(Level level, Record r) {
+    static void write(Level level, Record r) {
         Trigger b = board(level);
         if (b != null) b.triggerValue = r.write();
     }
@@ -196,6 +199,7 @@ final class OverworldBoard {
     static void build(OverworldLand l, float[] walk) {
         Overworld o = l.o;
         Record r = new Record();
+        r.open = false;
         r.tx = l.townX;
         r.ty = l.townY;
         r.ground = l.townGround;
@@ -203,7 +207,7 @@ final class OverworldBoard {
         // The farthest walk over dry land (as the lairs measure it: crossing the water costs far more).
         for (int i = 0; i < walk.length; i++) if (walk[i] < Float.MAX_VALUE && !l.wet(i % l.N, i / l.N)) most = Math.max(most, walk[i]);
         if (o.creatures != null) for (OverworldCreatures.Lair lair : o.creatures.lairs) r.lairs.add(new String[] {lair.id, String.valueOf(lair.kind), String.valueOf(lair.ring), String.valueOf(lair.count)});
-        for (Overworld.Entrance e : o.entrances) r.entrances.add(new String[] {e.key, String.valueOf(e.ring)});
+        for (Overworld.Entrance e : o.entrances) if (!e.sealed) r.entrances.add(new String[] {e.key, String.valueOf(e.ring)});
         grounds(l, walk, most, r);
         r.hermit = camp(l, walk, most);
 
@@ -522,7 +526,116 @@ final class OverworldBoard {
             q.need = living;
             q.reward = 8 + 3 * q.need + 6 * q.ring;
         }
+        q.from = poster(r, q, dice);
         return q;
+    }
+
+    /** What each thing gathered is wanted by: the poster of a gather. */
+    private static int wants(String what) {
+        if ("Slime Jelly".equals(what)) return OverworldRewards.MAGE;
+        if ("Worm Hide".equals(what)) return OverworldRewards.ARMOURER;
+        if ("Old Skull".equals(what)) return OverworldRewards.PRIEST;
+        return OverworldRewards.APOTHECARY;
+    }
+
+    /** Who puts a notice up: for a gather, who wants the thing; otherwise one of the townsfolk with nothing on the board yet. */
+    private static int poster(Record r, OverworldQuests.Quest q, Random dice) {
+        if (GATHER.equals(q.type)) return wants(q.what);
+        List<Integer> free = new ArrayList<Integer>(), all = new ArrayList<Integer>();
+        for (int i = 0; i < OverworldRewards.POSTERS.length; i++) {
+            all.add(i);
+            boolean up = false;
+            for (OverworldQuests.Quest n : r.notices) up |= n != null && n != q && n.state < 2 && n.from == i;
+            if (!up) free.add(i);
+        }
+        List<Integer> from = free.isEmpty() ? all : free;
+        return from.get(dice.nextInt(from.size()));
+    }
+
+    /**
+     * The item each notice up pays, chosen for the player as they are now: picked when first seen, and again for a notice
+     * not yet taken when the player has come to have better (or had nothing better offered before). A notice taken keeps
+     * what it promised.
+     */
+    static boolean refresh(Record r, Player p, long seed) {
+        if (r == null || p == null || Game.GetItemManager() == null) return false;
+        boolean changed = false;
+        for (int k = 0; k < SLOTS; k++) {
+            OverworldQuests.Quest q = r.notices[k];
+            if (q == null || q.state != 0) continue;
+            if (q.from < 0) {
+                q.from = poster(r, q, new Random(Dungeon.mix(seed, 94, r.posted * 7 + k)));
+                changed = true;
+            }
+            OverworldRewards.Reward had = q.reward();
+            boolean stale = q.item.isEmpty() || NOTHING.equals(q.item);
+            if (had != null) {
+                Item it = OverworldRewards.make(had);
+                String slot = OverworldRewards.slotOf(it);
+                if (it == null) stale = true;
+                else if (!slot.isEmpty() && OverworldRewards.power(it) < OverworldRewards.power(OverworldRewards.best(p, slot)) * 0.95f - 0.01f) stale = true;
+            }
+            if (!stale) continue;
+            int level = OverworldRewards.level(p, q.ring, false);
+            OverworldRewards.Reward pick = OverworldRewards.forPoster(p, q.from, level, new Random(Dungeon.mix(seed, 93, r.posted * 7 + k * 131 + p.level * 1009 + q.key.hashCode())));
+            String item = pick == null ? NOTHING : pick.write();
+            if (!item.equals(q.item)) {
+                q.item = item;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /** A notice's item when its poster has nothing better than what the player carries: the gold is doubled instead. */
+    static final String NOTHING = "-";
+
+    /** The gold a notice pays: doubled when its poster has nothing for the player. */
+    static int gold(OverworldQuests.Quest q) {
+        return q.reward * (NOTHING.equals(q.item) ? 2 : 1);
+    }
+
+    /** "25 gold and a Steel mace": what a notice pays, as said. */
+    static String pays(OverworldQuests.Quest q) {
+        OverworldRewards.Reward r = q.reward();
+        return gold(q) + " gold" + (r == null ? "" : " and " + OverworldRewards.name(r));
+    }
+
+    /** "Bran the smith": who put a notice up, or "" for the elder's and an old notice's. */
+    static String poster(OverworldQuests.Quest q) {
+        return q.from >= 0 && q.from < OverworldRewards.POSTERS.length ? OverworldRewards.POSTERS[q.from][0] : "";
+    }
+
+    /** Why the notice is up, in its poster's words. */
+    static String reason(OverworldQuests.Quest q) {
+        int who = q.from;
+        if (who < 0 || who >= OverworldRewards.POSTERS.length) return "";
+        if (GATHER.equals(q.type)) {
+            if ("Spider Fang".equals(q.what)) return "I draw the venom from them to make the cure for it. Half the shepherds have been bitten this season.";
+            if ("Slime Jelly".equals(q.what)) return "The jelly holds a working better than any ink. I have run dry.";
+            if ("Worm Hide".equals(q.what)) return "There is no better leather for a jerkin, and the town's hunters need jerkins.";
+            if ("Old Skull".equals(q.what)) return "The dead of the old town lie unburied by the ruins. They should rest in the churchyard.";
+            return "The wild apples make a cordial that keeps a fever down. There is fever in the town.";
+        }
+        if (RESCUE.equals(q.type)) {
+            String[] kin = {"brother", "sister", "cousin", "apprentice", "neighbour", "oldest friend"};
+            return q.what + " is my " + kin[Math.abs(q.what.hashCode() + who) % kin.length] + ". Bring them home, and I will pay in the best I make.";
+        }
+        if (DELIVER.equals(q.type)) return "The hermit was kind to me once, and nobody else will go that far out. I will pay you for the walk.";
+        if (OverworldQuests.DEEP.equals(q.type)) {
+            String[] below = {"the old smiths' forges", "yew roots that grow without light", "the armouries of the old town", "veins of gems", "mosses that heal", "the old shrines", "where the old ways lead"};
+            return "They say " + below[who] + (who == 1 || who == 3 ? " are" : who == 6 ? " is" : " are") + " to be found at the bottom. I must know.";
+        }
+        String[] motive = {
+            "My charcoal-burners will not go out while they are about, and without charcoal there is no forge.",
+            "I need the yew from out there for my staves, and my cutters will not go.",
+            "They have been at the hides drying on my racks.",
+            "My couriers will not take the roads while they are about.",
+            "My herb-gatherers will not go out while they are about.",
+            "They dig at the graves. The dead must be left in peace.",
+            "They trouble my readings of the old ways. The fewer of them, the clearer I see.",
+        };
+        return motive[who];
     }
 
     /** Puts n beasts of a kind back round a lair's centre (for a lair emptied before), from the level alone; how many. */
@@ -566,8 +679,20 @@ final class OverworldBoard {
         return put;
     }
 
-    /** What a notice says, short, as looking at it shows: "Clear the bats on the hills (4): 25 gold". */
+    /** What a notice says, short, as looking at it shows: "Clear the bats on the hills (4): 25 gold and a Steel mace". */
     static String brief(OverworldQuests.Quest q) {
+        String task = task(q);
+        if (task.equals(q.type)) return task;
+        if (OverworldQuests.SLAY.equals(q.type) || OverworldQuests.FETCH.equals(q.type) || q.from < 0) return task + ": " + (q.from < 0 && !q.item.isEmpty() ? OverworldQuests.pays(q) : q.reward + " gold");
+        return task + ": " + pays(q);
+    }
+
+    /** What a notice asks, in a few words: "Clear the bats on the hills (4)". */
+    static String task(OverworldQuests.Quest q) {
+        return briefGold(q).replaceFirst(": \\d+ gold$", "");
+    }
+
+    private static String briefGold(OverworldQuests.Quest q) {
         String place = placeWord(q.key);
         if (OverworldQuests.CLEAR.equals(q.type)) return "Clear the " + OverworldQuests.kindName(q.what, 2) + " " + at(place) + place + " (" + q.need + "): " + q.reward + " gold";
         if (OverworldQuests.KILL.equals(q.type)) return "Kill " + q.need + " " + OverworldQuests.kindName(q.what, q.need) + " in " + place + ": " + q.reward + " gold";
@@ -671,6 +796,46 @@ final class OverworldBoard {
         return it;
     }
 
+    /** The prefix of a gathered thing's kind of stack. */
+    static final String STACK = "dfo-";
+
+    /**
+     * A thing to gather: one of the game's stacks (as its arrows are), so that those picked up go into one place in the
+     * pack, counted, and a gather of six does not fill it.
+     */
+    static Item gathered(String name, float x, float y, float z) {
+        Item one = make(name, x, y, z);
+        com.interrupt.dungeoneer.entities.items.ItemStack s = new com.interrupt.dungeoneer.entities.items.ItemStack(one, 1, STACK + name);
+        s.name = name;
+        s.description = one.description;
+        s.cost = 1;
+        s.x = x;
+        s.y = y;
+        s.z = z;
+        return s;
+    }
+
+    /** How many things of a name are in the pack: a stack counts as its count. */
+    static int count(Player p, String name) {
+        int n = 0;
+        for (Item it : carried(p, name)) n += it instanceof com.interrupt.dungeoneer.entities.items.ItemStack ? ((com.interrupt.dungeoneer.entities.items.ItemStack) it).count : 1;
+        return n;
+    }
+
+    /** Takes n things of a name out of the pack, from its stacks first. */
+    static void take(Player p, String name, int n) {
+        for (Item it : carried(p, name)) {
+            if (n <= 0) break;
+            if (it instanceof com.interrupt.dungeoneer.entities.items.ItemStack && ((com.interrupt.dungeoneer.entities.items.ItemStack) it).count > n) {
+                ((com.interrupt.dungeoneer.entities.items.ItemStack) it).count -= n;
+                n = 0;
+            } else {
+                n -= it instanceof com.interrupt.dungeoneer.entities.items.ItemStack ? ((com.interrupt.dungeoneer.entities.items.ItemStack) it).count : 1;
+                p.removeFromInventory(it);
+            }
+        }
+    }
+
     /** The things of a name in the pack. */
     static List<Item> carried(Player p, String name) {
         List<Item> out = new ArrayList<Item>();
@@ -686,7 +851,7 @@ final class OverworldBoard {
     static void leave(Level level, String name, Monster m) {
         Tile t = level.getTileOrNull((int) Math.floor(m.x), (int) Math.floor(m.y));
         float z = t == null ? m.z : t.getFloorHeight(m.x, m.y) + 0.5f;
-        level.SpawnEntity(make(name, m.x, m.y, z));
+        level.SpawnEntity(gathered(name, m.x, m.y, z));
         Main.log(String.format(Locale.ROOT, "the notice's gather: a %s left where the %s died (%.1f, %.1f)", name, m.name, m.x, m.y));
     }
 
@@ -697,12 +862,18 @@ final class OverworldBoard {
         Tile middle = level.getTileOrNull(c[0], c[1]);
         if (middle == null) return 0;
         float h = middle.getFloorHeight(c[0] + 0.5f, c[1] + 0.5f);
+        // Round the middle, wider and less level if there are too few spots for them spread out (a ruin on a hilltop).
         List<int[]> spots = new ArrayList<int[]>();
-        for (int dy = -6; dy <= 6; dy++) for (int dx = -6; dx <= 6; dx++) {
-            Tile t = level.getTileOrNull(c[0] + dx, c[1] + dy);
-            if (t == null || t.blockMotion || t.renderSolid || t.IsSolid() || t.data != null && (t.data.isWater || t.data.isLava) || !t.CanSpawnHere()) continue;
-            if (Math.abs(t.getFloorHeight(c[0] + dx + 0.5f, c[1] + dy + 0.5f) - h) > 1.5f) continue;
-            spots.add(new int[] {c[0] + dx, c[1] + dy});
+        for (int pass = 0; pass < 3 && spots.size() < 3 * n; pass++) {
+            spots.clear();
+            int reach = 6 + 2 * pass;
+            float level2 = 1.5f + pass;
+            for (int dy = -reach; dy <= reach; dy++) for (int dx = -reach; dx <= reach; dx++) {
+                Tile t = level.getTileOrNull(c[0] + dx, c[1] + dy);
+                if (t == null || t.blockMotion || t.renderSolid || t.IsSolid() || t.data != null && (t.data.isWater || t.data.isLava) || !t.CanSpawnHere()) continue;
+                if (Math.abs(t.getFloorHeight(c[0] + dx + 0.5f, c[1] + dy + 0.5f) - h) > level2) continue;
+                spots.add(new int[] {c[0] + dx, c[1] + dy});
+            }
         }
         java.util.Collections.shuffle(spots, new Random(seed));
         int put = 0;
@@ -713,7 +884,7 @@ final class OverworldBoard {
             for (int[] u : used) close |= Math.abs(u[0] - s[0]) + Math.abs(u[1] - s[1]) < 2;
             if (close) continue;
             float x = s[0] + 0.3f + 0.4f * (float) Math.random(), y = s[1] + 0.3f + 0.4f * (float) Math.random();
-            level.SpawnEntity(make(name, x, y, level.getTile(s[0], s[1]).getFloorHeight(x, y) + 0.5f));
+            level.SpawnEntity(gathered(name, x, y, level.getTile(s[0], s[1]).getFloorHeight(x, y) + 0.5f));
             used.add(s);
             put++;
         }
@@ -808,7 +979,11 @@ final class OverworldBoard {
                 Entity e = g.level.entities.get(ei);
                 if (e instanceof Trigger && e.id != null && (e.id.startsWith(NOTICE) || HERMIT.equals(e.id))) watched.add((Trigger) e);
             }
-            if (!watched.isEmpty()) show(g.level, record(g.level));
+            if (!watched.isEmpty()) {
+                Record r = record(g.level);
+                if (r != null && r.open && refresh(r, g.player, seedOf(g))) write(g.level, r);
+                show(g.level, r);
+            }
         }
         for (Trigger t : watched) {
             if (t.getTriggerStatus() == Trigger.TriggerStatus.WAITING) {
@@ -818,8 +993,26 @@ final class OverworldBoard {
             if (answered.containsKey(t)) continue;
             answered.put(t, Boolean.TRUE);
             if (HERMIT.equals(t.id)) hermit(g);
-            else use(g, Main.number(t.id.substring(NOTICE.length()), 0));
+            else {
+                Record r = record(g.level);
+                // In play, the board's window: every notice side by side, to choose by what each pays.
+                if (Main.PLAY && r != null && r.open && OverworldBoardWindow.open(g)) continue;
+                use(g, Main.number(t.id.substring(NOTICE.length()), 0));
+            }
         }
+    }
+
+    /** The elder sends the player to the board: it opens (once; true then), its notices chosen for the player as they are. */
+    static boolean opens(Level level) {
+        Record r = record(level);
+        if (r == null || r.open) return false;
+        r.open = true;
+        Game g = Game.instance;
+        if (g != null) refresh(r, g.player, seedOf(g));
+        write(level, r);
+        show(level, r);
+        Main.log("the board: opened by the elder");
+        return true;
     }
 
     /** The notices' papers shown or hidden, and what looking at each says. */
@@ -830,11 +1023,12 @@ final class OverworldBoard {
             if (e.id == null) continue;
             if (e.id.startsWith(PAPER)) {
                 int k = Main.number(e.id.substring(PAPER.length()), 0);
-                e.hidden = k >= SLOTS || r.notices[k] == null || r.notices[k].state != 0;
+                e.hidden = !r.open || k >= SLOTS || r.notices[k] == null || r.notices[k].state != 0;
             } else if (e.id.startsWith(NOTICE) && e instanceof Trigger) {
                 int k = Main.number(e.id.substring(NOTICE.length()), 0);
                 OverworldQuests.Quest q = k < SLOTS ? r.notices[k] : null;
-                ((Trigger) e).useVerb = q == null ? "Read the board" : q.state == 0 ? "Take the notice: " + brief(q) : "Your notice: " + brief(q);
+                String who = q == null || poster(q).isEmpty() ? "" : poster(q) + ": ";
+                ((Trigger) e).useVerb = !r.open || q == null ? "Read the board" : Main.PLAY ? "Read the notices" : q.state == 0 ? "Take the notice: " + who + brief(q) : "Your notice: " + brief(q);
             }
         }
     }
@@ -845,6 +1039,11 @@ final class OverworldBoard {
         Record r = record(g.level);
         Player p = g.player;
         if (r == null || k < 0 || k >= SLOTS) return said;
+        if (!r.open) {
+            said.add("The board is bare but for one line, in the elder's hand: \"Work for the town is given out by me. Come and see me first.\"");
+            return finish(g, r, said);
+        }
+        refresh(r, p, seedOf(g));
         OverworldQuestWatch.Task held = OverworldQuestWatch.held(p, OverworldQuestWatch.JOB);
         OverworldQuests.Quest q = r.notices[k];
         if (q == null) {
@@ -905,11 +1104,13 @@ final class OverworldBoard {
                 int living = OverworldCreatures.living(g.level, q.key);
                 if (lair != null && living < q.need) refill(g.level, q.key, Main.number(lair[1], 0), Main.number(lair[2], 0), q.need - living + 1);
             }
-            OverworldQuestWatch.keep(p, t, Math.min(q.need, carried(p, q.what).size()));
+            OverworldQuestWatch.keep(p, t, Math.min(q.need, count(p, q.what)));
         }
-        said.add("\"" + ask(g, r, q) + "\"");
-        said.add("\"" + (DELIVER.equals(q.type) ? "The hermit will pay you " : "The town will pay ") + q.reward + " gold.\"");
-        String hint = OverworldLog.given(p, OverworldQuestWatch.JOB, q, ask(g, r, q));
+        said.add("\"" + ask(g, r, q) + "\"" + (poster(q).isEmpty() ? "" : " - " + poster(q)));
+        if (!reason(q).isEmpty()) said.add("\"" + reason(q) + "\"");
+        said.add(poster(q).isEmpty() ? "\"" + (DELIVER.equals(q.type) ? "The hermit will pay you " : "The town will pay ") + gold(q) + " gold.\""
+                : "It pays " + pays(q) + (NOTHING.equals(q.item) ? " (" + poster(q) + " has nothing better than what you carry, so pays double)." : "."));
+        String hint = OverworldLog.given(p, OverworldQuestWatch.JOB, q, ask(g, r, q) + (reason(q).isEmpty() ? "" : " " + reason(q)));
         if (hint != null) said.add(hint);
         Main.log("the board: notice " + k + " taken, " + q.write());
         return finish(g, r, said);
@@ -918,20 +1119,27 @@ final class OverworldBoard {
     private static void handIn(Game g, Record r, int k, OverworldQuests.Quest q, List<String> said) {
         Player p = g.player;
         if (GATHER.equals(q.type)) {
-            List<Item> have = carried(p, q.what);
-            for (int i = 0; i < q.need && i < have.size(); i++) p.removeFromInventory(have.get(i));
+            take(p, q.what, q.need);
         }
-        p.gold += q.reward;
+        p.gold += gold(q);
         r.paid++;
         handedIn++;
         OverworldQuestWatch.drop(p, OverworldQuestWatch.JOB);
         OverworldLog.done(p, OverworldQuestWatch.JOB, q);
         said.add(thanks(q));
-        said.add("You take " + q.reward + " gold from the town's purse.");
+        said.add(paid(p, q, "the town's purse"));
         if (RESCUE.equals(q.type)) home(g.level, r, q.what);
-        Main.log("the board: notice " + k + " handed in, " + q.reward + " gold; the player's gold is now " + p.gold + "; " + q.write());
+        Main.log("the board: notice " + k + " handed in, " + gold(q) + " gold and " + (q.reward() == null ? "nothing" : q.item) + "; the player's gold is now " + p.gold + "; " + q.write());
         r.notices[k] = post(g.level, r, seedOf(g), p, k);
         if (r.notices[k] != null) said.add("A new notice goes up: " + brief(r.notices[k]) + ".");
+    }
+
+    /** The notice's item given (into the pack, or at the player's feet), and what is said of the payment. */
+    private static String paid(Player p, OverworldQuests.Quest q, String purse) {
+        OverworldRewards.Reward reward = q.reward();
+        String given = reward == null ? "" : OverworldRewards.give(p, reward);
+        if (poster(q).isEmpty()) return "You take " + gold(q) + " gold from " + purse + ".";
+        return poster(q) + " pays you " + gold(q) + " gold" + (given.isEmpty() ? "" : " and " + given) + ".";
     }
 
     private static String thanks(OverworldQuests.Quest q) {
@@ -964,14 +1172,16 @@ final class OverworldBoard {
         if (k >= 0 && !parcel.isEmpty()) {
             OverworldQuests.Quest q = r.notices[k];
             p.removeFromInventory(parcel.get(0));
-            p.gold += q.reward;
+            p.gold += gold(q);
             r.paid++;
             delivered++;
             OverworldQuestWatch.drop(p, OverworldQuestWatch.JOB);
             OverworldLog.done(p, OverworldQuestWatch.JOB, q);
             said.add("\"A " + q.what.toLowerCase(Locale.ROOT) + "? Then the town remembers me. Here.\"");
-            said.add("The hermit gives you " + q.reward + " gold.");
-            Main.log("the hermit: " + q.what + " delivered, " + q.reward + " gold; the player's gold is now " + p.gold);
+            OverworldRewards.Reward reward = q.reward();
+            String given = reward == null ? "" : OverworldRewards.give(p, reward);
+            said.add("The hermit gives you " + gold(q) + " gold" + (given.isEmpty() ? "" : ", and " + given + " that " + poster(q) + " sent for whoever brought it") + ".");
+            Main.log("the hermit: " + q.what + " delivered, " + gold(q) + " gold and " + (given.isEmpty() ? "nothing" : given) + "; the player's gold is now " + p.gold);
             r.notices[k] = post(g.level, r, seedOf(g), p, k);
             return finish(g, r, said, "The Hermit");
         }
@@ -983,13 +1193,17 @@ final class OverworldBoard {
         return finish(g, r, said, "The Notice Board");
     }
 
+    /** Set while the board's window uses a notice: what is said shows in the window, not in a message of its own. */
+    static boolean quiet;
+
     private static List<String> finish(Game g, Record r, List<String> said, String title) {
+        if (r != null && r.open) refresh(r, g.player, seedOf(g));
         write(g.level, r);
         if (r != null) OverworldLog.boardSays(g.player, r.paid, r.rescued);
         show(g.level, r);
         lastSaid = String.join(" ", said);
         Main.log(title.toLowerCase(Locale.ROOT) + ": " + lastSaid);
-        if (Main.PLAY && !said.isEmpty()) {
+        if (Main.PLAY && !quiet && !said.isEmpty()) {
             try {
                 Array<String> lines = new Array<String>();
                 lines.add(title);
@@ -1004,7 +1218,7 @@ final class OverworldBoard {
         return said;
     }
 
-    private static long seedOf(Game g) {
+    static long seedOf(Game g) {
         return Layout.now != null ? Layout.now.seed : 0L;
     }
 
@@ -1015,7 +1229,8 @@ final class OverworldBoard {
         Record r = record(g.level);
         if (r != null) named = g.level;
         if (r == null) return "{\"error\":\"no board here\"}";
-        StringBuilder out = new StringBuilder("{\"notices\":[");
+        if (r.open && refresh(r, g.player, seedOf(g))) write(g.level, r);
+        StringBuilder out = new StringBuilder("{\"open\":").append(r.open).append(",\"notices\":[");
         for (int k = 0; k < SLOTS; k++) {
             OverworldQuests.Quest q = r.notices[k];
             out.append(k > 0 ? "," : "");
@@ -1026,6 +1241,7 @@ final class OverworldBoard {
             int living = OverworldCreatures.where(q.key) != null ? OverworldCreatures.living(g.level, q.key) : -1;
             out.append("{\"type\":").append(DevServer.quote(q.type)).append(",\"key\":").append(DevServer.quote(q.key)).append(",\"ring\":").append(q.ring).append(",\"state\":").append(q.state)
                     .append(",\"need\":").append(q.need).append(",\"reward\":").append(q.reward).append(",\"what\":").append(DevServer.quote(q.what))
+                    .append(",\"from\":").append(DevServer.quote(poster(q))).append(",\"item\":").append(DevServer.quote(q.item)).append(",\"pays\":").append(DevServer.quote(pays(q))).append(",\"gold\":").append(gold(q))
                     .append(",\"brief\":").append(DevServer.quote(brief(q))).append(",\"asked\":").append(DevServer.quote(ask(g, r, q))).append(",\"living\":").append(living).append('}');
         }
         out.append("],\"held\":").append(OverworldQuestWatch.heldJson(OverworldQuestWatch.held(g.player, OverworldQuestWatch.JOB)));
@@ -1053,8 +1269,9 @@ final class OverworldBoard {
     static String takeNow(Game g, int k) {
         if (record(g.level) == null) return "{\"error\":\"no board here\"}";
         int before = g.player.gold;
+        OverworldRewards.given.clear();
         List<String> said = use(g, k);
-        return "{\"said\":" + DevServer.quote(String.join(" ", said)) + ",\"paid\":" + (g.player.gold - before) + ",\"gold\":" + g.player.gold + ",\"held\":"
+        return "{\"said\":" + DevServer.quote(String.join(" ", said)) + ",\"paid\":" + (g.player.gold - before) + ",\"gold\":" + g.player.gold + ",\"given\":" + DevServer.list(OverworldRewards.given) + ",\"held\":"
                 + OverworldQuestWatch.heldJson(OverworldQuestWatch.held(g.player, OverworldQuestWatch.JOB)) + "}";
     }
 
@@ -1062,8 +1279,9 @@ final class OverworldBoard {
     static String hermitNow(Game g) {
         if (record(g.level) == null) return "{\"error\":\"no board here\"}";
         int before = g.player.gold;
+        OverworldRewards.given.clear();
         List<String> said = hermit(g);
-        return "{\"said\":" + DevServer.quote(String.join(" ", said)) + ",\"paid\":" + (g.player.gold - before) + ",\"gold\":" + g.player.gold + "}";
+        return "{\"said\":" + DevServer.quote(String.join(" ", said)) + ",\"paid\":" + (g.player.gold - before) + ",\"gold\":" + g.player.gold + ",\"given\":" + DevServer.list(OverworldRewards.given) + "}";
     }
 
     /** /questgather: picks up every thing lying here that the notice in hand asks for (as walking over it does). */
@@ -1081,7 +1299,7 @@ final class OverworldBoard {
                 took++;
             }
         }
-        return "{\"took\":" + took + ",\"carried\":" + carried(g.player, t.what).size() + "}";
+        return "{\"took\":" + took + ",\"carried\":" + count(g.player, t.what) + "}";
     }
 
     /**

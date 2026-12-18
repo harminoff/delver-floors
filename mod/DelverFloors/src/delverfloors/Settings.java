@@ -24,6 +24,8 @@ import java.util.Random;
 final class Settings {
     /** The styles: the game as it comes, the open pit, the downward maze, the stack of the game's own floors, the test tower. */
     static final String NORMAL = "normal", PIT = "pit", MAZE = "maze", DUNGEON = "dungeon", TOWER = "tower";
+    /** What players call the outdoor level's run (Overworld.STYLE), begun by its own button on the main menu. */
+    static final String ADVENTURE = "Adventure";
     /** The most floors the menu gives (more take minutes to start). */
     static final int MOST = 16;
 
@@ -179,7 +181,7 @@ final class Settings {
     /** One line saying what a new game will be. */
     String describe() {
         if (NORMAL.equals(style)) return "normal game";
-        if (Overworld.STYLE.equals(style)) return "Outdoors";
+        if (Overworld.STYLE.equals(style)) return ADVENTURE;
         return styleName(style) + ", " + floors + (floors == 1 ? " floor" : " floors");
     }
 

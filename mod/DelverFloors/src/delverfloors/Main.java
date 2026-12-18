@@ -40,6 +40,7 @@ import java.util.Map;
  *                            (FloorsMenu), instead of starting a game at once
  *   DELVERFLOORS_THINGS=1    puts the test's monsters and items in the tower, held still (see ThingsTest)
  *   DELVERFLOORS_WATER=1     puts the test's water, falling water and torches in the tower (see WaterTest)
+ *   DELVERFLOORS_HOLDOPENINGS=1  outdoors, the sealed entrances held shut until /openings?hold=0 (see OverworldOpenings)
  *   DELVERFLOORS_SAMPLE=1    notes in the log where setting a new level going spends its time
  *   DELVERFLOORS_SLOT=N      the save slot for that game (0 when not set); a level of floors saved there is loaded
  *   DELVERFLOORS_PORT=N      the dev server's port (47830 when not set); see DevServer
@@ -185,7 +186,7 @@ public final class Main implements Runnable {
         // The quest log's key, and the places and floors reached (OverworldLog).
         OverworldLog.everyFrame(this, game);
         if (game != null && game.level != gamesOwn) gamesOwn = null;
-        if (game != null && tower != null && game.level != tower && (PLAY || Overworld.inside(game) || Overworld.NAME.equals(game.level.levelName))) {
+        if (game != null && tower != null && game.level != tower && (PLAY || Overworld.inside(game) || Overworld.named(game.level))) {
             // Back from the menu, or a new game after dying: the saved level is made one of floors again, or a new one put in.
             arrived = game;
             tower = null;
@@ -403,7 +404,7 @@ public final class Main implements Runnable {
             OverworldQuests.arrived(game, game.level);   // but for the quest's thing, put in once
             return;
         }
-        if (behind == null && Overworld.NAME.equals(game.level.levelName)) {
+        if (behind == null && Overworld.named(game.level)) {
             gamesOwn = game.level;
             log("an outdoor level with no layout beside it: left as it is");
             return;
@@ -425,7 +426,7 @@ public final class Main implements Runnable {
             FloorsMenu.next = null;
             FloorsMenu.played = settings;
         }
-        Loading.begin("Custom Game: " + settings.describe());
+        Loading.begin(Overworld.STYLE.equals(settings.style) && behind == null ? "A new " + Settings.ADVENTURE : "Custom Game: " + settings.describe());
         Loading.part("Digging", 0f, 0.6f);
         Finishing.quickCopies();
         Dungeon dungeon = null;

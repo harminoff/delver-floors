@@ -36,7 +36,14 @@ import java.util.Locale;
  * Outdoor levels made before the town (2026-12-17) have no last number: no thing is put in behind their entrances.
  */
 final class Overworld {
-    static final String STYLE = "overworld", NAME = "Custom Game: Outdoors", KEY = "dfo-";
+    static final String STYLE = "overworld", NAME = "Adventure", KEY = "dfo-";
+    /** The name the outdoor level had before it was called an Adventure (games saved then). */
+    static final String OLD_NAME = "Custom Game: Outdoors";
+
+    /** Whether a level is the outdoor level, by its name (now or as it was). */
+    static boolean named(Level level) {
+        return level != null && (NAME.equals(level.levelName) || OLD_NAME.equals(level.levelName));
+    }
     /** Squares a side (10 of the game's pieces of 17), and how many at the edge are left solid. */
     static final int SIZE = 170, EDGE = 3;
     /** The height of the water, how high the sky is above the lowest ground, and how much a corner may differ from the next. */
@@ -46,8 +53,10 @@ final class Overworld {
 
     static final class Entrance {
         int x, y, ring;
-        float ground;
+        float ground, walk;
         String key, name, kind;
+        /** Blocked by fallen rock until the ground splits (OverworldOpenings). */
+        boolean sealed;
     }
 
     Level level;
@@ -113,7 +122,10 @@ final class Overworld {
         Main.log(String.format(Locale.ROOT, "the outdoor level: %d by %d squares, seed %d; the town at (%d, %d) with %d houses; %d entrances, %d ruins, %d road squares, %d of tracks; %d trees, %d rocks, %d bushes, %d things of ours, %d of the game's decoration; made in %d ms",
                 SIZE, SIZE, o.seed, l.townX, l.townY, o.town.houses.size(), o.entrances.size(), l.ruins.size(), l.roadSquares, l.trackSquares, o.trees, l.rocks, l.bushes, l.props, o.decorated, o.builtMs));
         Main.log("the land: " + l.account());
-        for (Entrance e : o.entrances) Main.log(String.format(Locale.ROOT, "  entrance %d, %s (%s) at (%d, %d), %.0f squares from the town", e.ring, e.name, e.key, e.x, e.y, Math.hypot(e.x - l.townX, e.y - l.townY)));
+        for (Entrance e : o.entrances) Main.log(String.format(Locale.ROOT, "  entrance %d, %s (%s) at (%d, %d), %.0f squares from the town%s", e.ring, e.name, e.key, e.x, e.y, Math.hypot(e.x - l.townX, e.y - l.townY), e.sealed ? ", sealed" : ""));
+        Main.log("the land's " + l.regions.account());
+        for (int[] r : l.ruins) Main.log(String.format(Locale.ROOT, "  ruin: %s at (%d, %d), in a %s region", OverworldLand.PLACE_NAMES[r[2]], r[0], r[1], OverworldLand.NAMES[l.regions.kind[l.regions.cell(r[0], r[1])]]));
+        for (int[] p : l.places) Main.log(String.format(Locale.ROOT, "  place: %s at (%d, %d), in a %s region", OverworldLand.PLACE_NAMES[p[2]], p[0], p[1], OverworldLand.NAMES[l.regions.kind[p[3]]]));
         last = o;
         return o;
     }
@@ -140,12 +152,13 @@ final class Overworld {
      * and paid for in gold, and the game's own end of the game (which it starts when the orb is picked up) is called off.
      */
     static void everyFrame(Game g) {
-        if (Layout.now == null || !STYLE.equals(Layout.now.kind)) return;
+        if (Layout.now == null || !STYLE.equals(Layout.now.kind) || g.level == null || g.player == null) return;   // none on the main menu
         Player p = g.player;
         // Only our creatures outdoors: the game's spawner (on in games saved before them) brings people of the level's theme.
         if (g.level.spawnMonsters) g.level.spawnMonsters = false;
         OverworldQuests.everyFrame(g);
         OverworldBoard.everyFrame(g);
+        OverworldOpenings.everyFrame(g);
         // Near an entrance, its name is shown (unless the game is saying something else).
         if ((Game.message.size == 0 || saidName) && Main.PLAY) {
             saidName = false;
@@ -230,6 +243,17 @@ final class Overworld {
                     l.riverSquares, l.fords, l.bridges, l.cragSquares, last.town.chimneys, last.town.gardens, last.town.hippedRoofs));
             out.append(",\"ruins\":[");
             for (int i = 0; i < l.ruins.size(); i++) out.append(i > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"kind\":\"%s\",\"at\":[%d,%d]}", new String[] {"watchtower", "chapel", "farmstead"}[l.ruins.get(i)[2]], l.ruins.get(i)[0], l.ruins.get(i)[1]));
+            out.append("],\"places\":[");
+            for (int i = 0; i < l.places.size(); i++) {
+                int[] pl = l.places.get(i);
+                int caches = 0;
+                for (Entity e : level.entities) if ((OverworldLand.CACHE + i).equals(e.id)) caches++;
+                out.append(i > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"kind\":%s,\"at\":[%d,%d],\"region\":%s,\"cache\":%d}", DevServer.quote(OverworldLand.PLACE_NAMES[pl[2]]), pl[0], pl[1], DevServer.quote(OverworldLand.NAMES[l.regions.kind[pl[3]]]), caches));
+            }
+            out.append("],\"regions\":").append(DevServer.quote(l.regions.account()));
+            out.append(",\"sealed\":[");
+            int m = 0;
+            for (Entrance e : l.o.entrances) if (e.sealed) out.append(m++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"name\":%s,\"key\":%s,\"ring\":%d,\"at\":[%d,%d],\"ground\":%.2f}", DevServer.quote(e.name), DevServer.quote(e.key), e.ring, e.x, e.y, e.ground));
             out.append("],\"shops\":[");
             int k = 0;
             for (Entity e : level.entities) if (e instanceof com.interrupt.dungeoneer.entities.triggers.TriggeredShop && e.id != null && e.id.startsWith(OverworldQuests.SHOP)) out.append(k++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"who\":%s,\"at\":[%.1f,%.1f]}", DevServer.quote(e.id.substring(OverworldQuests.SHOP.length())), e.x, e.y));
@@ -390,6 +414,19 @@ final class Overworld {
         for (Entity e : level.static_entities) if (e instanceof Model && ((Model) e).meshFile != null && ((Model) e).meshFile.contains("bridge")) p.fillRectangle((int) (e.x * s) - s / 2, (int) (e.y * s) - s / 2, s, s);
         p.setColor(1f, 0.5f, 0f, 1f);
         for (TriggeredWarp w : warps(level)) p.fillRectangle((int) (w.x * s) - s, (int) (w.y * s) - s, 2 * s, 2 * s);
+        // The regions' borders (thin, dark), the places of interest (magenta) and the sealed entrances (grey), when this run made the land.
+        OverworldLand made = last == null ? null : last.land;
+        if (made != null && made.level == level) {
+            p.setColor(0f, 0f, 0f, 0.35f);
+            for (int y = 0; y < level.height; y++) for (int x = 0; x < level.width - 1; x++) {
+                if (made.regions.cell(x, y) != made.regions.cell(x + 1, y) || y + 1 < level.height && made.regions.cell(x, y) != made.regions.cell(x, y + 1)) p.fillRectangle(x * s, y * s, Math.max(1, s / 2), Math.max(1, s / 2));
+            }
+            p.setColor(1f, 0.2f, 1f, 1f);
+            for (int[] r : made.ruins) p.fillRectangle(r[0] * s - s, r[1] * s - s, 3 * s, 3 * s);
+            for (int[] q : made.places) p.fillRectangle(q[0] * s - s, q[1] * s - s, 3 * s, 3 * s);
+            p.setColor(0.75f, 0.75f, 0.75f, 1f);
+            for (Entrance e : made.o.entrances) if (e.sealed) p.fillRectangle(e.x * s - s, e.y * s - s, 2 * s, 2 * s);
+        }
         p.setColor(1f, 0f, 0f, 1f);
         for (Entity e : level.entities) if (e instanceof com.interrupt.dungeoneer.entities.Monster) p.fillRectangle((int) (e.x * s) - s / 2, (int) (e.y * s) - s / 2, s, s);
         p.setColor(1f, 1f, 1f, 1f);

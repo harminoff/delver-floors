@@ -74,6 +74,13 @@ final class OverworldLand {
     float townGround;
     /** Each ruin: x, y, kind (0 watchtower, 1 chapel, 2 farmstead). */
     final List<int[]> ruins = new ArrayList<int[]>();
+    /** The regions (Voronoi cells) the land is made of, each of one kind. */
+    OverworldRegions regions;
+    /** The other places of interest, one at a fitting spot of a region: x, y, kind (STONES and after), region. */
+    final List<int[]> places = new ArrayList<int[]>();
+    /** Kinds of place beside the three ruins. */
+    static final int STONES = 3, CAIRN = 4, CAMP = 5, SHRINE = 6, ALTAR = 7, MINE = 8;
+    static final String[] PLACE_NAMES = {"watchtower", "chapel", "farmstead", "standing stones", "cairn", "woodsman's camp", "shrine", "burned altar", "old mine"};
     int roadSquares, trackSquares, rocks, bushes, props, riverSquares, fords, bridges, cragSquares;
     final int[] biomeCount = new int[NAMES.length];
 
@@ -175,6 +182,8 @@ final class OverworldLand {
         settled = new boolean[N * N];
         lift = new float[N * N];
         river = new boolean[N * N];
+        regions = new OverworldRegions(this);
+        regions.make();
         heights();
         ease();
         crags();
@@ -184,7 +193,8 @@ final class OverworldLand {
         ease();
         float[] walk = walkFrom(townX, townY);
         pickEntrances(walk);
-        pickRuins(walk);
+        pickSealed(walk);
+        pickPlaces(walk);
         ease();
         lowest = Float.MAX_VALUE;
         for (int i = 0; i < corner.length; i++) {
@@ -204,6 +214,7 @@ final class OverworldLand {
         o.town = town;
         entranceRocks();
         for (int[] r : ruins) ruin(r);
+        for (int[] p : places) landmark(p);
         roads();
         plants();
         o.creatures = new OverworldCreatures(this);
@@ -213,6 +224,8 @@ final class OverworldLand {
         if (elder != null) elder.triggerValue = OverworldQuests.begin(o);
         // The town's notice board, the hermit's camp and the gathering grounds, and the board's first notices.
         OverworldBoard.build(this, walk);
+        // The sealed entrances, opened one by one as the player does quests (OverworldOpenings).
+        OverworldOpenings.build(this);
         decorate();
 
         level.skybox = new DrawableMesh("meshes/sky.obj", "sky.png");
@@ -232,18 +245,33 @@ final class OverworldLand {
     private void heights() {
         for (int cy = 0; cy <= N; cy++) {
             for (int cx = 0; cx <= N; cx++) {
-                float e = 2.4f * noise(cx / 34f, cy / 34f, 1) + 0.8f * noise(cx / 13f, cy / 13f, 2) + 0.1f * noise(cx / 3f, cy / 3f, 3);
-                float m = noise(cx / 46f, cy / 46f, 4);
-                if (m > 0.15f) e += (m - 0.15f) * 7f;
+                float hills = 2.4f * noise(cx / 34f, cy / 34f, 1) + 0.8f * noise(cx / 13f, cy / 13f, 2) + 0.1f * noise(cx / 3f, cy / 3f, 3);
+                // The land follows its region's kind, mixed with the next region's over a few squares at the border.
+                int x = Math.min(N - 1, cx), y = Math.min(N - 1, cy);
+                float share = regions.share(x, y);
+                float e = share * shape(regions.kind[regions.cell(x, y)], hills, cx, cy) + (1f - share) * shape(regions.kind[regions.nextOf[sq(x, y)]], hills, cx, cy);
                 int d = Math.min(Math.min(cx, cy), Math.min(N - cx, N - cy));
                 // Mountains round the edge, as the tutorial's valley is walled by its cliffs: the land rises to them over
                 // 24 squares, with crags of their own, so the far view is of peaks, not the edge of the map.
                 if (d < 26) e += (float) Math.pow((26 - d) / 26f, 1.3) * 15f * (0.75f + 0.25f * noise(cx / 11f, cy / 11f, 9));
                 e = Math.min(e, Overworld.WATER + Overworld.SKY - 1.6f);
-                float wetness = noise(cx / 40f, cy / 40f, 5);
-                if (wetness > 0.3f && e < 0.6f) e = Math.min(e, Overworld.WATER + 0.25f + 0.55f * noise(cx / 4f, cy / 4f, 8));
                 corner[at(cx, cy)] = e;
             }
+        }
+    }
+
+    /**
+     * The height of a corner as a region of a kind makes it, from the hills under it: meadow gentle and low, forest
+     * rolling, marsh down at the water with pools and hummocks, highland stood up in ridges, the blight broken.
+     */
+    private float shape(byte kind, float hills, int cx, int cy) {
+        switch (kind) {
+            case MEADOW: return 0.5f * hills + 0.3f;
+            case FOREST: return 0.85f * hills + 0.7f;
+            case MARSH: return Overworld.WATER + 0.38f + 0.55f * noise(cx / 5f, cy / 5f, 8) + 0.1f * hills;   // pools where the noise dips
+            case HIGH: return 0.9f * hills + 2.2f + 2.2f * (1f - Math.abs(noise(cx / 18f, cy / 18f, 420)));
+            case ASH: return hills + 0.5f + 1.3f * Math.abs(noise(cx / 9f, cy / 9f, 421));
+            default: return hills;
         }
     }
 
@@ -388,6 +416,7 @@ final class OverworldLand {
         if (Math.hypot(x - townX, y - townY) < Math.max(apart, 26f)) return false;
         for (Overworld.Entrance e : o.entrances) if (Math.hypot(x - e.x, y - e.y) < apart) return false;
         for (int[] r : ruins) if (Math.hypot(x - r[0], y - r[1]) < apart) return false;
+        for (int[] p : places) if (Math.hypot(x - p[0], y - p[1]) < apart) return false;
         return true;
     }
 
@@ -427,38 +456,160 @@ final class OverworldLand {
         }
     }
 
-    /** 3. The ruins, each where it would have been built. */
-    private void pickRuins(float[] walk) {
-        for (int kind = 0; kind < 3; kind++) {
+    /** The kinds behind the sealed entrances, and names for them. */
+    private static final String[][] SEALED_NAMES = {
+        {"game", "The Barrow Deeps", "The Root Cellars"},
+        {Settings.MAZE, "The Twisting Dark", "The Lost Galleries"},
+        {Settings.PIT, "The Long Drop", "The Black Well"},
+        {Settings.DUNGEON, "The Drowned Vaults", "The Hollow Keep"},
+    };
+
+    /**
+     * 3. The sealed entrances: four more cave mouths far out (beyond the last ring), each in a region of its own and on
+     * raised ground, their way in blocked by fallen rock until the ground splits (OverworldOpenings). Nearest first, each
+     * a ring further out, deeper, and keeping one of the keepsakes the first four did not.
+     */
+    private void pickSealed(float[] walk) {
+        float most = 0f;
+        for (int y = 14; y < N - 14; y++) for (int x = 14; x < N - 14; x++) if (walk[sq(x, y)] < Float.MAX_VALUE && !wet(x, y)) most = Math.max(most, walk[sq(x, y)]);
+        int[] items = OverworldQuests.shuffled(seed, OverworldQuests.THINGS.length);
+        int[] kinds = shuffledKinds();
+        List<Integer> used = new ArrayList<Integer>();
+        for (Overworld.Entrance e : o.entrances) used.add(regions.cell(e.x, e.y));
+        List<Overworld.Entrance> found = new ArrayList<Overworld.Entrance>();
+        for (int n = 0; n < 4; n++) {
             int bx = -1, by = -1;
-            float best = -Float.MAX_VALUE;
-            for (int y = 16; y < N - 16; y++) {
-                for (int x = 16; x < N - 16; x++) {
-                    if (wet(x, y) || !farFrom(x, y, 24f) || walk[sq(x, y)] == Float.MAX_VALUE || !even(x, y, 5)) continue;
-                    int wd = waterDist[sq(x, y)];
-                    float score;
-                    if (kind == 0) score = mean(x, y) + 1.5f * prominence(x, y, 10);                                  // a watchtower: the highest hilltop
-                    else if (kind == 1) score = wd < 4 || wd > 9 ? -Float.MAX_VALUE : -Math.abs(wd - 6) * 0.3f - (high(x, y) - low(x, y)) * 3f;   // a chapel by the water
-                    else {                                                                                             // a farmstead: flat, open ground
-                        float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
-                        for (int dy = -4; dy <= 4; dy += 2) for (int dx = -4; dx <= 4; dx += 2) {
-                            lo = Math.min(lo, mean(x + dx, y + dy));
-                            hi = Math.max(hi, mean(x + dx, y + dy));
+            for (int relax = 0; relax < 4 && bx < 0; relax++) {
+                float apart = 30f - 6f * relax, best = -Float.MAX_VALUE, from = 0.62f - 0.06f * relax;
+                for (int y = 14; y < N - 14; y++) {
+                    for (int x = 14; x < N - 14; x++) {
+                        float d = walk[sq(x, y)];
+                        if (d == Float.MAX_VALUE || d < from * most || Math.hypot(x - townX, y - townY) < 58 - 4 * relax || wet(x, y) || waterDist[sq(x, y)] < 3 || !farFrom(x, y, apart) || !even(x, y, 6)) continue;
+                        if (relax < 2 && used.contains(regions.cell(x, y))) continue;
+                        float score = prominence(x, y, 8) + 0.8f * roll(x, y, 440 + n) + 0.5f * d / most;
+                        if (score > best) {
+                            best = score;
+                            bx = x;
+                            by = y;
                         }
-                        score = -(hi - lo) * 2f - (wd < 5 ? 2f : 0f) - Math.abs((float) Math.hypot(x - townX, y - townY) - 36f) / 12f;
-                    }
-                    score += 0.5f * roll(x, y, 20 + kind);
-                    if (score > best) {
-                        best = score;
-                        bx = x;
-                        by = y;
                     }
                 }
             }
             if (bx < 0) continue;
-            flatten(bx, by, 4, true);
-            ruins.add(new int[] {bx, by, kind});
+            Overworld.Entrance e = new Overworld.Entrance();
+            e.x = bx;
+            e.y = by;
+            e.ground = flatten(bx, by, 5, false);
+            e.sealed = true;
+            e.walk = walk[sq(bx, by)];
+            used.add(regions.cell(bx, by));
+            found.add(e);
+            o.entrances.add(e);
         }
+        // Nearest first: rings 4 to 7.
+        found.sort((a, b) -> Float.compare(a.walk, b.walk));
+        for (int n = 0; n < found.size(); n++) {
+            Overworld.Entrance e = found.get(n);
+            String[] k = SEALED_NAMES[kinds[n]];
+            e.ring = 4 + n;
+            e.kind = k[0];
+            e.name = k[1 + (int) (roll(e.x, e.y, 445) * 2) % 2];
+            int floors = (Settings.PIT.equals(e.kind) ? 5 : 4) + n / 2;   // a floor deeper than the first four (maze 3, pit 4, dungeon 3), and more further out
+            long sd = Dungeon.mix(seed, 600 + n, 0) % 1000000L;
+            String thing = 4 + n < items.length ? String.valueOf(items[4 + n]) : "99";
+            e.key = Overworld.KEY + e.kind + ("game".equals(e.kind) ? "" : "-" + floors) + "-" + sd + "-" + thing;
+        }
+    }
+
+    /** The four kinds in an order from the seed. */
+    private int[] shuffledKinds() {
+        Integer[] all = {0, 1, 2, 3};
+        java.util.Collections.shuffle(Arrays.asList(all), new Random(Dungeon.mix(seed, 446, 0)));
+        int[] out = new int[4];
+        for (int i = 0; i < 4; i++) out[i] = all[i];
+        return out;
+    }
+
+    /**
+     * 3. The places of interest: one in each region (but the town's and those under the mountains), at the spot of it that
+     * suits what is there, as its builders or its finders would have chosen: the old watchtower on a highland's peak, a
+     * cairn or an old mine on the others; a woodsman's camp in a forest's clearing; the chapel by the water in a marsh, a
+     * shrine on the others; the farmstead on a meadow's flat ground, standing stones on a low hill of the others; a burned
+     * altar in the hollow of the blight. At most PLACES, the regions taken in an order from the seed.
+     */
+    private void pickPlaces(float[] walk) {
+        final int most = 12;
+        List<Integer> cells = regions.inner(MEADOW, FOREST, MARSH, HIGH, ASH);
+        java.util.Collections.shuffle(cells, new Random(Dungeon.mix(seed, 450, 0)));
+        // The three ruins first, in the regions that suit them best, so each is made.
+        int[][] want = {{HIGH, 0}, {MARSH, 1}, {MEADOW, 2}};
+        boolean[] made = new boolean[3];
+        for (int[] w : want) {
+            for (int c : cells) {
+                if (regions.kind[c] != w[0] || taken(c)) continue;
+                if (place(c, w[1], walk)) {
+                    made[w[1]] = true;
+                    break;
+                }
+            }
+        }
+        // A ruin with no region of its kind: anywhere that has the ground for it.
+        for (int k = 0; k < 3; k++) if (!made[k]) for (int c : cells) if (!taken(c) && place(c, k, walk)) break;
+        for (int c : cells) {
+            if (ruins.size() + places.size() >= most) break;
+            if (taken(c)) continue;
+            byte kind = regions.kind[c];
+            Random dice = new Random(regions.flavour[c]);
+            int what = kind == HIGH ? (dice.nextBoolean() ? CAIRN : MINE) : kind == FOREST ? CAMP : kind == MARSH ? SHRINE : kind == ASH ? ALTAR : STONES;
+            place(c, what, walk);
+        }
+    }
+
+    private boolean taken(int cell) {
+        for (int[] r : ruins) if (regions.cell(r[0], r[1]) == cell) return true;
+        for (int[] p : places) if (p[3] == cell) return true;
+        return false;
+    }
+
+    /** A place of a kind at the spot of a region that suits it best; whether there was ground for it. */
+    private boolean place(int cell, int what, float[] walk) {
+        int bx = -1, by = -1;
+        float best = -Float.MAX_VALUE;
+        int r = what <= 2 ? 5 : 3;
+        // Off the mountains' lower slopes (they rise over the 26 squares at the edge), where nothing would be built.
+        for (int y = 26; y < N - 26; y++) {
+            for (int x = 26; x < N - 26; x++) {
+                int i = sq(x, y);
+                if (regions.cellOf[i] != cell || regions.edge[i] < 4f || wet(x, y) || walk[i] == Float.MAX_VALUE || !farFrom(x, y, 22f) || !even(x, y, r)) continue;
+                int wd = waterDist[i];
+                float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+                for (int dy = -4; dy <= 4; dy += 2) for (int dx = -4; dx <= 4; dx += 2) {
+                    lo = Math.min(lo, mean(x + dx, y + dy));
+                    hi = Math.max(hi, mean(x + dx, y + dy));
+                }
+                float score;
+                switch (what) {
+                    case 0: case CAIRN: score = 2f * prominence(x, y, 10) + 0.2f * mean(x, y) - 0.5f * (hi - lo); break;   // a hilltop, standing above what is round it
+                    case 1: case SHRINE: score = wd < 4 || wd > 9 ? -Float.MAX_VALUE : -Math.abs(wd - 6) * 0.3f - (high(x, y) - low(x, y)) * 3f; break;   // by the water
+                    case 2: score = -(hi - lo) * 2f - (wd < 5 ? 2f : 0f) - Math.abs((float) Math.hypot(x - townX, y - townY) - 36f) / 12f; break;   // flat, not far
+                    case STONES: score = prominence(x, y, 8) - (hi - lo); break;                                          // a low hilltop
+                    case CAMP: score = -(hi - lo) * 2f - Math.max(0f, noise(x / 12f, y / 12f, 431) + 0.2f); break;      // a clearing
+                    case ALTAR: score = -mean(x, y) - (hi - lo); break;                                                   // the hollow
+                    default: score = (hi - lo) + 0.5f * prominence(x, y, 6); break;                                       // a mine: broken ground
+                }
+                score += 0.5f * roll(x, y, 451 + what);
+                if (score > best) {
+                    best = score;
+                    bx = x;
+                    by = y;
+                }
+            }
+        }
+        if (bx < 0 || best == -Float.MAX_VALUE) return false;
+        flatten(bx, by, r - 1, true);
+        if (what <= 2) ruins.add(new int[] {bx, by, what});
+        else places.add(new int[] {bx, by, what, cell});
+        return true;
     }
 
     /** 4. The land each square is, by its height, wetness and the blight. */
@@ -479,15 +630,20 @@ final class OverworldLand {
                 float blight = noise(wx / 52f, wy / 52f, 6) + 0.06f * roll(x, y, 4);
                 float wood = noise(wx / 24f, wy / 24f, 13) + 0.45f * moist + 0.08f * roll(x, y, 5);
                 byte b;
+                // The region's kind; near a border, dithered with the next region's.
+                int i = sq(x, y);
+                byte region = regions.kind[regions.cellOf[i]];
+                if (regions.edge[i] < 2.5f && roll(x, y, 430) < 0.5f * (1f - regions.edge[i] / 2.5f)) region = regions.kind[regions.nextOf[i]];
                 if (wet(x, y)) b = WATER;
-                else if (wd <= 2 && h < Overworld.WATER + 0.9f) b = SHORE;
-                else if (settled[sq(x, y)]) b = wood > 0.3f ? FOREST : MEADOW;
-                else if (blight > 0.5f && Math.hypot(x - townX, y - townY) > 38 && Math.hypot(x - mid, y - mid) > 20) b = ASH;
-                else if (h > highland || steep > 0.38f) b = HIGH;
-                else if (moist > 0.75f && h < 0.7f) b = MARSH;
-                else if (wood > 0.3f) b = FOREST;
-                else b = MEADOW;
-                biome[sq(x, y)] = b;
+                else if (wd <= 2 && h < Overworld.WATER + 0.9f && region != MARSH) b = SHORE;
+                else if (settled[i]) b = region == FOREST || wood > 0.3f && region != MEADOW ? FOREST : MEADOW;
+                else if (region == ASH) b = ASH;
+                else if (steep > 0.38f || region == HIGH && h > highland * 0.6f) b = HIGH;
+                else if (region == HIGH) b = wood > 0.45f ? FOREST : MEADOW;   // the foothills' lower slopes
+                else if (region == FOREST) b = noise(x / 12f, y / 12f, 431) < -0.45f ? MEADOW : FOREST;   // with clearings
+                else if (region == MARSH) b = h > Overworld.WATER + 1.3f ? MEADOW : MARSH;            // with dry hummocks
+                else b = noise(x / 10f, y / 10f, 432) > 0.55f ? FOREST : MEADOW;                       // meadow, with copses
+                biome[i] = b;
             }
         }
     }
@@ -505,7 +661,9 @@ final class OverworldLand {
                 if (!inside(x, y, 4)) continue;
                 int d = Math.min(Math.min(x, y), Math.min(N - 1 - x, N - 1 - y));
                 float away = (float) Math.hypot(x - mid, y - mid);
-                float p = noise(x / 22f, y / 22f, 90) + 0.35f * noise(x / 7f, y / 7f, 91) - (away < 44 ? (44 - away) / 20f : 0f) - (d < 28 ? (28 - d) / 10f : 0f);
+                byte k = regions.kind[regions.cell(x, y)];
+                float bias = k == HIGH ? 0.22f : k == ASH ? 0.12f : k == MARSH ? -2f : k == MEADOW ? -0.12f : 0f;
+                float p = noise(x / 22f, y / 22f, 90) + 0.35f * noise(x / 7f, y / 7f, 91) + bias - (away < 44 ? (44 - away) / 20f : 0f) - (d < 28 ? (28 - d) / 10f : 0f);
                 want[sq(x, y)] = p > 0.62f ? 3.2f : p > 0.36f ? 1.6f : 0f;
                 if (mean(x, y) < Overworld.WATER + 0.3f) want[sq(x, y)] = 0f;
             }
@@ -815,6 +973,66 @@ final class OverworldLand {
                 Tile t = level.tiles[sq(x, e.y + 3)];
                 if (t != null) t.ceilHeight = lintel;
             }
+            level.entities.add(Pit.torch(e.x - 1.5f, e.y + 3.06f, g + 1.25f, warm));
+            level.entities.add(Pit.torch(e.x + 2.5f, e.y + 3.06f, g + 1.25f, warm));
+            for (int y = e.y + 3; y <= e.y + 5; y++) for (int x = e.x - 1; x <= e.x + 1; x++) clean[sq(x, y)] = true;
+            if (e.sealed) {
+                // Fallen rock fills the mouth: no way in until the ground splits (OverworldOpenings takes these away and
+                // puts in the warp). No torches burn at a mouth nobody has come to.
+                level.entities.removeIndex(level.entities.size - 1);
+                level.entities.removeIndex(level.entities.size - 1);
+                seal(e);
+                continue;
+            }
+            level.entities.add(warp(e));
+            // Rubble fallen from the crag at the sides of the way in, and bones inside the deeper ones.
+            for (int side = -1; side <= 1; side += 2) {
+                int x = e.x + (side < 0 ? -2 : 3), y = e.y + 4;
+                if (inside(x, y, 1) && !blocked[sq(x, y)]) rubble(x, y, mean(x, y));
+            }
+            if (e.ring >= 2) prop("Clutter", e.ring == 2 ? "Bones_1" : "Skull", e.x + 1.4f, e.y + 1.6f, g - 0.22f, 40f, false);
+        }
+    }
+
+    /** The prefix of the ids of the rocks sealing an entrance (then its travel path). */
+    static final String SEAL = "dfo-seal-";
+
+    /**
+     * Rocks heaped in a sealed entrance's mouth and spilling out before it. They are the game's rock prefab, like all our
+     * rocks (a rock made here without one is not drawn), so the things it makes carry no mark of ours: the opening takes
+     * away every rock in the box sealed() says (OverworldOpenings), and the blocker carries the mark.
+     */
+    private void seal(Overworld.Entrance e) {
+        float g = e.ground;
+        float[][] at = {{-0.55f, 2.35f, 10f}, {0.5f, 2.55f, 75f}, {1.55f, 2.3f, 150f}, {0.0f, 2.95f, 220f}, {1.05f, 3.05f, 300f},
+                {-0.4f, 3.45f, 40f}, {1.4f, 3.5f, 120f}, {0.5f, 1.6f, 200f}, {0.5f, 3.6f, 340f}};
+        for (float[] a : at) {
+            float x = e.x + a[0], y = e.y + a[1];
+            prop("Misc Meshes", "Rock Debris", x, y, a[1] >= 2f ? Math.max(g, mean((int) Math.floor(x), (int) Math.floor(y)) - 0.05f) : g - 0.22f, a[2], false);
+        }
+        // A blocker the player can't pass, in the mouth's middle square, as the rocks are drawn only.
+        Trigger wall = new Trigger();
+        wall.id = SEAL + e.key;
+        wall.hidden = true;
+        wall.isSolid = true;
+        wall.triggerType = Trigger.TriggerType.USE;
+        wall.useVerb = "Fallen rock blocks the way";
+        wall.collision.set(1.5f, 0.5f, 1.2f);
+        wall.x = e.x + 0.5f;
+        wall.y = e.y + 2.5f;
+        wall.z = g + 0.5f;
+        level.entities.add(wall);
+    }
+
+    /** Whether (x, y) is in the box a sealed entrance's rocks lie in. */
+    static boolean inSeal(Overworld.Entrance e, float x, float y) {
+        return x >= e.x - 1.05f && x <= e.x + 2.05f && y >= e.y + 1f && y <= e.y + 3.95f;
+    }
+
+    /** The game's warp at the end of an entrance's tunnel, which goes in. */
+    static TriggeredWarp warp(Overworld.Entrance e) {
+        float g = e.ground;
+        {
             TriggeredWarp warp = new TriggeredWarp();
             warp.x = e.x + 0.5f;
             warp.y = e.y - 0.5f;
@@ -830,16 +1048,7 @@ final class OverworldLand {
             // Walking into the end of the tunnel goes in. (The game's Use finds a thing only within 0.7 of the player and
             // under the middle of the screen, and a warp can't be seen: a person stood before one and nothing happened.)
             warp.triggerType = Trigger.TriggerType.PLAYER_TOUCHED;
-            level.entities.add(warp);
-            level.entities.add(Pit.torch(e.x - 1.5f, e.y + 3.06f, g + 1.25f, warm));
-            level.entities.add(Pit.torch(e.x + 2.5f, e.y + 3.06f, g + 1.25f, warm));
-            for (int y = e.y + 3; y <= e.y + 5; y++) for (int x = e.x - 1; x <= e.x + 1; x++) clean[sq(x, y)] = true;
-            // Rubble fallen from the crag at the sides of the way in, and bones inside the deeper ones.
-            for (int side = -1; side <= 1; side += 2) {
-                int x = e.x + (side < 0 ? -2 : 3), y = e.y + 4;
-                if (inside(x, y, 1) && !blocked[sq(x, y)]) rubble(x, y, mean(x, y));
-            }
-            if (e.ring >= 2) prop("Clutter", e.ring == 2 ? "Bones_1" : "Skull", e.x + 1.4f, e.y + 1.6f, g - 0.22f, 40f, false);
+            return warp;
         }
     }
 
@@ -897,6 +1106,91 @@ final class OverworldLand {
         }
     }
 
+    /** The prefix of the ids of the places' caches (then the place's number). */
+    static final String CACHE = "dfo-cache-";
+
+    /**
+     * A place of interest, made of the game's own things: standing stones in a ring; a cairn of rocks on a peak; a
+     * woodsman's camp (a tent, a fire, logs); a shrine (an altar, candles, headstones); a burned altar among bones; an old
+     * mine (a cart, beams, rock). Each has a cache to break open, of gold and a scroll, more the further out it is.
+     */
+    private void landmark(int[] p) {
+        int x0 = p[0], y0 = p[1], what = p[2];
+        float cx = x0 + 0.5f, cy = y0 + 0.5f, g = mean(x0, y0);
+        Random dice = new Random(Dungeon.mix(seed, 460, x0 * 1000 + y0));
+        switch (what) {
+            case STONES:
+                for (int k = 0; k < 7; k++) {
+                    double a = k * Math.PI * 2 / 7 + dice.nextFloat() * 0.2f;
+                    float sx = cx + 2.6f * (float) Math.cos(a), sy = cy + 2.6f * (float) Math.sin(a);
+                    if (dice.nextFloat() < 0.2f) rubble((int) sx, (int) sy, mean((int) sx, (int) sy));   // one fallen
+                    else prop("Misc Meshes", "Obelisk", sx, sy, mean((int) sx, (int) sy), dice.nextFloat() * 360f, true);
+                }
+                break;
+            case CAIRN:
+                prop("Misc Meshes", "Temple Rock Debris", cx, cy - 0.6f, g, dice.nextFloat() * 360f, true);
+                for (int k = 0; k < 3; k++) prop("Misc Meshes", "Rock Debris", cx - 1.2f + 1.2f * k, cy - 1.4f, g, dice.nextFloat() * 360f, true);
+                prop("Clutter", "Skull", cx + 0.9f, cy + 0.2f, g, 200f, false);
+                break;
+            case CAMP:
+                prop("Misc Meshes", "Tent", cx - 1.5f, cy - 1.2f, g, 180f, true);
+                prop("Misc Meshes", "Campfire", cx + 0.5f, cy + 0.3f, g, 0f, true);
+                prop("Misc Meshes", "Log", cx + 2.0f, cy + 0.3f, g, 90f, true);
+                prop("Misc Meshes", "Log", cx + 0.5f, cy + 1.9f, g, 0f, true);
+                level.entities.add(new com.interrupt.dungeoneer.entities.Light(cx + 0.5f, cy + 0.3f, g + 0.9f, new Color(1f, 0.6f, 0.3f, 1f), 3f, false, false));
+                break;
+            case SHRINE:
+                prop("Misc Meshes", "Altar", cx, cy - 1f, g, 0f, true);
+                prop("Clutter", "Candle_1", cx - 0.6f, cy - 0.4f, g, 0f, false);
+                prop("Clutter", "Candle_2", cx + 0.6f, cy - 0.4f, g, 0f, false);
+                prop("Misc Meshes", "Headstone", cx - 2f, cy + 1f, g, 180f, true);
+                prop("Misc Meshes", "Headstone", cx + 2f, cy + 1f, g, 175f, true);
+                break;
+            case ALTAR:
+                prop("Misc Meshes", "Temple Altar", cx, cy - 1f, g, 0f, true);
+                prop("Clutter", "Bones_1", cx - 1.2f, cy + 0.4f, g, dice.nextFloat() * 360f, false);
+                prop("Clutter", "Bones_2", cx + 1.1f, cy + 0.6f, g, dice.nextFloat() * 360f, false);
+                prop("Clutter", "Skull", cx + 0.3f, cy + 1.3f, g, dice.nextFloat() * 360f, false);
+                prop("Misc Meshes", "Crystal", cx - 1.8f, cy - 1.6f, g, dice.nextFloat() * 360f, true);
+                break;
+            default:   // an old mine
+                prop("Misc Meshes", "Mine Cart", cx - 1f, cy - 0.5f, g, 90f, true);
+                prop("Misc Meshes", "Wood Beam", cx + 1.2f, cy - 1.6f, g, 0f, true);
+                prop("Misc Meshes", "Wood Beam", cx - 2.4f, cy - 1.6f, g, 0f, true);
+                prop("Misc Meshes", "Rock Debris", cx + 1.6f, cy + 0.4f, g, dice.nextFloat() * 360f, true);
+                break;
+        }
+        cache(places.indexOf(p), cx + (what == CAMP ? -0.2f : 0.9f), cy + (what == STONES ? 0f : 1.2f), g, p[0], p[1]);
+    }
+
+    /** A crate to break open, holding gold and a scroll, more the further it is from the town. */
+    private void cache(int n, float x, float y, float g, int px, int py) {
+        Entity crate;
+        try {
+            crate = com.interrupt.managers.EntityManager.instance.getEntity("Breakables", "LootCrate");
+        } catch (Throwable problem) {
+            crate = null;
+        }
+        if (!(crate instanceof com.interrupt.dungeoneer.entities.Breakable)) return;
+        com.interrupt.dungeoneer.entities.Breakable b = (com.interrupt.dungeoneer.entities.Breakable) crate;
+        float far = (float) Math.min(1.0, Math.hypot(px - townX, py - townY) / (N * 0.5));
+        b.x = x;
+        b.y = y;
+        b.z = g + 0.5f;
+        b.id = CACHE + n;
+        b.lootSpawnChance = 0f;
+        b.surpriseSpawnChance = 0f;
+        Random dice = new Random(Dungeon.mix(seed, 461, n));
+        b.spawns.add(new com.interrupt.dungeoneer.entities.items.Gold(10 + (int) (40 * far) + dice.nextInt(10)));
+        String[] scrolls = far > 0.6f ? new String[] {"Scroll of Greater Health", "Scroll of Teleport", "Scroll of Haste"} : new String[] {"Scroll of Health", "Scroll of Identify", "Scroll of Teleport"};
+        com.interrupt.managers.ItemManager items = com.interrupt.dungeoneer.game.Game.GetItemManager();
+        com.interrupt.dungeoneer.entities.Item scroll = items == null ? null : items.FindItem(scrolls[dice.nextInt(scrolls.length)], com.interrupt.dungeoneer.entities.Item.ItemCondition.normal);
+        if (scroll != null) b.spawns.add(scroll);
+        level.entities.add(b);
+        blocked[sq((int) Math.floor(x), (int) Math.floor(y))] = true;
+        clean[sq((int) Math.floor(x), (int) Math.floor(y))] = true;
+    }
+
     private void rubble(int x, int y, float h) {
         prop("Misc Meshes", "Rock Debris", x + 0.5f, y + 0.5f, h, roll(x, y, 49) * 360f, true);
     }
@@ -927,7 +1221,8 @@ final class OverworldLand {
 
     /** 5. Roads from the town to each entrance (nearest first, each taking the roads before it where it can), then tracks to the ruins. */
     private void roads() {
-        List<Overworld.Entrance> order = new ArrayList<Overworld.Entrance>(o.entrances);
+        List<Overworld.Entrance> order = new ArrayList<Overworld.Entrance>();
+        for (Overworld.Entrance e : o.entrances) if (!e.sealed) order.add(e);
         order.sort((a, b) -> Double.compare(Math.hypot(a.x - townX, a.y - townY), Math.hypot(b.x - townX, b.y - townY)));
         for (Overworld.Entrance e : order) {
             List<Integer> path = route(townX, townY + 6, e.x, e.y + 3, true);
@@ -941,8 +1236,13 @@ final class OverworldLand {
                 }
             }
         }
-        for (int[] r : ruins) {
-            int fx = r[0], fy = r[1] + (r[2] == 0 ? 3 : r[2] == 1 ? 3 : 3);
+        // Old tracks to the ruins, the places of interest and the sealed entrances.
+        List<int[]> ends = new ArrayList<int[]>();
+        for (int[] r : ruins) ends.add(new int[] {r[0], r[1] + 3});
+        for (int[] p : places) ends.add(new int[] {p[0], p[1] + 2});
+        for (Overworld.Entrance e : o.entrances) if (e.sealed) ends.add(new int[] {e.x, e.y + 4});
+        for (int[] r : ends) {
+            int fx = r[0], fy = r[1];
             // From the nearest road square to the ruin's door.
             int best = -1;
             double near = Double.MAX_VALUE;
@@ -1049,10 +1349,12 @@ final class OverworldLand {
                 byte b = biome[i];
                 float r = roll(x, y, 60);
                 // Trees: thick in the woods, clumps and lone ones on the meadow, a few on the marsh and the highland.
-                float p = b == FOREST ? 0.24f : b == MEADOW ? (noise(x / 10f, y / 10f, 61) > 0.45f ? 0.08f : 0.008f) : b == MARSH ? 0.035f : b == HIGH ? 0.025f : 0f;
+                // Each region's own seed says how thick its trees, how many pines, how much rock.
+                int cell = regions.cellOf[i];
+                float p = (b == FOREST ? 0.22f : b == MEADOW ? (noise(x / 10f, y / 10f, 61) > 0.45f ? 0.08f : 0.008f) : b == MARSH ? 0.035f : b == HIGH ? 0.025f : 0f) * regions.trees[cell];
                 if (r < p * away && clear(tree, x, y, b == FOREST ? 1 : 2)) {
                     float px = x + 0.2f + 0.6f * roll(x, y, 62), py = y + 0.2f + 0.6f * roll(x, y, 63), h = level.tiles[i].getFloorHeight(px, py);
-                    boolean pine = b == HIGH || noise(x / 30f, y / 30f, 14) > 0.25f || mean(x, y) > 2.0f;
+                    boolean pine = b == HIGH || roll(x, y, 68) < regions.pines[cell] || mean(x, y) > 2.6f;
                     Model m = new Model(pine ? "meshes/pine.obj" : "meshes/tree.obj");
                     m.x = px;
                     m.y = py;
@@ -1067,7 +1369,7 @@ final class OverworldLand {
                     continue;
                 }
                 if (away <= 0f) continue;
-                float q = roll(x, y, 64);
+                float q = roll(x, y, 64) / regions.stone[cell];
                 float steep = high(x, y) - low(x, y);
                 float h = level.tiles[i].getFloorHeight(x + 0.5f, y + 0.5f);
                 if (b == HIGH && q < (steep > 0.3f ? 0.06f : 0.03f) || b == ASH && q < 0.02f || b == MEADOW && q < 0.004f) {

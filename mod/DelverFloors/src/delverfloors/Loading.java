@@ -45,7 +45,7 @@ final class Loading {
 
     /** Whether a level is one of this mod's, by its name (a saved one's too, before anything else is known of it). */
     static boolean ours(Level level) {
-        return level != null && level.levelName != null && (level.levelName.startsWith("Custom Game: ") || level.levelName.startsWith("Delver Floors "));
+        return level != null && level.levelName != null && (level.levelName.startsWith("Custom Game: ") || level.levelName.startsWith("Delver Floors ") || Overworld.named(level));
     }
 
     static boolean active() {

@@ -193,7 +193,7 @@ final class OverworldQuestWatch {
 
     /** A gather: how many of the things the pack holds. */
     private static void gathered(Game g, Task t) {
-        int n = Math.min(t.need, OverworldBoard.carried(g.player, t.what).size());
+        int n = Math.min(t.need, OverworldBoard.count(g.player, t.what));
         if (n == t.count) return;
         boolean more = n > t.count;
         t.count = n;

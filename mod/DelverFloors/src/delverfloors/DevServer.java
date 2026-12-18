@@ -125,6 +125,12 @@ import java.util.concurrent.TimeUnit;
  *                                            player before it)
  *   /leave                                   goes back out as the game's stairs up and exit door do; answered anywhere
  *   /land?name=N&scale=4                     a picture of the outdoor level from above
+ *   /openings[?open=1][&hold=0|1]            the sealed entrances far out (OverworldOpenings): which are open, the quests
+ *                                            done and due for the next; with open=1, the next opened now (and a place
+ *                                            whose quests are done fallen in, to open somewhere new); hold=1 keeps them
+ *                                            from opening by themselves until hold=0
+ *   /rewards[?level=L&sweep=1]               what each poster and the elder would give now (OverworldRewards); with sweep,
+ *                                            a made-up run through levels 1 to 12 taking every reward, checked; anywhere
  *   /landcheck[?x=X&y=Y&r=R]                 water not below the dry ground beside it, the pools; with r, the heights and
  *                                            things within r of (x, y)
  *   /quests                                  the elder's chain of quests (outdoors), the task in hand and how far it has
@@ -141,8 +147,11 @@ import java.util.concurrent.TimeUnit;
  *                                            of floors
  *   /questsave                               the game's own save, wherever the player is (with the layout beside it in
  *                                            a level of floors); answered anywhere
- *   /board                                   the town's notice board (outdoors): its notices, the one in hand, the
- *                                            counts, the gathering grounds and the hermit's camp
+ *   /board[?open=1]                          the town's notice board (outdoors): its notices (who put each up, what it
+ *                                            pays), the one in hand, the counts, the gathering grounds and the hermit's
+ *                                            camp; with open=1, opened first, as the elder opens it after his clears
+ *   /boardwindow[?open=1|shut=1][&take=K]    the board's window, as a player reads it: opened, shut, or notice K taken
+ *                                            (or handed in) through it; what each notice shows
  *   /boardtake?n=K                           uses notice K (0 to 2) as the player's use of it does: takes it, or for
  *                                            the one in hand says how far it has gone or hands it in
  *   /hermit                                  speaks to the hermit (as the player's use of them does), and what was paid
@@ -191,7 +200,7 @@ import java.util.concurrent.TimeUnit;
  *   /floorsmap[?open=1|key=N|wheel=1|click=K|reveal=1|shut=1|ui=1]  the map of the floors: opens it as the map key
  *                                            does, turns its pages, clicks floor K's bar, casts the game's map-filling
  *                                            spell (reveal), shows the corner map (ui); says what is on it
- *   /menu[?press=TEXT|key=N|type=TEXT|title=1|again=1]  the game's own menu and Delver Floors' window in it: presses what says
+ *   /menu[?press=TEXT|key=N|type=TEXT|title=1|again=1]  the game's own menu and our windows in it (Custom Game, Adventure): presses what says
  *                                            that (or "Floors:", the control on that line; at=0..1 along it; button=1
  *                                            the right mouse button) as the mouse does, and says what is shown
  *
@@ -801,6 +810,7 @@ final class DevServer {
             Job job = new Job(ask) {
                 boolean step(Game game) {
                     Game g = Main.playing();
+                    if (g != null && path.equals("/board") && f("open", 0f) > 0f) OverworldBoard.opens(g.level);
                     body = g == null ? "{\"playing\":false}" : path.equals("/board") ? OverworldBoard.info(g) : path.equals("/boardtake") ? OverworldBoard.takeNow(g, (int) f("n", 0f))
                             : path.equals("/hermit") ? OverworldBoard.hermitNow(g) : path.equals("/questgather") ? OverworldBoard.gatherNow(g) : OverworldBoard.findNow(main, g, f("look", 0f) > 0f);
                     return true;
@@ -851,6 +861,39 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/openings")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null ? "{\"playing\":false}" : OverworldOpenings.info(g, f("open", 0f) > 0f, (int) f("hold", -1f));
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/boardwindow")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null || OverworldBoard.record(g.level) == null ? "{\"error\":\"no board here\"}" : OverworldBoardWindow.info(g, f("open", 0f) > 0f, f("shut", 0f) > 0f, (int) f("take", -1f));
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/rewards")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null || g.player == null ? "{\"playing\":false}" : OverworldRewards.info(g, (int) f("level", g.player.level), f("sweep", 0f) > 0f);
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
         if (path.equals("/landcheck")) return new Job(ask) {
             boolean step(Game game) {
                 body = Overworld.landCheck(game, f("x", 0f), f("y", 0f), f("r", 0f));
@@ -1202,6 +1245,13 @@ final class DevServer {
             if (worst > 24) differing++;
         }
         return String.format(Locale.ROOT, "{\"meanDifference\":%.3f,\"pixelsDiffering\":\"%.3f%%\"}", sum / (3.0 * n), 100.0 * differing / n);
+    }
+
+    /** A list of words as a JSON array. */
+    static String list(java.util.List<String> words) {
+        StringBuilder out = new StringBuilder("[");
+        for (String w : words) out.append(out.length() > 1 ? "," : "").append(quote(w));
+        return out.append(']').toString();
     }
 
     static String quote(String text) {

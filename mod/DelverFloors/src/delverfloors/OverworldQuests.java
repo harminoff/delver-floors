@@ -50,14 +50,14 @@ import java.util.Random;
 final class OverworldQuests {
     static final String ELDER = "dfo-elder", MARK = "dfo-quest-placed", SHOP = "dfo-shop-";
     static final String KILL = "kill", DEEP = "deep", SLAY = "slay", FETCH = "fetch", CLEAR = "clear";
-    /** The things to fetch: name, picture in the game's items, what it says of itself. */
+    /** The town's keepsakes, carried off below, to fetch: name, picture in the game's items, what it says of itself, why the town wants it. */
     static final String[][] THINGS = {
-        {"Elder's Lantern", "78", "An old brass lantern. The elder wants it back."},
-        {"Silver Candlestick", "98", "From the town's chapel, before it fell."},
-        {"Faded Map", "61", "A map of the land, older than the town."},
-        {"Blue Gem", "101", "Cold to the touch. The elder knows its worth."},
-        {"Sealed Scroll", "72", "The seal is the town's. It has not been opened."},
-        {"Iron Strongbox", "57", "Heavy, and something shifts inside."},
+        {"Elder's Lantern", "78", "An old brass lantern. The elder wants it back.", "It hung at the town's gate for a hundred years, and the beasts kept back from its light. Since it was taken they come closer every night."},
+        {"Silver Candlestick", "98", "From the town's chapel, before it fell.", "Father Aldo cannot bless the dead without it, and we have buried too many unblessed this year."},
+        {"Faded Map", "61", "A map of the land, older than the town.", "It shows where the old ways run beneath us. We need to know how deep they go, and where they come up."},
+        {"Blue Gem", "101", "Cold to the touch. The elder knows its worth.", "It was set in the town's founding stone. The stone has been cold and dark since it was prised out."},
+        {"Sealed Scroll", "72", "The seal is the town's. It has not been opened.", "The founders' charter. What it says of the ways below, only the founders knew; the seal must come back whole."},
+        {"Iron Strongbox", "57", "Heavy, and something shifts inside.", "The town's purse, taken in the night. Without it we cannot pay the smith, and without the smith we cannot arm the likes of you."},
     };
     /** The gold for each ring of entrances' fetch, nearest first. */
     static final int[] REWARD = {40, 80, 120, 160};
@@ -71,9 +71,17 @@ final class OverworldQuests {
     static final class Quest {
         String type = FETCH, key = "", what = "";
         int ring, state, need = 1, reward;
+        /** The item it pays besides the gold (OverworldRewards.Reward, written), or "": chosen when it is offered. */
+        String item = "";
+        /** Who asks: one of OverworldRewards.POSTERS for a notice, -1 for the elder. */
+        int from = -1;
 
         String write() {
-            return type + '|' + key + '|' + ring + '|' + state + '|' + need + '|' + reward + '|' + what;
+            return type + '|' + key + '|' + ring + '|' + state + '|' + need + '|' + reward + '|' + what + '|' + item + '|' + from;
+        }
+
+        OverworldRewards.Reward reward() {
+            return OverworldRewards.Reward.read(item);
         }
 
         static Quest read(String text) {
@@ -87,7 +95,7 @@ final class OverworldQuests {
                 q.reward = REWARD[Math.max(0, Math.min(REWARD.length - 1, q.ring))];
                 return q;
             }
-            if (p.length != 7) return null;
+            if (p.length != 7 && p.length != 9) return null;
             q.type = p[0];
             q.key = p[1];
             q.ring = Main.number(p[2], 0);
@@ -95,6 +103,10 @@ final class OverworldQuests {
             q.need = Main.number(p[4], 1);
             q.reward = Main.number(p[5], 0);
             q.what = p[6];
+            if (p.length == 9) {
+                q.item = p[7];
+                q.from = Main.number(p[8], -1);
+            }
             return q;
         }
 
@@ -133,7 +145,8 @@ final class OverworldQuests {
 
     /** The elder's record for a new outdoor level: every quest of the chain, in the order they are given, none asked yet. */
     static String begin(Overworld o) {
-        List<Overworld.Entrance> byRing = new ArrayList<Overworld.Entrance>(o.entrances);
+        List<Overworld.Entrance> byRing = new ArrayList<Overworld.Entrance>();
+        for (Overworld.Entrance e : o.entrances) if (!e.sealed) byRing.add(e);   // the sealed ones are asked about as they open
         byRing.sort((a, b) -> Integer.compare(a.ring, b.ring));
         // The small tasks of the entrances past the first: a kill, a deep and a slay, in an order from the seed.
         List<String> small = new ArrayList<String>(Arrays.asList(KILL, DEEP, SLAY));
@@ -224,6 +237,39 @@ final class OverworldQuests {
         elder.triggerValue = out.toString();
     }
 
+    /**
+     * A sealed entrance opened (OverworldOpenings): the elder's chain grows by a task there (a slaying in a level of
+     * floors, a kill in one of the game's own) and, if it keeps one of the keepsakes, a fetch from it after.
+     */
+    static void extend(Trigger elder, Overworld.Entrance e) {
+        List<Quest> all = read(elder);
+        for (Quest q : all) if (e.key.equals(q.key)) return;
+        int floors = floorsOf(e.key);
+        Quest task = new Quest();
+        task.key = e.key;
+        task.ring = e.ring;
+        if (floors >= 2) {
+            task.type = e.ring % 2 == 0 ? SLAY : DEEP;
+            task.need = SLAY.equals(task.type) ? 1 : floors;
+            task.reward = SLAY.equals(task.type) ? 25 + 20 * e.ring + 5 * floors : 10 * floors + 15 * e.ring;
+        } else {
+            task.type = KILL;
+            task.need = 3 + e.ring;
+            task.reward = 5 * task.need + 10 * e.ring;
+        }
+        all.add(task);
+        if (thingOf(e.key) >= 0) {
+            Quest fetch = new Quest();
+            fetch.type = FETCH;
+            fetch.key = e.key;
+            fetch.ring = e.ring;
+            fetch.reward = REWARD[REWARD.length - 1] + 40 * Math.max(0, e.ring - 3);
+            all.add(fetch);
+        }
+        write(elder, all);
+        Main.log("the elder's chain: " + (all.size()) + " quests, now with " + task.type + (thingOf(e.key) >= 0 ? " and fetch" : "") + " in " + e.name);
+    }
+
     static Trigger elder(Level level) {
         if (level == null) return null;
         for (Entity e : level.entities) if (e instanceof Trigger && ELDER.equals(e.id)) return (Trigger) e;
@@ -257,7 +303,9 @@ final class OverworldQuests {
 
     /**
      * What the elder says, and does: takes back what was brought and pays for it, pays for the task in hand if it is done,
-     * reminds the player of it if not, and otherwise asks the next of the chain.
+     * reminds the player of it if not, and otherwise asks the next of the chain. His first tasks, the lairs by the town,
+     * teach the way of it: each pays a starter gift (a blade, then armour, then potions), and when the last is done he tells
+     * the player of the board, which opens then. His chain goes on beside it.
      */
     static List<String> talk(Game g, Trigger elder) {
         talks++;
@@ -265,6 +313,7 @@ final class OverworldQuests {
         List<Quest> all = read(elder);
         List<String> said = new ArrayList<String>();
         OverworldQuestWatch.Task held = OverworldQuestWatch.held(p);
+        boolean clearPaid = false;
         // A thing brought back is paid for, asked for yet or not.
         for (Quest q : all) {
             int thing = thingOf(q.key);
@@ -272,15 +321,15 @@ final class OverworldQuests {
             Item carried = carried(p, thing);
             if (carried == null) continue;
             p.removeFromInventory(carried);
-            p.gold += q.reward;
             boolean early = q.state == 0;
+            if (early) offer(p, all, q, seedOf(g));
             q.state = 2;
             handedIn++;
-            OverworldLog.done(p, OverworldQuestWatch.HELD, q);
             if (q.same(held)) held = OverworldQuestWatch.drop(p);
-            said.add("\"The " + THINGS[thing][0] + "! " + (early ? "I had not even asked you for it yet." : "You found it.") + "\"");
-            said.add("The elder gives you " + q.reward + " gold.");
-            Main.log("outdoors: the " + THINGS[thing][0] + " brought back to the elder, " + q.reward + " gold; the player's gold is now " + p.gold);
+            said.add("\"The " + THINGS[thing][0] + "! " + (early ? "I had not even asked you for it yet." : "You found it.") + " " + home(thing) + "\"");
+            pay(p, q, said);
+            OverworldLog.done(p, OverworldQuestWatch.HELD, q);
+            Main.log("outdoors: the " + THINGS[thing][0] + " brought back to the elder, " + q.reward + " gold and " + (q.item.isEmpty() ? "nothing" : q.item) + "; the player's gold is now " + p.gold);
         }
         Quest asked = null, next = null;
         for (Quest q : all) {
@@ -291,18 +340,30 @@ final class OverworldQuests {
         if (asked != null && !FETCH.equals(asked.type)) {
             if (!asked.same(held)) held = OverworldQuestWatch.hold(p, asked);   // asked, but the player's record lost (a game saved before it was kept)
             if (held.done()) {
-                p.gold += asked.reward;
                 asked.state = 2;
                 handedIn++;
                 OverworldQuestWatch.drop(p);
-                OverworldLog.done(p, OverworldQuestWatch.HELD, asked);
                 said.add("\"" + thanks(asked) + "\"");
-                said.add("The elder gives you " + asked.reward + " gold.");
-                Main.log("outdoors: the elder's " + asked.type + " in " + asked.key + " done (" + held.count + " of " + asked.need + "), " + asked.reward + " gold; the player's gold is now " + p.gold);
+                String gift = gift(all, asked);
+                if (gift != null) said.add("\"" + gift + "\"");
+                pay(p, asked, said);
+                OverworldLog.done(p, OverworldQuestWatch.HELD, asked);
+                Main.log("outdoors: the elder's " + asked.type + " in " + asked.key + " done (" + held.count + " of " + asked.need + "), " + asked.reward + " gold and " + (asked.item.isEmpty() ? "nothing" : asked.item) + "; the player's gold is now " + p.gold);
+                clearPaid |= CLEAR.equals(asked.type);
                 asked = null;
                 for (Quest q : all) if (q.state == 0 && next == null) next = q;
             }
         }
+        // The lairs by the town all cleared (or none to clear): the board is opened to the player.
+        boolean clearsLeft = false;
+        for (Quest q : all) clearsLeft |= CLEAR.equals(q.type) && q.state < 2;
+        if (!clearsLeft && OverworldBoard.opens(g.level)) {
+            said.add("\"" + (clearPaid ? "You have proved yourself. " : "") + "The townsfolk post their troubles on the board in the square, and each pays in what they have: Bran the smith in blades, Hesk the armourer in armour, Sabine the apothecary in potions, and others. Choose the work that pays in what you need.\"");
+            said.add("\"I will still have tasks for you. The town's keepsakes are still down there.\"");
+        }
+        // News of the ground splitting, once.
+        String news = OverworldOpenings.news(g.level);
+        if (news != null) said.add("\"" + news + "\"");
         String hint = null;
         if (asked != null) {
             said.add("\"" + ask(g, asked) + "\"");
@@ -311,23 +372,29 @@ final class OverworldQuests {
         } else if (next != null) {
             next.state = 1;
             if (KILL.equals(next.type) && next.what.isEmpty()) next.what = chooseKind(next);
+            offer(p, all, next, seedOf(g));
             OverworldQuestWatch.Task given = OverworldQuestWatch.hold(p, next);
             // A lair already thinned before it was asked for: those dead are counted.
             if (CLEAR.equals(next.type)) OverworldQuestWatch.keep(p, given, Math.max(0, next.need - OverworldCreatures.living(g.level, next.key)));
             boolean first = true;
             for (Quest q : all) first &= q == next || q.state == 0;
-            said.add(first ? "\"Traveller. The town has troubles, and few to help it. Start with something small.\"" : said.isEmpty() ? "\"I have something else for you.\"" : "\"There is more.\"");
+            if (first) {
+                said.add("\"Traveller. Since the ground split and the old ways under the hills opened again, beasts have come up out of them, and the town's keepsakes were carried down with them.\"");
+                said.add("\"I keep what is left of this town's memory. Help us, and we will see you armed. Start with something small.\"");
+            } else said.add(said.isEmpty() ? "\"I have something else for you.\"" : "\"There is more.\"");
+            String why = null;
             if (FETCH.equals(next.type)) {
                 int thing = thingOf(next.key);
-                said.add("\"The " + THINGS[thing][0] + " was carried into " + where(g, next.key) + ". " + THINGS[thing][2] + "\"");
-                said.add("\"Bring it back and you shall have " + next.reward + " gold.\"");
+                said.add("\"The " + THINGS[thing][0] + " was carried into " + where(g, next.key) + ". " + THINGS[thing][3] + "\"");
+                why = "The " + THINGS[thing][0] + " was carried into " + where(g, next.key) + ". " + THINGS[thing][3];
             } else {
                 said.add("\"" + ask(g, next) + "\"");
-                said.add("\"Do it and you shall have " + next.reward + " gold.\"");
+                if (reason(next) != null) said.add("\"" + reason(next) + "\"");
             }
-            hint = OverworldLog.given(p, OverworldQuestWatch.HELD, next, FETCH.equals(next.type) ? "The " + THINGS[thingOf(next.key)][0] + " was carried into " + where(g, next.key) + ". " + THINGS[thingOf(next.key)][2] : ask(g, next));
+            said.add("\"" + (FETCH.equals(next.type) ? "Bring it back" : "Do it") + " and you shall have " + pays(next) + ".\"");
+            hint = OverworldLog.given(p, OverworldQuestWatch.HELD, next, why != null ? why : ask(g, next) + (reason(next) != null ? " " + reason(next) : ""));
         } else {
-            said.add("\"You have done all I asked. The town is in your debt.\"");
+            said.add("\"All the keepsakes are home, and the town remembers itself, thanks to you. The board will always want hands; and the ways below go deeper than my map shows.\"");
         }
         if (hint != null) said.add(hint);
         write(elder, all);
@@ -347,6 +414,105 @@ final class OverworldQuests {
             }
         }
         return said;
+    }
+
+    /** "40 gold and a Steel shortsword": what a quest pays, as said. */
+    static String pays(Quest q) {
+        OverworldRewards.Reward r = q.reward();
+        return q.reward + " gold" + (r == null ? "" : " and " + OverworldRewards.name(r));
+    }
+
+    /** Pays a quest: its gold, and its item into the pack (at the player's feet if it is full). */
+    static void pay(Player p, Quest q, List<String> said) {
+        p.gold += q.reward;
+        OverworldRewards.Reward r = q.reward();
+        String given = r == null ? "" : OverworldRewards.give(p, r);
+        said.add("The elder gives you " + q.reward + " gold" + (given.isEmpty() ? "" : " and " + given) + ".");
+    }
+
+    /**
+     * What a quest of the elder's will pay besides gold, chosen as it is asked, for the player as they are then: the first
+     * three lairs a blade, armour and potions (a starter's gifts, half again better at most); then whatever the player is
+     * weakest in, at the reward level of the place (one more for a slaying or a keepsake, which may come enchanted). When
+     * the player has better than the level gives, the gold is doubled instead.
+     */
+    static void offer(Player p, List<Quest> all, Quest q, long seed) {
+        if (!q.item.isEmpty()) return;
+        Random dice = new Random(Dungeon.mix(seed, 76, all.indexOf(q) * 131 + q.key.hashCode()));
+        boolean bigger = SLAY.equals(q.type) || FETCH.equals(q.type);
+        int level = OverworldRewards.level(p, q.ring, bigger);
+        OverworldRewards.Reward r;
+        int clear = -1, k = 0;
+        for (Quest each : all) {
+            if (!CLEAR.equals(each.type)) continue;
+            if (each == q) clear = k;
+            k++;
+        }
+        if (clear == 0) r = OverworldRewards.forSlot(p, OverworldRewards.MELEE, Math.max(2, level), false, true, dice);
+        else if (clear == 1) r = OverworldRewards.forSlot(p, "ARMOR", Math.max(2, level), false, true, dice);
+        else if (clear == 2) {
+            r = OverworldRewards.potions(1, dice);
+            r.count = 2;
+        } else r = OverworldRewards.forElder(p, level, bigger && level >= 3, false, dice);
+        // A starter gift the player already has as good as: the gift goes to whatever they are weakest in.
+        if (r == null) r = OverworldRewards.forElder(p, Math.max(clear >= 0 ? 2 : 1, level), false, clear >= 0, dice);
+        if (r == null) {
+            q.reward *= 2;
+            q.item = "";
+        } else q.item = r.write();
+    }
+
+    /** The elder's word with a starter gift, as he hands it over. */
+    private static String gift(List<Quest> all, Quest q) {
+        int k = 0;
+        for (Quest each : all) {
+            if (!CLEAR.equals(each.type)) continue;
+            if (each == q) break;
+            k++;
+        }
+        OverworldRewards.Reward r = q.reward();
+        if (!CLEAR.equals(q.type) || r == null || k > 2) return null;
+        if (r.name.startsWith("potion:")) return "Sabine the apothecary made these. Keep them for when it goes badly.";
+        Item it = OverworldRewards.make(r);
+        String slot = OverworldRewards.slotOf(it);
+        if (OverworldRewards.MELEE.equals(slot)) return "Take this. That dagger will not serve you out there.";
+        if (OverworldRewards.RANGED.equals(slot)) return "Take this bow. Better to meet them at a distance.";
+        if (!slot.isEmpty()) return "And wear this. The beasts bite harder further out.";
+        return "Take this. You will need it.";
+    }
+
+    /** Why the elder asks for a task, beyond the asking. */
+    static String reason(Quest q) {
+        if (CLEAR.equals(q.type)) {
+            String name = what(q.what);
+            if ("SPIDER".equals(name)) return "They take the sheep from the high fields, and the shepherds will not go up.";
+            if (name.endsWith("BAT")) return "They come down on the town at dusk. Two children were bitten last week.";
+            if (name.contains("SLIME")) return "They foul the water where the town draws it.";
+            if (name.contains("WORM")) return "They burrow under the fields and the crops fall in.";
+            if (name.contains("EYE")) return "Folk who meet their gaze go strange for days.";
+            return "Nobody will go that way while they are there.";
+        }
+        if (KILL.equals(q.type)) return "They come up the old way at night and prowl the fields. Fewer of them, fewer come up.";
+        if (DEEP.equals(q.type)) return "Nobody living has seen the bottom. If the keepsakes went further down, I must know how far.";
+        if (SLAY.equals(q.type)) return "While it lives, nothing that goes down comes back. Kill it and the way is open.";
+        return null;
+    }
+
+    /** What the elder says of a keepsake brought home. */
+    private static String home(int thing) {
+        String[] words = {
+            "It will hang at the gate again tonight.",
+            "Father Aldo will weep, I think.",
+            "Now we can see where the old ways run.",
+            "Back in the stone it goes. Feel how it warms.",
+            "And the seal whole. Good.",
+            "The town's purse. The smith will be paid, and you with him.",
+        };
+        return thing >= 0 && thing < words.length ? words[thing] : "";
+    }
+
+    private static long seedOf(Game g) {
+        return Layout.now != null ? Layout.now.seed : 0L;
     }
 
     /** What the elder asks: "Kill 4 skeletons in The Old Cellars, to the south-east." */
@@ -592,7 +758,7 @@ final class OverworldQuests {
             int t = thingOf(q.key);
             out.append(n++ > 0 ? "," : "").append("{\"type\":").append(DevServer.quote(q.type)).append(",\"key\":").append(DevServer.quote(q.key)).append(",\"ring\":").append(q.ring)
                     .append(",\"state\":").append(q.state).append(",\"need\":").append(q.need).append(",\"reward\":").append(q.reward).append(",\"what\":").append(DevServer.quote(q.what))
-                    .append(",\"thing\":").append(DevServer.quote(t < 0 ? "" : THINGS[t][0])).append(",\"asked\":").append(DevServer.quote(ask(g, q))).append('}');
+                    .append(",\"item\":").append(DevServer.quote(q.reward() == null ? "" : OverworldRewards.name(q.reward()))).append(",\"thing\":").append(DevServer.quote(t < 0 ? "" : THINGS[t][0])).append(",\"asked\":").append(DevServer.quote(ask(g, q))).append('}');
         }
         out.append("],\"held\":").append(OverworldQuestWatch.heldJson(g.player));
         out.append(",\"carried\":[");
@@ -601,12 +767,22 @@ final class OverworldQuests {
             Item it = g.player.inventory.get(i);
             for (String[] t : THINGS) if (it != null && t[0].equals(it.name)) out.append(n++ > 0 ? "," : "").append(DevServer.quote(it.name));
         }
+        // The whole pack, and how many of its places are free.
+        out.append("],\"pack\":[");
+        int free = 0;
+        n = 0;
+        for (int i = 0; i < g.player.inventory.size; i++) {
+            Item it = g.player.inventory.get(i);
+            if (it == null) free++;
+            else out.append(n++ > 0 ? "," : "").append(DevServer.quote(it.name));
+        }
+        out.append("],\"packFree\":").append(free + Math.max(0, g.player.inventorySize - g.player.inventory.size));
         int lying = 0, marked = 0;
         for (Array<Entity> list : Dungeon.lists(g.level)) for (Entity e : list) {
             if (e instanceof Item && !(e instanceof QuestItem)) for (String[] t : THINGS) if (t[0].equals(((Item) e).name)) lying++;
             if (e instanceof Trigger && MARK.equals(e.id)) marked++;
         }
-        out.append("],\"lying\":").append(lying).append(",\"marked\":").append(marked).append(",\"gold\":").append(g.player.gold)
+        out.append(",\"lying\":").append(lying).append(",\"marked\":").append(marked).append(",\"gold\":").append(g.player.gold)
                 .append(",\"talks\":").append(talks).append(",\"handedIn\":").append(handedIn).append(",\"lastSaid\":").append(DevServer.quote(lastSaid));
         out.append(",\"watch\":").append(OverworldQuestWatch.watchJson(g));
         out.append(",\"kinds\":[");
@@ -631,8 +807,10 @@ final class OverworldQuests {
         Trigger elder = elder(g.level);
         if (elder == null) return "{\"error\":\"no elder here\"}";
         int before = g.player.gold;
+        OverworldRewards.given.clear();
         List<String> said = talk(g, elder);
-        return "{\"said\":" + DevServer.quote(String.join(" ", said)) + ",\"paid\":" + (g.player.gold - before) + ",\"gold\":" + g.player.gold + ",\"held\":" + OverworldQuestWatch.heldJson(g.player) + "}";
+        return "{\"said\":" + DevServer.quote(String.join(" ", said)) + ",\"paid\":" + (g.player.gold - before) + ",\"gold\":" + g.player.gold + ",\"given\":" + DevServer.list(OverworldRewards.given)
+                + ",\"held\":" + OverworldQuestWatch.heldJson(g.player) + "}";
     }
 
     /** /takething: the thing lying in this level put in the player's pack (as picking it up does). */

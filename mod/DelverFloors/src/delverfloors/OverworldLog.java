@@ -64,7 +64,7 @@ final class OverworldLog {
     /** A task given (or reminded of, for a game saved before the log): what it says, kept with the player. */
     static String given(Player p, String slot, OverworldQuests.Quest q, String full) {
         if (p == null || q == null) return null;
-        p.seenMessages.put(LOG + slot, q.type + '|' + q.key + '|' + q.reward + '|' + clean(title(q)) + '|' + clean(full));
+        p.seenMessages.put(LOG + slot, q.type + '|' + q.key + '|' + gold(q) + '|' + clean(title(q)) + '|' + clean(full) + '|' + clean(item(q)));
         Map<String, Integer> c = counts(p);
         if (c.containsKey("told")) return null;
         c.put("told", 1);
@@ -77,13 +77,14 @@ final class OverworldLog {
         if (p == null || q == null) return;
         String who = OverworldQuestWatch.JOB.equals(slot) ? "board" : "elder";
         List<String> all = doneLines(p);
-        all.add(who + '|' + q.type + '|' + q.reward + '|' + clean(title(q)));
+        all.add(who + '|' + q.type + '|' + gold(q) + '|' + clean(title(q) + (item(q).isEmpty() ? "" : ", for " + item(q))));
         while (all.size() > KEEP) all.remove(0);
         p.seenMessages.put(DONE, String.join("\n", all));
         Map<String, Integer> c = counts(p);
         c.put(who, c.getOrDefault(who, 0) + 1);
         c.put(q.type, c.getOrDefault(q.type, 0) + 1);
-        c.put("gold", c.getOrDefault("gold", 0) + q.reward);
+        c.put("gold", c.getOrDefault("gold", 0) + gold(q));
+        if (!item(q).isEmpty()) c.put("items", c.getOrDefault("items", 0) + 1);
         write(p, c);
         // What the task said goes with it (not a thing brought back early, while another task is in hand).
         String said = p.seenMessages.get(LOG + slot);
@@ -110,7 +111,18 @@ final class OverworldLog {
 
     /** "Kill 4 slimes in The Sunken Maze": a notice's short line without its gold. */
     static String title(OverworldQuests.Quest q) {
-        return OverworldBoard.brief(q).replaceFirst(": \\d+ gold$", "");
+        return OverworldBoard.task(q);
+    }
+
+    /** The gold a quest pays (a notice's doubled when its poster had nothing for the player). */
+    private static int gold(OverworldQuests.Quest q) {
+        return q.from >= 0 ? OverworldBoard.gold(q) : q.reward;
+    }
+
+    /** "a Steel mace": the item a quest pays, or "". */
+    private static String item(OverworldQuests.Quest q) {
+        OverworldRewards.Reward r = q.reward();
+        return r == null ? "" : OverworldRewards.name(r);
     }
 
     private static String clean(String s) {
@@ -165,7 +177,7 @@ final class OverworldLog {
 
     /** Whether the log belongs to the game being played: the outdoor level, a place behind its entrances, or a player with a record. */
     static boolean ours(Game g) {
-        return g != null && g.player != null && g.level != null && (Overworld.NAME.equals(g.level.levelName) || Overworld.inside(g) || g.player.seenMessages.containsKey(COUNTS));
+        return g != null && g.player != null && g.level != null && (Overworld.named(g.level) || Overworld.inside(g) || g.player.seenMessages.containsKey(COUNTS));
     }
 
     /** Every frame (Main.everyFrame): the key, and the places and floors the player reaches. */
@@ -200,7 +212,7 @@ final class OverworldLog {
                 c.put("deepest", 1);
                 changed = true;
             }
-        } else if (Overworld.NAME.equals(g.level.levelName)) {
+        } else if (Overworld.named(g.level)) {
             int n = Overworld.warps(g.level).size();
             if (n != c.getOrDefault("entrances", -1)) {
                 c.put("entrances", n);
@@ -218,7 +230,7 @@ final class OverworldLog {
 
     /** One task in hand, as the log shows it. */
     static final class Shown {
-        String who, title = "", full = "", progress = "";
+        String who, title = "", full = "", progress = "", item = "";
         int reward;
         boolean done;
     }
@@ -236,10 +248,11 @@ final class OverworldLog {
         q.key = t.key;
         q.need = t.need;
         q.what = t.what;
-        if (said != null && said.length == 5 && said[0].equals(t.type) && said[1].equals(t.key)) {
+        if (said != null && (said.length == 5 || said.length == 6) && said[0].equals(t.type) && said[1].equals(t.key)) {
             s.reward = Main.number(said[2], 0);
             s.title = said[3];
             s.full = said[4];
+            s.item = said.length == 6 ? said[5] : "";
         } else {
             s.title = title(q);
         }
@@ -316,6 +329,7 @@ final class OverworldLog {
         out.add(new String[]{"Elder's quests", c.getOrDefault("elder", 0) + (all > 0 ? " of " + all : "")});
         out.add(new String[]{"Notices done", String.valueOf(c.getOrDefault("board", 0))});
         out.add(new String[]{"Gold from quests", String.valueOf(c.getOrDefault("gold", 0))});
+        out.add(new String[]{"Rewards won", String.valueOf(c.getOrDefault("items", 0))});
         out.add(new String[]{"Lairs cleared", String.valueOf(c.getOrDefault(OverworldQuests.CLEAR, 0))});
         out.add(new String[]{"Guardians slain", String.valueOf(c.getOrDefault(OverworldQuests.SLAY, 0))});
         out.add(new String[]{"Things fetched", String.valueOf(c.getOrDefault(OverworldQuests.FETCH, 0))});
@@ -480,7 +494,7 @@ final class OverworldLog {
                 to.row();
                 return;
             }
-            to.add(label(skin, s.title + (s.reward > 0 ? "  (" + s.reward + " gold)" : ""), 0.68f, Color.WHITE, true)).width(WIDE).left();
+            to.add(label(skin, s.title + (s.reward > 0 ? "  (" + s.reward + " gold" + (s.item.isEmpty() ? "" : " and " + s.item) + ")" : ""), 0.68f, Color.WHITE, true)).width(WIDE).left();
             to.row();
             if (!s.full.isEmpty()) {
                 to.add(label(skin, s.full, 0.58f, DIM, true)).width(WIDE).left().padTop(1f);
@@ -519,7 +533,7 @@ final class OverworldLog {
             Shown s = inHand(p, slot);
             out.append(",\"").append(OverworldQuestWatch.JOB.equals(slot) ? "notice" : "elder").append("\":");
             if (s == null) out.append("{\"none\":").append(DevServer.quote(none(p, OverworldQuestWatch.JOB.equals(slot)))).append('}');
-            else out.append("{\"title\":").append(DevServer.quote(s.title)).append(",\"reward\":").append(s.reward).append(",\"full\":").append(DevServer.quote(s.full))
+            else out.append("{\"title\":").append(DevServer.quote(s.title)).append(",\"reward\":").append(s.reward).append(",\"full\":").append(DevServer.quote(s.full)).append(",\"item\":").append(DevServer.quote(s.item))
                     .append(",\"progress\":").append(DevServer.quote(s.progress)).append(",\"done\":").append(s.done).append('}');
         }
         out.append(",\"done\":[");
