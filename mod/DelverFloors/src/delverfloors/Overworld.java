@@ -145,6 +145,7 @@ final class Overworld {
         // Only our creatures outdoors: the game's spawner (on in games saved before them) brings people of the level's theme.
         if (g.level.spawnMonsters) g.level.spawnMonsters = false;
         OverworldQuests.everyFrame(g);
+        OverworldBoard.everyFrame(g);
         // Near an entrance, its name is shown (unless the game is saying something else).
         if ((Game.message.size == 0 || saidName) && Main.PLAY) {
             saidName = false;
@@ -236,6 +237,7 @@ final class Overworld {
             if (last.creatures != null) out.append(",\"creatures\":").append(last.creatures.creatures).append(",\"eggs\":").append(last.creatures.eggs);
         }
         if (outdoors) out.append(",\"beasts\":").append(OverworldCreatures.json(level));
+        if (outdoors && OverworldBoard.board(level) != null) out.append(",\"noticeBoard\":").append(OverworldBoard.info(g));
         if (outdoors) {
             int open = 0, water = 0, sloped = 0;
             float steepest = 0f;
@@ -270,6 +272,87 @@ final class Overworld {
         String key = g.player.getCurrentTravelKey();
         g.doLevelExit(null);
         return "{\"left\":" + DevServer.quote(key) + ",\"now\":" + DevServer.quote(String.valueOf(g.level.levelName)) + "}";
+    }
+
+    /**
+     * /landcheck: water not clearly below the dry ground beside it (a water square less than 0.05 under the lowest corner
+     * of a square next to it: level with the sand, it looks laid on top), the pools and the small ones, and with r the
+     * heights of the squares within r of (x, y) (up to 4) and the things within r: their kind, place and turn.
+     */
+    static String landCheck(Game g, float px, float py, float r) {
+        Level level = g.level;
+        int high = 0;
+        StringBuilder places = new StringBuilder();
+        int[][] next = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int y = 1; y < level.height - 1; y++) for (int x = 1; x < level.width - 1; x++) {
+            Tile t = level.getTileOrNull(x, y);
+            if (t == null || t.renderSolid || t.floorTex != 3) continue;
+            for (int[] d : next) {
+                Tile n = level.getTileOrNull(x + d[0], y + d[1]);
+                if (n == null || n.renderSolid || n.floorTex == 3) continue;
+                // The lowest corner of the dry square, against the water's face (its floor height: the game wades a body 0.4 lower).
+                float w = t.floorHeight + Math.max(Math.max(t.slopeNE, t.slopeNW), Math.max(t.slopeSE, t.slopeSW));
+                float land = n.floorHeight + Math.min(Math.min(n.slopeNE, n.slopeNW), Math.min(n.slopeSE, n.slopeSW));
+                if (w - land < -0.05f) continue;   // water at least a little below the bank is right
+                if (high < 30) places.append(high > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"at\":[%d,%d],\"water\":%.2f,\"land\":[%d,%d],\"landHeight\":%.2f,\"landTex\":%d}", x, y, w, x + d[0], y + d[1], land, n.floorTex));
+                high++;
+            }
+        }
+        // Pools: water squares joined side by side, the small ones listed (size, a square of each, its height and its neighbours').
+        StringBuilder pools = new StringBuilder();
+        boolean[] seen = new boolean[level.width * level.height];
+        int poolCount = 0;
+        for (int y = 1; y < level.height - 1; y++) for (int x = 1; x < level.width - 1; x++) {
+            Tile t = level.getTileOrNull(x, y);
+            if (t == null || t.renderSolid || t.floorTex != 3 || seen[x + y * level.width]) continue;
+            java.util.ArrayDeque<int[]> open = new java.util.ArrayDeque<int[]>();
+            open.add(new int[]{x, y});
+            seen[x + y * level.width] = true;
+            int size = 0;
+            float lowest = Float.MAX_VALUE;
+            while (!open.isEmpty()) {
+                int[] c = open.poll();
+                size++;
+                for (int[] d : next) {
+                    int nx = c[0] + d[0], ny = c[1] + d[1];
+                    Tile n = level.getTileOrNull(nx, ny);
+                    if (n == null || n.renderSolid) continue;
+                    if (n.floorTex != 3) {
+                        lowest = Math.min(lowest, n.getFloorHeight(nx + 0.5f, ny + 0.5f));
+                        continue;
+                    }
+                    if (seen[nx + ny * level.width]) continue;
+                    seen[nx + ny * level.width] = true;
+                    open.add(new int[]{nx, ny});
+                }
+            }
+            poolCount++;
+            if (size <= 16 && pools.length() < 3000) pools.append(pools.length() > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"size\":%d,\"at\":[%d,%d],\"water\":%.2f,\"slopes\":[%.2f,%.2f,%.2f,%.2f],\"lowestBeside\":%.2f}",
+                    size, x, y, t.floorHeight, t.slopeNE, t.slopeNW, t.slopeSE, t.slopeSW, lowest));
+        }
+        StringBuilder squares = new StringBuilder();
+        if (r > 0f && r <= 4f) for (int y = (int) (py - r); y <= (int) (py + r); y++) {
+            squares.append(squares.length() > 0 ? "," : "").append('"').append(y).append(':');
+            for (int x = (int) (px - r); x <= (int) (px + r); x++) {
+                Tile t = level.getTileOrNull(x, y);
+                if (t == null || t.renderSolid) squares.append(" #");
+                else squares.append(String.format(Locale.ROOT, " %s%.2f/%.2f/%.2f/%.2f", t.floorTex == 3 ? "~" : "", t.getNEFloorHeight(), t.getNWFloorHeight(), t.getSEFloorHeight(), t.getSWFloorHeight()));
+            }
+            squares.append('"');
+        }
+        StringBuilder props = new StringBuilder();
+        if (r > 0f) {
+            int n = 0;
+            for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) {
+                Entity e = list.get(i);
+                if (Math.hypot(e.x - px, e.y - py) > r) continue;
+                String what = e instanceof Model ? ((Model) e).meshFile : e instanceof com.interrupt.dungeoneer.entities.Prefab ? "Prefab " + ((com.interrupt.dungeoneer.entities.Prefab) e).name
+                        : e.getClass().getSimpleName() + (e.id == null ? "" : " " + e.id);
+                props.append(n++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"what\":%s,\"at\":[%.2f,%.2f,%.2f],\"turn\":%.0f}", DevServer.quote(String.valueOf(what)), e.x, e.y, e.z,
+                        e instanceof Model ? ((Model) e).rotation.z : 0f));
+            }
+        }
+        return "{\"waterAboveLand\":" + high + ",\"places\":[" + places + "],\"pools\":" + poolCount + ",\"smallPools\":[" + pools + "],\"squares\":[" + squares + "],\"props\":[" + props + "]}";
     }
 
     /** /land?name=N&scale=4: a picture of the outdoor level from above (height as light and dark, water, trees, entrances, the player). */

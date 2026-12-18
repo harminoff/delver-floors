@@ -247,7 +247,10 @@ final class OverworldCreatures {
     static int living(Level level, String id) {
         int n = 0;
         if (level == null) return 0;
-        for (Entity e : level.entities) if (e instanceof Monster && id.equals(e.id) && e.isActive && ((Monster) e).hp > 0) n++;
+        for (int ei = 0; ei < level.entities.size; ei++) {
+            Entity e = level.entities.get(ei);
+            if (e instanceof Monster && id.equals(e.id) && e.isActive && ((Monster) e).hp > 0) n++;
+        }
         return n;
     }
 

@@ -182,6 +182,8 @@ public final class Main implements Runnable {
         Escape.watchLeaving(this, game);
         // The elder's task in hand, watched in the place it names, ours or the game's own (OverworldQuestWatch).
         OverworldQuestWatch.everyFrame(this, game);
+        // The quest log's key, and the places and floors reached (OverworldLog).
+        OverworldLog.everyFrame(this, game);
         if (game != null && game.level != gamesOwn) gamesOwn = null;
         if (game != null && tower != null && game.level != tower && (PLAY || Overworld.inside(game) || Overworld.NAME.equals(game.level.levelName))) {
             // Back from the menu, or a new game after dying: the saved level is made one of floors again, or a new one put in.

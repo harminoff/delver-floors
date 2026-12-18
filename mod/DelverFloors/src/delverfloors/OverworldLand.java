@@ -48,6 +48,8 @@ final class OverworldLand {
     private static final String[][] KINDS = {{"game", "The Old Cellars", "0"}, {Settings.MAZE, "The Sunken Maze", "3"}, {Settings.PIT, "The Shaft", "4"}, {Settings.DUNGEON, "The Deep Halls", "3"}};
     /** How far along the walk from the town each ring is, as a share of the farthest. */
     private static final float[] RINGS = {0.30f, 0.48f, 0.66f, 0.84f};
+    /** How far a water square lies below the waterline, so its banks stand a little above it. */
+    static final float SINK = 0.15f;
 
     final int N = Overworld.SIZE, EDGE = Overworld.EDGE;
     final Overworld o;
@@ -137,8 +139,15 @@ final class OverworldLand {
         return lift == null || x < 0 || y < 0 || x >= N || y >= N ? 0f : lift[sq(x, y)];
     }
 
+    /**
+     * Water: the river, and low ground with three of its four corners at the waterline (land below the water was raised
+     * to it, so a lake's bed is flat there; a square with only one corner up is still the lake, not a strip of sand).
+     */
     boolean wet(int x, int y) {
-        return river != null && river[sq(x, y)] || high(x, y) <= Overworld.WATER;
+        if (river != null && river[sq(x, y)]) return true;
+        float line = Overworld.WATER + 0.02f - raise(x, y);
+        int under = (corner[at(x, y)] <= line ? 1 : 0) + (corner[at(x + 1, y)] <= line ? 1 : 0) + (corner[at(x, y + 1)] <= line ? 1 : 0) + (corner[at(x + 1, y + 1)] <= line ? 1 : 0);
+        return under >= 3;
     }
 
     /** Whether a body can go straight from one square to the next: not up or down a cliff. */
@@ -202,6 +211,8 @@ final class OverworldLand {
         // The elder's chain begins with the lairs nearest the town, so it is written again now they are in.
         Trigger elder = OverworldQuests.elder(level);
         if (elder != null) elder.triggerValue = OverworldQuests.begin(o);
+        // The town's notice board, the hermit's camp and the gathering grounds, and the board's first notices.
+        OverworldBoard.build(this, walk);
         decorate();
 
         level.skybox = new DrawableMesh("meshes/sky.obj", "sky.png");
@@ -653,8 +664,10 @@ final class OverworldLand {
         for (int y = EDGE; y < N - EDGE; y++) {
             for (int x = EDGE; x < N - EDGE; x++) {
                 int i = sq(x, y);
-                if (river[i]) {
-                    Tile t = ground(Overworld.WATER);
+                if (river[i] || biome[i] == WATER) {
+                    // Flat, and a little below the banks (every corner of dry ground is at the waterline or above): water
+                    // level with the sand round it looks laid on top of it, the game's dark edge showing beneath.
+                    Tile t = ground(Overworld.WATER - SINK);
                     t.floorTex = 3;
                     t.wallBottomTex = 5;
                     clean[i] = true;
@@ -896,6 +909,16 @@ final class OverworldLand {
         p.z = ground + 0.5f;
         p.rotation.z = turn;
         level.entities.add(p);
+        if ("Rock Debris".equals(name)) {
+            // The game's rock is made to lean on a wall, with no back: from behind it shows a thin edge. A second one
+            // turned round, back to back, makes a stone with a face on every side.
+            Prefab back = new Prefab(category, name);
+            back.x = x;
+            back.y = y;
+            back.z = p.z;
+            back.rotation.z = turn + 180f;
+            level.entities.add(back);
+        }
         int i = sq((int) Math.floor(x), (int) Math.floor(y));
         clean[i] = true;
         if (solid) blocked[i] = true;

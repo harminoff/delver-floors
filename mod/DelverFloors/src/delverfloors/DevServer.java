@@ -125,6 +125,8 @@ import java.util.concurrent.TimeUnit;
  *                                            player before it)
  *   /leave                                   goes back out as the game's stairs up and exit door do; answered anywhere
  *   /land?name=N&scale=4                     a picture of the outdoor level from above
+ *   /landcheck[?x=X&y=Y&r=R]                 water not below the dry ground beside it, the pools; with r, the heights and
+ *                                            things within r of (x, y)
  *   /quests                                  the elder's chain of quests (outdoors), the task in hand and how far it has
  *                                            gone, what the watch sees here, the things carried and lying here, the
  *                                            gold, the kinds of monster a kill may name; answered anywhere
@@ -139,6 +141,19 @@ import java.util.concurrent.TimeUnit;
  *                                            of floors
  *   /questsave                               the game's own save, wherever the player is (with the layout beside it in
  *                                            a level of floors); answered anywhere
+ *   /board                                   the town's notice board (outdoors): its notices, the one in hand, the
+ *                                            counts, the gathering grounds and the hermit's camp
+ *   /boardtake?n=K                           uses notice K (0 to 2) as the player's use of it does: takes it, or for
+ *                                            the one in hand says how far it has gone or hands it in
+ *   /hermit                                  speaks to the hermit (as the player's use of them does), and what was paid
+ *   /questgather                             picks up every thing lying here that the notice in hand asks for
+ *   /questlog[?open=1|shut=1][&tab=T]        what the quest log shows (the tasks in hand, the quests done, the figures),
+ *                                            anywhere; open or shut its window; turn it to a page (current, done, deeds)
+ *   /questtrack[?ui=0|1]                     the tasks in hand on screen (OverworldTrack), anywhere; with ui, the
+ *                                            game's display shown or hidden, for a picture
+ *   /questfind[?look=1]                      stands the player where the lost one of the notice in hand is; with
+ *                                            look, two squares off facing them, to picture them
+ *   (/questkill?kind=job kills the beasts or monsters the notice in hand asks for)
  *
  * For a generated dungeon (DELVERFLOORS_LEVEL=dungeon):
  *   /dungeon                                 its seed, floors (theme, place, heights, ways up and down, monsters,
@@ -760,6 +775,40 @@ final class DevServer {
             }
         };
         // For a generated dungeon (DELVERFLOORS_LEVEL=dungeon); see DungeonTests.
+        if (path.equals("/questtrack")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null ? "{\"playing\":false}" : OverworldTrack.info(g, (int) f("ui", -1f));
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/questlog")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null ? "{\"playing\":false}" : OverworldLog.info(g, f("open", 0f) > 0f, f("shut", 0f) > 0f, s("tab", null));
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/board") || path.equals("/boardtake") || path.equals("/hermit") || path.equals("/questgather") || path.equals("/questfind")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null ? "{\"playing\":false}" : path.equals("/board") ? OverworldBoard.info(g) : path.equals("/boardtake") ? OverworldBoard.takeNow(g, (int) f("n", 0f))
+                            : path.equals("/hermit") ? OverworldBoard.hermitNow(g) : path.equals("/questgather") ? OverworldBoard.gatherNow(g) : OverworldBoard.findNow(main, g, f("look", 0f) > 0f);
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
         if (path.equals("/overworld") || path.equals("/leave") || path.equals("/quests") || path.equals("/talk") || path.equals("/takething")) {
             Job job = new Job(ask) {
                 boolean step(Game game) {
@@ -799,6 +848,12 @@ final class DevServer {
         if (path.equals("/enter")) return new Job(ask) {
             boolean step(Game game) {
                 body = Overworld.enter(main, game, (int) f("n", 0f), "1".equals(s("look", "0")));
+                return true;
+            }
+        };
+        if (path.equals("/landcheck")) return new Job(ask) {
+            boolean step(Game game) {
+                body = Overworld.landCheck(game, f("x", 0f), f("y", 0f), f("r", 0f));
                 return true;
             }
         };

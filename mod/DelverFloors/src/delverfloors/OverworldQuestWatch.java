@@ -35,10 +35,18 @@ import java.util.Random;
  * Arriving in the place a kill names, the monsters of that kind short of what is still to kill are put in (the elder's word
  * makes it so, as the fetch's thing is put in); arriving where a slay is asked with no boss alive, the orb's boss is seen to
  * (Goal.seeToBoss).
+ *
+ * The player can carry two tasks at once: the elder's (HELD) and a notice taken from the town's board (JOB, OverworldBoard),
+ * each under its own name in the record, both watched. A notice may also ask to gather things (counted in the pack, the
+ * beasts of a lair leaving them where they die while it is in hand) or to find someone lost (put at the far end of the place
+ * on arriving, found by coming within reach of them).
  */
 final class OverworldQuestWatch {
     /** The name of the task in hand in the player's record. */
     static final String HELD = "dfo-quest";
+    /** The name of the notice in hand from the town's board. */
+    static final String JOB = "dfo-job";
+    private static final String[] SLOTS = {HELD, JOB};
 
     private OverworldQuestWatch() {
     }
@@ -46,6 +54,8 @@ final class OverworldQuestWatch {
     static final class Task {
         String type = "", key = "", what = "";
         int need = 1, count;
+        /** Under which name the player's record keeps it (HELD or JOB); not written. */
+        String slot = HELD;
 
         boolean done() {
             return count >= need;
@@ -70,27 +80,42 @@ final class OverworldQuestWatch {
     }
 
     static Task held(Player p) {
-        return p == null || p.seenMessages == null ? null : Task.read(p.seenMessages.get(HELD));
+        return held(p, HELD);
     }
 
-    /** Gives the player a quest as the task in hand, nothing done yet. */
+    static Task held(Player p, String slot) {
+        Task t = p == null || p.seenMessages == null ? null : Task.read(p.seenMessages.get(slot));
+        if (t != null) t.slot = slot;
+        return t;
+    }
+
+    /** Gives the player a quest of the elder's as the task in hand, nothing done yet. */
     static Task hold(Player p, OverworldQuests.Quest q) {
+        return hold(p, q, HELD);
+    }
+
+    static Task hold(Player p, OverworldQuests.Quest q, String slot) {
         Task t = new Task();
         t.type = q.type;
         t.key = q.key;
         t.need = q.need;
         t.what = q.what;
-        p.seenMessages.put(HELD, t.write());
+        t.slot = slot;
+        p.seenMessages.put(slot, t.write());
         return t;
     }
 
     static Task drop(Player p) {
-        p.seenMessages.remove(HELD);
+        return drop(p, HELD);
+    }
+
+    static Task drop(Player p, String slot) {
+        p.seenMessages.remove(slot);
         return null;
     }
 
     private static void keep(Player p, Task t) {
-        p.seenMessages.put(HELD, t.write());
+        p.seenMessages.put(t.slot, t.write());
     }
 
     static void keep(Player p, Task t, int count) {
@@ -102,56 +127,107 @@ final class OverworldQuestWatch {
 
     private static Level watched;
     private static int frames;
-    private static boolean prepared;
+    private static final List<String> prepared = new ArrayList<String>();
     private static final Map<Monster, Boolean> alive = new IdentityHashMap<Monster, Boolean>();
     private static final Map<Monster, Boolean> counted = new IdentityHashMap<Monster, Boolean>();
     /** For /quests: deaths seen in this level (any kind) and those that counted, monsters put in on arriving. */
     static int deathsSeen, deathsCounted, putIn;
     static String lastNews = "";
 
-    /** Every frame, in any level (Main.everyFrame): nothing unless the player is behind an entrance with a task for it in hand. */
+    /**
+     * Every frame, in any level (Main.everyFrame): the tasks in hand for where the player is (a clear outdoors, a gather
+     * anywhere, every other behind the entrance it names), watched.
+     */
     static void everyFrame(Main main, Game g) {
         if (g == null || g.player == null || g.level == null) return;
         String key = g.player.getCurrentTravelKey();
-        Task t = held(g.player);
-        // A lair to clear is watched outdoors; every other task in the place behind an entrance it names.
-        boolean clear = t != null && OverworldQuests.CLEAR.equals(t.type);
         boolean outdoors = main.tower == g.level && Layout.now != null && Overworld.STYLE.equals(Layout.now.kind);
-        if (clear ? !outdoors : key == null || !key.startsWith(Overworld.KEY)) {
+        List<Task> tasks = new ArrayList<Task>();
+        for (String slot : SLOTS) {
+            Task t = held(g.player, slot);
+            if (t == null || OverworldQuests.FETCH.equals(t.type) || OverworldBoard.DELIVER.equals(t.type)) continue;
+            boolean gather = OverworldBoard.GATHER.equals(t.type);
+            if (t.done() && !gather) continue;
+            boolean here = OverworldQuests.CLEAR.equals(t.type) ? outdoors : gather || key != null && key.startsWith(Overworld.KEY) && key.equals(t.key);
+            if (here) tasks.add(t);
+        }
+        if (tasks.isEmpty()) {
             watched = null;
             return;
         }
-        if (t == null || !clear && !key.equals(t.key) || t.done() || OverworldQuests.FETCH.equals(t.type)) return;
         if (g.level != watched) {
             watched = g.level;
             frames = 0;
-            prepared = false;
+            prepared.clear();
             alive.clear();
             counted.clear();
             deathsSeen = deathsCounted = putIn = 0;
         }
         // The level is set going and the player put in place (Main.install) over the first frames.
         if (++frames < 30) return;
-        if (!prepared) {
-            prepared = true;
-            if (!clear) prepare(main, g, t);
+        for (Task t : tasks) {
+            String name = t.slot + '|' + t.type + '|' + t.key + '|' + t.what;
+            if (prepared.contains(name)) continue;
+            prepared.add(name);
+            if (!t.done()) prepare(main, g, t);
         }
         if (frames % 15 != 0) return;
-        if (OverworldQuests.DEEP.equals(t.type)) {
-            Layout l = Layout.now;
-            if (main.tower != g.level || l == null) return;
-            int floor = l.floorAt(g.player.x, g.player.y) + 1;
-            if (floor <= t.count) return;
-            t.count = Math.min(t.need, floor);
-            keep(g.player, t);
-            if (floor > 1) news(g, t.done() ? "The bottom of this place. Go back to the elder." : "Floor " + floor + " of " + t.need + ".");
-            return;
+        for (Task t : tasks) {
+            if (OverworldBoard.GATHER.equals(t.type)) gathered(g, t);
+            else if (OverworldBoard.RESCUE.equals(t.type)) found(g, t);
+            else if (OverworldQuests.DEEP.equals(t.type)) deeper(main, g, t);
         }
-        look(g, t);
+        look(g, tasks);
     }
 
-    /** Monsters seen alive, then dead. */
-    private static void look(Game g, Task t) {
+    /** A deep: the floor the player stands on, in a level of floors. */
+    private static void deeper(Main main, Game g, Task t) {
+        Layout l = Layout.now;
+        if (main.tower != g.level || l == null) return;
+        int floor = l.floorAt(g.player.x, g.player.y) + 1;
+        if (floor <= t.count) return;
+        t.count = Math.min(t.need, floor);
+        keep(g.player, t);
+        if (floor > 1) news(g, t.done() ? "The bottom of this place. " + back(t) : "Floor " + floor + " of " + t.need + ".");
+    }
+
+    /** A gather: how many of the things the pack holds. */
+    private static void gathered(Game g, Task t) {
+        int n = Math.min(t.need, OverworldBoard.carried(g.player, t.what).size());
+        if (n == t.count) return;
+        boolean more = n > t.count;
+        t.count = n;
+        keep(g.player, t);
+        if (more) news(g, t.done() ? "That is " + t.need + " " + OverworldBoard.plural(t.what, t.need) + ". " + back(t)
+                : capital(OverworldBoard.plural(t.what, 2)) + " for the notice: " + n + " of " + t.need + ".");
+    }
+
+    /** A rescue: the lost one is found by coming within reach of them, and goes out ahead of the player. */
+    private static void found(Game g, Task t) {
+        if (t.done()) return;
+        Entity lost = OverworldBoard.lost(g.level, t.what);
+        if (lost == null) return;
+        if (Math.abs(lost.x - g.player.x) > 1.6f || Math.abs(lost.y - g.player.y) > 1.6f || Math.abs(lost.z - g.player.z) > 1.2f) return;
+        lost.isActive = false;
+        g.level.entities.removeValue(lost, true);
+        t.count = t.need;
+        keep(g.player, t);
+        news(g, t.what + " is found, and goes out ahead of you. " + back(t));
+        Main.log(String.format(Locale.ROOT, "the notice's rescue: %s found at (%.1f, %.1f)", t.what, lost.x, lost.y));
+    }
+
+    /** Where to go once a task is done. */
+    static String back(Task t) {
+        return HELD.equals(t.slot) ? "Go back to the elder." : "Go back to the board.";
+    }
+
+    /** Whose task it is, as the player is told on arriving. */
+    private static String whose(Task t) {
+        return HELD.equals(t.slot) ? "The elder's task" : "The notice";
+    }
+
+    /** Monsters seen alive, then dead, and what each death counts for. */
+    private static void look(Game g, List<Task> tasks) {
         Level level = g.level;
         IdentityHashMap<Monster, Boolean> here = new IdentityHashMap<Monster, Boolean>();
         List<Monster> died = new ArrayList<Monster>();
@@ -173,26 +249,36 @@ final class OverworldQuestWatch {
             if (m.hp <= 0) died.add(m);
             else alive.remove(m);
         }
-        List<String> bosses = OverworldQuests.SLAY.equals(t.type) ? OverworldQuests.bossNames() : null;
+        List<String> bosses = OverworldQuests.bossNames();
         for (Monster m : died) {
             alive.remove(m);
             counted.put(m, Boolean.TRUE);
             deathsSeen++;
-            boolean counts = bosses != null ? bosses.contains(m.name) : matches(t, m);
-            Main.log(String.format(Locale.ROOT, "the elder's %s: a %s died at (%.1f, %.1f)%s", t.type, m.name, m.x, m.y, counts ? ", and counts" : ""));
-            if (!counts || t.done()) continue;
-            deathsCounted++;
-            t.count++;
-            keep(g.player, t);
-            if (bosses != null) news(g, "The guardian is slain. Go back to the elder.");
-            else news(g, t.done() ? "That is " + t.need + " " + OverworldQuests.kindName(t.what, t.need) + ". Go back to the elder."
-                    : capital(OverworldQuests.kindName(t.what, 2)) + " killed for the elder: " + t.count + " of " + t.need + ".");
+            String what = "";
+            for (Task t : tasks) {
+                if (t.done() || OverworldQuests.DEEP.equals(t.type) || OverworldBoard.RESCUE.equals(t.type)) continue;
+                boolean slay = OverworldQuests.SLAY.equals(t.type);
+                if (!(slay ? bosses.contains(m.name) : matches(t, m))) continue;
+                what += ", and counts for the " + (HELD.equals(t.slot) ? "elder's " : "notice's ") + t.type;
+                deathsCounted++;
+                if (OverworldBoard.GATHER.equals(t.type)) {
+                    // A beast of the lair leaves what the notice asks for where it died; picking it up is what counts.
+                    OverworldBoard.leave(g.level, t.what, m);
+                    continue;
+                }
+                t.count++;
+                keep(g.player, t);
+                if (slay) news(g, "The guardian is slain. " + back(t));
+                else news(g, t.done() ? "That is " + t.need + " " + OverworldQuests.kindName(t.what, t.need) + ". " + back(t)
+                        : capital(OverworldQuests.kindName(t.what, 2)) + " killed for " + (HELD.equals(t.slot) ? "the elder" : "the notice") + ": " + t.count + " of " + t.need + ".");
+            }
+            Main.log(String.format(Locale.ROOT, "a %s died at (%.1f, %.1f)%s", m.name, m.x, m.y, what));
         }
     }
 
     /** Whether a monster is of the kind a kill asks for: the same plain name (a THIEF2 is a thief too). */
     private static boolean matches(Task t, Monster m) {
-        if (OverworldQuests.CLEAR.equals(t.type)) return t.key.equals(m.id);
+        if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type)) return t.key.equals(m.id);
         String name = t.what.substring(t.what.indexOf(':') + 1);
         return name.isEmpty() || OverworldQuests.plain(name).equals(OverworldQuests.plain(m.name));
     }
@@ -218,14 +304,21 @@ final class OverworldQuestWatch {
                 if (e instanceof Monster && e.isActive && ((Monster) e).hp > 0 && bosses.contains(((Monster) e).name)) living++;
             }
             if (living == 0 && main.tower == level && Layout.now != null && Layout.now.goal != null) Layout.now.goal.seeToBoss(level, Layout.now);
-            news(g, "The elder's task: slay the guardian at the bottom.");
+            news(g, whose(t) + ": slay the guardian at the bottom.");
             Main.log("the elder's slay: " + living + " of the game's bosses alive here on arriving");
             return;
         }
         if (OverworldQuests.DEEP.equals(t.type)) {
-            news(g, "The elder's task: go down to the " + OverworldQuests.ordinal(t.need) + " floor of this place.");
+            news(g, whose(t) + ": go down to the " + OverworldQuests.ordinal(t.need) + " floor of this place.");
             return;
         }
+        if (OverworldBoard.RESCUE.equals(t.type)) {
+            String put = OverworldBoard.putLost(main, g, t.what);
+            news(g, whose(t) + ": find " + t.what + ", somewhere at the far end of this place.");
+            Main.log("the notice's rescue: " + put);
+            return;
+        }
+        if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type)) return;
         String name = t.what.substring(t.what.indexOf(':') + 1), theme = t.what.indexOf(':') > 0 ? t.what.substring(0, t.what.indexOf(':')) : OverworldQuests.THEME;
         int living = 0;
         for (int i = 0; i < level.entities.size; i++) {
@@ -234,7 +327,7 @@ final class OverworldQuestWatch {
         }
         int short_ = t.need - t.count - living;
         if (short_ > 0 && !name.isEmpty()) putIn = putIn(main, g, theme, name, short_, t.key);
-        news(g, "The elder's task: kill " + (t.need - t.count) + " " + OverworldQuests.kindName(t.what, t.need - t.count) + " here.");
+        news(g, whose(t) + ": kill " + (t.need - t.count) + " " + OverworldQuests.kindName(t.what, t.need - t.count) + " here.");
         Main.log(String.format(Locale.ROOT, "the elder's kill: %d %s alive here on arriving, %d still to kill, %d put in", living, name, t.need - t.count, putIn));
     }
 
@@ -300,7 +393,10 @@ final class OverworldQuestWatch {
     // ---- the dev requests
 
     static String heldJson(Player p) {
-        Task t = held(p);
+        return heldJson(held(p));
+    }
+
+    static String heldJson(Task t) {
         if (t == null) return "null";
         return "{\"type\":" + DevServer.quote(t.type) + ",\"key\":" + DevServer.quote(t.key) + ",\"need\":" + t.need + ",\"what\":" + DevServer.quote(t.what)
                 + ",\"count\":" + t.count + ",\"done\":" + t.done() + "}";
@@ -324,9 +420,10 @@ final class OverworldQuestWatch {
     }
 
     /**
-     * /questkill?n=1[&kind=quest|any|boss]: kills n living monsters of this level, nearest the player first, by the game's
-     * own blow from the player (Monster.hit), strong enough to take all their health: of the task's kind (quest, the
-     * default; the game's bosses for a slay; the lair's creatures for a clear), of any kind, of any other kind, or bosses. Answers once the watch has had 20 frames to see them.
+     * /questkill?n=1[&kind=quest|job|any|other|boss]: kills n living monsters of this level, nearest the player first, by
+     * the game's own blow from the player (Monster.hit), strong enough to take all their health: of the elder's task's kind
+     * (quest, the default; the game's bosses for a slay; the lair's creatures for a clear), of the notice's in hand (job), of
+     * any kind, of any but the elder's task's, or bosses. Answers once the watch has had 20 frames to see them.
      */
     static final class Kill {
         int wanted, killed, waited;
@@ -337,13 +434,14 @@ final class OverworldQuestWatch {
     static String kill(Game g, Kill k) {
         if (k.waited > 0) {
             if (++k.waited < 22) return null;
-            Task t = held(g.player);
+            Task t = held(g.player, "job".equals(k.kind) ? JOB : HELD);
             StringBuilder out = new StringBuilder("{\"killed\":").append(k.killed).append(",\"wanted\":").append(k.wanted).append(",\"names\":[");
             for (int i = 0; i < k.names.size(); i++) out.append(i > 0 ? "," : "").append(DevServer.quote(k.names.get(i)));
-            return out.append("],\"held\":").append(heldJson(g.player)).append(",\"count\":").append(t == null ? -1 : t.count).append('}').toString();
+            return out.append("],\"held\":").append(heldJson(t)).append(",\"count\":").append(t == null ? -1 : t.count).append('}').toString();
         }
-        Task t = held(g.player);
         String kind = k.kind;
+        Task t = held(g.player, "job".equals(kind) ? JOB : HELD);
+        if ("job".equals(kind)) kind = "quest";
         if ("quest".equals(kind) && t != null && OverworldQuests.SLAY.equals(t.type)) kind = "boss";
         List<String> bosses = OverworldQuests.bossNames();
         List<Monster> targets = new ArrayList<Monster>();

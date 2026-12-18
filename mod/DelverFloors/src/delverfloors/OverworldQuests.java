@@ -276,6 +276,7 @@ final class OverworldQuests {
             boolean early = q.state == 0;
             q.state = 2;
             handedIn++;
+            OverworldLog.done(p, OverworldQuestWatch.HELD, q);
             if (q.same(held)) held = OverworldQuestWatch.drop(p);
             said.add("\"The " + THINGS[thing][0] + "! " + (early ? "I had not even asked you for it yet." : "You found it.") + "\"");
             said.add("The elder gives you " + q.reward + " gold.");
@@ -294,6 +295,7 @@ final class OverworldQuests {
                 asked.state = 2;
                 handedIn++;
                 OverworldQuestWatch.drop(p);
+                OverworldLog.done(p, OverworldQuestWatch.HELD, asked);
                 said.add("\"" + thanks(asked) + "\"");
                 said.add("The elder gives you " + asked.reward + " gold.");
                 Main.log("outdoors: the elder's " + asked.type + " in " + asked.key + " done (" + held.count + " of " + asked.need + "), " + asked.reward + " gold; the player's gold is now " + p.gold);
@@ -301,8 +303,10 @@ final class OverworldQuests {
                 for (Quest q : all) if (q.state == 0 && next == null) next = q;
             }
         }
+        String hint = null;
         if (asked != null) {
             said.add("\"" + ask(g, asked) + "\"");
+            hint = OverworldLog.given(p, OverworldQuestWatch.HELD, asked, ask(g, asked));
             if (!FETCH.equals(asked.type)) said.add("\"" + progress(asked, held) + "\"");
         } else if (next != null) {
             next.state = 1;
@@ -321,10 +325,13 @@ final class OverworldQuests {
                 said.add("\"" + ask(g, next) + "\"");
                 said.add("\"Do it and you shall have " + next.reward + " gold.\"");
             }
+            hint = OverworldLog.given(p, OverworldQuestWatch.HELD, next, FETCH.equals(next.type) ? "The " + THINGS[thingOf(next.key)][0] + " was carried into " + where(g, next.key) + ". " + THINGS[thingOf(next.key)][2] : ask(g, next));
         } else {
             said.add("\"You have done all I asked. The town is in your debt.\"");
         }
+        if (hint != null) said.add(hint);
         write(elder, all);
+        OverworldLog.elderSays(p, all);
         lastSaid = String.join(" ", said);
         Main.log("the elder: " + lastSaid);
         if (Main.PLAY) {
