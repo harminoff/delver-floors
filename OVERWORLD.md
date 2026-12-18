@@ -94,7 +94,7 @@ them back for rewards, and buys and trades outdoors.
 - **To the mod it is a level of one floor** (`Layout`, kind `overworld`), so the map, the saving and the quick path
   finding work on it as they are.
 - **An entrance** is a rock five squares a side with a notch in its south face, and in the notch one of the game's
-  warps (`TriggeredWarp`). The warp's travel path says what is behind it: `dfo-game-...` one of the game's own
+  warps (`TriggeredWarp`), fired by walking into it. The warp's travel path says what is behind it: `dfo-game-...` one of the game's own
   generated levels, left to the game from end to end; `dfo-maze-FLOORS-SEED`, `dfo-pit-...` or `dfo-dungeon-...` a level
   of floors of ours, which `Main.install` puts in where the game's warp arrives. The game saves each under its travel
   path, and the layout goes beside it under the same key (`ThingsSave` already wrote the key into the file's name).
@@ -134,8 +134,11 @@ Four things went wrong on the way and are mended:
 
 ### What is not done, and what is weak
 
-- **Nobody has played it.** The warps were fired by the test as the player's use of them does (`Trigger.use`), never
-  by the Use key with the warp in the middle of the screen. Try it with `play.ps1 -Level overworld` first.
+- **Played once, and the entrances did nothing.** They were first opened by Use, which the game aims only at a thing
+  within 0.7 of the player and under the middle of the screen, and a warp can't be seen: the user stood at two of them
+  and saw nothing. Now walking into the notch goes in (`PLAYER_TOUCHED`), a torch burns at each side of its mouth, the
+  entrance's name shows when near, and coming back the player is stood outside the notch so as not to go straight in
+  again. Walked in on foot by the test on seed 9; the name on screen has not been looked at.
 - **The game makes a dungeon of its own, and it is thrown away**, each first time a maze or pit of ours is gone into
   (the warp is marked generated). The time that costs was not measured apart.
 - **The orb is the wrong thing to fetch.** Taking it shows the game's "return to the surface and escape" and starts its

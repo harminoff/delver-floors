@@ -231,9 +231,14 @@ final class Overworld {
             warp.fogStart = 5f;
             warp.fogEnd = 22f;
             warp.id = e.key;
+            // Walking into the notch goes in. (The game's Use finds a thing only within 0.7 of the player and under the
+            // middle of the screen, and a warp can't be seen: a person stood before one and nothing happened.)
+            warp.triggerType = com.interrupt.dungeoneer.entities.triggers.Trigger.TriggerType.PLAYER_TOUCHED;
             level.entities.add(warp);
-            // A warm light in the notch, to find it by.
-            level.entities.add(new Light(e.x + 0.5f, e.y + 2.2f, e.ground + 1.6f, new Color(1f, 0.62f, 0.3f, 1f), 4.5f, false, true));
+            // A burning torch on the rock at each side of the notch's mouth, to find it by.
+            Color warm = new Color(1f, 0.62f, 0.3f, 1f);
+            level.entities.add(Pit.torch(e.x - 0.5f, e.y + 3.06f, e.ground + 1.6f, warm));
+            level.entities.add(Pit.torch(e.x + 1.5f, e.y + 3.06f, e.ground + 1.6f, warm));
         }
 
         // Trees in clumps, pines on the high ground; none by the start, an entrance or the water.
@@ -311,6 +316,20 @@ final class Overworld {
         return false;
     }
 
+    private static boolean saidName;
+
+    /**
+     * Back out of an entrance: the game stands the player where they went in, touching the warp and facing as they last
+     * did inside. Stood outside the notch instead, facing out (every notch opens to the south).
+     */
+    static void cameOut(Main main, Game g) {
+        TriggeredWarp nearest = null;
+        for (TriggeredWarp w : warps(g.level)) if (nearest == null || Math.abs(w.x - g.player.x) + Math.abs(w.y - g.player.y) < Math.abs(nearest.x - g.player.x) + Math.abs(nearest.y - g.player.y)) nearest = w;
+        if (nearest == null || Math.abs(nearest.x - g.player.x) + Math.abs(nearest.y - g.player.y) > 4f) return;
+        main.place(g.player, 0, nearest.x, nearest.y + 2.4f, Float.NaN, 90f, 0f, false);
+        if (Main.PLAY) main.holdLook = false;
+    }
+
     /** How many orbs were brought back out and paid for, in this run of the game. */
     static int handedIn;
 
@@ -321,6 +340,15 @@ final class Overworld {
     static void everyFrame(Game g) {
         if (Layout.now == null || !STYLE.equals(Layout.now.kind)) return;
         Player p = g.player;
+        // Near an entrance, its name is shown (unless the game is saying something else).
+        if ((Game.message.size == 0 || saidName) && Main.PLAY) {
+            saidName = false;
+            for (TriggeredWarp w : warps(g.level)) {
+                if (Math.abs(p.x - w.x) > 3.5f || p.y < w.y || p.y > w.y + 6f) continue;
+                Game.ShowMessage(w.levelName, 0.3f, 1f);
+                saidName = true;
+            }
+        }
         if (!p.isHoldingOrb) return;
         int taken = 0;
         for (int i = p.inventory.size - 1; i >= 0; i--) {

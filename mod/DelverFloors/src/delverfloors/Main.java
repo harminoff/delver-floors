@@ -383,8 +383,7 @@ public final class Main implements Runnable {
             }
             if (arrived == game && Overworld.STYLE.equals(Layout.now.kind)) {
                 // Back out of an entrance: the game stands the player where they went in, facing as they last did inside. Turned to face out.
-                game.player.rot = rotFor(90f);   // every entrance's notch opens to the south
-                heldRot = game.player.rot;
+                Overworld.cameOut(this, game);
             }
             arrived = null;
             return;
