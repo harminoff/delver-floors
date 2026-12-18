@@ -152,7 +152,8 @@ Four things went wrong on the way and are mended:
 - **Dying behind an entrance** was not tried. The game's death deletes the whole save.
 - **The look**: always dusk; the rock at the edge shows as a dark wall against the sky (still so: drawing the outdoor
   squares as the game's own sky, `Tile.drawWalls` off, did not take it away).
-- **With Delver HD, in co-op, and from the Custom Game menu**: not tried, and the menu has no such style.
+- **With Delver HD, in co-op, and from the menu**: not tried. (It is on the menu now, as its own Adventure button: see
+  the tenth step below.)
 
 ## The land, the town and the quests (2026-12-17, second step)
 
@@ -557,3 +558,202 @@ loads them back, and they are not made again from the seed. The user's game, sav
 edges level with the sand after a restart, so they began a new one. A change to the land reaches only new games until a
 saved land is brought up to date on loading.
 
+
+## A purpose, and rewards that grow with the player (2026-12-18, eighth step)
+
+The user asked for a reason to do the quests, and for rewards that are items, not only gold, which grow with the
+adventure: always something better, or as good but different, never far too strong nor below the player. The elder was
+to be the first steps, then send the player to the board, and go on giving his own quests beside it.
+
+**Why.** The elder keeps what is left of the town's memory. When the ground split and the old ways under the hills
+opened, beasts came up out of them, and the town's keepsakes were carried down. Each keepsake says why it matters when he
+asks for it (the gate's lantern kept the beasts back; the founding stone has been cold since its gem was taken; the
+town's purse pays the smith who arms the player), and he says what each did when it comes home. His smaller tasks each
+give a reason too (the spiders take the sheep; the slimes foul the water).
+
+**The elder first.** His first words tell the story. His three lairs by the town are the first steps, each with a
+starter gift: a better weapon than the starting dagger, a body armour, two health potions. When the third is paid he
+tells the player about the board, which is shut until then (its notices hidden, a line in his hand on it), and says he
+will still have tasks. His chain goes on beside the board, each of his later quests paying an item for whatever the
+player is weakest in.
+
+**Who pays in what.** Every notice is put up by one of seven of the town's folk, with a reason of their own, and pays
+in what they make:
+
+| Poster | Pays in |
+|---|---|
+| Bran the smith | blades (the game's swords, maces, hammers and daggers) |
+| Odo the fletcher | bows (with ten arrows) |
+| Hesk the armourer | armour: body, legs, head or shield, the slot most in need |
+| Mirelle the jeweller | rings and amulets |
+| Sabine the apothecary | potions, named for the player so they know them again |
+| Father Aldo | scrolls |
+| Old Quill the hedge-mage | wands |
+
+A gather is put up by whoever wants the thing (spider fangs and wild apples the apothecary, slime jelly the hedge-mage,
+worm hide the armourer, old skulls the priest); a rescue by the lost one's kin; the others by someone with nothing else
+on the board. In play, using the board opens a window of its three notices side by side: who put each up and why, what
+it asks, what it pays, and the item's figures beside the best the player has of the same ("Damage 3 to 6; yours: damage
+2 to 3"), in green when it is better. A button (or 1 to 3) takes a notice or hands it in.
+
+**How good** (`OverworldRewards.java`). The reward level is the player's level, one more for a place two rings out and
+two for the farthest, and one more for the elder's slayings and keepsakes. It sets the best tier of the game's items
+that may be given (weapons in five tiers, bows in six, armour in seven), the conditions (fine from level 3, excellent
+from 6) and whether an enchantment may come (from 4). Of what that allows, the reward is better than the best the player
+has of that kind or slot by at most about a third (half again for a starter gift), the smaller steps likelier; if
+nothing is, the same strength in a different thing; and a player far behind their level is given the weakest of it, to
+catch up. When the player already has better than the level allows, there is no item and the gold is doubled. A
+notice's item is chosen when it is first seen and chosen again, until it is taken, if the player has come to have
+better. Potions, scrolls and wands grow by level in kind and number rather than by measure.
+
+`/rewards?sweep=1` runs a made-up player from level 1 to 12, taking every reward of the smith, fletcher, armourer and
+jeweller as it comes and keeping the best: no reward may be weaker than what was had (by more than a twentieth, for a
+different thing as good) nor more than a third better.
+
+**What was found.** The first run on seed 1 found two faults. The second starter gift, a body armour, found nothing
+better than what the player wore and paid double gold instead; a starter gift with nothing in its slot now goes to
+whatever the player is weakest in (a Buckler there). And the board's window offered a Shortbow (damage 1 to 3) to a player
+who had been given a Composite Bow (4 to 8) since the notice went up; the items are now chosen again when the window
+opens and when `/board` is asked. The game's font has no semicolon, so the log's done list says "..., for a Buckler".
+
+`tools\test-overworld.ps1` now checks that the board is shut before the elder's lairs and open after the third, with the
+elder's words about it; that every quest that promised an item gave it; that the window shows three notices, each with
+its poster, reason and pay; and the sweep. It passed on seeds 1 and 9 with no exceptions, and the pictures of the window
+and the log were looked at:
+
+- the sweep: 94 rewards given from level 1 to 12, 50 times nothing better, none breaking the rule;
+- seed 1: the elder gave an Iron mace, a Buckler, two health potions, a Shortbow, a Skullcap, leather pants, a Ring and
+  a Fine Amulet of Protection, a Composite Bow, an Iron cap and quilted leather pants; the board potions, a scroll, and
+  double gold three times; 950 gold and 14 items from 17 quests;
+- seed 9: much the same from the elder (an Unholy Amulet of Health among them); the board scrolls, a Lesser ice wand,
+  and double gold three times; 921 gold and 14 items.
+
+**What is weak.**
+
+- Nobody has played it. The elder's and the notices' words, the gifts and the window were read in the test's pictures
+  and figures only.
+- The test player stays at level 1 (its kills are by dev requests), so after the elder's eleven gifts the smith,
+  fletcher, armourer and jeweller had nothing better to give, and paid double gold. A player who levels up as they go
+  will see more items; how fast items come against levels has not been tried in play.
+- The elder gives an item for every quest, which may be too generous beside the board.
+- Strength is one figure per kind (a weapon's middle damage, armour's protection): a weapon's speed and reach, and what
+  an enchantment does beyond its numbers, are not weighed.
+- A saved game from before keeps its board open from the start, and the elder's quests already given pay gold only.
+- Nothing is sold yet: the gold has no use but the game's own shops in the town.
+
+## Regions, places worth finding, and ways that open (2026-12-18, ninth step)
+
+The user asked whether the places behind the entrances are made once or change, and chose two answers: new entrances
+that open further out as quests are done, and finished places that fall in and lead somewhere new. With it, the land was
+to be made at random but with a purpose, by three ideas from a short video on worlds worth exploring (which could not be
+read, so these were worked from their names): seeding each of the world's things from the land's seed, places of interest
+put where they would be for a reason, and Voronoi cells for the kinds of land.
+
+**Regions** (`OverworldRegions.java`). The land is cut into cells of 22 squares, each with a site at a random spot in
+it; every square belongs to the region of the nearest site, measured from a place moved a little by noise so the
+borders wave, and near a border the land is mixed with the next region's over a few squares. The town's region is
+meadow, those under the mountains at the edge highland, and the rest are shared out: the blight (at most two, far out,
+never beside the town), then marsh (only in the low middle: on the mountains' lower slopes a marsh came out dry), then
+highland and forest, by a climate of wet and high read at each site; the rest meadow. Each kind shapes its heights
+(meadow gentle and low, forest rolling, marsh at the water with pools and hummocks, highland in ridges, the blight
+broken) and its crags, and each region has a seed of its own for how thick its trees are, how many are pines and how
+many stones lie about. Seeds 1 and 9 have 64 regions: 12 or 13 meadow, 11 forest, 5 marsh, 7 highland, 2 blight and 26
+or 27 under the mountains.
+
+**Places of interest.** One in each inner region but the town's, up to twelve, put where it would be: the ruined
+watchtower on a highland's peak, the chapel by the water in a marsh (a shrine in the others), the farmstead on flat
+meadow about 36 squares from the town (standing stones on a low hill in the others), a woodsman's camp (tent, fire,
+logs) in a forest's clearing, a cairn or an old mine on the other highlands, a burned altar in the hollow of the blight.
+Each is made of the game's own things, flattened ground and an old track to it, and each has a crate to break holding
+gold and a scroll, more the further out it is.
+
+**Sealed entrances.** Four more cave mouths stand far out (beyond 58 squares from the town, on raised ground, each in a
+region of its own), filled with fallen rock: the game's rocks heaped in the mouth and spilling out, and a hidden solid
+block, so the player can't go in. They are rings 4 to 7, nearest first: one each of the game's own dungeon, a maze, a
+pit and a stacked dungeon, in an order from the seed, at least a floor deeper than the first four and deeper further
+out, the first two keeping the two keepsakes the first four do not. Quests there reward up to four levels above the
+player's (`OverworldRewards.level`).
+
+**The ground splits** (`OverworldOpenings.java`). After 10 quests done (the elder's and the board's together), and
+every 5 after, the next sealed entrance opens: its rocks are taken away, its torches lit and the game's warp put in; the
+board can send the player there; the elder's chain grows by a slaying or a descent there (a kill in the game's own
+dungeon) and, while it keeps a keepsake, a fetch after it; a message says where it opened; and the elder tells of it
+when next spoken to. At the same time the nearest of the first places whose quests are all done (nothing of the elder's
+left there, no notice up or in hand for it, the player not in it) falls in: its warp is given a new way down, a new seed
+and a floor more, so going in finds a place never seen, and the board's notices send the player there afresh. The
+record is a hidden trigger saved with the outdoor level.
+
+**What was found.**
+
+- The first regions left the middle of the land mostly highland, and the marshes came out dry: the mountains at the edge
+  rise over 26 squares, and a marsh on that slope is lifted out of the water. Regions are now shared out by kind, and a
+  marsh goes only in the low middle. For the same reason, places of interest stay 26 squares from the edge: the first
+  watchtower stood on the mountains' flank at (21, 33), where too few squares were level to strew the skulls a notice
+  asks for (4 of 6 were found). It is now put on a hilltop that stands above what is round it, and the strewing looks
+  wider when it finds too few spots.
+- The rocks sealing a mouth were at first made one by one without the game's prefab, and were not drawn: the mouth
+  looked open. They are now prefabs, taken away by where they lie. Taken out of the level, a solid rock still blocked
+  until the game's index of still things was made again.
+- The test starts its game again partway through, which let the openings fire in the middle of the elder's chain; it
+  now holds them shut from the start of every game (`DELVERFLOORS_HOLDOPENINGS=1`) until the end.
+- With the elder's eleven gifts carried, the pack had six places free, and six apples gathered filled it, so the next
+  delivery could not be taken. Things gathered for a notice are now one of the game's stacks, as its arrows are: one
+  place in the pack however many. `/quests` now lists the pack and its free places.
+- The first sealed dungeon was no deeper than the first; every sealed place is now at least a floor deeper.
+
+`tools\test-overworld.ps1` now checks the regions and places (each with its cache, each kind pictured), the four
+sealed entrances shut with their rocks, a walk into one stopped at the rock; and at the end, once let go, that as many
+opened as the quests done call for, with no rocks left and a warp in each, those not due still shut; that the elder has
+a task in the first, that as many places fell in as the record says (their ways down changed), that the elder speaks
+of it, that the first opened can be gone into, and that all of it is the same over a save outdoors and a start again.
+It passed on seeds 1 and 9 with no exceptions, and the pictures were looked at:
+
+- seed 1: 64 regions (13 meadow, 11 forest, 5 marsh, 7 highland, 2 blight, 26 under the mountains), 9 places of
+  interest besides the 3 ruins; the sealed The Barrow Deeps (the game's own), The Black Well (a pit of 5), The Drowned
+  Vaults and The Lost Galleries; after 17 quests two opened, and The Sunken Maze and The Shaft fell in (a maze of 4
+  and a pit of 5 now); 942 gold.
+- seed 9: 64 regions (12 meadow, 11 forest, 5 marsh, 7 highland, 2 blight, 27 under the mountains), 9 places; after
+  17 quests The Drowned Vaults (a stacked dungeon) and The Long Drop opened, and The Sunken Maze and The Deep Halls fell
+  in; 1,000 gold. The dungeon's depth was raised to 4 after that run, and it was opened, gone into and left again on
+  its own.
+
+**What is weak.**
+
+- Nobody has played it. The land was looked at from above (`/land`) and in a few pictures of each kind of place.
+- Places of interest are seen from six squares off in the test's pictures; some (the cairn, the burned altar) are small
+  among the trees and rocks, and their caches are plain crates.
+- A cave falling in is told by a message and the elder only: nothing is seen at the mouth, and a level saved behind
+  the old way is left in the save unused.
+- The far places' rewards are a level or more above the first four's, but the elder's new tasks there pay gold by a
+  rule of thumb, not by how deep they are.
+- Gathered things carried in a game saved before this are single things; they still count, but do not stack with new ones.
+- The video the ideas came from could not be read; the three ideas were worked from their names alone.
+
+## Adventure, and the mod's new name (2026-12-18, tenth step)
+
+The user found the outdoor level could only be started by `play.ps1`, and asked for it to be a thing of its own beside
+Custom Game: a run of its own rather than one more style among the one-off games, which have settings it has no use for.
+They named the mod **Delver: Expeditions** and the outdoor run **Adventure**.
+
+- **An Adventure button** on the main menu, beside the Custom Game button (`FloorsMenu`). It opens a small window that
+  says what an Adventure is and offers the menu's empty save slots ("Begin in slot 1"); a slot with a game in it says
+  so, to be erased from the game's own menu first. Beginning one starts the game's loading as its Play button does,
+  and the new game is the outdoor level from a new seed, whatever the Custom Game menu says. The loading screen says
+  "A new Adventure", the save slot "Adventure" (the level's name, `Overworld.NAME`, was "Custom Game: Outdoors"; a game
+  saved under that name is still known, `Overworld.named`). Begun again after a death, it is a new Adventure.
+- The two buttons sit in the row under the slots, between whatever the game has there (its version number, the Discord
+  button); when there is no room for all the Custom Game button says ("Custom Game: Pit, 8 floors"), it says
+  "Custom Game: Pit", then "Custom Game".
+- **The name.** What players read of the mod (its title in `modInfo.json`, the Workshop page and its title, the players'
+  README, the setup's messages) is now Delver: Expeditions. The files a subscriber's launch line and logs name
+  (`setup\CustomGameSetup.jar`, `customgame-log.txt`) keep their names, or every launch line would break. The code,
+  the folders and the repository keep theirs.
+- The map's page for the outdoor level says "The Wilds".
+
+Tried by its menu in a test folder of its own (`play.ps1 -In advtest`): the two buttons pictured, the window pictured,
+an Adventure begun in slots 2 and 3 (the town, seeds 983000 and 503200), saved, shown as "Adventure" in its slot and
+gone on with by the game's Play; a Custom Game pit begun after it in another slot. Going back to the main menu from
+outdoors had failed a frame (the outdoor level's work ran with no level); it no longer does. No exceptions after that.
+
+**What is weak.** The Adventure has no settings: its size, its monsters and its light are as the trial made them. Not
+tried with a controller, nor with Delver Multiplayer: a co-op run is still made from the Custom Game menu only.
