@@ -1,8 +1,13 @@
 # The outdoor level's trial (Overworld.java, OVERWORLD.md): starts its own games from test\game and stops them.
-# Makes the land from a seed, walks to every entrance, goes into each (one of the game's own dungeons, a maze and a
-# pit of ours), brings the maze's orb back out and is paid for it, then saves inside the maze, starts the game again
-# and leaves from the loaded save. Figures go to test\shots\overworld-<seed>.json, pictures beside it (ow<seed>-*.png).
-# A passing run is the figures, no exceptions in test\game.log, and the pictures looked at.
+# Makes the land from a seed (the town, its people, four entrances, three ruins, roads), walks from the town to every
+# entrance, and does the elder's chain of quests (OverworldQuests): the chain checked (eight, small tasks first, every
+# fetch after a smaller task in the same place), monsters killed in another place counted for nothing, then each quest
+# taken, its entrance gone into (one of the game's own dungeons, a maze, a pit and a stacked dungeon of ours), the task
+# done there by the dev requests (/questkill, /questdeep, /takething), out again and handed in for the gold it named.
+# The first kill is kept over a save made inside the game's own dungeon and a start again. Then it goes into the maze
+# again, saves there, starts the game again and leaves from the loaded save. Figures go to
+# test\shots\overworld-<seed>.json, pictures beside it (ow<seed>-*.png).
+# A passing run is the figures, no exceptions in test\game.log (of every game started), and the pictures looked at.
 #
 #   .\tools\test-overworld.ps1 -Seed 1
 param(
@@ -14,14 +19,29 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
+$script:exceptions = 0
+$script:games = 0
 function Ask($path) { (Invoke-WebRequest -UseBasicParsing "$u$path" -TimeoutSec 300).Content | ConvertFrom-Json }
 function Start-Game {
+    # Each start writes test\game.log anew: the last game's exceptions are counted first.
+    if ($script:games++ -gt 0 -and (Test-Path $log)) { $script:exceptions += @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count }
     & (Join-Path $PSScriptRoot 'run-test.ps1') -Level overworld -Seed $Seed -Port $Port -Slot $Slot | Out-Null
     for ($i = 0; $i -lt 60; $i++) {
         Start-Sleep 2
         try { $w = Ask '/overworld'; if ($w.level) { return } } catch { }
     }
     throw 'the game did not come up'
+}
+# A monster killed by /questkill far from the player dies properly when they come near, and the experience can bring the
+# game's level-up window, which holds the game still (no warp fires) until it is closed, as a player's choice would.
+$script:screensCleared = @()
+function Clear-Screens {
+    for ($i = 0; $i -lt 3; $i++) {
+        $o = Ask '/overlays?clear=1'
+        if (-not $o.cleared) { break }
+        $script:screensCleared += $o.shown
+        Start-Sleep -Milliseconds 300
+    }
 }
 function Wait-Level($outdoors) {
     for ($i = 0; $i -lt 60; $i++) {
@@ -32,21 +52,26 @@ function Wait-Level($outdoors) {
 }
 $slotDir = Join-Path $root "test\game\save\$Slot"
 if (Test-Path $slotDir) { Remove-Item -Recurse -Force $slotDir }   # the test copy's own save, never the real game's
-$r = [ordered]@{ seed = $Seed }
+$r = [ordered]@{ seed = $Seed; enterDidNothing = @() }
 $fail = @()
 Start-Game
 try {
     do { Start-Sleep 2; $l = Ask '/layout' } while ($l.fade -gt 0)
     $w = Ask '/overworld'
-    $r.land = $w | Select-Object size, kind, things, trees, decorated, builtMs, open, water, sloped, steepest
+    $r.land = $w | Select-Object size, kind, things, trees, decorated, builtMs, open, water, sloped, steepest, land, town, houses, roads, tracks, rocks, bushes, props, ruins, shops
     $r.startedMs = [int]((Select-String -Path $log -Pattern 'loading: (\d+) ms' | Select-Object -Last 1).Matches[0].Groups[1].Value)
     $r.paths = Ask '/paths'
     $r.fps = (Ask '/fps?seconds=3').fps
-    if (-not $w.outdoors -or $w.entrances.Count -ne 3) { $fail += 'not outdoors with three entrances' }
+    if (-not $w.outdoors -or $w.entrances.Count -ne 4) { $fail += 'not outdoors with four entrances' }
+    if ($w.houses -lt 6 -or $w.ruins.Count -ne 3 -or $w.shops.Count -ne 4 -or -not $w.elder) { $fail += 'the town or the ruins are not all there' }
     if ($r.paths.differing -ne 0 -or $r.paths.gridDiffering -ne 0) { $fail += 'the quick path finding differs from the game''s' }
     Ask "/land?name=ow$Seed-land&scale=5" | Out-Null
-    Ask '/place?floor=A&x=68.5&y=68.5&bearing=200&pitch=6' | Out-Null
     Ask "/shot?name=ow$Seed-start&frames=90" | Out-Null
+    foreach ($ruin in $w.ruins) {
+        Ask "/place?floor=A&x=$($ruin.at[0] + 0.5)&y=$($ruin.at[1] + 8.5)&bearing=270&pitch=0" | Out-Null
+        Ask "/shot?name=ow$Seed-$($ruin.kind)&frames=90" | Out-Null
+    }
+    Ask "/place?floor=A&x=$($w.town[0] + 0.5)&y=$($w.town[1] + 6.5)&bearing=270&pitch=0" | Out-Null
     # On foot to every entrance, over the slopes and through the water.
     $r.walks = @()
     foreach ($e in $w.entrances) {
@@ -56,37 +81,125 @@ try {
     }
     Ask '/enter?n=0&look=1' | Out-Null
     Ask "/shot?name=ow$Seed-entrance&frames=90" | Out-Null
-    # Each entrance: in, what is there, out again to the same spot.
-    $r.entrances = @()
-    for ($n = 0; $n -lt 3; $n++) {
-        Ask "/enter?n=$n" | Out-Null
-        $in = Wait-Level $false
-        Ask "/shot?name=ow$Seed-inside-$n&frames=120" | Out-Null
-        $row = [ordered]@{ name = $w.entrances[$n].name; key = $in.travelKey; level = $in.level; size = $in.size; kind = $in.kind; floors = $in.floors
-            monsters = $in.monsters; waysOut = $in.waysOut }
-        if ($n -eq 1) {
-            # The maze: its orb taken and carried out by its door, as a player does.
-            Ask '/boss?do=kill' | Out-Null
-            $row.orb = (Ask '/takeorb').holdingOrb
-            try { Ask '/useexit' | Out-Null } catch { }
-        } else { Ask '/leave' | Out-Null }
+    # The elder's chain (OverworldQuests): small tasks first, then the fetches; every entrance a small task and a fetch.
+    $goldBefore = (Ask '/overworld').gold
+    $first = Ask '/talk'
+    $r.firstWord = $first.said
+    $chain = @((Ask '/quests').quests)
+    $r.chainAsBegun = $chain | Select-Object type, key, ring, need, reward
+    $keys = @($w.entrances | ForEach-Object { $_.key })
+    if ($chain.Count -ne 8) { $fail += "the chain has $($chain.Count) quests, not 8" }
+    if ($chain[0].type -ne 'kill' -or $chain[0].key -ne $keys[0] -or $first.held.type -ne 'kill' -or -not $first.held.what) { $fail += 'the first quest is not a kill in the nearest entrance' }
+    foreach ($t in 'kill', 'deep', 'slay', 'fetch') { if (-not @($chain | Where-Object { $_.type -eq $t }).Count) { $fail += "no $t in the chain" } }
+    for ($i = 0; $i -lt $chain.Count; $i++) {
+        $c = $chain[$i]
+        if ($c.type -ne 'fetch') { continue }
+        $smallAt = [array]::IndexOf(@($chain | ForEach-Object { if ($_.type -ne 'fetch') { $_.key } else { '' } }), $c.key)
+        $small = $chain[$smallAt]
+        if ($smallAt -lt 0 -or $smallAt -gt $i -or $small.reward -ge $c.reward) { $fail += "the fetch from $($c.key) does not come after a smaller task there" }
+    }
+    if ($chain[0].type -eq 'fetch' -or $chain[1].type -eq 'fetch') { $fail += 'the chain does not start with two small tasks' }
+    # Kills elsewhere do not count: with the first kill in hand, monsters are killed in the second entrance.
+    Clear-Screens
+    Ask '/enter?n=1' | Out-Null
+    $in = Wait-Level $false
+    $qe = Ask '/quests'
+    $k = Ask '/questkill?n=2&kind=any'
+    $r.killedElsewhere = [ordered]@{ in = $in.travelKey; killed = $k.killed; names = $k.names; countAfter = $k.count; thingsLying = $qe.lying; marked = $qe.marked; orbsLying = $in.orbsLying }
+    if ($k.killed -lt 1 -or $k.count -ne 0) { $fail += 'monsters killed in another place counted for the first quest' }
+    Ask '/leave' | Out-Null
+    Wait-Level $true | Out-Null
+    # Each quest of the chain in turn: the task taken, in by its entrance, done, out again to the same spot, handed in.
+    $r.chain = @()
+    $paidAll = 0
+    $taken = @{}
+    for ($step = 0; $step -lt 8; $step++) {
+        $held = (Ask '/quests').held
+        if (-not $held) { $fail += "step ${step}: the elder gave no task"; break }
+        $n = [array]::IndexOf($keys, $held.key)
+        $quest = $chain | Where-Object { $_.type -eq $held.type -and $_.key -eq $held.key } | Select-Object -First 1
+        # Should an entrance fired do nothing, what it answered, the warps' state and what is on screen are kept, and it
+        # is fired once more.
+        Clear-Screens
+        $entered = Ask "/enter?n=$n"
+        try { $in = Wait-Level $false } catch {
+            $qd = Ask '/quests'
+            $od = Ask '/overworld'
+            $shown = try { (Ask '/overlays').shown } catch { 'not answered' }
+            Ask "/shot?name=ow$Seed-q$step-did-nothing&frames=30" | Out-Null
+            $r.enterDidNothing += @([ordered]@{ step = $step; n = $n; key = $held.key; answered = $entered; warps = $qd.warps; holdingOrb = $qd.holdingOrb; level = $od.level; travelKey = $od.travelKey; player = $od.player; onScreen = $shown })
+            Clear-Screens
+            $fail += "step ${step}: entrance $n did nothing the first time"
+            Ask "/enter?n=$n" | Out-Null
+            try { $in = Wait-Level $false } catch { $fail += "step ${step}: entrance $n did nothing the second time either"; break }
+        }
+        Start-Sleep 1   # the watch looks round on arriving (30 frames in)
+        $q = Ask '/quests'
+        Ask "/shot?name=ow$Seed-q$step-$($held.type)-in&frames=120" | Out-Null
+        $row = [ordered]@{ step = $step; type = $held.type; entrance = $w.entrances[$n].name; key = $held.key; need = $held.need; what = $held.what; reward = $quest.reward
+            level = $in.level; kind = $in.kind; floors = $in.floors; monsters = $in.monsters; ofKind = $q.watch.ofKind; bosses = $q.watch.bosses; putIn = $q.watch.putIn
+            orbsLying = $in.orbsLying; thingsLying = $q.lying; marked = $q.marked }
+        if ($in.travelKey -ne $held.key) { $fail += "step ${step}: entrance $n led to $($in.travelKey)" }
+        if ($n -gt 0 -and -not $in.levelOfFloors) { $fail += "entrance $n is not a level of floors" }
+        $expectLying = if ($taken.ContainsKey($held.key)) { 0 } else { 1 }
+        if ($q.lying -ne $expectLying -or $q.marked -ne 1 -or $in.orbsLying -ne 0) { $fail += "step ${step}: the quest's thing is not there once, in place of the orb" }
+        switch ($held.type) {
+            'kill' {
+                if ($q.watch.ofKind -lt $held.need - $held.count) { $fail += "step ${step}: too few $($held.what) here to kill" }
+                if ($step -eq 0) {
+                    # One killed, the game saved where the player stands, started again: the kill is kept.
+                    $row.firstKill = (Ask '/questkill?n=1').count
+                    $row.saved = Ask '/questsave'
+                    & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null
+                    Start-Game
+                    Start-Sleep 3
+                    $loadedIn = Ask '/overworld'
+                    $row.countAfterLoad = (Ask '/quests').held.count
+                    $row.loadedIn = $loadedIn.travelKey
+                    if ($loadedIn.travelKey -ne $held.key -or $row.countAfterLoad -ne 1) { $fail += 'the first kill was not kept over a save and load inside the game''s own dungeon' }
+                    $done = Ask "/questkill?n=$($held.need - 1)"
+                } else { $done = Ask "/questkill?n=$($held.need)" }
+                $row.killed = $done.names
+            }
+            'deep' { $row.bottom = Ask '/questdeep'; Start-Sleep 2; $done = [pscustomobject]@{ held = (Ask '/quests').held } }
+            'slay' { $done = Ask '/questkill?n=1'; $row.killed = $done.names }
+            'fetch' { $row.taken = (Ask '/takething').taken; $taken[$held.key] = $true; $done = [pscustomobject]@{ held = (Ask '/quests').held }
+                if (-not $row.taken) { $fail += "step ${step}: the thing could not be taken" } }
+        }
+        $row.count = $done.held.count
+        $row.doneInside = $done.held.done
+        if ($held.type -ne 'fetch') {
+            if (-not $done.held.done) { $fail += "step ${step}: the $($held.type) in $($held.key) was not done ($($done.held.count) of $($held.need))" }
+            $row.news = (Ask '/quests').watch.lastNews
+            Ask "/shot?name=ow$Seed-q$step-$($held.type)-done&frames=30" | Out-Null
+        }
+        if ($n -eq 1 -and $held.type -eq 'fetch') { try { Ask '/useexit' | Out-Null } catch { } }   # the maze: left by its door, as a player does
+        else { Ask '/leave' | Out-Null }
         $out = Wait-Level $true
         $row.backAt = $out.player
-        $row.gold = $out.gold
-        $r.entrances += $row
-        if ($in.travelKey -ne $w.entrances[$n].key) { $fail += "entrance $n led to $($in.travelKey)" }
-        if ($n -gt 0 -and -not $in.levelOfFloors) { $fail += "entrance $n is not a level of floors" }
-        if ([Math]::Abs($out.player[0] - $w.entrances[$n].at[0]) -gt 1.5) { $fail += "entrance ${n}: came back somewhere else" }
+        if ([Math]::Abs($out.player[0] - $w.entrances[$n].at[0]) -gt 1.5) { $fail += "step ${step}: came back somewhere else" }
+        $t = Ask '/talk'
+        $row.said = $t.said
+        $row.paid = $t.paid
+        $row.gold = $t.gold
+        $paidAll += $t.paid
+        $after = @((Ask '/quests').quests) | Where-Object { $_.type -eq $held.type -and $_.key -eq $held.key }
+        if ($t.paid -ne $quest.reward -or $after.state -ne 2) { $fail += "step ${step}: the $($held.type) in $($held.key) paid $($t.paid), not $($quest.reward)" }
+        $r.chain += $row
     }
-    $out = Ask '/overworld'
-    $r.handedIn = $out.handedIn; $r.gold = $out.gold; $r.holdingOrb = $out.holdingOrb
-    if ($out.handedIn -ne 1 -or $out.holdingOrb) { $fail += 'the orb was not taken and paid for outdoors' }
+    $q = Ask '/quests'
+    $r.quests = $q.quests | Select-Object type, key, state, need, reward, what; $r.gold = $q.gold; $r.paid = $paidAll
+    $sum = ($chain | Measure-Object reward -Sum).Sum
+    if ($q.gold -ne $goldBefore + $sum -or @($q.quests | Where-Object { $_.state -ne 2 }).Count -or $q.held) { $fail += "the chain was not all done and paid for ($($q.gold) gold, wanted $($goldBefore + $sum))" }
+    $r.lastWord = (Ask '/talk').said
     Ask "/shot?name=ow$Seed-back-out&frames=90" | Out-Null
-    # Into the maze again: the saved one, the orb gone; saved there, the game started again, left from the loaded save.
+    # Into the maze again: the saved one, its thing not put in again; saved there, the game started again, left from the loaded save.
+    Clear-Screens
     Ask '/enter?n=1' | Out-Null
     $again = Wait-Level $false
-    $r.mazeAgain = $again | Select-Object level, kind, floors, monsters, orbsLying, player
-    if ($again.orbsLying -ne 0) { $fail += 'the maze was made anew, not loaded' }
+    $qa = Ask '/quests'
+    $r.mazeAgain = [ordered]@{ level = $again.level; kind = $again.kind; monsters = $again.monsters; orbsLying = $again.orbsLying; thingsLying = $qa.lying; marked = $qa.marked }
+    if ($again.orbsLying -ne 0 -or $qa.lying -ne 0 -or $qa.marked -ne 1) { $fail += 'the maze was made anew, or its thing put in again' }
     Ask '/save' | Out-Null
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
 Start-Game
@@ -97,9 +210,13 @@ try {
     Ask '/leave' | Out-Null
     $out = Wait-Level $true
     $r.outAfterLoad = $out | Select-Object level, kind, player, things
+    $ql = Ask '/quests'
+    $r.questsAfterLoad = $ql.quests
+    if (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne 8) { $fail += 'the elder forgot the quests over the save' }
     Ask "/shot?name=ow$Seed-out-after-load&frames=90" | Out-Null
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
-$r.exceptions = @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count
+$r.screensCleared = $script:screensCleared
+$r.exceptions = $script:exceptions + @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count
 if ($r.exceptions -gt 0) { $fail += 'exceptions in test\game.log' }
 $r.failed = $fail
 $file = Join-Path $root "test\shots\overworld-$Seed.json"
