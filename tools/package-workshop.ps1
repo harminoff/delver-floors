@@ -1,4 +1,4 @@
-# Makes the folder to upload to the Steam Workshop: Custom Game as a subscriber gets it.
+# Makes the folder to upload to the Steam Workshop: Delver: Expeditions as a subscriber gets it.
 #
 #   .\tools\package-workshop.ps1                  # writes dist\Workshop\CustomGame and checks it
 #   .\tools\package-workshop.ps1 -OutDir D:\up    # somewhere else
@@ -45,7 +45,7 @@ try {
 $heading = Select-String -LiteralPath (Join-Path $repo 'CHANGELOG.md') -Pattern '^##\s+(\S+)' | Select-Object -First 1
 if (-not $heading) { throw "CHANGELOG.md has no '## <version>' heading" }
 $number = $heading.Matches[0].Groups[1].Value
-$version = "Custom Game $number, built $((Get-Date).ToString('yyyy-MM-dd HH:mm')), commit $commit"
+$version = "Delver: Expeditions $number, built $((Get-Date).ToString('yyyy-MM-dd HH:mm')), commit $commit"
 
 # The Workshop id from an earlier upload: committed with the mod, or still only in the upload folder.
 $kept = $null

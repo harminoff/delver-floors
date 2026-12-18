@@ -1,7 +1,7 @@
 # Builds the setup launcher: setup\build\CustomGameSetup.jar, for Java 8 (the Java that comes with Delver).
 #
 #   .\tools\workshop\build-setup.ps1
-#   .\tools\workshop\build-setup.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Delver" -Version "Custom Game 0.1.0"
+#   .\tools\workshop\build-setup.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Delver" -Version "Delver: Expeditions 0.1.0"
 #
 # The jar holds the setup's classes (setup\src), version.txt, and the code mod loader's two classes compiled
 # against the game's untouched jar (setup\loader\src, a copy of the Delver HD project's loader) under loader\,
@@ -9,7 +9,7 @@
 # It needs a JDK of version 9 or later (javac --release 8, and jar) on the path.
 param(
     [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Delver",
-    [string]$Version = 'Custom Game (version not given)'
+    [string]$Version = 'Delver: Expeditions (version not given)'
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path

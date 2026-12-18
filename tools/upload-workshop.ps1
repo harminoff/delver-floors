@@ -1,4 +1,4 @@
-# Puts Custom Game on the Steam Workshop: makes the upload folder (tools\package-workshop.ps1, with its
+# Puts Delver: Expeditions on the Steam Workshop: makes the upload folder (tools\package-workshop.ps1, with its
 # checks) and uploads it, with workshop\changenotes.txt as the change notes and workshop\description.txt as the
 # description. It does what Delver's editor does from Mods > Upload Mod to Workshop, and the pasting on the item's
 # page as well. From the Delver Multiplayer project's upload script, itself from Delver HD's.
@@ -22,7 +22,7 @@
 param(
     [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Delver",
     [string]$Folder,
-    [string]$Title = 'Custom Game',
+    [string]$Title = 'Delver: Expeditions',
     [string]$Notes,
     [string]$Description,
     [string]$Screenshots,
