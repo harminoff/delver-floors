@@ -42,6 +42,11 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when its host has a style chosen in
   the menu (`Coop`; `DELVERFLOORS_COOP=0` switches it off). Tried with two and three games on one PC, never over Steam; with
   the host carrying the orb, four of five runs reached the ending and the fifth's cause was not found.
+- **An outdoor level with dungeons behind entrances** is a trial (`Overworld`, `DELVERFLOORS_LEVEL=overworld`; not in the
+  menu): land from a seed under the game's sky, and three entrances, to one of the game's dungeons, a maze and a pit.
+  Proved with `test-overworld.ps1` on seed 9 and by hand on 1, 7 and 23: walking, the map, in and out, an orb brought
+  back for gold, save and load. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests fetched from
+  random dungeons, with trade outdoors.
 - **Custom Game**, a button on the game's main menu (`play.ps1` with nothing given), chooses the kind of level and its
   settings for new games: the pit, a downward maze (`Maze`), the stacked dungeon or normal Delver. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -93,6 +98,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `ThingsSeen.java` | Draws the other floors' things in place. |
 | `ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures, saving the layout beside the game's save, the test's own monsters and items, and their dev requests. |
 | `ThingsReach.java` | A blade's blow across the line between two floors, struck again where its target is. |
+| `Overworld.java` | The trial's outdoor level: the land, the entrances (the game's warps), what is behind each (`behind`), the orb paid for outdoors; `/overworld`, `/enter`, `/leave`, `/land`. `Main.install` puts a level of floors in behind an entrance. |
 | `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
 
@@ -101,9 +107,9 @@ Elsewhere in the repository:
 | Path | What |
 |------|------|
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
-| `OVERWORLD.md` | A trial of the game's own unfinished overworld (2026-12-17): what works, what is broken, and why an outdoor level of our own is the better base. Nothing of it is built. |
+| `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`): what works, what is weak, what is not done. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
-| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -163,6 +169,7 @@ somewhere else.
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
 .\tools\test-styles.ps1 -Level maze|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d']  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
+.\tools\test-overworld.ps1 -Seed S            # the outdoor level and its entrances (4 minutes): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
 ```
@@ -172,7 +179,7 @@ somewhere else.
   the game is run with `test\game\jre-x64-windows`.
 - **Test options**, as environment variables (see the top of `Main.java`): `DELVERFLOORS_TEST=1`,
   `DELVERFLOORS_FLOORS` (the tower 1 to 256, 3 by default; the dungeon 1 to 32, 8 by default),
-  `DELVERFLOORS_LEVEL=dungeon`, `pit` or `maze`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
+  `DELVERFLOORS_LEVEL=dungeon`, `pit`, `maze` or `overworld`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
   `DELVERFLOORS_WATER=1`, `DELVERFLOORS_PLAY=1` (mouse, UI and health as in the game; set by `play.ps1` only),
   `DELVERFLOORS_SLOT`, `DELVERFLOORS_PORT`, `DELVERFLOORS_SHOTS`.
 - **Dev server.** It answers on `127.0.0.1:47830`, never 47811, which is Delver HD's. Delver HD's own dev tools
@@ -299,6 +306,14 @@ Levels:
   six of the maze's cells. `Level.paste` and `rotate90` do the placing.
 - Many of the game's props are solid though they look like trifles (a pilaster, a headstone, a crystal), and one stood over
   the line between two squares blocks both. `MazeSets.HARD` lists them; a new prop that is solid must go in it.
+- A level of ours must be named "Custom Game: ..." (`Loading.ours`): only then is its path finding set up quickly. The
+  outdoor level, named otherwise, took 10 s to start and 10 s on every return to it.
+- A square is under the sky when its ceiling texture is 36 of the first atlas (`tiles.dat`: no ceiling drawn, lit by
+  `Level.skyLightColor`); the sky itself is `Level.skybox`. A square's four corner heights are `floorHeight` plus
+  `slopeNE` (at its x, y), `slopeNW` (x + 1), `slopeSE` (y + 1) and `slopeSW`.
+- One of the game's warps (`TriggeredWarp`) keeps its travel path if given one, and the game saves the level behind it
+  under that name, but only a level with `needsSaving` set. Arriving in a saved level with no stairs up and no start,
+  the player is left at the place they came from in the other level; and the way they face is carried over.
 - Marking the drawing dirty (`level.rendererDirty`) empties the level's pieces; only a level marked changed
   (`level.isDirty`) builds them again. A loaded level marked only dirty is drawn with no walls at all.
 - Setting a level going (`Level.init`) costs far more than the map's size: 0.7 s for the tower at 16 floors, 14 s
@@ -361,8 +376,9 @@ Levels:
 - **Multiplayer**: released in 0.2.0 with Delver Multiplayer 0.6.0 (README, "Co-op"), tried on one PC
   with two and three players: the orb, way out, chase and knock-outs are Delver Multiplayer's own rules. Over Steam,
   and things, doors and reviving across floors, are untried.
-- **An overworld with dungeons behind entrances** (like Caves of Qud). `OVERWORLD.md` has the trial and the
-  recommendation: an outdoor level of our own, of a fixed size, with the game's warps. Not started.
+- **An overworld with dungeons behind entrances** (like Caves of Qud), towards a roguelike of quests and trade. The
+  trial works (`Overworld.java`); `OVERWORLD.md` lists what is not done: nobody has played it, a thing to fetch that
+  is not the orb, shops and people, monsters outdoors, the menu, Delver HD and co-op.
 - **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
   can probably go back to 34.
 - **When to make the Workshop item public.**

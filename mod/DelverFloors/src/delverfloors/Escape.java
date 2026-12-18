@@ -721,6 +721,8 @@ final class Escape {
         boolean inPit = main.tower != null && game.level == main.tower && Layout.now != null && Layout.now.goal != null;
         if (inPit) {
             holdingInPit = game.player.isHoldingOrb && !game.player.isDead ? game : null;
+        } else if (holdingInPit == game && (Overworld.inside(game) || Overworld.NAME.equals(game.level.levelName))) {
+            holdingInPit = null;   // out of a dungeon behind an entrance, back under the sky: the game goes on
         } else if (holdingInPit == game && main.tower != null && game.level != main.tower) {
             // The same game, in another level: the game's warp. (A game loaded from the menu is another Game.)
             holdingInPit = null;

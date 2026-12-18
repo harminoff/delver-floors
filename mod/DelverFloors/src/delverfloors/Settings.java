@@ -65,7 +65,7 @@ final class Settings {
     static Settings fromOptions() {
         Settings s = new Settings();
         String level = System.getenv("DELVERFLOORS_LEVEL");
-        s.style = PIT.equalsIgnoreCase(level) ? PIT : MAZE.equalsIgnoreCase(level) ? MAZE : DUNGEON.equalsIgnoreCase(level) ? DUNGEON : TOWER;
+        s.style = PIT.equalsIgnoreCase(level) ? PIT : MAZE.equalsIgnoreCase(level) ? MAZE : DUNGEON.equalsIgnoreCase(level) ? DUNGEON : Overworld.STYLE.equalsIgnoreCase(level) ? Overworld.STYLE : TOWER;
         s.floors = Main.number(System.getenv("DELVERFLOORS_FLOORS"), 8);
         s.rooms = !"0".equals(System.getenv("DELVERFLOORS_ROOMS"));
         String text = System.getenv("DELVERFLOORS_SEED");
@@ -179,6 +179,7 @@ final class Settings {
     /** One line saying what a new game will be. */
     String describe() {
         if (NORMAL.equals(style)) return "normal game";
+        if (Overworld.STYLE.equals(style)) return "Outdoors";
         return styleName(style) + ", " + floors + (floors == 1 ? " floor" : " floors");
     }
 

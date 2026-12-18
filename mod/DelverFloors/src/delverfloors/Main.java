@@ -34,6 +34,7 @@ import java.util.Map;
  *   DELVERFLOORS_LEVEL=pit   one tall level round an open shaft, a ring of rooms on every floor, paths down the
  *                            shaft's wall (see Pit, which also reads DELVERFLOORS_SEED; floors 8 when not set)
  *   DELVERFLOORS_LEVEL=maze  a maze that goes down, its floors joined by stairs and wells (see Maze; floors 8 when not set)
+ *   DELVERFLOORS_LEVEL=overworld  a trial: an outdoor level with dungeons behind entrances (see Overworld, OVERWORLD.md)
  *   DELVERFLOORS_SETTINGS=.. any other setting the menu has, as "theme=cave;monsters=2" (see Settings)
  *   DELVERFLOORS_MENU=1      with DELVERFLOORS_PLAY: the game starts at its own menu, with Delver Floors' settings in it
  *                            (FloorsMenu), instead of starting a game at once
@@ -148,6 +149,10 @@ public final class Main implements Runnable {
 
     /** A game found to be the game's own (from the menu): no level of floors is made in it. */
     private Game leftAlone;
+    /** One of the game's own levels behind an entrance of the outdoor level (Overworld): left as it is. */
+    private Level gamesOwn;
+    /** The game whose level one of the game's warps has just changed (not one loaded from a save). */
+    private Game arrived;
     /** The pit made for this run (null for the tower, the dungeon or a loaded game), for its first frames. */
     private Pit builtPit;
 
@@ -175,8 +180,10 @@ public final class Main implements Runnable {
         }
         Game game = playing();
         Escape.watchLeaving(this, game);
-        if (PLAY && game != null && tower != null && game.level != tower) {
+        if (game != null && game.level != gamesOwn) gamesOwn = null;
+        if (game != null && tower != null && game.level != tower && (PLAY || Overworld.inside(game) || Overworld.NAME.equals(game.level.levelName))) {
             // Back from the menu, or a new game after dying: the saved level is made one of floors again, or a new one put in.
+            arrived = game;
             tower = null;
             builtPit = null;
             framesPlaying = 30;
@@ -185,7 +192,7 @@ public final class Main implements Runnable {
         }
         // Not after the pit's way out has taken the player to the game's ending (a level reached by the game's warp):
         // that is the game's own to the end, and no level of floors is made in it.
-        if (game != null && game != leftAlone && tower == null && ++framesPlaying > settleFrames() && !Escape.leftThePit(game)) install(game);
+        if (game != null && game != leftAlone && game.level != gamesOwn && tower == null && ++framesPlaying > settleFrames() && !Escape.leftThePit(game)) install(game);
         boolean inTower = game != null && tower != null && game.level == tower;
         FloorsProgram.active = inTower;
         ambient(inTower);
@@ -235,6 +242,7 @@ public final class Main implements Runnable {
         Things.everyFrame(this, game);
         if (!Coop.joined()) Escape.everyFrame(this, game);   // the host's game runs the chase
         FloorsMap.everyFrame(game);
+        Overworld.everyFrame(game);
         FloorsProgram.ownFloor(Coop.viewFloor(Layout.now, player));
     }
 
@@ -362,11 +370,42 @@ public final class Main implements Runnable {
             ownTower = Tower.remade(game.level, Layout.now);
             installedAt = System.nanoTime();
             Escape.installed(game.level);
+            if (Overworld.inside(game)) {
+                game.level.needsSaving = true;
+                // Come in again by the entrance (the game's warp leaves the player where they stood outdoors): put by
+                // the way out, their back to it. One loaded from a save made inside stays where they were.
+                Goal g = Layout.now.goal;
+                if (arrived == game && g != null) {
+                    if (g.standX >= 0) place(game.player, g.exitFloor, g.standX + 0.5f, g.standY + 0.5f, Float.NaN, g.exitBearing + 180f, 0f, false);
+                    else place(game.player, g.fromFloor, g.fromX, g.fromY, Float.NaN, 0f, 0f, false);
+                    if (PLAY) holdLook = false;
+                }
+            }
+            if (arrived == game && Overworld.STYLE.equals(Layout.now.kind)) {
+                // Back out of an entrance: the game stands the player where they went in, facing as they last did inside. Turned to face out.
+                game.player.rot = rotFor(90f);   // every entrance's notch opens to the south
+                heldRot = game.player.rot;
+            }
+            arrived = null;
+            return;
+        }
+        // Behind an entrance of the outdoor level (Overworld): one of the game's own levels is left as it is, and a
+        // level of floors is made with what the entrance says, in place of the level the game's warp made.
+        Settings behind = Overworld.behind(game);
+        if (Overworld.inside(game) && behind == null) {
+            gamesOwn = game.level;
+            if (TEST) Options.instance.hideUI = !PLAY;
+            log("behind an entrance: the game's own level " + game.level.levelName + " (" + game.level.width + " by " + game.level.height + "), left as it is");
+            return;
+        }
+        if (behind == null && Overworld.NAME.equals(game.level.levelName)) {
+            gamesOwn = game.level;
+            log("an outdoor level with no layout beside it: left as it is");
             return;
         }
         // From the menu, only a game just begun is made one of floors, and only if the player chose that: one saved as
         // the game's own is left as it is.
-        if (MENU && (FloorsMenu.next == null || Settings.NORMAL.equals(FloorsMenu.next.style))) {
+        if (behind == null && MENU && (FloorsMenu.next == null || Settings.NORMAL.equals(FloorsMenu.next.style))) {
             leftAlone = game;
             custom = false;
             FloorsMenu.next = FloorsMenu.played = null;
@@ -376,9 +415,11 @@ public final class Main implements Runnable {
         }
         ours();
         long began = System.nanoTime();
-        Settings settings = (MENU ? FloorsMenu.next : Settings.menu).forNewLevel();
-        FloorsMenu.next = null;
-        FloorsMenu.played = settings;
+        Settings settings = behind != null ? behind : (MENU ? FloorsMenu.next : Settings.menu).forNewLevel();
+        if (behind == null) {
+            FloorsMenu.next = null;
+            FloorsMenu.played = settings;
+        }
         Loading.begin("Custom Game: " + settings.describe());
         Loading.part("Digging", 0f, 0.6f);
         Finishing.quickCopies();
@@ -410,11 +451,21 @@ public final class Main implements Runnable {
                 Main.trace(failed);
             }
         }
+        Overworld outdoors = null;
+        if (Overworld.STYLE.equals(settings.style)) {
+            try {
+                outdoors = Overworld.build(settings);
+            } catch (Throwable failed) {
+                log("the outdoor level could not be made, so the tower is used: " + failed);
+                Main.trace(failed);
+            }
+        }
         boolean goal = dungeon != null || pit != null || maze != null;
-        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : Tower.build();
-        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : Tower.layout();
+        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : outdoors != null ? outdoors.level : Tower.build();
+        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : outdoors != null ? outdoors.layout : Tower.layout();
         long built = System.nanoTime();
-        ownTower = !goal;
+        ownTower = !goal && outdoors == null;
+        if (behind != null) level.needsSaving = true;   // the game saves it under its travel path as the player leaves
         Level old = game.level;
         try {
             old.preSaveCleanup();   // stops its sounds and lights, as leaving a level does
@@ -490,7 +541,7 @@ public final class Main implements Runnable {
         player.godMode = !PLAY;
         player.ignoreStairs = true;
         tower = level;
-        if (goal) {
+        if ((goal || outdoors != null) && behind == null) {
             // The pit (or the maze, or the dungeon) is the game's first level, from which the game's exit door leads out (ExitTile): the game
             // opens that door only when the player is not inside a level reached by one of its warps (their travel
             // path is empty), and a new game starts with a warp (its first cut scene, which the pit stands in for).
@@ -510,6 +561,7 @@ public final class Main implements Runnable {
         if (dungeon != null) place(player, 0, dungeon.startX, dungeon.startY, Float.NaN, dungeon.startBearing, 0f, false);
         else if (pit != null) place(player, 0, pit.startX, pit.startY, Float.NaN, pit.startBearing, 0f, false);
         else if (maze != null) place(player, 0, maze.startPlaceX(), maze.startPlaceY(), Float.NaN, 0f, 0f, false);
+        else if (outdoors != null) place(player, 0, outdoors.startX, outdoors.startY, Float.NaN, 90f, 0f, false);
         else place(player, 0, 5.5f, 8.0f, Float.NaN, 90f, 0f, false);
         if (PLAY) holdLook = false;   // placed looking the right way, then the view is the player's
         if (dungeon != null) log("the dungeon's level was set going (things, light, paths) in " + initMillis + " ms");

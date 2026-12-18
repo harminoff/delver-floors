@@ -14,7 +14,7 @@
 #   .\tools\play.ps1 -Continue           # straight into the game saved in the first slot
 param(
     [string]$Seed = '1',
-    [ValidateSet('pit', 'maze', 'dungeon', 'tower')][string]$Level = 'pit',
+    [ValidateSet('pit', 'maze', 'dungeon', 'tower', 'overworld')][string]$Level = 'pit',
     [int]$Floors = 0,
     [switch]$Continue,
     [int]$Port = 47831,

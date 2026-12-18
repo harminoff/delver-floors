@@ -116,6 +116,14 @@ import java.util.concurrent.TimeUnit;
  *   /clock?scale=0|1                         holds the game's clock (things, particles, ripples, flames) or lets it go
  *   /tilesounds?on=0|1                       the other floors' water and lava heard, off or on; each one's loudness
  *
+ * The outdoor level and its entrances (DELVERFLOORS_LEVEL=overworld; see Overworld):
+ *   /overworld                               where the game is (outdoors, or behind which entrance), the level's size,
+ *                                            things, monsters and orbs, and the entrances; answered anywhere
+ *   /enter?n=0[&look=1]                      fires entrance n's warp as the player's use does (look=1: only stands the
+ *                                            player before it)
+ *   /leave                                   goes back out as the game's stairs up and exit door do; answered anywhere
+ *   /land?name=N&scale=4                     a picture of the outdoor level from above
+ *
  * For a generated dungeon (DELVERFLOORS_LEVEL=dungeon):
  *   /dungeon                                 its seed, floors (theme, place, heights, ways up and down, monsters,
  *                                            items, lights), links (hole, rim, exit, heights), times, size, memory
@@ -736,6 +744,30 @@ final class DevServer {
             }
         };
         // For a generated dungeon (DELVERFLOORS_LEVEL=dungeon); see DungeonTests.
+        if (path.equals("/overworld") || path.equals("/leave")) {
+            final boolean leave = path.equals("/leave");
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null ? "{\"playing\":false}" : leave ? Overworld.leave(g) : Overworld.info(main, g);
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/enter")) return new Job(ask) {
+            boolean step(Game game) {
+                body = Overworld.enter(main, game, (int) f("n", 0f), "1".equals(s("look", "0")));
+                return true;
+            }
+        };
+        if (path.equals("/land")) return new Job(ask) {
+            boolean step(Game game) {
+                body = Overworld.picture(game, s("name", "land"), (int) f("scale", 4f));
+                return true;
+            }
+        };
         if (path.equals("/dungeon")) return new Job(ask) {
             boolean step(Game game) {
                 body = DungeonTests.info(main);
@@ -989,7 +1021,7 @@ final class DevServer {
     }
 
     /** Saves a picture read from the screen (bottom row first) the right way up. */
-    private static String save(Pixmap picture, String name) {
+    static String save(Pixmap picture, String name) {
         int w = picture.getWidth(), h = picture.getHeight();
         Pixmap upright = new Pixmap(w, h, Pixmap.Format.RGBA8888);
         ByteBuffer from = picture.getPixels(), to = upright.getPixels();

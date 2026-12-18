@@ -1,8 +1,9 @@
 # The game's overworld: a trial
 
 A trial run on 2026-12-17 to answer one question: could an overworld with our random dungeons behind entrances, as in
-Caves of Qud, be built on the unfinished overworld that is still inside Delver 1.08? Nothing here is built. This is what
-was found, so the next session need not find it again.
+Caves of Qud, be built on the unfinished overworld that is still inside Delver 1.08? This is what was found, so the
+next session need not find it again. The second half is the trial that followed the same day: an outdoor level of our
+own, which is built (`Overworld.java`, `DELVERFLOORS_LEVEL=overworld`) and works.
 
 **The answer: no. Build an outdoor level of our own, of a fixed size, and use the game's warps for the entrances.** The
 warps are the part that works, and they work for any level.
@@ -76,3 +77,77 @@ The three big pieces of work:
 
 A dungeon behind a warp is another level, reached with a short load. Looking down into one from the surface, as the
 floors of one level are seen from each other, is not part of this.
+
+## The outdoor level of our own: a trial (2026-12-17)
+
+Built as the recommendation says, as a test level only (`-Level overworld`; the Custom Game menu doesn't offer it). The
+end it is a step towards: a roguelike where the player goes from the land into random dungeons to fetch things, brings
+them back for rewards, and buys and trades outdoors.
+
+### What it is
+
+- **The land** (`Overworld.make`): one ordinary level of 136 by 136 squares (8 by 8 of the game's pieces) under the
+  game's sky. Heights come from the seed as sloped squares, every corner shared by the four squares round it, so the
+  ground has no steps; no corner is more than 0.42 above the next, so all of it can be walked. Water lies in the low
+  places, three squares of rock ring the edge, and trees stand in clumps (pines on the high ground). The grass, stones
+  and mist are the game's own decoration for its outdoor theme (`Level.decorateLevel` with `generator/Outdoor`).
+- **To the mod it is a level of one floor** (`Layout`, kind `overworld`), so the map, the saving and the quick path
+  finding work on it as they are.
+- **An entrance** is a rock five squares a side with a notch in its south face, and in the notch one of the game's
+  warps (`TriggeredWarp`). The warp's travel path says what is behind it: `dfo-game-...` one of the game's own
+  generated levels, left to the game from end to end; `dfo-maze-FLOORS-SEED`, `dfo-pit-...` or `dfo-dungeon-...` a level
+  of floors of ours, which `Main.install` puts in where the game's warp arrives. The game saves each under its travel
+  path, and the layout goes beside it under the same key (`ThingsSave` already wrote the key into the file's name).
+- **The way back** is the game's: its exit door (`ExitTile`) leads back along a travel path instead of ending the game,
+  and every level behind an entrance has one by its start.
+- **A stand-in for a quest** (`Overworld.everyFrame`): an orb carried back out is taken from the pack and paid for with
+  100 gold, and the game's end of the game, which taking the orb starts, is called off. The chase is off in a level
+  behind an entrance.
+
+### What was found
+
+`tools\test-overworld.ps1 -Seed S` is the proof; it passed on seed 9, and the same steps were run by hand on seeds 1, 7
+and 23. One PC, no frame cap, without Delver HD.
+
+| | State | What was seen |
+|---|---|---|
+| Making and starting | works | Made in 160 to 200 ms, started in 225 to 280 ms. About 21,000 things, 20,000 of them the game's decoration, 460 to 570 trees. |
+| Drawing | works | 550 to 690 frames a second standing. The sky, the water, the far land fading into the sky's colour. |
+| Walking | works | From the start to all three entrances on seeds 7, 9 and 23 (one entrance on seed 1), over slopes and through water, never stuck. The steepest square rises 0.59 across. |
+| The map | works | The page and the corner map fill in as the land is seen, water in blue. |
+| One of the game's dungeons behind an entrance | works | 68 by 68 squares, 33 to 52 monsters. Left and come back to: the same level, and the player back at the entrance. |
+| A maze and a pit of ours behind an entrance | works | Three floors each, with their orb, boss and exit door; `/goal` walked the pit's orb and door both ways. Left by the door, come back to: the saved one, not a new one. |
+| Bringing the orb back | works | Taken in the maze, carried out by the door, paid for outdoors (40 gold to 140), and gone from the maze on going in again. |
+| Saving | works | Saved inside the maze, the game started again: loaded inside, at the same spot, the gold kept; then out by the way out to the entrance. |
+| Monsters outdoors | weak | The game's spawner put none in during 45 s in the open (it wants a square the player can't see, and outdoors most can be seen). It put one in while the orb was carried. |
+
+Four things went wrong on the way and are mended:
+
+- The level's name must start "Custom Game: ". Named otherwise it started in 10 s, all of it the game's path finding
+  (`Pathfinding.reduce`), and so did every return from a dungeon. `FloorsPaths` takes only levels named so; its places
+  and joins are the game's exactly (`/paths`: 0 of 67,070 differ, 9.7 s against 0.04 s).
+- A level the game saves on leaving must have `needsSaving` set, or it is made anew on going in again.
+- The game's warp leaves the player where they stood outdoors when the level it loads has no stairs up and no start of
+  its own, as a saved level of ours has not. Coming in again, the player is put before the exit door (`Goal`'s
+  `standX`, `standY`).
+- The way the player faces is carried between levels. Coming out, they are turned to face out of the notch.
+
+### What is not done, and what is weak
+
+- **Nobody has played it.** The warps were fired by the test as the player's use of them does (`Trigger.use`), never
+  by the Use key with the warp in the middle of the screen. Try it with `play.ps1 -Level overworld` first.
+- **The game makes a dungeon of its own, and it is thrown away**, each first time a maze or pit of ours is gone into
+  (the warp is marked generated). The time that costs was not measured apart.
+- **The orb is the wrong thing to fetch.** Taking it shows the game's "return to the surface and escape" and starts its
+  end of the game, which the stand-in has to call off. The game's warp can put a thing of its own choosing in the level
+  it makes (`objectivePrefabToSpawn`), and it has gold, shops (`TriggeredShop`), people to talk to (`Npc`,
+  `TriggeredDialogue`) and a check of what the player carries (`TriggeredInventoryCheck`). None of those was tried.
+- **Monsters outdoors need a spawner of our own**, and none was seen fighting or finding its way over the slopes.
+- **The game's dungeon behind an entrance is always of the first depth** (the warp sets no `dungeonLevel`), and its
+  theme is always the dungeon's.
+- **A game stopped without saving after leaving a dungeon loads inside it again**: the game writes the player's file
+  as it leaves, before it takes the travel path off. Quitting by the menu saves again. Seen once, by killing the game.
+- **Dying behind an entrance** was not tried. The game's death deletes the whole save.
+- **The look**: always dusk; the rock at the edge shows as a dark wall against the sky; an entrance is a plain block of
+  stone; the three entrances are always one of each kind.
+- **With Delver HD, in co-op, and from the Custom Game menu**: not tried, and the menu has no such style.
