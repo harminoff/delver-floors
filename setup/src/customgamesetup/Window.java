@@ -33,10 +33,10 @@ final class Window {
     }
 
     static void problem(Report report, File log, boolean starting) {
-        StringBuilder text = new StringBuilder("Custom Game's setup ran into a problem:\n");
+        StringBuilder text = new StringBuilder("The setup of Delver: Expeditions ran into a problem:\n");
         for (String problem : report.problems()) text.append("\n- ").append(problem).append('\n');
         text.append('\n').append(starting
-                ? "Delver starts when you close this (or in a minute), but Custom Game may not work this time."
+                ? "Delver starts when you close this (or in a minute), but Delver: Expeditions may not work this time."
                 : "Delver could not be started.");
         text.append("\n\nWhat the setup did is written in ").append(log == null ? "no file (none could be written)" : log.getPath()).append('.');
         if (off()) {
@@ -44,7 +44,7 @@ final class Window {
             return;
         }
         report.line("A message window said so.");
-        show("Custom Game setup", text.toString(), JOptionPane.WARNING_MESSAGE, starting ? "Start Delver" : "Close");
+        show("Delver: Expeditions setup", text.toString(), JOptionPane.WARNING_MESSAGE, starting ? "Start Delver" : "Close");
     }
 
     static void info(Report report) {
@@ -52,7 +52,7 @@ final class Window {
             System.out.print(report.text());
             return;
         }
-        show("Custom Game setup", report.text(), JOptionPane.INFORMATION_MESSAGE, "Close");
+        show("Delver: Expeditions setup", report.text(), JOptionPane.INFORMATION_MESSAGE, "Close");
     }
 
     private static void show(final String title, final String text, final int kind, final String button) {

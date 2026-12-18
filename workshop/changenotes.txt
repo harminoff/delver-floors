@@ -1,3 +1,5 @@
 ;; What Steam shows as this upload's change notes. Lines starting with ";;" are not sent.
-0.2.0:
-- Custom games in co-op, with Delver Multiplayer 0.6.0 or later: choose a style in the Custom Game menu, then host a new co-op run. Every player needs both mods. New, and tried on one PC only.
+0.3.0: the mod is now called Delver: Expeditions.
+- Adventure, a new button on the main menu: a run that begins in a town in a land made new each time, with quests from the elder and a notice board, places to find, and caves and ruins to go down into, more opening as the work gets done. Early: tried by its maker only.
+- Custom Game is the other button, for a one-off run of your own making, as before.
+- The launch line and the log files keep their names: nothing to change.

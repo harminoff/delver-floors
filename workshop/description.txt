@@ -1,13 +1,28 @@
-;; The Steam Workshop page of Custom Game, in Steam's BBCode. tools\upload-workshop.ps1 sends it as the item's
+;; The Steam Workshop page of Delver: Expeditions, in Steam's BBCode. tools\upload-workshop.ps1 sends it as the item's
 ;; description. Lines starting with ";;" (like these) are notes for whoever edits this file: they are never sent.
 ;; {ITEM_ID} is replaced with the Workshop item's id. Steam takes under 8000 bytes.
-[h1]Custom Game[/h1]
+[h1]Delver: Expeditions[/h1]
 
-Choose what your next run is: a huge open pit, a maze that goes down and down, or Delver's own dungeon floors stacked one above another. Every floor is in one level. Look over the edge and you see the floors below, with their monsters. Walk down, or jump. [b]There is no loading between floors.[/b]
+Two new ways to play Delver, each a button on the main menu.
 
-[b]An early release.[/b] It has been tested a lot by its maker and not yet by many players. It needs one line in Delver's launch options (below).
+[b]Adventure:[/b] begin in a town under the open sky, in a land made new for every run. Take work from the elder and from the town's notice board, go down into the caves and ruins in the hills, and bring back what was lost. Quests pay in gold and in gear picked for you as you grow, and as the work gets done, sealed ways open further out, deeper each time.
 
-[h2]Three kinds of game[/h2]
+[b]Custom Game:[/b] a one-off run of your own making: a huge open pit, a maze that goes down and down, or Delver's own dungeon floors stacked one above another. Every floor is in one level. Look over the edge and you see the floors below, with their monsters. Walk down, or jump. [b]There is no loading between floors.[/b]
+
+[b]An early release.[/b] It has been tested a lot by its maker and not yet by many players, and Adventure is newer still. It needs one line in Delver's launch options (below).
+
+[h2]Adventure[/h2]
+[list]
+[*][b]A land of its own every run:[/b] meadows, forests, marshes, highlands and blighted ground, with a river, crags and mountains at the edge.
+[*][b]A town[/b] with an elder and four of Delver's shops.
+[*][b]The elder's quests[/b] teach you the land: clear the beasts' lairs near town, then a task in each place below, then one of the town's lost keepsakes to bring home.
+[*][b]The notice board[/b] never runs out: clear a lair, hunt, go deep, gather, find the lost, carry a parcel to a hermit. Each notice says who posted it, why, and what they pay.
+[*][b]Places to find:[/b] a ruined watchtower, a woodsman's camp, a marsh shrine, standing stones and more, each with a cache to break open.
+[*][b]A quest log[/b] (J), and the tasks in hand at the top of the screen.
+[/list]
+Press [b]Adventure[/b] on the main menu and choose an empty save slot.
+
+[h2]Custom Game: three kinds of level[/h2]
 [list]
 [*][b]The Pit.[/b] An open shaft with paths winding down its walls, and rooms and caves off every floor.
 [*][b]Downward Maze.[/b] A maze on every floor, joined by stairs and open wells, with rooms to find on the way: libraries, crystal caves, temples, gardens, mines and more, and some of Delver's own hand-made rooms.
@@ -48,7 +63,7 @@ That line is for Steam's usual folder. If Delver is in another Steam library (sa
 [h2]Good to know[/h2]
 [list]
 [*]Windows only. Not tested with a controller.
-[*]Custom games give no Steam achievements, as one can be a single easy floor. Normal Delver gives them as always.
+[*]Adventures and custom games give no Steam achievements, as one can be a single easy floor. Normal Delver gives them as always.
 [*][b]Delver Multiplayer (0.6.0 or later):[/b] a new co-op run is a custom game when its host has a style chosen in the Custom Game menu; set it to "off" for normal Delver. Every player needs both mods. New, and tried on one PC only.
 [*][b]Delver HD:[/b] works, but you can see its look change a little as you pass from floor to floor.
 [*]Monsters follow you to other floors only when they can see you, except the ones that chase you for the orb.
@@ -62,7 +77,7 @@ Delver loads only data, art and shaders from mods. This mod is Java, so it needs
 
 [h2]Uninstalling[/h2]
 [olist]
-[*]Finish or erase your custom games first: they need this mod to be played.
+[*]Finish or erase your adventures and custom games first: they need this mod to be played.
 [*]Take the line out of Delver's launch options, and unsubscribe.
 [*]To take the code mod loader out too: right-click Delver > [i]Properties > Installed Files > Verify integrity of game files[/i]. (Keep it if you use Delver HD or Delver Multiplayer.)
 [/olist]

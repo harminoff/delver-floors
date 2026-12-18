@@ -8,7 +8,7 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Custom Game's setup. Delver loads only data, art and shaders from mods; this mod is Java, so the game
+ * The setup of Delver: Expeditions. Delver loads only data, art and shaders from mods; this mod is Java, so the game
  * needs the code mod loader (two classes in delver.jar, from the Delver HD project). Steam runs this jar, with
  * the Java that comes with Delver, from Delver's launch options:
  *
@@ -58,7 +58,7 @@ public final class Setup {
             }
         } catch (Throwable unexpected) {
             // Not meant to happen: launch catches everything itself, so that the game starts whatever goes wrong.
-            System.err.println("Custom Game setup: " + unexpected);
+            System.err.println("Delver: Expeditions setup: " + unexpected);
             unexpected.printStackTrace();
             code = 1;
         }
@@ -83,7 +83,7 @@ public final class Setup {
      */
     private static int launch(File given, List<String> steamCommand) {
         Report report = new Report();
-        report.line("Custom Game setup, " + new Date());
+        report.line("Delver: Expeditions setup, " + new Date());
         report.line("Setup: " + version() + ", running on Java " + System.getProperty("java.version") + " from " + System.getProperty("java.home"));
         report.line("This setup: " + Payload.ownJar());
         report.line("Working folder: " + new File("").getAbsolutePath());
@@ -148,7 +148,7 @@ public final class Setup {
 
     private static int check(File given, boolean inWindow) {
         Report report = new Report();
-        report.line("Custom Game setup: " + version());
+        report.line("Delver: Expeditions setup: " + version());
         report.line("This setup: " + Payload.ownJar());
         GameFolder game = GameFolder.find(given, new ArrayList<String>(), report);
         if (game == null) {
@@ -161,7 +161,7 @@ public final class Setup {
         report.line("Nothing was changed.");
         if (inWindow) {
             report.line("");
-            report.line("This is Custom Game's setup. Steam runs it from Delver's launch options; see README.txt in the Workshop item's folder.");
+            report.line("This is the setup of Delver: Expeditions. Steam runs it from Delver's launch options; see README.txt in the Workshop item's folder.");
             Window.info(report);
         } else {
             System.out.print(report.text());
@@ -173,7 +173,7 @@ public final class Setup {
 
     private static int uninstall(File given) {
         Report report = new Report();
-        report.line("Custom Game setup, " + new Date() + ": uninstall");
+        report.line("Delver: Expeditions setup, " + new Date() + ": uninstall");
         GameFolder game = GameFolder.find(given, new ArrayList<String>(), report);
         if (game == null) {
             report.problem("Delver's folder was not found. Pass it: uninstall --game \"<the folder that holds delver.jar>\"");
