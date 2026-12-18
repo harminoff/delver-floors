@@ -93,6 +93,11 @@ final class OverworldQuestWatch {
         p.seenMessages.put(HELD, t.write());
     }
 
+    static void keep(Player p, Task t, int count) {
+        t.count = count;
+        keep(p, t);
+    }
+
     // ---- watching
 
     private static Level watched;
@@ -108,12 +113,15 @@ final class OverworldQuestWatch {
     static void everyFrame(Main main, Game g) {
         if (g == null || g.player == null || g.level == null) return;
         String key = g.player.getCurrentTravelKey();
-        if (key == null || !key.startsWith(Overworld.KEY)) {
+        Task t = held(g.player);
+        // A lair to clear is watched outdoors; every other task in the place behind an entrance it names.
+        boolean clear = t != null && OverworldQuests.CLEAR.equals(t.type);
+        boolean outdoors = main.tower == g.level && Layout.now != null && Overworld.STYLE.equals(Layout.now.kind);
+        if (clear ? !outdoors : key == null || !key.startsWith(Overworld.KEY)) {
             watched = null;
             return;
         }
-        Task t = held(g.player);
-        if (t == null || !key.equals(t.key) || t.done() || OverworldQuests.FETCH.equals(t.type)) return;
+        if (t == null || !clear && !key.equals(t.key) || t.done() || OverworldQuests.FETCH.equals(t.type)) return;
         if (g.level != watched) {
             watched = g.level;
             frames = 0;
@@ -126,7 +134,7 @@ final class OverworldQuestWatch {
         if (++frames < 30) return;
         if (!prepared) {
             prepared = true;
-            prepare(main, g, t);
+            if (!clear) prepare(main, g, t);
         }
         if (frames % 15 != 0) return;
         if (OverworldQuests.DEEP.equals(t.type)) {
@@ -184,6 +192,7 @@ final class OverworldQuestWatch {
 
     /** Whether a monster is of the kind a kill asks for: the same plain name (a THIEF2 is a thief too). */
     private static boolean matches(Task t, Monster m) {
+        if (OverworldQuests.CLEAR.equals(t.type)) return t.key.equals(m.id);
         String name = t.what.substring(t.what.indexOf(':') + 1);
         return name.isEmpty() || OverworldQuests.plain(name).equals(OverworldQuests.plain(m.name));
     }
@@ -317,7 +326,7 @@ final class OverworldQuestWatch {
     /**
      * /questkill?n=1[&kind=quest|any|boss]: kills n living monsters of this level, nearest the player first, by the game's
      * own blow from the player (Monster.hit), strong enough to take all their health: of the task's kind (quest, the
-     * default; the game's bosses for a slay), of any kind, or bosses. Answers once the watch has had 20 frames to see them.
+     * default; the game's bosses for a slay; the lair's creatures for a clear), of any kind, of any other kind, or bosses. Answers once the watch has had 20 frames to see them.
      */
     static final class Kill {
         int wanted, killed, waited;
@@ -342,7 +351,7 @@ final class OverworldQuestWatch {
             Entity e = g.level.entities.get(i);
             if (!(e instanceof Monster) || !e.isActive || ((Monster) e).hp <= 0) continue;
             Monster m = (Monster) e;
-            boolean ok = "any".equals(kind) ? !bosses.contains(m.name) : "boss".equals(kind) ? bosses.contains(m.name) : t != null && !t.what.isEmpty() && matches(t, m);
+            boolean ok = "any".equals(kind) ? !bosses.contains(m.name) : "other".equals(kind) ? !bosses.contains(m.name) && (t == null || !matches(t, m)) : "boss".equals(kind) ? bosses.contains(m.name) : t != null && !t.what.isEmpty() && matches(t, m);
             if (ok) targets.add(m);
         }
         final Player p = g.player;

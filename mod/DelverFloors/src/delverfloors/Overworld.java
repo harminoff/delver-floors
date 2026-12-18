@@ -59,6 +59,7 @@ final class Overworld {
     long builtMs;
     OverworldLand land;
     OverworldTown town;
+    OverworldCreatures creatures;
 
     /** The one built in this run of the game, for the dev requests (null after a load: the level itself is asked then). */
     static Overworld last;
@@ -141,6 +142,8 @@ final class Overworld {
     static void everyFrame(Game g) {
         if (Layout.now == null || !STYLE.equals(Layout.now.kind)) return;
         Player p = g.player;
+        // Only our creatures outdoors: the game's spawner (on in games saved before them) brings people of the level's theme.
+        if (g.level.spawnMonsters) g.level.spawnMonsters = false;
         OverworldQuests.everyFrame(g);
         // Near an entrance, its name is shown (unless the game is saying something else).
         if ((Game.message.size == 0 || saidName) && Main.PLAY) {
@@ -230,7 +233,9 @@ final class Overworld {
             int k = 0;
             for (Entity e : level.entities) if (e instanceof com.interrupt.dungeoneer.entities.triggers.TriggeredShop && e.id != null && e.id.startsWith(OverworldQuests.SHOP)) out.append(k++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"who\":%s,\"at\":[%.1f,%.1f]}", DevServer.quote(e.id.substring(OverworldQuests.SHOP.length())), e.x, e.y));
             out.append("]");
+            if (last.creatures != null) out.append(",\"creatures\":").append(last.creatures.creatures).append(",\"eggs\":").append(last.creatures.eggs);
         }
+        if (outdoors) out.append(",\"beasts\":").append(OverworldCreatures.json(level));
         if (outdoors) {
             int open = 0, water = 0, sloped = 0;
             float steepest = 0f;

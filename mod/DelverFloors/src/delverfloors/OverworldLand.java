@@ -197,6 +197,11 @@ final class OverworldLand {
         for (int[] r : ruins) ruin(r);
         roads();
         plants();
+        o.creatures = new OverworldCreatures(this);
+        o.creatures.place(walk);
+        // The elder's chain begins with the lairs nearest the town, so it is written again now they are in.
+        Trigger elder = OverworldQuests.elder(level);
+        if (elder != null) elder.triggerValue = OverworldQuests.begin(o);
         decorate();
 
         level.skybox = new DrawableMesh("meshes/sky.obj", "sky.png");
@@ -206,7 +211,7 @@ final class OverworldLand {
         level.fogEnd = 58f;
         level.viewDistance = 60f;
         level.ambientSound = "env_outdoor.mp3";
-        level.spawnMonsters = true;
+        level.spawnMonsters = false;   // the game's spawner would bring the level's theme (people) out of nowhere
         level.needsSaving = true;
         level.makeStairsDown = false;
         for (int i = 0; i < biome.length; i++) if (level.tiles[i] != null && !level.tiles[i].renderSolid) biomeCount[biome[i]]++;

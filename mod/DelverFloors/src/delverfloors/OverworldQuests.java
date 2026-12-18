@@ -26,12 +26,14 @@ import java.util.Random;
  * The quests of the outdoor level, given by the elder in the town one at a time, as a chain that starts small and near and
  * works up to the fetches:
  *
+ *   clear  kill every creature of a lair outdoors (OverworldCreatures), the three lairs nearest the town, given first
  *   kill   kill so many of one kind of monster in a named place (3 in the nearest, one more for each ring out)
  *   deep   go down to the bottom floor of a named level of floors, and come back
  *   slay   slay the guardian at the bottom of a named level of floors (the orb's boss, one of the game's BOSS kind)
  *   fetch  bring back the thing carried off into a named place (the first quests of this trial, kept as the biggest)
  *
- * Every entrance has one small task (the nearest always a kill; the other three a kill, a deep and a slay in an order from
+ * The chain begins outdoors: the three lairs of creatures nearest the town on foot (of different kinds where it can), to
+ * be cleared, nearest first. Then every entrance has one small task (the nearest always a kill; the other three a kill, a deep and a slay in an order from
  * the seed) and its fetch. They are given in order of ring, a fetch counted a ring and a half further out than its small
  * task, so each place is first gone into for something small and the fetches come after: the nearest's kill, the next's
  * small task, the nearest's fetch, the third's small task, the second's fetch, the fourth's small task, the third's fetch,
@@ -47,7 +49,7 @@ import java.util.Random;
  */
 final class OverworldQuests {
     static final String ELDER = "dfo-elder", MARK = "dfo-quest-placed", SHOP = "dfo-shop-";
-    static final String KILL = "kill", DEEP = "deep", SLAY = "slay", FETCH = "fetch";
+    static final String KILL = "kill", DEEP = "deep", SLAY = "slay", FETCH = "fetch", CLEAR = "clear";
     /** The things to fetch: name, picture in the game's items, what it says of itself. */
     static final String[][] THINGS = {
         {"Elder's Lantern", "78", "An old brass lantern. The elder wants it back."},
@@ -138,6 +140,32 @@ final class OverworldQuests {
         java.util.Collections.shuffle(small, new Random(Dungeon.mix(o.seed, 75, 0)));
         List<Quest> all = new ArrayList<Quest>();
         List<Float> order = new ArrayList<Float>();
+        // First the lairs nearest the town, cleared outdoors: three, of different kinds where there are.
+        if (o.creatures != null) {
+            List<OverworldCreatures.Lair> near = new ArrayList<OverworldCreatures.Lair>(o.creatures.lairs);
+            near.sort((a, b) -> Float.compare(a.walk, b.walk));
+            List<OverworldCreatures.Lair> chosen = new ArrayList<OverworldCreatures.Lair>();
+            for (int pass = 0; pass < 2; pass++) for (OverworldCreatures.Lair lair : near) {
+                if (chosen.size() >= 3 || chosen.contains(lair)) continue;
+                boolean sameKind = false;
+                for (OverworldCreatures.Lair c : chosen) sameKind |= c.kind == lair.kind;
+                if (pass == 0 && sameKind) continue;
+                chosen.add(lair);
+            }
+            chosen.sort((a, b) -> Float.compare(a.walk, b.walk));
+            for (int k = 0; k < chosen.size(); k++) {
+                OverworldCreatures.Lair lair = chosen.get(k);
+                Quest clear = new Quest();
+                clear.type = CLEAR;
+                clear.key = lair.id;
+                clear.ring = 0;
+                clear.need = lair.count;
+                clear.reward = 5 + 2 * lair.count;
+                clear.what = OverworldCreatures.KINDS[lair.kind][0] + ":" + OverworldCreatures.KINDS[lair.kind][1];
+                all.add(clear);
+                order.add(-3f + k);
+            }
+        }
         int n = 0;
         for (Overworld.Entrance e : byRing) {
             int floors = floorsOf(e.key);
@@ -279,7 +307,9 @@ final class OverworldQuests {
         } else if (next != null) {
             next.state = 1;
             if (KILL.equals(next.type) && next.what.isEmpty()) next.what = chooseKind(next);
-            OverworldQuestWatch.hold(p, next);
+            OverworldQuestWatch.Task given = OverworldQuestWatch.hold(p, next);
+            // A lair already thinned before it was asked for: those dead are counted.
+            if (CLEAR.equals(next.type)) OverworldQuestWatch.keep(p, given, Math.max(0, next.need - OverworldCreatures.living(g.level, next.key)));
             boolean first = true;
             for (Quest q : all) first &= q == next || q.state == 0;
             said.add(first ? "\"Traveller. The town has troubles, and few to help it. Start with something small.\"" : said.isEmpty() ? "\"I have something else for you.\"" : "\"There is more.\"");
@@ -316,6 +346,11 @@ final class OverworldQuests {
     static String ask(Game g, Quest q) {
         String place = where(g, q.key);
         if (KILL.equals(q.type)) return "Kill " + q.need + " " + kindName(q.what, q.need) + " in " + place + ".";
+        if (CLEAR.equals(q.type)) {
+            String name = what(q.what);
+            String home = "SPIDER".equals(name) ? "nest" : name.endsWith("BAT") ? "roost" : "lair";
+            return capital(kindName(q.what, 2)) + " have made a " + home + " " + place + ". Kill all " + q.need + " of them.";
+        }
         if (DEEP.equals(q.type)) return "Go down to the bottom of " + place + ", its " + ordinal(q.need) + " floor, and come back to tell me what is there.";
         if (SLAY.equals(q.type)) return "Something guards the bottom of " + place + ". Slay it, and come back.";
         int thing = thingOf(q.key);
@@ -325,13 +360,17 @@ final class OverworldQuests {
     /** How far the task in hand has gone, in the elder's words. */
     static String progress(Quest q, OverworldQuestWatch.Task t) {
         int c = t == null ? 0 : t.count;
-        if (KILL.equals(q.type)) return c == 0 ? "You have killed none of them yet." : "You have killed " + c + " of them; " + (q.need - c) + " to go.";
+        if (KILL.equals(q.type) || CLEAR.equals(q.type)) return c == 0 ? "You have killed none of them yet." : "You have killed " + c + " of them; " + (q.need - c) + " to go.";
         if (DEEP.equals(q.type)) return c <= 1 ? "You have not gone below the first floor yet." : "You have been down to the " + ordinal(c) + " floor.";
         return "It still lives.";
     }
 
     private static String thanks(Quest q) {
         if (KILL.equals(q.type)) return capital(number(q.need)) + " " + kindName(q.what, q.need) + " fewer. Well done.";
+        if (CLEAR.equals(q.type)) {
+            Object[] w = OverworldCreatures.where(q.key);
+            return "The " + kindName(q.what, 2) + " are gone from " + (w == null ? "there" : (String) w[2]) + ". Well done.";
+        }
         if (DEEP.equals(q.type)) return "So that is what lies at the bottom. Now I know.";
         return "The guardian is dead? Then the bottom of that place is open to us again.";
     }
@@ -361,7 +400,12 @@ final class OverworldQuests {
     }
 
     /** The game's names for its monsters are ids ("THIEF2", "DRUIDETTE"); what the player would call them, which a kill counts by. */
-    private static final String[][] PLAIN = {{"DRUIDETTE", "druid"}, {"SKELETON", "skeleton"}, {"SPIDER", "spider"}};
+    private static final String[][] PLAIN = {{"DRUIDETTE", "druid"}, {"SKELETON", "skeleton"}, {"SPIDER", "spider"}, {"EYE", "floating eye"}};
+
+    /** "THEME:NAME" to NAME. */
+    static String what(String what) {
+        return what == null ? "" : what.substring(what.indexOf(':') + 1);
+    }
 
     static String plain(String id) {
         if (id == null) return "";
@@ -414,16 +458,28 @@ final class OverworldQuests {
 
     /** "The Sunken Maze, to the north-east": the entrance's name, and the way to it from the town (just the name away from the outdoor level). */
     static String where(Game g, String key) {
+        Object[] lair = OverworldCreatures.where(key);
+        if (lair != null) {
+            Trigger elder = elder(g.level);
+            float dx = (Integer) lair[0] + 0.5f - (elder == null ? g.player.x : elder.x), dy = (Integer) lair[1] + 0.5f - (elder == null ? g.player.y : elder.y);
+            String place = (String) lair[2];
+            String at = place.endsWith("shore") || place.endsWith("hills") || place.endsWith("heights") ? "on " : place.endsWith("crags") ? "among " : place.startsWith("the old") ? "at " : "in ";
+            return at + place + " to the " + way(dx, dy) + " of the town";
+        }
         for (TriggeredWarp w : Overworld.warps(g.level)) {
             if (!key.equals(w.travelPath)) continue;
             Trigger elder = elder(g.level);
             float dx = w.x - (elder == null ? g.player.x : elder.x), dy = w.y - (elder == null ? g.player.y : elder.y);
-            String[] ways = {"east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"};
-            int way = (int) Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) & 7;
-            return w.levelName + ", to the " + ways[way];
+            return w.levelName + ", to the " + way(dx, dy);
         }
         if (key.equals(g.player.getCurrentTravelKey()) && g.level != null && g.level.levelName != null) return g.level.levelName.startsWith("Custom Game") ? "this place" : g.level.levelName;
         return "the dark";
+    }
+
+    /** The way from the town, in the words of the map (north at the top, at -y). */
+    static String way(float dx, float dy) {
+        String[] ways = {"east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"};
+        return ways[(int) Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) & 7];
     }
 
     // ---- behind an entrance

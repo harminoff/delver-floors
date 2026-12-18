@@ -118,7 +118,9 @@ import java.util.concurrent.TimeUnit;
  *
  * The outdoor level and its entrances (DELVERFLOORS_LEVEL=overworld; see Overworld):
  *   /overworld                               where the game is (outdoors, or behind which entrance), the level's size,
- *                                            things, monsters and orbs, and the entrances; answered anywhere
+ *                                            things, monsters and orbs, and the entrances, and outdoors the lairs of
+ *                                            beasts (each one's kind, place, creatures alive, one's place) and any
+ *                                            other monsters; answered anywhere
  *   /enter?n=0[&look=1]                      fires entrance n's warp as the player's use does (look=1: only stands the
  *                                            player before it)
  *   /leave                                   goes back out as the game's stairs up and exit door do; answered anywhere
@@ -129,9 +131,10 @@ import java.util.concurrent.TimeUnit;
  *   /talk                                    speaks to the elder (as the player's use of them does), and what was paid;
  *                                            answered anywhere
  *   /takething                               puts the quest's thing lying in this level in the pack; answered anywhere
- *   /questkill?n=1[&kind=quest|any|boss]     kills n monsters here, nearest first, by the game's own blow from the
- *                                            player: of the task's kind (a slay's: the bosses), of any kind but bosses,
- *                                            or bosses; answers after 20 frames, with the task's count; anywhere
+ *   /questkill?n=1[&kind=quest|any|other|boss] kills n monsters here, nearest first, by the game's own blow from the
+ *                                            player: of the task's kind (a slay's: the bosses; a clear's: its lair's
+ *                                            creatures), of any kind but bosses, of any but the task's, or bosses;
+ *                                            answers after 20 frames, with the task's count; anywhere
  *   /questdeep                               stands the player at the orb's place, on the bottom floor of this level
  *                                            of floors
  *   /questsave                               the game's own save, wherever the player is (with the layout beside it in
