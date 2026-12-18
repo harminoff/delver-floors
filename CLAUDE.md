@@ -59,8 +59,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
    the user's own game or the DelverHD app.
 5. **Without `DELVERFLOORS_TEST` the mod is a player's copy.** It adds the Custom Game button and leaves normal Delver alone:
    no dev server, no test settings, the drawing and path finding untouched until a custom game is played (`Main.needed`),
-   Steam achievements held back only during one, and never a custom game outside the menu's three slots (co-op uses 20 and 21),
-   but for the co-op trial (`DELVERFLOORS_COOP=1`).
+   Steam achievements held back only during one, and never a custom game outside the menu's three slots, but for the co-op run
+   this PC hosts (Delver Multiplayer's slot 20): that is a custom game when the menu has a style chosen (`Coop`).
 6. **Build output stays out of git**: `test\`, the compiled classes, `dist\`, every `build\`. Commit only when
    asked. Ask before each push and each Workshop upload, and before changing who can see either.
 
@@ -90,7 +90,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `ThingsSeen.java` | Draws the other floors' things in place. |
 | `ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures, saving the layout beside the game's save, the test's own monsters and items, and their dev requests. |
 | `ThingsReach.java` | A blade's blow across the line between two floors, struck again where its target is. |
-| `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors (a trial). `tools\coop-pair.ps1` runs two games. |
+| `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
 
 Elsewhere in the repository:
@@ -108,8 +108,8 @@ Outside the repository, on the user's PC:
   Check every signature there. Read only.
 - `..\Delver Texture Mods`: Delver HD (Workshop item 3848328436) and the code mod loader (`tools\modloader`).
   Its built mod, `dist\Workshop\HDDelver`, is what `make-test-copy.ps1 -WithHD` copies into the test game.
-- `..\Delver Multiplayer`: two-player co-op (Workshop item 3855135530). It shares one level between two games,
-  so a tower of floors in one level should suit it.
+- `..\Delver Multiplayer`: co-op for up to 8 players (Workshop item 3855135530, 0.5.3). It shares one level between the
+  games; from 0.6.0 it shares a level of floors (its `Floors.java`).
 - Don't change either of those repositories from here.
 - `C:\Program Files (x86)\Steam\steamapps\common\Delver`: the real game. Its `delver.jar` has the loader;
   `delver.jar.original` is the untouched one, which is compiled against.
@@ -354,9 +354,9 @@ Levels:
 - **Doors, traps and triggers on other floors** still take their turns against the player's real place.
 - **Writing in the world** on other floors is not drawn.
 - **The hand-made levels** (Camp, The Well, Lost City, The Breach, the boss) are not in the dungeon's stack.
-- **Multiplayer**: a trial works (README, "Co-op, a trial"), with Delver Multiplayer's branch `floors-coop`,
-  made from its old 0.3.3: to be made again on the released 0.5.3 before anything else. The orb, way out,
-  chase and a knocked-out player's return are for two; over Steam, and things and doors across floors, are untried.
+- **Multiplayer**: released in 0.2.0 with Delver Multiplayer 0.6.0 (README, "Co-op"), tried on one PC
+  with two and three players: the orb, way out, chase and knock-outs are Delver Multiplayer's own rules. Over Steam,
+  and things, doors and reviving across floors, are untried.
 - **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
   can probably go back to 34.
 - **When to make the Workshop item public.**

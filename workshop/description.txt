@@ -49,7 +49,7 @@ That line is for Steam's usual folder. If Delver is in another Steam library (sa
 [list]
 [*]Windows only. Not tested with a controller.
 [*]Custom games give no Steam achievements, as one can be a single easy floor. Normal Delver gives them as always.
-[*][b]Delver Multiplayer:[/b] both mods can be on, but a co-op run is always normal Delver.
+[*][b]Delver Multiplayer (0.6.0 or later):[/b] a new co-op run is a custom game when its host has a style chosen in the Custom Game menu; set it to "off" for normal Delver. Every player needs both mods. New, and tried on one PC only.
 [*][b]Delver HD:[/b] works, but you can see its look change a little as you pass from floor to floor.
 [*]Monsters follow you to other floors only when they can see you, except the ones that chase you for the orb.
 [*]If something goes wrong, please send [i]customgame-log.txt[/i] and [i]modloader-log.txt[/i] from Delver's folder.
