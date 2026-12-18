@@ -6,8 +6,10 @@
 # kept over a save outdoors and a start again, then each quest
 # taken, its entrance gone into (one of the game's own dungeons, a maze, a pit and a stacked dungeon of ours), the task
 # done there by the dev requests (/questkill, /questdeep, /takething), out again and handed in for the gold it named.
-# The first kill is kept over a save made inside the game's own dungeon and a start again. Then it goes into the maze
-# again, saves there, starts the game again and leaves from the loaded save. Figures go to
+# The first kill is kept over a save made inside the game's own dungeon and a start again. Then the town's notice board
+# (OverworldBoard): two notices swapped, then notices taken as they come up until every kind has been done (a clear, a
+# kill, a deep, a gather, a rescue, a delivery to the hermit), each paid, a new notice up in its place. Then it goes into
+# the maze again, saves there, starts the game again and leaves from the loaded save, the board as it was. Figures go to
 # test\shots\overworld-<seed>.json, pictures beside it (ow<seed>-*.png).
 # A passing run is the figures, no exceptions in test\game.log (of every game started), and the pictures looked at.
 #
@@ -68,6 +70,10 @@ try {
     if ($w.houses -lt 6 -or $w.ruins.Count -ne 3 -or $w.shops.Count -ne 4 -or -not $w.elder) { $fail += 'the town or the ruins are not all there' }
     if ($r.paths.differing -ne 0 -or $r.paths.gridDiffering -ne 0) { $fail += 'the quick path finding differs from the game''s' }
     Ask "/land?name=ow$Seed-land&scale=5" | Out-Null
+    # Water lies below its banks: none level with or above the ground beside it, which looked laid on top of the land.
+    $wc = Ask '/landcheck'
+    $r.water = [ordered]@{ aboveLand = $wc.waterAboveLand; pools = $wc.pools }
+    if ($wc.waterAboveLand -ne 0) { $fail += "water above its banks at $($wc.waterAboveLand) edges" }
     Ask "/shot?name=ow$Seed-start&frames=90" | Out-Null
     # The beasts outdoors (OverworldCreatures): lairs of the game's creatures, no people, the game's spawner off.
     $beasts = $w.beasts
@@ -270,6 +276,140 @@ try {
         if (@($end.lairs | Where-Object { $_.id -eq $c.key -and $_.alive -gt 0 }).Count) { $fail += "the lair $($c.key) has creatures alive again" }
     }
     Ask "/shot?name=ow$Seed-back-out&frames=90" | Out-Null
+    # The town's notice board (OverworldBoard). The beasts stay in the level while it is used: a lair held out by
+    # /monsters?on=0 looks empty, and a notice put up for it then fills it again.
+    Ask '/monsters?on=1' | Out-Null
+    Clear-Screens
+    $b = Ask '/board'
+    $r.boardAtStart = [ordered]@{ notices = @($b.notices | Select-Object type, key, need, reward, brief); grounds = $b.grounds; hermit = $b.hermit; papers = $b.papersShown }
+    if (@($b.notices | Where-Object { $_ }).Count -ne 3 -or $b.papersShown -ne 3 -or -not $b.hermit -or @($b.grounds).Count -lt 3) { $fail += 'the board has not three notices up, the hermit and the grounds' }
+    Ask "/place?floor=A&x=$($b.board[0])&y=$($b.board[1] + 2.4)&bearing=270&pitch=-4" | Out-Null
+    Ask "/shot?name=ow$Seed-board&frames=60" | Out-Null
+    Ask "/place?floor=A&x=$([double]$b.hermit.at[0] + 0.8)&y=$([double]$b.hermit.at[1] + 4.5)&bearing=270&pitch=-8" | Out-Null
+    Ask "/shot?name=ow$Seed-hermit&frames=60" | Out-Null
+    # Two notices swapped: the first goes back up when the second is taken.
+    $s0 = Ask '/boardtake?n=0'
+    $s1 = Ask '/boardtake?n=1'
+    $bs = Ask '/board'
+    $r.boardSwap = [ordered]@{ first = $s0.held; second = $s1.held; said = $s1.said; states = @($bs.notices | ForEach-Object { $_.state }) }
+    if ($bs.notices[0].state -ne 0 -or $bs.notices[1].state -ne 1 -or $bs.held.key -ne $bs.notices[1].key -or $bs.held.type -ne $bs.notices[1].type) { $fail += 'taking a second notice did not put the first back up' }
+    # The task in hand on screen (OverworldTrack): the game's display shown for its picture, then hidden again.
+    Ask "/place?floor=A&x=$($b.board[0])&y=$($b.board[1] + 2.4)&bearing=270&pitch=-4" | Out-Null
+    Ask '/questtrack?ui=1' | Out-Null
+    Start-Sleep 1
+    $tr = Ask '/questtrack'
+    Ask "/shot?name=ow$Seed-tracker&frames=60" | Out-Null
+    Ask '/questtrack?ui=0' | Out-Null
+    $r.tracker = $tr.lines
+    if (-not $tr.visible -or -not @($tr.lines | Where-Object { $_ -like 'Notice: *' }).Count) { $fail += 'the notice in hand is not on screen' }
+    $keysOut = @((Ask '/overworld').entrances | ForEach-Object { $_.key })
+    $done = @{}
+    $r.board = @()
+    $boardPaid = 0
+    for ($round = 0; $round -lt 16 -and $done.Count -lt 6; $round++) {
+        Clear-Screens
+        $b = Ask '/board'
+        # A notice of a kind not done yet, if there is one up; else the first, so the board turns over.
+        $k = -1
+        for ($i = 0; $i -lt 3; $i++) { if ($k -lt 0 -and $b.notices[$i] -and -not $done.ContainsKey($b.notices[$i].type)) { $k = $i } }
+        if ($k -lt 0) { $k = $round % 3 }
+        $q = $b.notices[$k]
+        $row = [ordered]@{ round = $round; slot = $k; type = $q.type; key = $q.key; need = $q.need; what = $q.what; reward = $q.reward; brief = $q.brief }
+        if ($q.state -eq 0) { $row.asked = (Ask "/boardtake?n=$k").said }
+        Start-Sleep 2   # the watch sees the beasts alive before any is killed
+        $paid = 0
+        switch ($q.type) {
+            'deliver' {
+                Ask "/place?floor=A&x=$([double]$b.hermit.at[0] + 0.8)&y=$([double]$b.hermit.at[1] + 1.8)&bearing=270&pitch=-4" | Out-Null
+                $h = Ask '/hermit'
+                $row.said = $h.said
+                $paid = $h.paid
+            }
+            { $_ -in 'gather', 'clear' } {
+                if ($q.key -like 'dfo-ground-*') {
+                    $p = $q.key -split '-'
+                    Ask "/place?floor=A&x=$([int]$p[4] + 0.5)&y=$([int]$p[5] + 4.5)&bearing=270&pitch=-10" | Out-Null
+                    Ask "/shot?name=ow$Seed-b$round-$($q.type)-lying&frames=60" | Out-Null
+                } else {
+                    $lair = ((Ask '/overworld').beasts.lairs | Where-Object { $_.id -eq $q.key })
+                    $row.aliveAtTake = $lair.alive
+                    if ($q.type -eq 'clear' -and $lair.alive -ne $q.need) { $fail += "board round ${round}: the lair has $($lair.alive) alive, the notice asks for $($q.need)" }
+                    $kill = Ask "/questkill?kind=job&n=$([Math]::Max($q.need, $lair.alive))"
+                    $row.killed = $kill.killed
+                    Clear-Screens
+                    if ($lair.one) {
+                        Ask "/place?floor=A&x=$($lair.one[0])&y=$($lair.one[1] + 3)&bearing=270&pitch=-8" | Out-Null
+                        Ask "/shot?name=ow$Seed-b$round-$($q.type)-done&frames=60" | Out-Null
+                    }
+                }
+                if ($q.type -eq 'gather') {
+                    $row.gathered = (Ask '/questgather').took
+                    Start-Sleep 1
+                }
+            }
+            { $_ -in 'kill', 'deep', 'rescue' } {
+                $n = [array]::IndexOf($keysOut, $q.key)
+                Ask "/enter?n=$n" | Out-Null
+                $in = Wait-Level $false
+                Start-Sleep 1
+                $row.inside = $in.level
+                if ($in.travelKey -ne $q.key) { $fail += "board round ${round}: entrance $n led to $($in.travelKey)" }
+                if ($q.type -eq 'kill') { $row.killed = (Ask "/questkill?kind=job&n=$($q.need)").killed }
+                elseif ($q.type -eq 'deep') { Ask '/questdeep' | Out-Null; Start-Sleep 2 }
+                else {
+                    $row.lostLook = Ask '/questfind?look=1'
+                    Ask "/shot?name=ow$Seed-b$round-rescue-lost&frames=60" | Out-Null
+                    Ask '/questfind' | Out-Null
+                    Start-Sleep 2
+                }
+                $row.news = (Ask '/quests').watch.lastNews
+                $row.doneInside = (Ask '/questkill?n=0&kind=job').held.done   # the notice in hand, answered anywhere
+                Ask '/leave' | Out-Null
+                Wait-Level $true | Out-Null
+            }
+        }
+        if ($q.type -ne 'deliver') {
+            $held = (Ask '/board').held
+            $row.held = $held
+            if (-not $held.done) { $fail += "board round ${round}: the $($q.type) was not done ($($held.count) of $($held.need))" }
+            $t = Ask "/boardtake?n=$k"
+            $row.said = $t.said
+            $paid = $t.paid
+        }
+        $after = Ask '/board'
+        $row.paid = $paid
+        $row.next = if ($after.notices[$k]) { $after.notices[$k].brief } else { $null }
+        $boardPaid += $paid
+        if ($paid -ne $q.reward -or $after.held -or -not $after.notices[$k] -or $after.notices[$k].state -ne 0 -or $after.papersShown -ne 3) { $fail += "board round ${round}: the $($q.type) paid $paid of $($q.reward), or no new notice went up" }
+        $done[$q.type] = $true
+        $r.board += $row
+    }
+    $b = Ask '/board'
+    Start-Sleep 1
+    if ((Ask '/questtrack').visible) { $fail += 'tasks on screen with none in hand' }
+    $r.boardEnd = [ordered]@{ kindsDone = @($done.Keys); posted = $b.posted; paid = $b.paid; townsfolk = $b.townsfolk; gold = $b.gold; boardPaid = $boardPaid }
+    foreach ($kind in 'clear', 'kill', 'deep', 'gather', 'rescue', 'deliver') { if (-not $done.ContainsKey($kind)) { $fail += "the board never gave a $kind" } }
+    if ($done.ContainsKey('rescue') -and $b.townsfolk -lt 1) { $fail += 'no one rescued is in the town' }
+    if ($b.townsfolk -gt 0) {
+        Ask "/place?floor=A&x=$($w.town[0] + 0.5)&y=$($w.town[1] + 6.5)&bearing=270&pitch=-4" | Out-Null
+        Ask "/shot?name=ow$Seed-townsfolk&frames=60" | Out-Null
+    }
+    $r.gold = (Ask '/overworld').gold
+    $boardBefore = $b
+    # The quest log (OverworldLog): every quest paid is in it, and its figures tally with the elder's and the board's.
+    $qlog = Ask '/questlog'
+    $elderGold = ($chain | Measure-Object reward -Sum).Sum
+    $r.questLog = [ordered]@{ done = @($qlog.done).Count; figures = $qlog.figures; elder = $qlog.elder; notice = $qlog.notice; newest = @($qlog.done | Select-Object -First 3) }
+    if (@($qlog.done).Count -ne $chain.Count + $b.paid -or $qlog.figures."Elder's quests" -ne "$($chain.Count) of $($chain.Count)" -or [int]$qlog.figures.'Notices done' -ne $b.paid -or [int]$qlog.figures.'Gold from quests' -ne $elderGold + $boardPaid -or [int]$qlog.figures.'Townsfolk rescued' -ne $b.townsfolk) { $fail += 'the quest log does not tally with the quests paid' }
+    # Its three pages, each pictured; the window turned to each by the page's name.
+    Ask '/questlog?open=1&tab=current' | Out-Null
+    foreach ($page in 'current', 'done', 'deeds') {
+        $shown = Ask "/questlog?tab=$page"
+        if (-not $shown.open -or $shown.tab -ne $page) { $fail += "the quest log did not turn to its $page page" }
+        Ask "/shot?name=ow$Seed-questlog-$page&frames=60" | Out-Null
+    }
+    Ask '/questlog?shut=1&tab=current' | Out-Null
+    Start-Sleep 1
     # Into the maze again: the saved one, its thing not put in again; saved there, the game started again, left from the loaded save.
     Clear-Screens
     Ask '/enter?n=1' | Out-Null
@@ -290,6 +430,13 @@ try {
     $ql = Ask '/quests'
     $r.questsAfterLoad = $ql.quests
     if (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count) { $fail += 'the elder forgot the quests over the save' }
+    $qa = Ask '/questlog'
+    $r.questLogAfterLoad = [ordered]@{ done = @($qa.done).Count; figures = $qa.figures }
+    foreach ($f in "Elder's quests", 'Notices done', 'Gold from quests', 'Townsfolk rescued', 'Places explored') { if ($qa.figures.$f -ne $qlog.figures.$f) { $fail += "the quest log's $f was not as it was over the save" } }
+    if (@($qa.done).Count -ne @($qlog.done).Count) { $fail += 'the quest log lost quests done over the save' }
+    $bl = Ask '/board'
+    $r.boardAfterLoad = [ordered]@{ posted = $bl.posted; paid = $bl.paid; townsfolk = $bl.townsfolk; papers = $bl.papersShown; notices = @($bl.notices | ForEach-Object { $_.brief }) }
+    if ($bl.posted -ne $boardBefore.posted -or $bl.paid -ne $boardBefore.paid -or $bl.townsfolk -ne $boardBefore.townsfolk -or (@($bl.notices | ForEach-Object { $_.key }) -join ',') -ne (@($boardBefore.notices | ForEach-Object { $_.key }) -join ',')) { $fail += 'the board was not as it was over the save' }
     Ask "/shot?name=ow$Seed-out-after-load&frames=90" | Out-Null
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
 $r.screensCleared = $script:screensCleared
