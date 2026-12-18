@@ -123,6 +123,19 @@ import java.util.concurrent.TimeUnit;
  *                                            player before it)
  *   /leave                                   goes back out as the game's stairs up and exit door do; answered anywhere
  *   /land?name=N&scale=4                     a picture of the outdoor level from above
+ *   /quests                                  the elder's chain of quests (outdoors), the task in hand and how far it has
+ *                                            gone, what the watch sees here, the things carried and lying here, the
+ *                                            gold, the kinds of monster a kill may name; answered anywhere
+ *   /talk                                    speaks to the elder (as the player's use of them does), and what was paid;
+ *                                            answered anywhere
+ *   /takething                               puts the quest's thing lying in this level in the pack; answered anywhere
+ *   /questkill?n=1[&kind=quest|any|boss]     kills n monsters here, nearest first, by the game's own blow from the
+ *                                            player: of the task's kind (a slay's: the bosses), of any kind but bosses,
+ *                                            or bosses; answers after 20 frames, with the task's count; anywhere
+ *   /questdeep                               stands the player at the orb's place, on the bottom floor of this level
+ *                                            of floors
+ *   /questsave                               the game's own save, wherever the player is (with the layout beside it in
+ *                                            a level of floors); answered anywhere
  *
  * For a generated dungeon (DELVERFLOORS_LEVEL=dungeon):
  *   /dungeon                                 its seed, floors (theme, place, heights, ways up and down, monsters,
@@ -744,18 +757,42 @@ final class DevServer {
             }
         };
         // For a generated dungeon (DELVERFLOORS_LEVEL=dungeon); see DungeonTests.
-        if (path.equals("/overworld") || path.equals("/leave")) {
-            final boolean leave = path.equals("/leave");
+        if (path.equals("/overworld") || path.equals("/leave") || path.equals("/quests") || path.equals("/talk") || path.equals("/takething")) {
             Job job = new Job(ask) {
                 boolean step(Game game) {
                     Game g = Main.playing();
-                    body = g == null ? "{\"playing\":false}" : leave ? Overworld.leave(g) : Overworld.info(main, g);
+                    body = g == null ? "{\"playing\":false}" : path.equals("/leave") ? Overworld.leave(g) : path.equals("/quests") ? OverworldQuests.info(g)
+                            : path.equals("/talk") ? OverworldQuests.talkNow(g) : path.equals("/takething") ? OverworldQuests.takeThing(g) : Overworld.info(main, g);
                     return true;
                 }
             };
             job.anywhere = true;
             return job;
         }
+        if (path.equals("/questkill") || path.equals("/questsave")) {
+            final OverworldQuestWatch.Kill kill = new OverworldQuestWatch.Kill();
+            Job job = new Job(ask) {
+                boolean step(Game game) throws Exception {
+                    Game g = Main.playing();
+                    if (kill.kind == null) {
+                        kill.wanted = (int) f("n", 1f);
+                        kill.kind = s("kind", "quest");
+                    }
+                    if (g == null) body = "{\"playing\":false}";
+                    else if (path.equals("/questsave")) body = OverworldQuestWatch.save(main, g);
+                    else body = OverworldQuestWatch.kill(g, kill);
+                    return body != null;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/questdeep")) return new Job(ask) {
+            boolean step(Game game) {
+                body = OverworldQuestWatch.deep(main, game);
+                return true;
+            }
+        };
         if (path.equals("/enter")) return new Job(ask) {
             boolean step(Game game) {
                 body = Overworld.enter(main, game, (int) f("n", 0f), "1".equals(s("look", "0")));

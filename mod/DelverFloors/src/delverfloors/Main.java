@@ -180,6 +180,8 @@ public final class Main implements Runnable {
         }
         Game game = playing();
         Escape.watchLeaving(this, game);
+        // The elder's task in hand, watched in the place it names, ours or the game's own (OverworldQuestWatch).
+        OverworldQuestWatch.everyFrame(this, game);
         if (game != null && game.level != gamesOwn) gamesOwn = null;
         if (game != null && tower != null && game.level != tower && (PLAY || Overworld.inside(game) || Overworld.NAME.equals(game.level.levelName))) {
             // Back from the menu, or a new game after dying: the saved level is made one of floors again, or a new one put in.
@@ -372,6 +374,7 @@ public final class Main implements Runnable {
             Escape.installed(game.level);
             if (Overworld.inside(game)) {
                 game.level.needsSaving = true;
+                OverworldQuests.arrived(game, game.level);   // a level made before its thing was (it is marked once put in)
                 // Come in again by the entrance (the game's warp leaves the player where they stood outdoors): put by
                 // the way out, their back to it. One loaded from a save made inside stays where they were.
                 Goal g = Layout.now.goal;
@@ -395,6 +398,7 @@ public final class Main implements Runnable {
             gamesOwn = game.level;
             if (TEST) Options.instance.hideUI = !PLAY;
             log("behind an entrance: the game's own level " + game.level.levelName + " (" + game.level.width + " by " + game.level.height + "), left as it is");
+            OverworldQuests.arrived(game, game.level);   // but for the quest's thing, put in once
             return;
         }
         if (behind == null && Overworld.NAME.equals(game.level.levelName)) {
@@ -557,10 +561,11 @@ public final class Main implements Runnable {
         }
         Things.installed(game, level);
         Escape.installed(level);
+        if (behind != null) OverworldQuests.arrived(game, level);   // the quest's thing in place of the orb
         if (dungeon != null) place(player, 0, dungeon.startX, dungeon.startY, Float.NaN, dungeon.startBearing, 0f, false);
         else if (pit != null) place(player, 0, pit.startX, pit.startY, Float.NaN, pit.startBearing, 0f, false);
         else if (maze != null) place(player, 0, maze.startPlaceX(), maze.startPlaceY(), Float.NaN, 0f, 0f, false);
-        else if (outdoors != null) place(player, 0, outdoors.startX, outdoors.startY, Float.NaN, 90f, 0f, false);
+        else if (outdoors != null) place(player, 0, outdoors.startX, outdoors.startY, Float.NaN, 270f, 0f, false);   // in the town's south street, facing the elder
         else place(player, 0, 5.5f, 8.0f, Float.NaN, 90f, 0f, false);
         if (PLAY) holdLook = false;   // placed looking the right way, then the view is the player's
         if (dungeon != null) log("the dungeon's level was set going (things, light, paths) in " + initMillis + " ms");
