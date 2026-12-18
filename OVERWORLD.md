@@ -419,8 +419,141 @@ when he gave that lair.
 **What is weak.**
 
 - Nobody has played it: the kills were by `/questkill`.
-- Lairs cleared stay empty, and nothing comes back.
+- Lairs cleared stay empty, and nothing comes back on its own (a notice of the board's fills one again: the sixth step).
 - The beasts don't keep to their lairs: once they see the player they follow like any of the game's monsters.
 - Floating eyes cast from afar, so the old ruins are dangerous early on.
 - The game's own decoration and the land are not changed round a lair, but for the spiders' eggs and the bones.
+
+## The town's notice board (2026-12-18, sixth step)
+
+The elder's chain ends after eleven quests. To keep the player going out and coming back for gold, the town has a notice
+board (`OverworldBoard.java`) that never runs out. Kinds of quest were looked at in other games first: Doran and
+Parberry's study of quests in four online role-playing games (each quest serves what the giver wants, as a verb and a
+thing), the made-up village quests of Caves of Qud, and what is said of escort and timed quests (fragile and disliked).
+
+**What it is.** A board on the north side of the town's square: two posts, a plank, three notices. Each notice is its own
+thing to use: looking at it says what it asks and pays ("Take the notice: Clear the spiders in the woods (4): 26 gold"),
+using it takes it. Using the notice in hand says how far it has gone, or hands it in. One notice is carried at a time,
+beside the elder's task; taking another puts the first back up. When one is paid, a new one goes up in its place.
+
+| Kind | What the player does |
+|---|---|
+| clear | kill every beast of a lair outdoors; a lair emptied before is filled again when its notice goes up |
+| kill | kill so many of a kind behind an entrance (as the elder's kill) |
+| deep | go down to the bottom floor of a level of floors |
+| gather | bring so many things: wild apples in the woods or old skulls by a ruin, put down when the notice is taken; or spider fangs, slime jelly or worm hide, left by the beasts of a lair where they die while the notice is in hand |
+| rescue | find someone of the town at the far end of a place behind an entrance (by the orb's place in a level of floors); coming within reach finds them, they go out ahead, and they stand in the town afterwards |
+| deliver | take a parcel to the hermit, who lives by a campfire out in the land (a tent, a fire, a log), and who pays |
+
+Escorting was left out on purpose: the one rescued goes out alone, so there is no one to keep alive on the way.
+
+A new notice's kind and place come from the seed and how many were put up before it, each kind as likely as another and
+nearer places likelier. None asks for the same kind and place as another up, nor for a lair the elder has asked about and
+not been told is clear. The pay grows with the distance and the size of the task: about 18 gold for a gather nearby, 70
+for the bottom of a far pit.
+
+The board's record (the notices, how many were put up and paid, the lairs, the gathering grounds, the entrances and the
+hermit's camp) is in a hidden trigger of its own, saved with the outdoor level. The notice in hand is kept on the player
+beside the elder's task (`OverworldQuestWatch.JOB`), and both are watched at once.
+
+**What was found.** By hand on seed 9, every kind was done once, a notice swapped, and the game saved and loaded with a
+gather half done (2 of 4): the board, the count and the rescued herb-wife in the town were all as they were. The first
+try put no hermit's camp and no woods to gather in: the farthest walk had been measured over the water, so every square
+looked near. The hermit's camp also had trees through it, since it is put after them; their trees, rocks and bushes are
+now cleared. A dev request holding the beasts out of the level (`/monsters?on=0`) makes a lair look empty, and a notice
+put up then fills it again, so the test keeps the beasts in while it uses the board.
+
+`tools\test-overworld.ps1` now does the board after the elder's chain: two notices swapped, then notices taken as they
+come up until every kind has been done, each paid and a new one up in its place, and the board unchanged over the save
+made in the maze. It passed on seeds 9 and 1, with no exceptions:
+
+- seed 9: eight notices (two deliveries, a deep, a clear, two rescues, slime jelly, a kill), 297 gold, two of the town in
+  the square afterwards;
+- seed 1: six (a clear, a kill of mages, a rescue, wild apples, the bottom of the pit, a delivery), 218 gold.
+
+**What is weak.**
+
+- Nobody has played it: the kills, the gathering and the finding were by dev requests.
+- In a level of floors the lost one sits by the orb's place, which is where its guardian is.
+- The same person can go missing again once brought home (seed 1 asked for Old Hob twice running).
+- The board is plain: a plank and three papers, and what a notice says is read only by looking at it.
+- Things lying to be gathered stay in the land if the notice is put back up.
+- The hermit's camp is only somewhere to deliver to; the hermit has nothing else to say or sell.
+
+## The quest log (2026-12-18, seventh step)
+
+With the elder's chain and a notice in hand at once, the player had no way to see either again but by going back to the
+elder or the board. The quest log (`OverworldLog.java`) opens with J (L if J is given to something else in the game's
+keys), anywhere in the outdoor level or behind its entrances, and shuts with J or Esc. It holds the game still while open,
+in the look of the game's own windows. The first task given says which key opens it.
+
+It shows:
+
+- the elder's task in hand: its short line and gold, what the elder said in full, and how far it has gone ("Killed 2 of
+  4", "Down to floor 3 of 8", "You have it. Take it back to the elder."), in green once done;
+- the notice in hand, the same way;
+- the quests done, newest first (the last seven of up to fifty kept), with their gold and who gave them;
+- the player's deeds: the elder's quests done of all, notices done, gold from quests, lairs cleared, guardians slain,
+  things fetched, townsfolk rescued, parcels delivered, places gone into of all, the deepest floor reached; and the
+  game's own monsters killed, secrets found, level and gold.
+
+The elder's and the board's records are in the outdoor level, which a level behind an entrance can't read. So the log is
+kept on the player, as the tasks in hand are: what a task says is written when it is given, and a quest done when it is
+paid. Talking to the elder or using the board sets the counts of quests done from their records, so a game saved before
+the log counts the quests done before it, though not their gold or their lines in the list.
+
+**What was found.** On seed 9, by dev requests: the log read the elder's first clear and a rescue notice outdoors, then the
+same inside the Old Cellars with the herb-wife found; the clear and the rescue in the list of quests done once paid; the
+third floor of the Sunken Maze as the deepest; and all of it the same after a save inside the maze and a start again.
+`tools\test-overworld.ps1` checks that the log holds every quest the elder and the board paid, with the gold, the
+counts and the rescued all tallying, and the same after its save and load. It passed on seeds 9 and 1 (19 and 17 quests
+done, 951 and 856 gold from them), with no exceptions; the pictures of the log were looked at.
+
+**What is weak.**
+
+- The tests open the window with `/questlog`. The user has seen it in play, which led to its pages (below).
+- The quests done list says what was asked ("Kill 4 slimes in The Sunken Maze"), not what was done.
+
+### The tasks on screen
+
+The tasks in hand also stay on screen while playing (`OverworldTrack.java`): at the top left, short of the game's quick
+slots, the elder's task and the notice, each its short line and a shorter word on how far it has gone ("Killed 2 of 4",
+"Floor 3 of 8", "Take it to the hermit"), green once done ("Done. Back to the elder."), over a see-through dark ground,
+with the log's key below. They are part of the game's own display, so they hide with it, and they hide while a window or
+the inventory is open, after death, and when nothing is in hand. Pictured on seed 9 in the Sunken Maze and in the town;
+`tools\test-overworld.ps1` checks the notice is on screen while it is held and nothing is once none is.
+
+### The log's pages
+
+At the user's asking, the log is in three pages, with tabs at its top: **Current** (the elder's task and the notice in
+hand), **Done** (the quests done, the last twelve, each with its gold and who gave it, and the count and gold of all of
+them) and **Deeds** (the figures, in two columns). A click on a tab turns to it, as do left and right (or A and D), Tab,
+and 1 to 3. Every page is drawn the size of the tallest, so the window doesn't jump, and the page open is kept to the
+next opening. `/questlog?tab=current|done|deeds` turns it for a test.
+`tools\test-overworld.ps1` turns the window to each page by name and pictures it; on seeds 1 and 9 each page read
+right (17 quests done on both, 868 and 831 gold), and the pictures were looked at.
+
+## Water and rocks outdoors (2026-12-18)
+
+The user, playing seed 1, found two things wrong.
+
+- **Water looked laid on the land.** Low land had been raised to the waterline, so a lake's bed was a flat of sand at
+  the water's height, and only squares with all four corners at the line were water: small pools level with the sand
+  round them. The game draws water at its floor height with a dark strip down its edge, so such a pool looked like a
+  sheet lying on the sand. Now a square with three of its four corners at the waterline is water, and every water square
+  lies 0.15 below the waterline (`OverworldLand.SINK`), so its banks stand above it. The flats on seed 1 became ponds and
+  streams with sandy banks. `/landcheck` counts water not clearly below the ground beside it, and the outdoor test fails
+  on any.
+- **A rock with one face.** The game's only rock (`Rock Debris`, `meshes/debris_0.obj`) is made to lean on a wall and has
+  no back, so from behind or the side it was a thin edge. Each is now two, back to back, and has a face from every
+  side.
+
+Seed 1 was pictured where the user stood: the pools now lie below sandy banks, and the rock shows a face from three
+sides. `tools\test-overworld.ps1` passed on seeds 1 and 9 with every walk, quest, entrance and the save and load, with
+no exceptions; seed 9, run with the water check, had none above its banks (3 pools).
+
+A saved outdoor level keeps the land it was made with: the game saves its squares and things (`levels\<n>.bin`) and
+loads them back, and they are not made again from the seed. The user's game, saved before the fix, still had 399 water
+edges level with the sand after a restart, so they began a new one. A change to the land reaches only new games until a
+saved land is brought up to date on loading.
 

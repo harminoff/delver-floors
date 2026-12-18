@@ -47,7 +47,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
   town with an elder and four of the game's shops, three ruins, roads, and four cave mouths by walking distance from the
   town (one of the game's dungeons, a maze, a pit, a stacked dungeon), and nine lairs of the game's beasts (no people).
   The elder gives a chain of eleven quests: three lairs near the town to clear, then in each place a small task (kill so
-  many of a kind, go down to the bottom, slay the guardian), then a thing to fetch.
+  many of a kind, go down to the bottom, slay the guardian), then a thing to fetch. A notice board in the town never runs
+  out: clear, kill, deep, gather, rescue and deliver (to a hermit's camp out in the land), a new notice for each paid.
+  A quest log (J), in three pages, shows the elder's task and the notice in hand, the quests done and the player's deeds, anywhere, and
+  the tasks in hand stay on screen at the top left with how far they have gone.
   Proved with `test-overworld.ps1` on seeds 9 and 1 (walking, every quest done, in and out, save and load); the user
   walked into and out of the first version's entrances. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests
   fetched from random dungeons, with trade outdoors.
@@ -102,10 +105,13 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `ThingsSeen.java` | Draws the other floors' things in place. |
 | `ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures, saving the layout beside the game's save, the test's own monsters and items, and their dev requests. |
 | `ThingsReach.java` | A blade's blow across the line between two floors, struck again where its target is. |
-| `Overworld.java` | The trial's outdoor level: the entrances (the game's warps), what is behind each (`behind`), coming back out; `/overworld`, `/enter`, `/leave`, `/land`. `Main.install` puts a level of floors in behind an entrance. |
+| `Overworld.java` | The trial's outdoor level: the entrances (the game's warps), what is behind each (`behind`), coming back out; `/overworld`, `/enter`, `/leave`, `/land`, `/landcheck` (water above its banks, heights and things near a place). `Main.install` puts a level of floors in behind an entrance. |
 | `OverworldLand.java`, `OverworldTown.java` | The outdoor level made from its seed: heights, the town's site, entrances by rings of walking distance, ruins, the kinds of land, roads, trees and props; and the town: streets, houses, the elder and the traders. |
 | `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the game's spawner off. |
-| `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
+| `OverworldBoard.java` | The town's notice board: three notices at a time, a new one for each paid (clear, kill, deep, gather, rescue, deliver), its record in a hidden trigger; the hermit's camp, the gathering grounds, the lost townsfolk; `/board`, `/boardtake`, `/hermit`, `/questgather`, `/questfind`. |
+| `OverworldLog.java` | The quest log, opened with J, in three pages (Current, Done, Deeds): the tasks in hand in full and how far they have gone, the quests done, the player's deeds and the game's own figures; kept on the player beside the tasks; `/questlog`. |
+| `OverworldTrack.java` | The tasks in hand on screen while playing, at the top left, in the game's own screen stage (`Game.ui`); `/questtrack`. |
+| `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill, the elder's task and the board's notice watched at once; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
 | `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
 
@@ -243,6 +249,8 @@ Tests and pictures:
   there are left alone. Send the output to a file: a pipe waits for the game to close.
 - Begin again after a death needs `mainScreen.didStart = false`, as the game's own death screen sets it, or the game goes
   on with the dead player (`/menu?again=1` does both).
+- What the user is playing in `test\play` (its style and seed) is in `test\play\save\<slot>\delverfloors\level-<n>.txt`,
+  `settings`. Read it before reproducing something they saw: a land made from another seed looks nothing like theirs.
 
 Drawing:
 
@@ -315,6 +323,10 @@ Levels:
   six of the maze's cells. `Level.paste` and `rotate90` do the placing.
 - Many of the game's props are solid though they look like trifles (a pilaster, a headstone, a crystal), and one stood over
   the line between two squares blocks both. `MazeSets.HARD` lists them; a new prop that is solid must go in it.
+- The game's only rock, `Rock Debris` (`meshes/debris_0.obj`), is made to lean on a wall and has no back: free-standing, it
+  shows a thin edge from behind. `OverworldLand.prop` puts a second one back to back with it.
+- The game draws a water square's surface at its floor height (and wades a body 0.4 below it), with a dark strip down
+  its edge. Water level with the ground beside it looks laid on top of it: keep water below its banks (`OverworldLand.SINK`).
 - A level of ours must be named "Custom Game: ..." (`Loading.ours`): only then is its path finding set up quickly. The
   outdoor level, named otherwise, took 10 s to start and 10 s on every return to it.
 - A square is under the sky when its ceiling texture is 36 of the first atlas (`tiles.dat`: no ceiling drawn, lit by
@@ -339,8 +351,18 @@ Levels:
 - A level's `spawnMonsters` puts a monster of the level's theme in, now and then, while it has fewer than 3. Outdoors the
   theme is DUNGEON, so the outdoor level, which had it on, would fill with thieves and mages (read from the code; now off).
 - A monster's `id` is saved with it, so it can carry what it belongs to (`OverworldCreatures`: its lair).
+- The game's lists (`level.entities`, a libGDX `Array`) hand out two iterators in turn: a for-each inside another over the
+  same list throws "#iterator() cannot be used nested". Count through with an index where the body may look at the list.
 - The game's monster names are ids (THIEF, THIEF2, DRUIDETTE), not words for the player: `OverworldQuests` has plain names.
 - The game's level-up window (`LevelUpOverlay`) holds the game still, so a warp doesn't fire in a test until it is closed.
+- A window of the game's that holds the game still (`pausesGame`) stays in `OverlayManager`'s list until the next frame is
+  drawn after it is shut. A warp asked for in that frame (`Game.doLevelExit`) was lost: wait a frame after shutting one.
+- The game's display is a screen stage (`Game.ui`, in screen dots), drawn unless the player hides it (`Options.hideUI`, which
+  `run-test.ps1` sets), and emptied when the game makes its display anew (`GlRenderer.initHud`): something of ours put
+  there must be put back. The quick slots sit at its top in the middle.
+- A game window (`WindowOverlay`) draws its content anew with `makeLayout()`, which calls `makeContent()` again: that is
+  how the quest log turns its pages. A wrapped `Label` knows its height only once it has its width, so lay a table out
+  (`setSize`, `validate`) before asking its height.
 - Things put in a level after it is set going go in by `Level.SpawnEntity`, which sets them going too.
 - One of the game's warps (`TriggeredWarp`) keeps its travel path if given one, and the game saves the level behind it
   under that name, but only a level with `needsSaving` set. Arriving in a saved level with no stairs up and no start,
