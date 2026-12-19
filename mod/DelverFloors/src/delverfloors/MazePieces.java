@@ -48,6 +48,10 @@ final class MazePieces {
         for (int n = 0; n < f.pieces.size(); n++) {
             Maze.Piece p = f.pieces.get(n);
             if (p.ways == 0) continue;
+            if (p.cavern != null) {
+                cavern(m, f, p, made, n);
+                continue;
+            }
             String folder = DungeonGenerator.GetThemeDir(f.theme) + folder(p.type);
             List<Object[]> all = lists.get(folder);
             if (all == null) lists.put(folder, all = read(folder));
@@ -70,6 +74,37 @@ final class MazePieces {
             ways(m, f, p, made);
             unstick(m, p, made);
         }
+    }
+
+    /**
+     * One of our caverns, made again from its name and the ways it was made with, at its floor's height and whole: it
+     * reaches into the floors above and below, which gave its place up. A way it was made with that no passage meets
+     * now ends in rock.
+     */
+    private static void cavern(Maze m, Maze.Floor f, Maze.Piece p, Level made, int n) {
+        Level piece = Maze.cavern(p.cavern, p.tile(), f.band);
+        if (piece == null) {
+            Main.log("the maze: the cavern " + p.cavern + " could not be made again, so its place is rock");
+            for (int y = p.y; y < p.y + Maze.PIECE_WIDE; y++) for (int x = p.x; x < p.x + Maze.PIECE_WIDE; x++) made.setTile(x, y, Tile.NewSolidTile());
+            return;
+        }
+        p.name = p.cavern;
+        piece.makeEntityIdsUnique("m" + f.index + "_" + n);
+        float shift = Maze.walk(f.index) + 0.5f;
+        for (int y = 0; y < Maze.PIECE_WIDE; y++) {
+            for (int x = 0; x < Maze.PIECE_WIDE; x++) {
+                Tile t = piece.getTileOrNull(x, y);
+                if (t == null) {
+                    piece.setTile(x, y, Tile.NewSolidTile());
+                    continue;
+                }
+                t.floorHeight += shift;
+                t.ceilHeight += shift;
+            }
+        }
+        for (Entity e : piece.entities) if (e != null) e.z += shift;
+        made.paste(piece, p.x, p.y);
+        f.caverns++;
     }
 
     @SuppressWarnings("unchecked")
@@ -135,6 +170,7 @@ final class MazePieces {
             pits = left;
         }
         for (int[] q : pits) piece.setTile(q[0], q[1], Tile.NewSolidTile());
+        Pit.bankWater(piece, 0, 0, n, n);
         for (Entity e : piece.entities) if (e != null) e.z += shift;
     }
 

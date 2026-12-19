@@ -75,7 +75,10 @@ final class Maze {
     /** One floor's plan. Cells are numbered i + j * n. */
     static final class Floor {
         int index;
-        /** What a cell is: 0 rock (or not yet joined), 1 passage, 2 in a room, 3 taken by stairs, 4 in one of the game's rooms. */
+        /**
+         * What a cell is: 0 rock (or not yet joined), 1 passage, 2 in a room, 3 taken by stairs, 4 in one of the game's rooms
+         * or our caverns, 5 given up to a cavern on another floor.
+         */
         byte[] cell;
         /** Whether a cell is joined to the next one east, south; and whether by a doorway (one square, a room's way in). */
         boolean[] east, south, eastDoor, southDoor;
@@ -97,7 +100,9 @@ final class Maze {
         String theme;
         Level template;
         Pit.Band band;
-        int monsters, items, lights, props, pruned, closets;
+        int monsters, items, lights, props, pruned, closets, caverns;
+        /** Places given up to a cavern on another floor (Settings.maze 3): the first square of each, rock 17 squares a side. */
+        final List<int[]> given = new ArrayList<int[]>();
 
         boolean cave() {
             return themed("CAVE");
@@ -123,6 +128,20 @@ final class Maze {
         /** North, east, south, west. */
         final boolean[] used = new boolean[4];
         String name;
+        /** One of our caverns (PitCaverns) instead of the game's room: its name, its ways as made, its lowest and highest heights. */
+        String cavern;
+        final boolean[] exits = new boolean[4];
+        float low, high;
+
+        /** The game's tile with this cavern's ways, as it was made with. */
+        GenTile tile() {
+            GenTile g = new GenTile(GenTile.TileTypes.intersection, 0, 0);
+            g.exitTop = exits[0];
+            g.exitRight = exits[1];
+            g.exitBottom = exits[2];
+            g.exitLeft = exits[3];
+            return g;
+        }
 
         /** The square in the wall so far along a side. */
         int doorX(int side, int along) {
@@ -297,6 +316,7 @@ final class Maze {
     private boolean layRooms(Random r) {
         float scale = n * n / 441f;
         int many = settings.chambers;
+        if (settings.maze >= 3) layCaverns(new Random(Dungeon.mix(seed, 360, 0)));
         for (Floor f : floor) {
             for (int[] q : f.rooms) {
                 q[5] = q[4] == ORB ? MazeShape.OCTAGON : MazeShape.RECT;
@@ -336,6 +356,120 @@ final class Maze {
             if (!f.shape.make(new Random(Dungeon.mix(seed, 320, f.index)))) return false;
         }
         return true;
+    }
+
+    /** How often a floor has one of our caverns, and, on a maze of 4 pieces a side or more, a second. */
+    static final float CAVERN_SHARE = 0.8f, SECOND_CAVERN = 0.35f;
+    /** Places tried for a floor's caverns. */
+    static final int CAVERN_TRIES = 200;
+
+    /**
+     * Our caverns (PitCaverns), full depth: a chasm, a sinkhole or a vault in a place for one of the game's rooms, before
+     * anything else of the floors' own. Each is made here, from the seed, to know how far it reaches; every other floor
+     * whose heights it reaches gives that place up, as rock that nothing is cut into, so it is laid before any floor's
+     * passages. It is drawn between its own heights (Layout.pieceBands, set in make).
+     */
+    private void layCaverns(Random r) {
+        for (int k = 0; k < floors; k++) {
+            Floor f = floor[k];
+            int want = r.nextFloat() < CAVERN_SHARE ? (settings.size >= 4 && r.nextFloat() < SECOND_CAVERN ? 2 : 1) : 0;
+            String last = null;
+            for (int tries = 0; tries < CAVERN_TRIES && want > 0; tries++) {
+                String kind = PitCaverns.KINDS[r.nextInt(PitCaverns.KINDS.length)];
+                int i = r.nextInt(n - PIECE_CELLS + 1), j = r.nextInt(n - PIECE_CELLS + 1);
+                long salt = Dungeon.mix(seed, 361, k * 4096 + tries);
+                if (kind.equals(last) || PitCaverns.CHASM.equals(kind) && PitCaverns.chasm() == null || !free(f, i, j, PIECE_CELLS, PIECE_CELLS)) continue;
+                Piece p = new Piece();
+                p.i = i;
+                p.j = j;
+                p.x = square(i);
+                p.y = square(j);
+                int ways = 0;
+                for (int s = 0; s < 4; s++) {
+                    int[] c = outside(p, s);
+                    p.exits[s] = c != null && f.cell[c[0]] == 0 && f.cell[c[1]] == 0;
+                    if (p.exits[s]) ways++;
+                }
+                if (ways < 2) continue;
+                // Two or three ways in, not four; a vault two on sides next to each other, which leave wall enough for its
+                // ramp and shelf (two facing each other leave too little).
+                int keep = 2 + r.nextInt(2);
+                if (PitCaverns.VAULT.equals(kind)) {
+                    List<Integer> pairs = new ArrayList<Integer>();
+                    for (int s = 0; s < 4; s++) if (p.exits[s] && p.exits[(s + 1) % 4]) pairs.add(s);
+                    if (!pairs.isEmpty()) {
+                        int s0 = pairs.get(r.nextInt(pairs.size()));
+                        for (int s = 0; s < 4; s++) p.exits[s] = s == s0 || s == (s0 + 1) % 4;
+                        ways = keep = 2;
+                    }
+                }
+                while (ways > keep) {
+                    int s = r.nextInt(4);
+                    if (!p.exits[s]) continue;
+                    p.exits[s] = false;
+                    ways--;
+                }
+                p.cavern = PitCaverns.name(kind, salt);
+                Level made = cavern(p.cavern, p.tile(), Pit.band(f.theme));
+                if (made == null) continue;
+                float[] e = PitCaverns.extent(made);
+                p.low = e[0] + walk(k) + 0.5f;
+                p.high = e[1] + walk(k) + 0.5f;
+                if (sharesPiece(k, p.x, p.y, k + 1 < floors && p.low < walk(k) - SPLIT_BELOW, k > 0 && p.high > walk(k - 1) - SPLIT_BELOW)) continue;
+                List<Floor> span = new ArrayList<Floor>();
+                boolean ok = true;
+                for (int q = 0; q < floors && ok; q++) {
+                    if (q == k) continue;
+                    float low = q >= floors - 1 ? -1e9f : walk(q) - SPLIT_BELOW, high = q <= 0 ? 1e9f : walk(q - 1) - SPLIT_BELOW;
+                    if (p.low >= high - 0.01f || p.high <= low + 0.01f) continue;
+                    span.add(floor[q]);
+                    ok = free(floor[q], i, j, PIECE_CELLS, PIECE_CELLS);
+                }
+                if (!ok) continue;
+                p.type = GenTile.TileTypes.intersection;
+                System.arraycopy(p.exits, 0, p.used, 0, 4);
+                addRoom(f, i, j, PIECE_CELLS, PIECE_CELLS, PIECE);   // its set (none) is added with the floor's other rooms'
+                for (int b = j; b < j + PIECE_CELLS; b++) for (int a = i; a < i + PIECE_CELLS; a++) f.cell[at(a, b)] = 4;
+                f.pieces.add(p);
+                for (Floor g : span) {
+                    for (int b = j; b < j + PIECE_CELLS; b++) for (int a = i; a < i + PIECE_CELLS; a++) g.cell[at(a, b)] = 5;
+                    g.given.add(new int[] {p.x, p.y});
+                }
+                last = kind;
+                want--;
+            }
+        }
+    }
+
+    /**
+     * One of our caverns, as the maze has it: a chasm's or a sinkhole's roof kept under the floor above (they reach down
+     * only, so the floor above keeps its place); a vault's is not.
+     */
+    static Level cavern(String name, GenTile tile, Pit.Band band) {
+        Level made = PitCaverns.make(name, tile, band);
+        if (made == null || PitCaverns.VAULT.equals(PitCaverns.kind(name))) return made;
+        float roof = -0.5f + DROP - SPLIT_BELOW - 0.05f;   // in the cavern's own heights, its ground at -0.5
+        for (Tile t : made.tiles) if (t != null && !t.blockMotion && !t.renderSolid) Pit.clampTile(t, -1e9f, roof);
+        return made;
+    }
+
+    /**
+     * Whether a piece of the map that a cavern at (x, y) would be in has stairs or a well going the way the cavern reaches
+     * (down, up). Such a piece is drawn between the cavern's heights, so from the next floor its copy of the stairs or the
+     * well (the same squares, walled in this floor's stone) would be drawn over that floor's own.
+     */
+    private boolean sharesPiece(int k, int x, int y, boolean down, boolean up) {
+        for (int y0 = y / 17 * 17; y0 < y + PIECE_WIDE; y0 += 17) {
+            for (int x0 = x / 17 * 17; x0 < x + PIECE_WIDE; x0 += 17) {
+                for (int b = y0; b < y0 + 17; b++) {
+                    for (int a = x0; a < x0 + 17; a++) {
+                        if (down && (stairs[k].tread(a, b) >= 0 || hole(k, a, b))) return true;
+                        if (up && (stairs[k - 1].tread(a, b) >= 0 || hole(k - 1, a, b))) return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private void layPieces(Floor f, int want, Random r) {
@@ -743,6 +877,13 @@ final class Maze {
                     Layout.name(f.index), f.theme, f.rooms.size(), f.deadEnds, f.opened,
                     f.index + 1 < m.floors ? "" + f.far[m.stairs[f.index].head] : "no", f.monsters, f.items, f.lights));
             if (f.shape != null) Main.log("floor " + Layout.name(f.index) + ": " + m.describe(f));
+            for (Piece p : f.pieces) {
+                if (p.cavern == null) continue;
+                String figures = PitCaverns.FIGURES.get(p.cavern);
+                Main.log(String.format(Locale.ROOT, "floor %s: the cavern %s at %d,%d, %s, from %.2f to %.2f%s", Layout.name(f.index), p.cavern, p.x, p.y,
+                        p.ways == 0 ? "no way in, so rock" : p.ways + " ways in", p.low, p.high, figures == null ? "" : " (" + figures + ")"));
+            }
+            if (!f.given.isEmpty()) Main.log("floor " + Layout.name(f.index) + ": " + f.given.size() + " places given up to caverns on other floors");
         }
         Main.log("the maze is " + m.level.width + " by " + m.level.height + " squares, " + m.wells.size() + " holes in wells; made in "
                 + (System.nanoTime() - began) / 1000000L + " ms");
@@ -753,7 +894,7 @@ final class Maze {
     private String describe(Floor f) {
         StringBuilder rooms = new StringBuilder(), pieces = new StringBuilder();
         for (String set : f.sets) if (set != null && !set.equals("closet")) rooms.append(rooms.length() > 0 ? ", " : "").append(set);
-        for (Piece p : f.pieces) if (p.name != null) pieces.append(pieces.length() > 0 ? ", " : "").append(p.type).append(' ').append(p.name);
+        for (Piece p : f.pieces) if (p.name != null) pieces.append(pieces.length() > 0 ? ", " : "").append(p.type).append(' ').append(p.name).append(" at ").append(p.x).append(',').append(p.y);
         MazeShape s = f.shape;
         return "rooms " + rooms + "; the game's " + pieces + "; " + f.closets + " closets, " + f.pruned + " cells filled in, " + s.halls + " grand halls, " + s.squeezes + " squeezes, "
                 + s.humps + " humps, " + s.dips + " dips, " + s.ribbed + " ribbed, " + s.niches.size() + " niches, " + s.slits + " slits, " + s.closed + " squares closed, " + f.props + " props";
@@ -809,6 +950,7 @@ final class Maze {
         layout.seed = seed;
         layout.settings = settings;
         layout.goal = goal;
+        layout.pieceBands = cavernBands();
         float dim = 0.09f * settings.light;
         layout.ambient = new float[] {dim, dim * 0.95f, dim * 1.1f};
 
@@ -860,6 +1002,16 @@ final class Maze {
         Dungeon.shareLight(level, layout, open);
         Dungeon.lightShafts(level, layout, holes);
         lightStairs();
+    }
+
+    /**
+     * Each piece of the map that a cavern (one with a way in) is in, drawn between the cavern's heights as well as its
+     * floor's: four numbers each, as Layout.pieceBands. A piece of the map with two caverns in it has the heights of both.
+     */
+    private float[] cavernBands() {
+        List<float[]> rooms = new ArrayList<float[]>();
+        for (Floor f : floor) for (Piece p : f.pieces) if (p.cavern != null && p.ways > 0) rooms.add(new float[] {f.index, p.x, p.y, PIECE_WIDE, p.low, p.high});
+        return layout.bandsOf(rooms);
     }
 
     /** Where the player starts: in the middle of the start's room, looking into the maze. */

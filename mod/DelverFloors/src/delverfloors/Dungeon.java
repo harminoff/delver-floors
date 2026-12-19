@@ -18,6 +18,7 @@ import com.interrupt.dungeoneer.game.Progression;
 import com.interrupt.dungeoneer.generator.DungeonGenerator;
 import com.interrupt.dungeoneer.generator.GenInfo;
 import com.interrupt.dungeoneer.generator.GenTheme;
+import com.interrupt.dungeoneer.generator.GenTile;
 import com.interrupt.dungeoneer.serializers.KryoSerializer;
 import com.interrupt.dungeoneer.tiles.Tile;
 import com.interrupt.dungeoneer.tiles.TileData;
@@ -103,6 +104,10 @@ final class Dungeon {
         int downX = -1, downY = -1;
         int rooms, monsters, items, lights;
         String upKind = "";
+        /** The generator's plan of the floor (its pieces of 17 squares, row by row), and our caverns put in for some. */
+        GenTile[] tiles;
+        final List<float[]> caverns = new ArrayList<float[]>();
+        final List<String> cavernNames = new ArrayList<String>();
     }
 
     /** A hole between floor upper and the one below, in local squares, with places to test it from. */
@@ -154,9 +159,11 @@ final class Dungeon {
                 long tried = mix(seed, k, attempt);
                 seedAll(tried);
                 Level made;
+                GenTile[] plan;
                 try {
-                    made = new DungeonGenerator(new Random(tried), f.dungeonLevel)
-                            .MakeDungeon(f.theme, ROOMS ? f.roomType : null, template.roomGeneratorChance, progression);
+                    DungeonGenerator generator = new DungeonGenerator(new Random(tried), f.dungeonLevel);
+                    made = generator.MakeDungeon(f.theme, ROOMS ? f.roomType : null, template.roomGeneratorChance, progression);
+                    plan = genTiles(generator);
                 } catch (Exception broken) {
                     Main.log("floor " + Layout.name(k) + ": the generator failed (" + broken + "), trying again");
                     continue;
@@ -181,6 +188,7 @@ final class Dungeon {
                 if (score <= bestScore) continue;
                 bestScore = score;
                 f.made = made;
+                f.tiles = plan;
                 f.seed = tried;
                 f.attempts = attempt + 1;
                 f.upX = maybe.upX;
@@ -233,6 +241,9 @@ final class Dungeon {
             cross[k] = split[k];
         }
 
+        // 3b. Our caverns, full depth, in place of some of the generator's rooms (Dungeon.caverns).
+        caverns(seed, floors, split);
+
         // 4. Finish each floor where it will stay, as the game finishes a generated level.
         Goal goal = new Goal();
         goal.depths = new int[FLOORS];
@@ -279,6 +290,9 @@ final class Dungeon {
         level.spawnEncounterDuringChase = false;
 
         Layout layout = new Layout(originX, originY, width, depth, split, cross);
+        List<float[]> deep = new ArrayList<float[]>();
+        for (Floor f : floors) for (float[] c : f.caverns) deep.add(new float[] {f.index, f.offX + c[0], f.offY + c[1], 17, c[2], c[3]});
+        layout.pieceBands = layout.bandsOf(deep);
         Dungeon dungeon = new Dungeon(seed, level, layout);
         dungeon.floors.addAll(floors);
         for (int k = 0; k + 1 < FLOORS; k++) dungeon.join(floors.get(k), floors.get(k + 1));
@@ -326,6 +340,14 @@ final class Dungeon {
                     Layout.name(f.index), f.name, f.theme, f.dungeonLevel, f.seed, f.attempts, f.width, f.depth, f.offX, f.offY,
                     f.low, f.high, f.shift, f.upKind, f.upX, f.upY, f.downX, f.downY, f.monsters, f.items, f.lights));
         }
+        for (Floor f : floors) {
+            for (int i = 0; i < f.caverns.size(); i++) {
+                float[] c = f.caverns.get(i);
+                String name = f.cavernNames.get(i), figures = PitCaverns.FIGURES.get(name);
+                Main.log(String.format(Locale.ROOT, "floor %s: the cavern %s at local (%d, %d), from %.2f to %.2f%s", Layout.name(f.index), name,
+                        f.offX + (int) c[0], f.offY + (int) c[1], c[2], c[3], figures == null ? "" : " (" + figures + ")"));
+            }
+        }
         for (Link link : dungeon.links) {
             Main.log(String.format(Locale.ROOT, "link %s to %s: %d by %d hole at local (%d, %d), floor %.2f above, %.2f below, crossing at %.2f",
                     Layout.name(link.upper), Layout.name(link.upper + 1), link.w, link.d, link.x, link.y, link.upperFloor, link.lowerFloor,
@@ -335,6 +357,116 @@ final class Dungeon {
                 + "); made in " + dungeon.generateMillis + " ms, finished in " + dungeon.finishMillis + " ms, joined in " + dungeon.joinMillis + " ms");
         Dungeon.last = dungeon;
         return dungeon;
+    }
+
+    /** The generator's plan of the floor it made last: its pieces' kinds and ways, or null if it can't be read. */
+    private static GenTile[] genTiles(DungeonGenerator generator) {
+        try {
+            java.lang.reflect.Field field = DungeonGenerator.class.getDeclaredField("genTiles");
+            field.setAccessible(true);
+            return (GenTile[]) field.get(generator);
+        } catch (Exception unknown) {
+            return null;
+        }
+    }
+
+    /** How often a floor has one of our caverns. */
+    static final float CAVERN_SHARE = 0.85f;
+
+    /**
+     * Our caverns (PitCaverns), full depth: on most floors one of the generator's rooms (a corner, a hall or a crossing,
+     * never the start, an end or a room with a way down in it) is made one of our caverns with the same ways out, a
+     * vault only where its ways leave wall enough for its shelf. The floors are already laid one under another, so it
+     * goes only where every other floor it reaches is solid rock already (each floor's own heights were measured
+     * without it), and not in a piece of the map with a hole going its way (a piece is drawn between the cavern's
+     * heights, holes and all). A chasm's or a sinkhole's roof is kept under the floor above.
+     */
+    private static void caverns(long seed, List<Floor> floors, float[] split) {
+        int count = floors.size();
+        Random r = new Random(mix(seed, 370, 0));
+        for (Floor f : floors) {
+            int k = f.index;
+            if (f.tiles == null || r.nextFloat() >= CAVERN_SHARE) continue;
+            int size = (int) Math.round(Math.sqrt(f.tiles.length));
+            List<Integer> order = new ArrayList<Integer>();
+            for (int i = 0; i < f.tiles.length; i++) {
+                GenTile g = f.tiles[i];
+                if (g == null || g.type != GenTile.TileTypes.corner && g.type != GenTile.TileTypes.hall && g.type != GenTile.TileTypes.intersection
+                        && g.type != GenTile.TileTypes.tri_intersection) continue;
+                order.add(i);
+            }
+            java.util.Collections.shuffle(order, r);
+            for (int i : order) {
+                GenTile g = f.tiles[i];
+                int x0 = (i % size) * 17, y0 = (i / size) * 17;
+                if (holdsWay(f, x0, y0)) continue;
+                List<String> kinds = new ArrayList<String>();
+                if (PitCaverns.chasm() != null) kinds.add(PitCaverns.CHASM);
+                kinds.add(PitCaverns.SINKHOLE);
+                if (g.type == GenTile.TileTypes.corner) kinds.add(PitCaverns.VAULT);
+                String kind = kinds.get(r.nextInt(kinds.size())), name = PitCaverns.name(kind, mix(seed, 371, k * 64 + i));
+                Level piece = PitCaverns.make(name, g, Pit.band(f.theme));
+                if (piece == null) continue;
+                if (!PitCaverns.VAULT.equals(kind) && k > 0) {
+                    float roof = split[k - 1] - f.shift - 0.05f;
+                    for (Tile t : piece.tiles) if (t != null && !t.blockMotion && !t.renderSolid) Pit.clampTile(t, -1e9f, roof);
+                }
+                float[] e = PitCaverns.extent(piece);
+                float low = e[0] + f.shift, high = e[1] + f.shift;
+                boolean down = k + 1 < count && low < split[k], up = k > 0 && high > split[k - 1];
+                boolean ok = true;
+                for (int q = 0; q < count && ok; q++) {
+                    if (q == k) continue;
+                    float bandLow = q + 1 < count ? split[q] : -1e9f, bandHigh = q > 0 ? split[q - 1] : 1e9f;
+                    if (low >= bandHigh - 0.01f || high <= bandLow + 0.01f) continue;
+                    Floor o = floors.get(q);
+                    ok = solid(o, f.offX + x0 - o.offX, f.offY + y0 - o.offY);
+                }
+                // No hole going the way it reaches in a piece of the map it is in (the holes are at the ways up and down).
+                if (ok && down && f.downX >= 0) ok = !samePiece(f.offX + x0, f.offY + y0, f.offX + f.downX, f.offY + f.downY);
+                if (ok && up && f.upX >= 0) ok = !samePiece(f.offX + x0, f.offY + y0, f.offX + f.upX, f.offY + f.upY);
+                if (!ok) continue;
+                Level made = f.made;
+                for (int q = made.entities.size - 1; q >= 0; q--) {
+                    Entity thing = made.entities.get(q);
+                    if (thing != null && !(thing instanceof Door) && thing.x >= x0 && thing.x < x0 + 17 && thing.y >= y0 && thing.y < y0 + 17) made.entities.removeIndex(q);
+                }
+                for (int q = made.editorMarkers.size - 1; q >= 0; q--) {
+                    EditorMarker m = made.editorMarkers.get(q);
+                    if (m.x >= x0 && m.x < x0 + 17 && m.y >= y0 && m.y < y0 + 17) made.editorMarkers.removeIndex(q);
+                }
+                for (int y = 0; y < 17; y++) for (int x = 0; x < 17; x++) if (piece.getTileOrNull(x, y) == null) piece.setTile(x, y, Tile.NewSolidTile());
+                piece.makeEntityIdsUnique("c" + k + "_" + i);
+                made.paste(piece, x0, y0);
+                f.caverns.add(new float[] {x0, y0, low, high});
+                f.cavernNames.add(name);
+                break;
+            }
+        }
+    }
+
+    /** Whether a floor's way up or one of its ways down is in its piece of 17 squares at (x0, y0). */
+    private static boolean holdsWay(Floor f, int x0, int y0) {
+        if (f.upX >= x0 - 2 && f.upX < x0 + 19 && f.upY >= y0 - 2 && f.upY < y0 + 19) return true;
+        for (int[] d : f.downs) if (d[0] >= x0 - 2 && d[0] < x0 + 19 && d[1] >= y0 - 2 && d[1] < y0 + 19) return true;
+        return false;
+    }
+
+    /** Whether a floor has nothing open in the 17 squares from (x0, y0) of its map. */
+    private static boolean solid(Floor f, int x0, int y0) {
+        for (int y = y0; y < y0 + 17; y++) for (int x = x0; x < x0 + 17; x++) if (open(f.made.getTileOrNull(x, y))) return false;
+        return true;
+    }
+
+    /** Whether a place (with the 2 squares round it a hole may take) shares a piece of the map with a cavern at (x0, y0), local squares. */
+    private static boolean samePiece(int x0, int y0, int x, int y) {
+        for (int b = y - 2; b <= y + 2; b++) {
+            for (int a = x - 2; a <= x + 2; a++) {
+                int pa = Math.floorDiv(a, 17), pb = Math.floorDiv(b, 17);
+                if (pa >= Math.floorDiv(x0, 17) && pa <= Math.floorDiv(x0 + 16, 17) && pb >= Math.floorDiv(y0, 17) && pb <= Math.floorDiv(y0 + 16, 17)) return true;
+            }
+        }
+        return false;
     }
 
     /** The orb's place on the bottom floor: the square furthest to walk to from where the player lands, level ground round it. */

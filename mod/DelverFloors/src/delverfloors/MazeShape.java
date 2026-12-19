@@ -58,6 +58,10 @@ final class MazeShape {
                 if (kind[i] == ROOM && c >= 0) room[i] = f.room[c];
             }
         }
+        // A cavern's place on another floor: rock that nothing is cut into (as the game's rooms' squares are kept).
+        for (int[] q : f.given) {
+            for (int y = q[1]; y < q[1] + Maze.PIECE_WIDE; y++) for (int x = q[0]; x < q[0] + Maze.PIECE_WIDE; x++) kind[at(x, y)] = PIECE;
+        }
     }
 
     int at(int x, int y) {
