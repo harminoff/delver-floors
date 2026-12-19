@@ -18,7 +18,9 @@ text alone. The first upload was made with `-Create -Visibility private`; the it
 ## The page
 
 - `description.txt` (Steam's BBCode, under 8000 bytes) and `README.txt` (goes in the package): keep them in step.
-- `modPreview.png`: the title picture, square and under 1 MB: the pit on seed 9, with letters drawn for it.
+- `modPreview.png`: the title picture, square and under 1 MB: the Adventure's town on seed 9 from above (a test game's
+  screen, `/place?x=99.5&y=97&feet=9&bearing=270&pitch=-18&hold=1`, its middle square), with DELVER EXPEDITIONS in
+  blocky letters drawn for it, light at the top to orange below, with a dark edge and shadow.
 - `screenshots\screenshot-*`: the pictures beside it, in name order. Every upload puts exactly these on the page. They are
   1280 by 720, from the test game with Light set to Bright: pit seed 9, maze seed 1, dungeon seed 3.
 
