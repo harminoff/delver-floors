@@ -96,5 +96,6 @@ final class PauseMenu {
         }
         content.add(quit).padTop(6f).fillX();
         order.add(quit);
+        Main.log("the pause menu laid again with Quit last" + (addLog ? ", under a Quest log button" : ""));
     }
 }
