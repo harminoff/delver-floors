@@ -39,12 +39,15 @@ was proved with what figures, how to build and run, and what is not done. Read i
   many kinds. The first, plain maze is kept for games saved with it (`Settings.maze`).
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
-- **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when its host has a style chosen in
-  the menu (`Coop`; `DELVERFLOORS_COOP=0` switches it off). Tried with two and three games on one PC, never over Steam; with
+- **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
+  the menu was a Custom Game (`Coop`; `DELVERFLOORS_COOP=0` switches it off). Tried with two and three games on one PC, never over Steam; with
   the host carrying the orb, four of five runs reached the ending and the fifth's cause was not found.
-- **The mod is called Delver: Expeditions** for players (from 0.3.0): its two buttons on the main menu are
-  **Adventure** (the outdoor level, a run of its own: a window to choose an empty slot, a new seed each time, `FloorsMenu.AdventureWindow`)
-  and **Custom Game** (a one-off level of floors). The launch line's jar and the log files keep their old names.
+- **The mod is called Delver: Expeditions** for players (from 0.3.0). A new game starts as in the game: choose an empty slot
+  and Play, and a window asks what it is (`FloorsMenu.NewGameWindow`): **Delver** as it comes, an **Adventure** (the outdoor
+  level, a run of its own, a new seed each time) or a **Custom Game** (a one-off level of floors, set and started in its own
+  window). What was begun last is chosen first (`Settings.start`). The game's Play keeps working for saved games: ours stands
+  in front of its listener. The launch line's jar and the log files keep their old names.
+- **The pause menu keeps Quit last** (`PauseMenu`), under other mods' buttons, with a Quest log button during an Adventure.
 - **An outdoor level with dungeons behind entrances**, the Adventure (`Overworld`, `DELVERFLOORS_LEVEL=overworld`, or the Adventure
   button): 170 squares a side under the game's sky, in regions (Voronoi cells, about 22 squares across, wavy borders) of
   meadow, forest, marsh, highland and blight, each shaping its heights and plants, with crags, a river and mountains at
@@ -67,8 +70,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
   Proved with `test-overworld.ps1` on seeds 9 and 1 (walking, every quest done, in and out, save and load); the user
   walked into and out of the first version's entrances. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests
   fetched from random dungeons, with trade outdoors.
-- **Custom Game**, a button on the game's main menu (`play.ps1` with nothing given), chooses the kind of level and its
-  settings for new games: the pit, a downward maze (`Maze`), the stacked dungeon or normal Delver. Every style has the same
+- **Custom Game**, one of the kinds of new game on the game's main menu (`play.ps1` with nothing given), chooses the kind of
+  level and its settings: the pit, a downward maze (`Maze`) or the stacked dungeon. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
   Players see "Delver: Expeditions", "Adventure" and "Custom Game", never "Delver Floors": the user asked for those names.
 
@@ -85,10 +88,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
    repository's built mod, never from the Workshop.
 4. **Stop only the game you started.** `tools\stop-test.ps1` stops the one in `test\game.pid`. Ask before closing
    the user's own game or the DelverHD app.
-5. **Without `DELVERFLOORS_TEST` the mod is a player's copy.** It adds the Adventure and Custom Game buttons and leaves normal Delver alone:
+5. **Without `DELVERFLOORS_TEST` the mod is a player's copy.** It asks what a new game is when Play is pressed on an empty slot, keeps the pause menu's Quit last, and leaves normal Delver alone:
    no dev server, no test settings, the drawing and path finding untouched until a custom game is played (`Main.needed`),
    Steam achievements held back only during one, and never a custom game outside the menu's three slots, but for the co-op run
-   this PC hosts (Delver Multiplayer's slot 20): that is a custom game when the menu has a style chosen (`Coop`).
+   this PC hosts (Delver Multiplayer's slot 20): that is a custom game when the last game begun from the menu was one (`Coop`).
 6. **Build output stays out of git**: `test\`, the compiled classes, `dist\`, every `build\`. Commit only when
    asked. Ask before each push and each Workshop upload, and before changing who can see either.
 
@@ -104,7 +107,8 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Dungeon.java`, `DungeonTests.java` | A stack of the game's generated floors joined by holes, and its dev requests (map, walker, figures). |
 | `Pit.java`, `PitTests.java` | The pit, and its dev requests and checks. `Finishing.java` has the game's finishing steps, shared with the dungeon. The orb's place (`placeBoss`) and the way out (`placeExit`) are in `Pit`. |
 | `Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, the game's Steam achievements held back, the mod letting go after the win (`leftThePit`); its dev requests. |
-| `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level), the Custom Game button and window, and the Adventure button and its window of save slots. |
+| `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level); the game's Play on an empty slot made to ask what the new game is (Delver, Adventure, Custom Game), and the Custom Game window. |
+| `PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons, and a Quest log button during an Adventure. |
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
 | `Maze.java` | The downward maze: planned whole, then built. |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
