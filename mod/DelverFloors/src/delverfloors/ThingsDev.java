@@ -285,6 +285,7 @@ final class ThingsDev {
             int tk = layout.floorAt(m.targetx, m.targety);
             out.append(String.format(Locale.ROOT, ",\"hostile\":%b,\"alerted\":%b,\"hp\":%d,\"heading\":[%.3f,%.3f]", m.hostile, m.alerted, m.hp,
                     m.targetx - layout.originX[tk], m.targety - layout.originY[tk]));
+            out.append(",\"name\":").append(DevServer.quote(m.name == null ? "" : m.name));
             Things.Sight sight = Things.sights.get(m);
             if (sight != null && sight.floor == k) out.append(",\"sight\":").append(sight.text(layout));
         }

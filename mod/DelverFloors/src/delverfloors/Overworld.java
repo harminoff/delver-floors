@@ -193,6 +193,14 @@ final class Overworld {
         return out;
     }
 
+    /** [{"name":N,"n":count},...], for the monsters and items of a level by the game's names (which may differ only in case). */
+    private static String kinds(java.util.Map<String, Integer> counts) {
+        StringBuilder out = new StringBuilder("[");
+        for (java.util.Map.Entry<String, Integer> e : counts.entrySet())
+            out.append(out.length() > 1 ? "," : "").append("{\"name\":").append(DevServer.quote(e.getKey())).append(",\"n\":").append(e.getValue()).append('}');
+        return out.append(']').toString();
+    }
+
     /** /overworld: where the game is (outdoors, or behind which entrance), and what the outdoor level holds. Answered anywhere. */
     static String info(Main main, Game g) {
         StringBuilder out = new StringBuilder("{");
@@ -207,10 +215,19 @@ final class Overworld {
         out.append(",\"floors\":").append(main.tower == level && Layout.now != null ? Layout.now.floors : 0);
         out.append(String.format(Locale.ROOT, ",\"player\":[%.2f,%.2f,%.2f]", p.x, p.y, p.z - 0.5f));
         int monsters = 0, things = 0, orbs = 0;
+        java.util.Map<String, Integer> monsterKinds = new java.util.TreeMap<String, Integer>(), itemKinds = new java.util.TreeMap<String, Integer>();
         for (Array<Entity> list : Dungeon.lists(level)) {
             things += list.size;
-            for (Entity e : list) {
-                if (e instanceof com.interrupt.dungeoneer.entities.Monster) monsters++;
+            for (int i = 0; i < list.size; i++) {
+                Entity e = list.get(i);
+                if (e instanceof com.interrupt.dungeoneer.entities.Monster) {
+                    monsters++;
+                    String n = String.valueOf(((com.interrupt.dungeoneer.entities.Monster) e).name);
+                    monsterKinds.put(n, monsterKinds.containsKey(n) ? monsterKinds.get(n) + 1 : 1);
+                } else if (e instanceof com.interrupt.dungeoneer.entities.Item) {
+                    String n = String.valueOf(((com.interrupt.dungeoneer.entities.Item) e).name);
+                    itemKinds.put(n, itemKinds.containsKey(n) ? itemKinds.get(n) + 1 : 1);
+                }
                 if (e instanceof com.interrupt.dungeoneer.entities.items.QuestItem) orbs++;
             }
         }
@@ -218,6 +235,7 @@ final class Overworld {
         for (int i = 0; i < p.inventory.size; i++) if (p.inventory.get(i) instanceof com.interrupt.dungeoneer.entities.items.QuestItem) carried++;
         out.append(",\"things\":").append(things).append(",\"monsters\":").append(monsters).append(",\"orbsLying\":").append(orbs).append(",\"orbsCarried\":").append(carried)
                 .append(",\"holdingOrb\":").append(p.isHoldingOrb).append(",\"gold\":").append(p.gold).append(",\"handedIn\":").append(handedIn);
+        out.append(",\"monsterKinds\":").append(kinds(monsterKinds)).append(",\"itemKinds\":").append(kinds(itemKinds));
         out.append(",\"stairsUp\":").append(level.up == null ? "null" : String.format(Locale.ROOT, "[%.1f,%.1f]", level.up.x, level.up.y));
         out.append(",\"waysOut\":[");
         int ways = 0;
