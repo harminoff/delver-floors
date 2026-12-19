@@ -14,6 +14,7 @@ import com.codedisaster.steamworks.SteamUser;
 import com.codedisaster.steamworks.SteamUserCallback;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.regex.Matcher;
@@ -59,6 +60,8 @@ public final class WorkshopUpload implements SteamUGCCallback, SteamUserCallback
     private SteamUGCDetails found;
     /** The original file names of the pictures the item's page has beside its preview, by their index there. */
     private final java.util.List<String> there = new java.util.ArrayList<String>();
+    /** Where Steam keeps each of those pictures, by the same index. */
+    private final java.util.List<String> thereAt = new java.util.ArrayList<String>();
     private static boolean steamStarted;
 
     public static void main(String[] args) {
@@ -172,6 +175,7 @@ public final class WorkshopUpload implements SteamUGCCallback, SteamUserCallback
                     + ", " + (mine ? "yours" : "NOT this Steam account's"));
             if (!mine) throw new IllegalStateException("item " + id + " belongs to another Steam account than the one signed in");
             System.out.println("Pictures on the page now, beside the preview: " + (there.isEmpty() ? "none" : there.toString()));
+            if (check) for (int i = 0; i < there.size() && i < thereAt.size(); i++) System.out.println("  " + there.get(i) + ": " + thereAt.get(i));
             if (description != null) {
                 String there = found.getDescription() == null ? "" : found.getDescription().replace("\r\n", "\n").trim();
                 String wanted = description.replace(ID, String.valueOf(id));
@@ -181,8 +185,8 @@ public final class WorkshopUpload implements SteamUGCCallback, SteamUserCallback
         }
         if (check) {
             if (!screenshots.isEmpty()) {
-                new Pictures();   // finds Steam's DLL and its two calls; changes nothing
-                System.out.println("Pictures: Steam's library has the calls to add " + screenshots.size() + " and take the old ones off");
+                new Pictures();   // finds Steam's DLL and its calls; changes nothing
+                System.out.println("Pictures: " + plan(screenshots).say() + " (Steam's library has the calls)");
             }
             System.out.println("Checked: Steam answers" + (id == 0 ? "" : " and the item is yours") + ". Nothing was uploaded.");
             return 0;
@@ -215,25 +219,151 @@ public final class WorkshopUpload implements SteamUGCCallback, SteamUserCallback
         if (!ugc.setItemContent(update, folder.getPath())) throw new IllegalStateException("Steam did not take the folder");
         if (!screenshots.isEmpty()) {
             Pictures pictures = new Pictures();
-            int taken = 0;
-            for (int i = there.size() - 1; i >= 0; i--) {
-                if (!there.get(i).startsWith("screenshot-")) continue;
-                if (!pictures.remove(update.getNativeHandle(), i)) throw new IllegalStateException("Steam did not take picture " + there.get(i) + " off");
-                taken++;
+            PicturePlan doing = plan(screenshots);
+            long handle = update.getNativeHandle();
+            for (int k = 0; k < doing.replace.size(); k++) {
+                File picture = doing.replace.get(k);
+                if (!pictures.replace(handle, doing.replaceAt.get(k), picture.getAbsolutePath())) throw new IllegalStateException("Steam did not take " + picture.getName());
             }
-            for (File picture : screenshots) {
-                if (!pictures.add(update.getNativeHandle(), picture.getAbsolutePath())) throw new IllegalStateException("Steam did not take " + picture.getName());
+            for (File picture : doing.add) {
+                if (!pictures.add(handle, picture.getAbsolutePath())) throw new IllegalStateException("Steam did not take " + picture.getName());
             }
-            System.out.println("Pictures: " + screenshots.size() + " added" + (taken > 0 ? ", " + taken + " from an earlier upload taken off" : ""));
+            for (int index : doing.remove) {   // highest first, so no other picture's place moves
+                if (!pictures.remove(handle, index)) throw new IllegalStateException("Steam did not take picture " + there.get(index) + " off");
+            }
+            System.out.println("Pictures: " + doing.say());
+            screenshotsSent = screenshots;
+            addressesBefore = new java.util.HashSet<String>(thereAt);
+            replacedSent = new java.util.HashSet<File>(doing.replace);
         }
         submit(update, notes);
         if (result != SteamResult.OK) throw new IllegalStateException("the upload failed: " + result);
         System.out.println("Uploaded: https://steamcommunity.com/sharedfiles/filedetails/?id=" + id + (visibility != null ? " (" + name(visibility) + ")" : ""));
+        if (screenshotsSent != null) lookAgain(id, screenshotsSent, addressesBefore, replacedSent);
         if (agreement) {
             System.out.println("NOTE: Steam says the Workshop agreement is still to be accepted, and the item stays hidden until it is:"
                     + " https://steamcommunity.com/sharedfiles/workshoplegalagreement");
         }
         return 0;
+    }
+
+    /** The pictures sent with this upload, to look at again once it is done. */
+    private java.util.List<File> screenshotsSent;
+    /** Where Steam had the pictures before this upload, and which pictures it replaced in place. */
+    private java.util.Set<String> addressesBefore;
+    private java.util.Set<File> replacedSent;
+
+    /**
+     * What an upload does to the item's pictures. A picture already in its place, from the same file (Steam names
+     * what it keeps by the file's SHA-1) and still there to be fetched, is left alone. Any other is replaced in its
+     * place, more are added at the end, and ones no longer wanted are taken off. Taking every picture off and adding
+     * the same files again in one upload, as this once did, left Steam pointing some of them at copies it had
+     * deleted: the page listed them and showed nothing (2026-12-18, eight of ten here, three of six on Delver
+     * Multiplayer's page).
+     */
+    private static final class PicturePlan {
+        int kept;
+        final java.util.List<File> replace = new java.util.ArrayList<File>();
+        final java.util.List<Integer> replaceAt = new java.util.ArrayList<Integer>();
+        final java.util.List<File> add = new java.util.ArrayList<File>();
+        final java.util.List<Integer> remove = new java.util.ArrayList<Integer>();
+        final java.util.List<String> lost = new java.util.ArrayList<String>();
+
+        String say() {
+            String said = kept + " kept as they are, " + replace.size() + " replaced in place, " + add.size() + " added, " + remove.size() + " taken off";
+            return lost.isEmpty() ? said : said + "; Steam had lost " + lost;
+        }
+    }
+
+    private PicturePlan plan(java.util.List<File> wanted) throws IOException {
+        PicturePlan plan = new PicturePlan();
+        java.util.List<Integer> ours = new java.util.ArrayList<Integer>();
+        for (int i = 0; i < there.size(); i++) if (there.get(i).startsWith("screenshot-")) ours.add(i);
+        int k = 0;
+        for (; k < wanted.size() && k < ours.size(); k++) {
+            File picture = wanted.get(k);
+            int at = ours.get(k);
+            String url = at < thereAt.size() ? thereAt.get(at) : "";
+            boolean same = there.get(at).equals(picture.getName()) && url.toUpperCase().contains("/" + sha1(picture) + "/");
+            boolean loads = same && fetches(url);
+            if (same && !loads) plan.lost.add(picture.getName());
+            if (same && loads) plan.kept++;
+            else { plan.replace.add(picture); plan.replaceAt.add(at); }
+        }
+        for (; k < wanted.size(); k++) plan.add.add(wanted.get(k));
+        for (int j = ours.size() - 1; j >= k; j--) plan.remove.add(ours.get(j));
+        return plan;
+    }
+
+    /**
+     * After an upload: every picture on the page is the file sent for its place. Steam answers with the old
+     * addresses for a while after an upload, so this asks again for up to two minutes. It never fetches a picture:
+     * one asked for in the first moments after an upload, before Steam has it in place, was answered "not found" by
+     * one of Steam's picture servers for some minutes after (2026-12-18, over IPv4, while IPv6 had it; the answer
+     * says it may be kept a week). Wait some minutes before opening the page or running -Check, which fetches them.
+     */
+    private void lookAgain(long id, java.util.List<File> wanted, java.util.Set<String> before, java.util.Set<File> replaced) throws Exception {
+        IllegalStateException last = null;
+        for (int tries = 0; tries < 8; tries++) {
+            if (tries > 0) Thread.sleep(15000);
+            try {
+                lookOnce(id, wanted, before, replaced);
+                return;
+            } catch (IllegalStateException e) {
+                last = e;
+            }
+        }
+        throw last;
+    }
+
+    private void lookOnce(long id, java.util.List<File> wanted, java.util.Set<String> before, java.util.Set<File> replaced) throws Exception {
+        SteamUGCQuery query = ugc.createQueryUGCDetailsRequest(new SteamPublishedFileID(id));
+        ugc.setReturnAdditionalPreviews(query, true);
+        answered = false;
+        ugc.sendQueryUGCRequest(query);
+        await(30, "asking Steam about the pictures");
+        java.util.List<String> bad = new java.util.ArrayList<String>();
+        java.util.List<Integer> ours = new java.util.ArrayList<Integer>();
+        for (int i = 0; i < there.size(); i++) if (there.get(i).startsWith("screenshot-")) ours.add(i);
+        for (int k = 0; k < wanted.size(); k++) {
+            File picture = wanted.get(k);
+            if (k >= ours.size()) { bad.add(picture.getName() + " (not there)"); continue; }
+            String url = ours.get(k) < thereAt.size() ? thereAt.get(ours.get(k)) : "";
+            if (!there.get(ours.get(k)).equals(picture.getName())) bad.add(picture.getName() + " (" + there.get(ours.get(k)) + " in its place)");
+            else if (!url.toUpperCase().contains("/" + sha1(picture) + "/")) bad.add(picture.getName() + " (another file)");
+            else if (before.contains(url) && replaced.contains(picture)) bad.add(picture.getName() + " (still at its old address)");
+        }
+        if (ours.size() > wanted.size()) bad.add((ours.size() - wanted.size()) + " more than were sent");
+        if (!bad.isEmpty()) throw new IllegalStateException("the pictures on the page are not right: " + bad);
+        System.out.println("Pictures looked at again: all " + wanted.size() + " there, in order, each from the file sent."
+                + " Give Steam some minutes before opening the page or running -Check: a picture asked for too soon can stay missing a while.");
+    }
+
+    private static String sha1(File file) throws IOException {
+        try {
+            byte[] sum = java.security.MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(file.toPath()));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : sum) hex.append(String.format("%02X", b));
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Whether Steam's picture server hands this picture out (it answers 404 for one it no longer has). */
+    private static boolean fetches(String url) {
+        if (url == null || !url.startsWith("https://")) return false;
+        try {
+            java.net.HttpURLConnection connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            connection.setRequestMethod("HEAD");
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(15000);
+            int code = connection.getResponseCode();
+            connection.disconnect();
+            return code == 200;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
@@ -247,7 +377,7 @@ public final class WorkshopUpload implements SteamUGCCallback, SteamUserCallback
         private final java.lang.foreign.Linker linker = java.lang.foreign.Linker.nativeLinker();
         private final java.lang.foreign.SymbolLookup steam;
         private final java.lang.foreign.MemorySegment ugc;
-        private final java.lang.invoke.MethodHandle add, remove;
+        private final java.lang.invoke.MethodHandle add, remove, replace;
 
         Pictures() throws Throwable {
             steam = library();
@@ -262,11 +392,17 @@ public final class WorkshopUpload implements SteamUGCCallback, SteamUserCallback
             if (ugc.address() == 0L) throw new IllegalStateException("Steam has no STEAMUGC_INTERFACE_VERSION009");
             add = call("SteamAPI_ISteamUGC_AddItemPreviewFile", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_BOOLEAN, PTR, java.lang.foreign.ValueLayout.JAVA_LONG, PTR, INT));
             remove = call("SteamAPI_ISteamUGC_RemoveItemPreview", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_BOOLEAN, PTR, java.lang.foreign.ValueLayout.JAVA_LONG, INT));
+            replace = call("SteamAPI_ISteamUGC_UpdateItemPreviewFile", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_BOOLEAN, PTR, java.lang.foreign.ValueLayout.JAVA_LONG, INT, PTR));
         }
 
         /** One more picture (k_EItemPreviewType_Image is 0). */
         boolean add(long update, String path) throws Throwable {
             return (boolean) add.invoke(ugc, update, arena.allocateFrom(path), 0);
+        }
+
+        /** Another file for the picture in this place. */
+        boolean replace(long update, int index, String path) throws Throwable {
+            return (boolean) replace.invoke(ugc, update, index, arena.allocateFrom(path));
         }
 
         boolean remove(long update, int index) throws Throwable {
@@ -398,10 +534,13 @@ public final class WorkshopUpload implements SteamUGCCallback, SteamUserCallback
             SteamUGCDetails details = new SteamUGCDetails();
             if (ugc.getQueryUGCResult(query, 0, details) && details.getResult() == SteamResult.OK) found = details;
             there.clear();
+            thereAt.clear();
             int pictures = ugc.getQueryUGCNumAdditionalPreviews(query, 0);
             for (int i = 0; i < pictures; i++) {
                 SteamUGC.ItemAdditionalPreview one = new SteamUGC.ItemAdditionalPreview();
-                there.add(ugc.getQueryUGCAdditionalPreview(query, 0, i, one) && one.getOriginalFileName() != null ? one.getOriginalFileName() : "");
+                boolean got = ugc.getQueryUGCAdditionalPreview(query, 0, i, one);
+                there.add(got && one.getOriginalFileName() != null ? one.getOriginalFileName() : "");
+                if (got) thereAt.add(one.getUrlOrVideoID());
             }
         }
         ugc.releaseQueryUserUGCRequest(query);
