@@ -18,6 +18,7 @@ param(
     # one again; -Rooms 0 leaves out the generator's made-up rooms, so the same seed makes exactly the same floors.
     # -Level pit: one tall level round an open shaft, rooms on every floor (tools\test-pit.ps1); 8 floors when
     # -Floors is not given; -Seed as for the dungeon.
+    # -Level weave: passages over and under each other (tools\test-weave.ps1, CROSSOVER.md); -Floors: its storeys, 1 to 128, 1 when not given.
     [string]$Level = 'tower',
     [string]$Seed = '',
     [string]$Rooms = '1',
@@ -28,6 +29,7 @@ param(
 if ($HDDev -and $HDPort -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
 $ErrorActionPreference = 'Stop'
 if ($Level -in 'pit', 'maze' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 8 }
+if ($Level -eq 'weave' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 1 }
 $test = (Resolve-Path (Join-Path $PSScriptRoot '..\test')).Path
 $game = Join-Path $test 'game'
 $pidFile = Join-Path $test 'game.pid'
