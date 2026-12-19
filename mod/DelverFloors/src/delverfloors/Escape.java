@@ -136,13 +136,24 @@ final class Escape {
         } else {
             how = ways.onWay(k, up, cx, cy) ? "led up or down the way" : "led over the floor";
             int best = -1;
+            boolean blocked = false;
             for (int[] n : NEXT) {
                 int nx = cx + n[0], ny = cy + n[1];
                 if (nx < 0 || ny < 0 || nx >= w || ny >= d) continue;
                 int dn = dist[nx + ny * w];
-                if (dn >= 0 && dn < here && (best < 0 || dn < dist[best])) best = nx + ny * w;
+                if (dn < 0 || dn >= here || best >= 0 && dn >= dist[best]) continue;
+                // Only a square it can walk to from here, by the flood's own rule: one nearer the way by another route
+                // (a ledge above, say) is no step for it.
+                if (!walks(level, layout.originX[k] + nx, layout.originY[k] + ny, layout.originX[k] + cx, layout.originY[k] + cy, edgeWork)) continue;
+                // Not at a square something solid stands in (another monster, a prop): pressed into it, the game's
+                // push between two monsters (each given a share of the other's speed) can grow without end.
+                if (standsIn(level, m, layout.originX[k] + nx, layout.originY[k] + ny)) {
+                    blocked = true;
+                    continue;
+                }
+                best = nx + ny * w;
             }
-            if (best < 0) return why(m, "no square nearer the crossing");
+            if (best < 0) return why(m, blocked ? "the way on stood in: let be" : "no square nearer the crossing");
             tx = layout.originX[k] + best % w + 0.5f;
             ty = layout.originY[k] + best / w + 0.5f;
         }
@@ -173,6 +184,45 @@ final class Escape {
         track[5] = m.targety;
         why(m, how);
         return true;
+    }
+
+    /** Whether something solid other than m stands in a square, at a body's height over its floor. */
+    static boolean standsIn(Level level, Monster m, int x, int y) {
+        Tile t = level.getTileOrNull(x, y);
+        if (t == null) return false;
+        return level.checkEntityCollision(x + 0.5f, y + 0.5f, t.getFloorHeight(x + 0.5f, y + 0.5f) + 0.5f, 0.35f, 0.35f, 1.5f, m) != null;
+    }
+
+    /**
+     * The most a chaser, or a monster next to one, may move in a tick: the hardest knock the game gives (Monster.hit).
+     * The game's push between two monsters gives each a share of the other's speed; between a walker pressing on and a
+     * flyer (which slows little) that grew without end, the two stuck together with no end of speed, neither moving.
+     */
+    static final float MOST_SPEED = 0.6f;
+    static int speedsHeld;
+
+    /** A chaser's speed, and that of the monsters within a square and a half of it, kept to MOST_SPEED (none, if not a number). */
+    private static void holdSpeeds(Level level, Monster m) {
+        Array<Entity> near = level.spatialhash.getEntitiesAt(m.x, m.y, 1f);
+        holdSpeed(m);
+        for (int i = 0; i < near.size; i++) {
+            Entity e = near.get(i);
+            if (e != m && e instanceof Monster && Math.abs(e.x - m.x) <= 1.5f && Math.abs(e.y - m.y) <= 1.5f) holdSpeed(e);
+        }
+    }
+
+    private static void holdSpeed(Entity e) {
+        float xa = held(e.xa), ya = held(e.ya);
+        if (xa != e.xa || ya != e.ya) {
+            if (speedsHeld++ < 20) Main.log(String.format(Locale.ROOT, "the chase: %s's speed held, from %s %s", e.id, e.xa, e.ya));
+            e.xa = xa;
+            e.ya = ya;
+        }
+    }
+
+    private static float held(float v) {
+        if (Float.isNaN(v)) return 0f;
+        return Math.max(-MOST_SPEED, Math.min(MOST_SPEED, v));
     }
 
     /** Chasers taken out, left more than two floors from the player's (for the dev server). */
@@ -235,18 +285,32 @@ final class Escape {
         }
         Integer crossed = Things.crossedBy.get(m);
         Map<String, Integer> mine = whySince.remove(m);
+        String held = "";
+        try {
+            held = String.format(Locale.ROOT, " moving %.4f %.4f, stun %s, after an attack %s, waiting %s, hurt %b, fleeing %b, on the floor %b, on a thing %b;",
+                    m.xa, m.ya, field(m, "stuntime"), field(m, "postAttackMoveWaitTimer"), field(m, "waiting"),
+                    field(m, "hurtAnimation") != null && ((com.interrupt.dungeoneer.gfx.animation.SpriteAnimation) field(m, "hurtAnimation")).playing, m.fleeing, m.isOnFloor, m.isOnEntity);
+        } catch (Exception e) {
+            held = " (" + e + ")";
+        }
         Main.log(String.format(Locale.ROOT, "chase trace %s %s: on %s (player %s) at (%.2f, %.2f) feet %.2f, aim (%.2f, %.2f) %.2f away, alerted %b, safe %b, stuck wander %.1f, from the stacked spot %.1f,%s crossed %d; %s",
                 m.id, m.name, Layout.name(k), Layout.name(own), m.x - layout.originX[k], m.y - layout.originY[k], m.z - 0.5f,
                 m.targetx - layout.originX[k], m.targety - layout.originY[k], Math.hypot(m.targetx - m.x, m.targety - m.y),
                 m.alerted, m.canSafelyNavigateToTarget, stuck, Math.hypot(m.x - sx, m.y - sy), flood, crossed == null ? 0 : crossed,
-                mine == null ? "{}" : mine.toString()));
+                mine == null ? "{}" : mine.toString()) + held);
+    }
+
+    private static Object field(Monster m, String name) throws Exception {
+        java.lang.reflect.Field f = Monster.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(m);
     }
 
     private static java.lang.reflect.Field nextTargetf, stuckWanderTimer;
     /** Each led chaser's place a while ago, the frame then, and the frame until which it is let be. */
     private static final Map<Monster, float[]> guideTrack = new java.util.IdentityHashMap<Monster, float[]>();
     private static long guideFrame;
-    private static final float[] aim = new float[2];
+    private static final float[] aim = new float[2], edgeWork = new float[3];
     private static final int[][] NEXT = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     /** Per floor and way: walking steps from each square of the floor to the way's squares (-1: none), and the level. */
     private static final Map<String, int[]> toWay = new java.util.HashMap<String, int[]>();
@@ -295,15 +359,59 @@ final class Escape {
             for (int[] n : NEXT) {
                 int nx = cx + n[0], ny = cy + n[1];
                 if (nx < 0 || ny < 0 || nx >= w || ny >= d || dist[nx + ny * w] >= 0) continue;
-                Tile there = level.getTileOrNull(ox + nx, oy + ny), here = level.getTileOrNull(ox + cx, oy + cy);
-                if (!PitTests.stand(there) || !PitTests.edge(there, ox + nx, oy + ny, here, ox + cx, oy + cy, e)) continue;
-                if (Math.abs(e[1] - e[0]) > PitTests.STEP || e[2] - Math.max(e[0], e[1]) < PitTests.ROOM) continue;
+                if (!walks(level, ox + cx, oy + cy, ox + nx, oy + ny, e)) continue;
                 dist[nx + ny * w] = dist[c] + 1;
                 todo.add(nx + ny * w);
             }
         }
         toWay.put(key, dist);
         return dist;
+    }
+
+    /**
+     * Whether the flood goes from square a to its neighbour b (a chaser walks it from b to a): b stands, the step
+     * between them is one a body takes with room over it, and nothing solid that stands still is in the way: a ladder or
+     * a prop on the line between the squares, or in the middle of b (the game's rooms have them, and a chaser led into
+     * one walks against it). Nor onto a slope too steep for the game's monster to walk up (the player, narrower, can).
+     */
+    private static boolean walks(Level level, int ax, int ay, int bx, int by, float[] e) {
+        Tile there = level.getTileOrNull(bx, by), here = level.getTileOrNull(ax, ay);
+        if (!PitTests.stand(there) || !PitTests.edge(there, bx, by, here, ax, ay, e)) return false;
+        if (Math.abs(e[1] - e[0]) > PitTests.STEP || e[2] - Math.max(e[0], e[1]) < PitTests.ROOM) return false;
+        if (blocks(level, (ax + bx) * 0.5f + 0.5f, (ay + by) * 0.5f + 0.5f, e) || blocks(level, bx + 0.5f, by + 0.5f, e)) return false;
+        return !steep(there, bx + 0.5f, by + 0.5f);
+    }
+
+    /**
+     * Whether a square's floor is too steep for a walking chaser: the game lets a monster move only where the floor under
+     * each corner of its body is at most 0.5 above the floor under its middle (Level.isFree), so a ramp rising 1.8 in a
+     * square, 0.54 at a skeleton's corners, stops it.
+     */
+    private static boolean steep(Tile t, float x, float y) {
+        float h = t.getFloorHeight(x, y);
+        for (int i = -1; i <= 1; i += 2)
+            for (int j = -1; j <= 1; j += 2)
+                if (t.getFloorHeight(x + i * BODY, y + j * BODY) - h > 0.45f) return true;
+        return false;
+    }
+
+    /** A walking chaser's half-width and height (the game's skeletons). */
+    private static final float BODY = 0.3f, BODY_HEIGHT = 0.6f;
+
+    /**
+     * Whether a solid thing that stands still (in the level's index of them) is in the way of a chaser's body at a
+     * place, on ground between the heights e[0] and e[1] (PitTests.edge's).
+     */
+    private static boolean blocks(Level level, float x, float y, float[] e) {
+        float low = Math.min(e[0], e[1]) + 0.5f, high = Math.max(e[0], e[1]) + 0.5f + BODY_HEIGHT;
+        Array<Entity> near = level.staticSpatialhash.getEntitiesAt(x, y, BODY);
+        for (int i = 0; i < near.size; i++) {
+            Entity t = near.get(i);
+            if (!t.isSolid || t instanceof Monster) continue;
+            if (x > t.x - t.collision.x - BODY && x < t.x + t.collision.x + BODY && y > t.y - t.collision.y - BODY && y < t.y + t.collision.y + BODY
+                    && t.z < high && t.z + t.collision.z > low) return true;
+        }
+        return false;
     }
 
     /** The chasers that came within reach of the player on the player's floor after crossing between floors (ids). */
@@ -380,6 +488,7 @@ final class Escape {
                 continue;
             }
             near++;
+            holdSpeeds(game.level, m);
             if (k != own && Math.abs(k - own) <= LEAD_FLOORS && !Coop.fightsOther(layout, game.level, m, k)) led.put(m, Boolean.TRUE);
             if (ways != null && guide(ways, layout, game.level, player, m, k, own)) {
                 guided++;

@@ -79,6 +79,7 @@ final class Things {
         keepEyeOnPlayersFloor(layout, player);
         ThingsDeaths.everyFrame(layout, level, player);
         if (watching) watchJumps(layout, level, "the game's own turn");
+        if (Main.TEST && (watching || player.isHoldingOrb)) watchSpeeds(layout, level, "the game's own turn");   // the chase's pushing
         crossAll(layout, level.entities);
         crossAll(layout, level.non_collidable_entities);
         int own = layout.floorAt(player.x, player.y);
@@ -121,6 +122,44 @@ final class Things {
             was[1] = e.y;
             was[2] = e.z;
         }
+    }
+
+    /** Things already reported with a speed that is not a number or no end of one (a test watch: the first sighting only). */
+    private static final java.util.Set<Entity> brokenSpeeds = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<Entity, Boolean>());
+    static int speedsBroken;
+    static String lastSpeedBroken = "";
+
+    static boolean finite(Entity e) {
+        return !Float.isNaN(e.xa) && !Float.isInfinite(e.xa) && !Float.isNaN(e.ya) && !Float.isInfinite(e.ya) && !Float.isNaN(e.za) && !Float.isInfinite(e.za);
+    }
+
+    /** In a test, every monster whose speed is not a finite number, the first time it is seen so. */
+    private static void watchSpeeds(Layout layout, Level level, String what) {
+        for (int i = 0; i < level.entities.size; i++) {
+            Entity e = level.entities.get(i);
+            if (e instanceof Monster && !finite(e) && !brokenSpeeds.contains(e)) speedBroke(layout, level, e, what);
+        }
+    }
+
+    private static void speedBroke(Layout layout, Level level, Entity e, String what) {
+        brokenSpeeds.add(e);
+        speedsBroken++;
+        StringBuilder near = new StringBuilder();
+        for (int i = 0; i < level.entities.size; i++) {
+            Entity o = level.entities.get(i);
+            if (o == e || !(o instanceof Monster) || Math.abs(o.x - e.x) > 1.5f || Math.abs(o.y - e.y) > 1.5f) continue;
+            near.append(String.format(java.util.Locale.ROOT, "; %s at %s, moving %s %s %s, %.3f apart along the map, %.3f in height",
+                    name(o), where(layout, o), o.xa, o.ya, o.za, Math.hypot(o.x - e.x, o.y - e.y), o.z - e.z));
+        }
+        Monster m = e instanceof Monster ? (Monster) e : null;
+        lastSpeedBroke(String.format(java.util.Locale.ROOT, "%s in %s on frame %d: at %s, moving %s %s %s%s%s", name(e), what, Gdx.graphics.getFrameId(),
+                where(layout, e), e.xa, e.ya, e.za, m == null ? "" : String.format(java.util.Locale.ROOT, ", aim (%.3f, %.3f), its speed %s, floating %b, onFloor %b",
+                        m.targetx - layout.originX[layout.floorAt(e.x, e.y)], m.targety - layout.originY[layout.floorAt(e.x, e.y)], m.speed, m.floating, m.isOnFloor), near));
+    }
+
+    private static void lastSpeedBroke(String text) {
+        lastSpeedBroken = text;
+        Main.log("a monster's speed broke: " + text);
     }
 
     /** Forgets where a thing was, after it was put somewhere on purpose (the dev server). */
@@ -436,7 +475,10 @@ final class Things {
             }
             float wasX = e.x, wasY = e.y, wasZ = e.z;
             int exp = player.exp;
+            boolean finiteBefore = finite(e);
             e.tick(level, delta);   // its experience is held off unless the player hurt it (see releaseExperience)
+            if (Main.TEST && finiteBefore && !finite(e)) speedBroke(layout, level, e, "a stacked turn on floor " + Layout.name(floor)
+                    + String.format(java.util.Locale.ROOT, ", the player stood at (%.3f, %.3f, %.3f), delta %s", player.x - layout.originX[floor], player.y - layout.originY[floor], player.z, delta));
             if (player.exp != exp) expRose(player.exp - exp, "the turn of " + name(e) + " on floor " + Layout.name(floor));
             if (Math.abs(e.x - wasX) > 1f || Math.abs(e.y - wasY) > 1f || Math.abs(e.z - wasZ) > 1f)
                 jumped(layout, e, new float[] {wasX, wasY, wasZ}, String.format(java.util.Locale.ROOT, "a turn on floor %s, the player at (%.3f, %.3f, %.3f)%s", Layout.name(floor),
