@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (2026-12-18)
 
 - **One way to start a game.** Choose an empty save slot and press Play: a window asks whether the new game is Delver,
   an Adventure or a Custom Game, with what you began last chosen first. The Adventure and Custom Game buttons under the

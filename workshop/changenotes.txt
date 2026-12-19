@@ -1,5 +1,6 @@
 ;; What Steam shows as this upload's change notes. Lines starting with ";;" are not sent.
-0.3.0: the mod is now called Delver: Expeditions.
-- Adventure, a new button on the main menu: a run that begins in a town in a land made new each time, with quests from the elder and a notice board, places to find, and caves and ruins to go down into, more opening as the work gets done. Early: tried by its maker only.
-- Custom Game is the other button, for a one-off run of your own making, as before.
-- The launch line and the log files keep their names: nothing to change.
+0.3.1: one way to start a game, and a tidier pause menu.
+- Choose an empty save slot and press Play: a window asks whether the new game is Delver, an Adventure or a Custom Game, with what you began last chosen first. The Adventure and Custom Game buttons under the slots are gone. A slot with a game in it goes on as before.
+- The Custom Game window starts the game itself (Start). Delver is a choice of its own, so its "off" is gone.
+- The pause menu keeps Quit at the bottom, under the buttons other mods add, and has a Quest log button during an Adventure.
+- Co-op with Delver Multiplayer: a new run you host is a Custom Game when that was the last kind of game you began; Delver otherwise.
