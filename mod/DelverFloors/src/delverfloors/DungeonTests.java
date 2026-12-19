@@ -412,6 +412,38 @@ final class DungeonTests {
         }
     }
 
+    /**
+     * Where a set of textures (a mod's, by its name in walltextures.dat) is used: for every floor, how many squares have
+     * it on any face, and the pieces of 17 squares they are in, by their corner (local), most used first.
+     */
+    static String atlasUse(Level level, String atlas) {
+        Layout l = Layout.now;
+        StringBuilder out = new StringBuilder("{\"atlas\":").append(DevServer.quote(atlas)).append(",\"floors\":[");
+        for (int k = 0; l != null && k < l.floors; k++) {
+            java.util.Map<String, Integer> pieces = new java.util.TreeMap<String, Integer>();
+            int squares = 0;
+            for (int y = 0; y < l.depth[k]; y++) {
+                for (int x = 0; x < l.width[k]; x++) {
+                    Tile t = level.getTileOrNull(l.originX[k] + x, l.originY[k] + y);
+                    if (t == null) continue;
+                    String[] faces = {t.wallTexAtlas, t.wallBottomTexAtlas, t.floorTexAtlas, t.ceilTexAtlas, t.northTexAtlas, t.southTexAtlas,
+                            t.eastTexAtlas, t.westTexAtlas, t.bottomNorthTexAtlas, t.bottomSouthTexAtlas, t.bottomEastTexAtlas, t.bottomWestTexAtlas};
+                    boolean uses = false;
+                    for (String f : faces) uses |= atlas.equals(f);
+                    if (!uses) continue;
+                    squares++;
+                    String piece = (x / 17 * 17) + "," + (y / 17 * 17);
+                    pieces.put(piece, pieces.containsKey(piece) ? pieces.get(piece) + 1 : 1);
+                }
+            }
+            out.append(k > 0 ? "," : "").append("{\"floor\":\"").append(Layout.name(k)).append("\",\"squares\":").append(squares).append(",\"pieces\":{");
+            int n = 0;
+            for (java.util.Map.Entry<String, Integer> e : pieces.entrySet()) out.append(n++ > 0 ? "," : "").append(DevServer.quote(e.getKey())).append(':').append(e.getValue());
+            out.append("}}");
+        }
+        return out.append("]}").toString();
+    }
+
     /** The squares of a floor round a local place, one line each row: floor height (# for a wall, ~ water, solid things *). */
     static String squares(Level level, int floor, int cx, int cy, int r, boolean all) {
         Layout l = Layout.now;

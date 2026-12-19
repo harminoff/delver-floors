@@ -165,6 +165,25 @@ final class PitTests {
                     Layout.name(k), DevServer.quote(f.name), f.theme, Pit.walk(k), Math.max(-999f, l.bandLow(k)), Math.min(999f, l.bandHigh(k)),
                     k < p.floors - 1 ? p.cross[k] : -999f, l.originX[k], l.originY[k], f.r0, f.handmade, f.madeUp, f.pillars, f.boulders, f.lips, f.rimLips, f.bitesClosed, f.edgesTwoDown, f.monstersByEnds, f.halls, f.roomThings, f.windows, f.pathTorches, f.unstuck, f.pocketsFilled, f.stair, f.rimBroken, f.posts, f.trailSquares, f.restFire, f.exitKind.toString().replaceAll("[\\[\\] ]", ""),
                     f.clampedTiles, f.pitsFilled, f.monsters, f.items, f.lights, f.viewX, f.viewY, f.viewBearing));
+            out.append("\"bigRooms\":[");
+            boolean any = false;
+            for (int s = 0; s < 12; s++) {
+                if (!f.big(s)) continue;
+                String figures = PitCaverns.FIGURES.get(f.bigAt[s]);
+                out.append(any ? "," : "").append(String.format(Locale.ROOT, "{\"slot\":%d,\"name\":%s,\"ours\":%b,\"low\":%.2f,\"high\":%.2f,\"figures\":%s}",
+                        s, DevServer.quote(f.bigAt[s]), PitCaverns.is(f.bigAt[s]), Math.max(-999f, f.bigLowAt[s]), Math.min(999f, f.bigHighAt[s]),
+                        DevServer.quote(figures == null ? "" : figures)));
+                any = true;
+            }
+            out.append("],\"givesUp\":[");
+            any = false;
+            for (int s = 0; s < 12; s++) {
+                if (f.hostFor[s] < 0) continue;
+                out.append(any ? "," : "").append(String.format(Locale.ROOT, "{\"slot\":%d,\"to\":\"%s\"}", s, Layout.name(f.hostFor[s])));
+                any = true;
+            }
+            out.append(String.format(Locale.ROOT, "],\"caverns\":%d,\"chasmSquares\":%d,\"givenUpRock\":%d,\"ceilingsLowered\":%d,\"thingsGivenUp\":%d,",
+                    f.caverns, f.chasmSquares, f.givenUp, f.ceilingsLowered, f.thingsGivenUp));
             out.append("\"windowAt\":[");
             for (int w = 0; w < f.windowAt.size(); w++) {
                 int[] q = f.windowAt.get(w);
@@ -669,7 +688,8 @@ final class PitTests {
         // The look of the stack, at every split.
         int[] split1 = new int[Math.max(0, floors - 1)], split2 = new int[Math.max(0, floors - 1)], differ = new int[Math.max(0, floors - 1)], differAbove = new int[Math.max(0, floors - 1)];
         List<String> splitAt = new ArrayList<String>(), differAt = new ArrayList<String>();
-        splits(p, l, level, split1, split2, differ, differAbove, splitAt, differAt);
+        int[] bigOverlap = new int[Math.max(0, floors - 1)];
+        splits(p, l, level, split1, split2, differ, differAbove, splitAt, differAt, bigOverlap);
         StringBuilder out = new StringBuilder("{");
         out.append("\"start\":").append(DevServer.quote(Layout.name(l.floorAt(start % W + 0.5f, start / W + 0.5f)) + " " + (start % W) + "," + (start / W)));
         out.append(",\"moves\":").append(moves.size());
@@ -687,6 +707,7 @@ final class PitTests {
         }
         out.append(",\"squaresWithSolidThings\":").append(blockedCount).append(",\"ladderSquares\":").append(ladders);
         out.append(",\"drops\":").append(drops).append(",\"landings\":").append(landings).append(",\"landingsWithNoWayUp\":").append(landingsStuck);
+        out.append(",\"bigRoomAirOverlaps\":").append(ints(bigOverlap));
         out.append(",\"splitOpenOneSide\":").append(ints(split1)).append(",\"splitAirBeyondBand\":").append(ints(split2));
         out.append(",\"splitFloorsDiffer\":").append(ints(differ)).append(",\"splitFloorsDifferAboveCrossing\":").append(ints(differAbove)).append(",\"splitFloorsDifferAt\":").append(strings(differAt));
         out.append(",\"middleUnreachedWalkable\":").append(ints(middleUnreachedWalkable)).append(",\"middleUnreachedWalkableAt\":").append(strings(unreachedWalkableAt));
@@ -722,7 +743,7 @@ final class PitTests {
     /** The splits' checks (see check): per split, the squares open on one side only, with air beyond its band, and
      * whose two parts' floors differ (at all, and above the crossing height). */
     private static void splits(Pit p, Layout l, Level level, int[] split1, int[] split2, int[] differ, int[] differAbove,
-                               List<String> splitAt, List<String> differAt) {
+                               List<String> splitAt, List<String> differAt, int[] bigOverlap) {
         int floors = p.floors;
         float[][] samples = {{0.05f, 0.05f}, {0.95f, 0.05f}, {0.05f, 0.95f}, {0.95f, 0.95f}, {0.5f, 0.5f}};
         for (int k = 0; k + 1 < floors; k++) {
@@ -732,12 +753,30 @@ final class PitTests {
                     Tile a = level.getTileOrNull(l.originX[k] + x, l.originY[k] + y);
                     Tile b = level.getTileOrNull(l.originX[k + 1] + x, l.originY[k + 1] + y);
                     boolean openAnyWay = false, wrongSide = false, differs = false, differsAbove = false;
+                    if (!Pit.inMiddle(x, y) && (p.floor[k].big(Pit.slotAt(x, y)) || p.floor[k + 1].big(Pit.slotAt(x, y)))) {
+                        // A big room's slot: one floor's air reaches past the split on purpose, and the other floor
+                        // has given that space up. They must not both have air at the same height anywhere.
+                        boolean oa = a != null && !a.blockMotion && !a.renderSolid, ob = b != null && !b.blockMotion && !b.renderSolid;
+                        boolean overlap = false;
+                        for (float[] q : samples) {
+                            if (!oa || !ob) break;
+                            float px = x + q[0], py = y + q[1];
+                            float fa = a.floorHeight + corner(a, false, q), fb = b.floorHeight + corner(b, false, q);
+                            float ca = a.ceilHeight + corner(a, true, q), cb = b.ceilHeight + corner(b, true, q);
+                            if (Math.min(ca, cb) - Math.max(fa, fb) > 0.01f) overlap = true;
+                        }
+                        if (overlap) {
+                            bigOverlap[k]++;
+                            if (splitAt.size() < 30) splitAt.add("big room's air overlaps " + Layout.name(k) + "/" + Layout.name(k + 1) + " " + x + "," + y);
+                        }
+                        continue;
+                    }
                     for (float[] q : samples) {
                         float px = x + q[0], py = y + q[1];
                         boolean oa = a != null && !a.blockMotion && !a.renderSolid;
                         boolean ob = b != null && !b.blockMotion && !b.renderSolid;
-                        float fa = oa ? a.getFloorHeight(px, py) : 0f, ca = oa ? a.getCeilHeight(px, py) : 0f;
-                        float fb = ob ? b.getFloorHeight(px, py) : 0f, cb = ob ? b.getCeilHeight(px, py) : 0f;
+                        float fa = oa ? drawnFloor(a, q, px, py) : 0f, ca = oa ? a.getCeilHeight(px, py) : 0f;
+                        float fb = ob ? drawnFloor(b, q, px, py) : 0f, cb = ob ? b.getCeilHeight(px, py) : 0f;
                         boolean upA = oa && fa < cut - 0.001f && ca > cut + 0.001f;
                         boolean upB = ob && fb < cut - 0.001f && cb > cut + 0.001f;
                         if (upA != upB) openAnyWay = true;
@@ -882,6 +921,20 @@ final class PitTests {
             }
         }
         return seen;
+    }
+
+    /** A tile's floor (or ceiling) above its height at a place in its square (q: the share across x and y), its slopes between. */
+    static float corner(Tile t, boolean ceiling, float[] q) {
+        float ne = ceiling ? t.ceilSlopeNE : t.slopeNE, nw = ceiling ? t.ceilSlopeNW : t.slopeNW;
+        float se = ceiling ? t.ceilSlopeSE : t.slopeSE, sw = ceiling ? t.ceilSlopeSW : t.slopeSW;
+        float top = ne + (nw - ne) * q[0], bottom = se + (sw - se) * q[0];
+        return top + (bottom - top) * q[1];
+    }
+
+    /** The floor drawn at a place: a chasm's (the game's pit square) where it is drawn, not as far down as a body falls. */
+    static float drawnFloor(Tile t, float[] q, float px, float py) {
+        TileData data = TileManager.instance.getDataForTile(t);
+        return data != null && data.darkenFloor ? t.floorHeight + corner(t, false, q) : t.getFloorHeight(px, py);
     }
 
     /** A square a body can stand in: open, room to stand, not a bottomless pit. */

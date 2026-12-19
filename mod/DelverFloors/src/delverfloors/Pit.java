@@ -55,7 +55,15 @@ import java.util.Set;
  *
  * Heights: floor k's rim is at W(k) = -0.5 - 7k (the game's floors are at -0.5). The band it is drawn in is
  * split SPLIT_BELOW (2.5) below its rim: pieces of the game's whose floors go deeper than that, or whose ceilings
- * reach the next band, are clamped (and those that fit are chosen first).
+ * reach the next band, are clamped (and those that fit are chosen first). The game's pits (squares that kill, drawn
+ * at their floor) are kept as they are, clamped into the band with the rest.
+ *
+ * Big rooms, chosen before the rings (planBig): a floor may have one piece that goes well past its band, deeper (a
+ * chasm, a sunken hall) or taller, kept whole. The floor below (or above) gives up the same slot: its squares there
+ * are made rock, or its ceilings lowered, wherever they would meet the big room's air, and its things there are
+ * taken out (giveUp). Each floor gives up at most one slot, never its own big room's, and the big room is drawn cut
+ * to its own heights rather than the floor's band (Layout.pieceBands), so its depth is seen whole. A piece that
+ * reaches that far is never cut down to a floor's band in the ring (reachesFar), unless there is nothing else.
  *
  * The middle is made from one description of every column of squares, for all floors at once: in floor k's band a
  * square is rock (SOLID), ground with air above it (GROUND), or open all the way down through the band (HOLE, the
@@ -183,9 +191,41 @@ final class Pit {
         float[] restPool;
         /** The start tunnel's last square and its way (x, y, dx, dy), on the top floor. */
         float[] mouth;
-        int pillars, boulders, lips, monsters, items, lights, handmade, madeUp, clampedTiles, pitsFilled, pathTorches, windows, unstuck, pocketsFilled;
+        int pillars, boulders, lips, monsters, items, lights, handmade, madeUp, clampedTiles, banksRaised, pitsFilled, pathTorches, windows, unstuck, pocketsFilled;
         float viewX = -1, viewY = -1, viewBearing;
         long shapeSeed;
+        /** The floor's dice for its ring: which side pieces open onto the shaft, then each slot's piece. */
+        Random ringDice;
+        /**
+         * The floor's big rooms, chosen before anything else (planBig), by slot: a piece too deep or too tall for the
+         * floor's band (a chasm, a sinkhole, a tall cavern), one of the game's hand-made pieces or one of our own caverns
+         * (PitCaverns), kept whole and drawn between bigLowAt and bigHighAt; null where there is none.
+         */
+        final String[] bigAt = new String[12];
+        final float[] bigLowAt = new float[12], bigHighAt = new float[12];
+        /** Per slot: the floor whose big room this floor's slot gives up its space to, above or below; -1 for none. */
+        final int[] hostFor = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+        /** Squares of the ring given up (in part or whole) to another floor's big room: no window or hall is cut there. */
+        final boolean[] claimed = new boolean[PART * PART];
+        int chasmSquares, givenUp, ceilingsLowered, thingsGivenUp, bigChoices, wallsGiven, caverns;
+        /** Our caverns tried for this floor: not made well, made but not fitting (a floor it reaches can't give up its slot). */
+        int cavernsTried, cavernsFailed, cavernsUnfit;
+
+        boolean big(int s) {
+            return s >= 0 && s < 12 && bigAt[s] != null;
+        }
+
+        int bigs() {
+            int n = 0;
+            for (String b : bigAt) if (b != null) n++;
+            return n;
+        }
+
+        int hosts() {
+            int n = 0;
+            for (int h : hostFor) if (h >= 0) n++;
+            return n;
+        }
     }
 
     /** Textures and light for a theme, for the parts of the rim and the paths made here. */
@@ -362,6 +402,8 @@ final class Pit {
             depth[k] = PART;
         }
         Progression progression = new Progression();
+        for (int k = 0; k < floors; k++) chooseInward(floor[k]);
+        planBig(progression);
         Set<String> usedAbove = new HashSet<String>();
         for (int k = 0; k < floors; k++) {
             Floor f = floor[k];
@@ -369,6 +411,7 @@ final class Pit {
             usedAbove = ring(f, progression, usedAbove);
             progression.markDungeonAreaAsSeen(f.theme);
         }
+        giveUpSpace();
         placeStartTunnel(floor[0]);
         for (int k = 0; k < floors; k++) features(floor[k]);
         for (int k = 0; k < floors; k++) {
@@ -448,6 +491,19 @@ final class Pit {
             shown[k] = bits;
         }
         layout.shownPieces = shown;
+        List<Float> bands = new ArrayList<Float>();
+        for (int k = 0; k < floors; k++) {
+            Floor f = floor[k];
+            for (int s = 0; s < 12; s++) {
+                if (!f.big(s)) continue;
+                bands.add((float) k);
+                bands.add((float) (SLOT_X[s] + SLOT_Y[s] * 4));
+                bands.add(f.bigLowAt[s] - 0.05f);
+                bands.add(f.bigHighAt[s] + 0.05f);
+            }
+        }
+        layout.pieceBands = new float[bands.size()];
+        for (int i = 0; i < bands.size(); i++) layout.pieceBands[i] = bands.get(i);
         float dim = AMBIENT * settings.light;
         layout.ambient = new float[] {dim, dim * 0.95f, dim * 1.1f};
         layout.kind = "pit";
@@ -486,11 +542,23 @@ final class Pit {
         joinMillis = (joinedAt - finished) / 1000000L;
         for (Floor f : floor) {
             Main.log(String.format(Locale.ROOT, "floor %s: %s (%s), shaft %.1f, path from %.0f degrees, %d hand-made pieces and %d made-up rooms, "
-                            + "%d ways onto the shaft, %d pillars, %d boulders, %d lip squares, %d pools of light, %d tiles clamped, %d pits filled, "
-                            + "%d monsters, %d items, %d lights",
+                            + "%d ways onto the shaft, %d pillars, %d boulders, %d lip squares, %d pools of light, %d tiles clamped, %d banks raised, %d pits filled, "
+                            + "%d monsters, %d items, %d lights, %d chasm squares, %d pieces it could have as a big room",
                     Layout.name(f.index), f.name, f.theme, f.r0, Math.toDegrees(f.pathStart), f.handmade, f.madeUp, f.exits.size(), f.pillars,
-                    f.boulders, f.lips, f.pools.size(), f.clampedTiles, f.pitsFilled, f.monsters, f.items, f.lights));
+                    f.boulders, f.lips, f.pools.size(), f.clampedTiles, f.banksRaised, f.pitsFilled, f.monsters, f.items, f.lights, f.chasmSquares, f.bigChoices));
+            for (int s = 0; s < 12; s++) {
+                if (f.big(s)) Main.log(String.format(Locale.ROOT, "floor %s: a big room %s in slot %d, drawn from %.2f to %.2f%s",
+                        Layout.name(f.index), f.bigAt[s], s, f.bigLowAt[s], f.bigHighAt[s],
+                        PitCaverns.FIGURES.containsKey(f.bigAt[s]) ? " (" + PitCaverns.FIGURES.get(f.bigAt[s]) + ")" : ""));
+                if (f.hostFor[s] >= 0) Main.log(String.format(Locale.ROOT, "floor %s: slot %d gives up space to %s's big room",
+                        Layout.name(f.index), s, Layout.name(f.hostFor[s])));
+            }
+            if (f.cavernsTried > 0) Main.log(String.format(Locale.ROOT, "floor %s: %d of our caverns tried, %d not made well, %d not fitting",
+                    Layout.name(f.index), f.cavernsTried, f.cavernsFailed, f.cavernsUnfit));
+            if (f.hosts() > 0) Main.log(String.format(Locale.ROOT, "floor %s: in all %d squares made rock, %d ceilings lowered, %d things taken out, %d squares given walls for big rooms",
+                    Layout.name(f.index), f.givenUp, f.ceilingsLowered, f.thingsGivenUp, f.wallsGiven));
         }
+        Main.log("our caverns' chasm floor " + java.util.Arrays.toString(PitCaverns.chasm()) + ", water " + java.util.Arrays.toString(PitCaverns.water()));
         Main.log("the orb and its boss on floor " + Layout.name(floors - 1) + " at (" + bossX + ", " + bossY + "); the way out on floor A at ("
                 + exitX + ", " + exitY + "), stood at from (" + exitStandX + ", " + exitStandY + ")");
         for (String note : notes) Main.log("pit: " + note);
@@ -846,62 +914,40 @@ final class Pit {
     /** Fills floor f's ring with pieces; returns the names of the hand-made pieces used (not to be used next floor). */
     private Set<String> ring(Floor f, Progression progression, Set<String> usedAbove) throws Exception {
         int k = f.index;
-        Random r = new Random(Dungeon.mix(seed, 20, k));
-        // Which side pieces open onto the shaft: one or two a side.
-        int[][] sides = {{1, 2}, {4, 5}, {7, 8}, {10, 11}};
-        for (int[] side : sides) {
-            if (r.nextFloat() < 0.4f) {
-                f.inward[side[0]] = true;
-                f.inward[side[1]] = true;
-            } else {
-                f.inward[side[r.nextInt(2)]] = true;
-            }
-        }
+        Random r = f.ringDice;
         Level made = Finishing.blank(PART, PART);   // not new Level(w, h): that sets the game going on it (its path finding, its dice)
         made.genTheme = f.genTheme;
         made.roomGeneratorType = f.roomType;
         Set<String> used = new HashSet<String>();
+        // The big rooms' pieces are this floor's from the start, so no other slot takes one before its own slot is reached.
+        for (String b : f.bigAt) if (b != null) used.add(b);
         Level[] pieces = new Level[12];
         for (int s = 0; s < 12; s++) {
             int sx = SLOT_X[s], sy = SLOT_Y[s];
-            boolean n = false, e = false, so = false, w = false;
-            for (int d = -1; d <= 1; d += 2) {
-                int o = (s + d + 12) % 12;
-                int dx = SLOT_X[o] - sx, dy = SLOT_Y[o] - sy;
-                if (dx == 1) e = true;
-                if (dx == -1) w = true;
-                if (dy == 1) so = true;
-                if (dy == -1) n = true;
-            }
-            if (f.inward[s]) {
-                if (sy == 0) so = true;
-                else if (sy == 3) n = true;
-                else if (sx == 0) e = true;
-                else w = true;
-            }
-            int ways = (n ? 1 : 0) + (e ? 1 : 0) + (so ? 1 : 0) + (w ? 1 : 0);
-            boolean straight = ways == 2 && ((n && so) || (e && w));
-            GenTile.TileTypes type = ways == 3 ? GenTile.TileTypes.tri_intersection : straight ? GenTile.TileTypes.hall : GenTile.TileTypes.corner;
-            int rot = -1;
-            for (int t = 0; t < 4 && rot < 0; t++) {
-                GenTile g = new GenTile(type, t, 0);
-                if (g.exitTop == n && g.exitRight == e && g.exitBottom == so && g.exitLeft == w) rot = t;
-            }
-            GenTile tile = new GenTile(type, Math.max(0, rot), 0);
+            GenTile tile = slotTile(f, s);
+            GenTile.TileTypes type = tile.type;
             // Half the slots, by the floor's dice, try a hand-made piece first; the rest, and any slot with no
-            // hand-made piece left that this floor has not used, a room made up by the theme's room maker.
+            // hand-made piece left that this floor has not used, a room made up by the theme's room maker. The
+            // floor's big room, chosen before, takes its slot (the dice are still rolled, so the rest are as they were).
             Dungeon.seedAll(Dungeon.mix(seed, 200 + k, s));
             boolean handFirst = f.roomType == null || r.nextFloat() < HANDMADE;
-            String name = handFirst ? pickPiece(f, type, r, progression, usedAbove, used) : null;
-            Level piece = name == null ? madeUpRoom(f, tile, s) : null;
-            if (piece != null) {
+            String name = f.big(s) ? f.bigAt[s] : handFirst ? pickPiece(f, type, r, progression, usedAbove, used) : null;
+            Level piece = name == null ? madeUpRoom(f, tile, s) : PitCaverns.is(name) ? PitCaverns.make(name, tile, f.band) : null;
+            if (piece == null && PitCaverns.is(name)) {
+                notes.add("floor " + Layout.name(k) + " slot " + s + ": the cavern " + name + " could not be made again");
+                name = pickPiece(f, type, r, progression, usedAbove, used);
+            }
+            if (piece != null && PitCaverns.is(name)) {
+                // One of our own caverns, made already turned to the slot's ways.
+                f.caverns++;
+            } else if (piece != null) {
                 name = "room:" + f.roomType.toLowerCase(Locale.ROOT);
                 f.madeUp++;
             } else if (name == null) {
                 name = pickPiece(f, type, r, progression, usedAbove, used);
             }
             if (piece == null && name != null) {
-                if (used.contains(name)) notes.add("floor " + Layout.name(k) + ": the piece " + name + " used twice");
+                if (used.contains(name) && !f.big(s)) notes.add("floor " + Layout.name(k) + ": the piece " + name + " used twice");
                 used.add(name);
                 f.handmade++;
                 piece = loadPiece(f, type, name);
@@ -944,10 +990,9 @@ final class Pit {
                 notes.add("floor " + Layout.name(k) + ": no doors (" + noDoor + ")");
             }
         }
-        // The ring's heights moved down to the floor, and kept inside its band; pits made ordinary floor.
+        // The ring's heights moved down to the floor, and kept inside its band.
         float shift = walk(k) + 0.5f;
         float low = splitBelow(k) + 0.1f, high = splitAbove(k) - 0.05f;
-        Set<Tile> pits = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Tile, Boolean>());
         for (int y = 0; y < PART; y++) {
             for (int x = 0; x < PART; x++) {
                 Tile t = made.getTileOrNull(x, y);
@@ -967,62 +1012,388 @@ final class Pit {
                 TileData data = TileManager.instance.getDataForTile(t);
                 boolean pit = data != null && data.darkenFloor;
                 boolean water = data != null && data.isWater;
+                int bs = slotAt(x, y);
+                if (f.big(bs)) {
+                    // A big room: kept whole between its own heights, and its chasm as it was made, deadly.
+                    if (pit) f.chasmSquares++;
+                    if (clampTile(t, water ? f.bigLowAt[bs] + 0.45f : f.bigLowAt[bs], f.bigHighAt[bs])) f.clampedTiles++;
+                    if (t.getMinOpenHeight() < 0.9f && !pit) made.setTile(x, y, Tile.NewSolidTile());
+                    continue;
+                }
                 if (pit) {
-                    t.floorTex = f.band.floors[0];
-                    t.floorTexAtlas = f.band.atlasFloor;
-                    t.data = TileManager.DEFAULT_TILEDATA;
-                    pits.add(t);
-                    f.pitsFilled++;
+                    // A chasm, kept as the game made it: deadly (the game lets a body fall far below its floor), its
+                    // floor drawn inside the band. A big room's chasm keeps its depth (above).
+                    f.chasmSquares++;
+                    if (clampTile(t, low, high)) f.clampedTiles++;
                     continue;
                 }
                 if (clampTile(t, water ? low + 0.45f : low, high)) f.clampedTiles++;
                 if (t.getMinOpenHeight() < 0.9f) made.setTile(x, y, Tile.NewSolidTile());
             }
         }
-        // A pit is filled up to the lowest floor beside it, a ring of squares at a time, so it can be walked over.
-        Set<Tile> toRock = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Tile, Boolean>());
-        for (int pass = 0; pass < 40 && !pits.isEmpty(); pass++) {
-            List<Tile> filled = new ArrayList<Tile>();
-            for (int y = 1; y < PART - 1; y++) {
-                for (int x = 1; x < PART - 1; x++) {
-                    Tile t = made.getTileOrNull(x, y);
-                    if (t == null || !pits.contains(t)) continue;
-                    float best = Float.MAX_VALUE;
-                    int[][] near = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-                    for (int[] d : near) {
-                        Tile n = made.getTileOrNull(x + d[0], y + d[1]);
-                        if (n == null || n.blockMotion || n.renderSolid || pits.contains(n)) continue;
-                        best = Math.min(best, n.getFloorHeight(x + d[0] + 0.5f, y + d[1] + 0.5f));
-                    }
-                    if (best == Float.MAX_VALUE) continue;
-                    t.floorHeight = best;
-                    t.slopeNE = t.slopeNW = t.slopeSE = t.slopeSW = 0f;
-                    filled.add(t);
-                }
-            }
-            if (filled.isEmpty()) break;
-            pits.removeAll(filled);
-            for (Tile t : filled) {
-                if (clampTile(t, low, high)) f.clampedTiles++;
-                if (t.getMinOpenHeight() < 0.9f) {
-                    // Room under the lowest corner of the ceiling, the floor flat; rock if that would leave the band.
-                    float lowest = Math.min(Math.min(t.ceilHeight + t.ceilSlopeNE, t.ceilHeight + t.ceilSlopeNW),
-                            Math.min(t.ceilHeight + t.ceilSlopeSE, t.ceilHeight + t.ceilSlopeSW));
-                    t.floorHeight = lowest - 1.0f;
-                    t.slopeNE = t.slopeNW = t.slopeSE = t.slopeSW = 0f;
-                    if (t.floorHeight < low) toRock.add(t);
-                }
-            }
-        }
-        // A pit with no ordinary floor beside it (walled in on every side) is kept in the band all the same, so its
-        // floor doesn't reach below the split where the floor beneath has rock.
-        for (Tile t : pits) if (clampTile(t, low, high)) f.clampedTiles++;
-        if (!toRock.isEmpty()) {
-            for (int y = 0; y < PART; y++) for (int x = 0; x < PART; x++) if (toRock.contains(made.getTileOrNull(x, y))) made.setTile(x, y, Tile.NewSolidTile());
-        }
+        f.banksRaised += bankWater(made, 0, 0, PART, PART);
         for (Entity e : made.entities) if (e != null) e.z += shift;
         f.made = made;
         return used;
+    }
+
+    /** Which side pieces of floor f's ring open onto the shaft: one or two a side. The first of the ring's dice. */
+    private void chooseInward(Floor f) {
+        f.ringDice = new Random(Dungeon.mix(seed, 20, f.index));
+        Random r = f.ringDice;
+        for (int[] side : SIDES) {
+            if (r.nextFloat() < 0.4f) {
+                f.inward[side[0]] = true;
+                f.inward[side[1]] = true;
+            } else {
+                f.inward[side[r.nextInt(2)]] = true;
+            }
+        }
+    }
+
+    /** The side slots in pairs, one pair a side of the ring. */
+    static final int[][] SIDES = {{1, 2}, {4, 5}, {7, 8}, {10, 11}};
+
+    /** The other slot on the same side of the ring as side slot s, or -1 for a corner. */
+    static int partner(int s) {
+        for (int[] side : SIDES) {
+            if (side[0] == s) return side[1];
+            if (side[1] == s) return side[0];
+        }
+        return -1;
+    }
+
+    /** The kind of piece slot s of floor f takes (a corner, a hall, or three ways when it opens onto the shaft), turned so its ways meet. */
+    private static GenTile slotTile(Floor f, int s) {
+        int sx = SLOT_X[s], sy = SLOT_Y[s];
+        boolean n = false, e = false, so = false, w = false;
+        for (int d = -1; d <= 1; d += 2) {
+            int o = (s + d + 12) % 12;
+            int dx = SLOT_X[o] - sx, dy = SLOT_Y[o] - sy;
+            if (dx == 1) e = true;
+            if (dx == -1) w = true;
+            if (dy == 1) so = true;
+            if (dy == -1) n = true;
+        }
+        if (f.inward[s]) {
+            if (sy == 0) so = true;
+            else if (sy == 3) n = true;
+            else if (sx == 0) e = true;
+            else w = true;
+        }
+        int ways = (n ? 1 : 0) + (e ? 1 : 0) + (so ? 1 : 0) + (w ? 1 : 0);
+        boolean straight = ways == 2 && ((n && so) || (e && w));
+        GenTile.TileTypes type = ways == 3 ? GenTile.TileTypes.tri_intersection : straight ? GenTile.TileTypes.hall : GenTile.TileTypes.corner;
+        int rot = -1;
+        for (int t = 0; t < 4 && rot < 0; t++) {
+            GenTile g = new GenTile(type, t, 0);
+            if (g.exitTop == n && g.exitRight == e && g.exitBottom == so && g.exitLeft == w) rot = t;
+        }
+        return new GenTile(type, Math.max(0, rot), 0);
+    }
+
+    /** The share of floors that get a big room. */
+    static final float BIG_SHARE = 0.9f;
+    /** The share of floors with a big room that get a second, one of our own caverns of another kind. */
+    static final float SECOND_BIG = 0.5f;
+    /** The share of first big rooms that are our own caverns where the theme has a hand-made one too. */
+    static final float OURS_FIRST = 0.6f;
+    /** How far past a floor's band (below or above) a piece must reach to be a big room. */
+    static final float BIG_PAST = 0.75f;
+
+    /**
+     * Big rooms first: before any ring is made, for most floors a piece that is too deep or too tall for a floor's band,
+     * in a slot of the right kind: one of the game's hand-made pieces (a chasm crossed by a bridge, a cavern climbed by
+     * ledges) or one of our own caverns (PitCaverns: a rift, a sinkhole, a tall vault), and on half of those floors a
+     * second, one of ours of another kind. Each is kept whole: drawn between heights of its own (Layout.pieceBands), its
+     * chasm deadly. The floor below gives up the space its depth reaches into, in the same slot, and the floor above the
+     * space its height reaches into (giveUpSpace). A floor gives up at most two slots, never one with a big room of its
+     * own nor, where it can be helped, one that opens onto the shaft (another on that side opens instead). Chosen from
+     * the seed alone, by dice of its own, so the rest of each ring is chosen as before.
+     */
+    private void planBig(Progression progression) throws Exception {
+        Random plan = new Random(Dungeon.mix(seed, 41, 0));
+        Set<String> chosen = new HashSet<String>();
+        for (int k = 0; k < floors; k++) {
+            Floor f = floor[k];
+            boolean wanted = plan.nextFloat() < BIG_SHARE, second = plan.nextFloat() < SECOND_BIG, oursFirst = plan.nextFloat() < OURS_FIRST;
+            List<Object[]> handmade = new ArrayList<Object[]>();
+            for (int s = 0; s < 12; s++) {
+                if (f.hostFor[s] >= 0) continue;
+                GenTile tile = slotTile(f, s);
+                for (String[] p : pieces(f, tile.type)) {
+                    if (!"clamped".equals(p[1]) || chosen.contains(p[0])) continue;
+                    if (p[0].contains("_unique") && progression.uniqueTilesSeen.contains(p[0], false)) continue;
+                    Object[] c = bigChoice(k, s, p[0], pieceExtent.get(f.theme + "/" + tile.type + "/" + p[0]));
+                    if (c != null) handmade.add(c);
+                }
+            }
+            f.bigChoices = handmade.size();
+            if (!wanted) continue;
+            Object[] first = oursFirst || handmade.isEmpty() ? cavernChoice(k, plan, null) : null;
+            if (first == null && !handmade.isEmpty()) {
+                // The further a piece reaches out of the band, the likelier: the biggest rooms are what this is for.
+                float sum = 0f;
+                for (Object[] c : handmade) sum += (Float) c[5];
+                float pick = plan.nextFloat() * sum;
+                first = handmade.get(handmade.size() - 1);
+                for (Object[] each : handmade) {
+                    pick -= (Float) each[5];
+                    if (pick <= 0f) {
+                        first = each;
+                        break;
+                    }
+                }
+            }
+            if (first == null) continue;
+            placeBig(f, first, chosen, progression);
+            if (!second) continue;
+            Object[] next = cavernChoice(k, plan, PitCaverns.is((String) first[1]) ? PitCaverns.kind((String) first[1]) : null);
+            if (next != null) placeBig(f, next, chosen, progression);
+        }
+    }
+
+    /**
+     * A piece (its name and its lowest floor and highest roof in its own heights) as a big room of floor k in slot s:
+     * slot, name, extent, the floor below and above that give up space (-1 for none), how far past the band it reaches;
+     * null if it doesn't reach far enough, or a floor it reaches into can't give up the slot.
+     */
+    private Object[] bigChoice(int k, int s, String name, float[] extent) {
+        if (extent == null) return null;
+        float low = -0.5f - SPLIT_BELOW + 0.1f, high = -0.5f + DROP - SPLIT_BELOW - 0.05f;   // a band in a piece's own heights
+        float past = Math.max(0f, Math.max(low - extent[0], extent[1] - high));
+        if (past < BIG_PAST) return null;   // a little too deep or tall: clamped as before, not a big room
+        boolean deep = extent[0] < low, tall = extent[1] > high;
+        int below = deep && k + 1 < floors ? k + 1 : -1, above = tall && k > 0 ? k - 1 : -1;
+        if (below >= 0 && !mayHost(floor[below], s) || above >= 0 && !mayHost(floor[above], s)) return null;
+        return new Object[] {s, name, extent, below, above, past};
+    }
+
+    /**
+     * One of our own caverns for floor k, not of the kind given: slots and kinds tried in an order of the dice, the
+     * first that can be made and fits taken; null for none.
+     */
+    private Object[] cavernChoice(int k, Random plan, String notKind) {
+        Floor f = floor[k];
+        List<int[]> order = new ArrayList<int[]>();
+        for (int s = 0; s < 12; s++) for (int q = 0; q < PitCaverns.KINDS.length; q++) order.add(new int[] {s, q});
+        java.util.Collections.shuffle(order, plan);
+        for (int[] o : order) {
+            int s = o[0];
+            String kind = PitCaverns.KINDS[o[1]];
+            if (f.big(s) || f.hostFor[s] >= 0 || kind.equals(notKind)) continue;
+            if (PitCaverns.CHASM.equals(kind) && PitCaverns.chasm() == null) continue;
+            // A second big room not beside the first: two great caves side by side leave the floor little else.
+            boolean beside = false;
+            for (int d = -1; d <= 1; d += 2) if (f.big((s + d + 12) % 12)) beside = true;
+            if (beside) continue;
+            String name = PitCaverns.name(kind, Dungeon.mix(seed, 43, k * 64 + s * 4 + o[1]));
+            f.cavernsTried++;
+            Level made = PitCaverns.make(name, slotTile(f, s), f.band);
+            if (made == null) {
+                f.cavernsFailed++;
+                continue;
+            }
+            Object[] c = bigChoice(k, s, name, PitCaverns.extent(made));
+            if (c != null) return c;
+            f.cavernsUnfit++;
+        }
+        return null;
+    }
+
+    /** Floor f's big room as chosen (bigChoice), with its own heights; the floors it reaches into give up its slot. */
+    private void placeBig(Floor f, Object[] c, Set<String> chosen, Progression progression) {
+        int k = f.index, s = (Integer) c[0], below = (Integer) c[3], above = (Integer) c[4];
+        String name = (String) c[1];
+        float[] extent = (float[]) c[2];
+        float low = -0.5f - SPLIT_BELOW + 0.1f, high = -0.5f + DROP - SPLIT_BELOW - 0.05f;
+        float shift = walk(k) + 0.5f;
+        f.bigAt[s] = name;
+        // Its own heights: as deep and as tall as it is, but never past the floor it reaches into (whose band ends at
+        // the next split), and the floor's own band where it doesn't reach out of it.
+        f.bigLowAt[s] = extent[0] < low ? Math.max(extent[0] + shift - 0.1f, below >= 0 && below < floors - 1 ? split[below] + 0.1f : -1e9f)
+                : splitBelow(k) + 0.1f;
+        f.bigHighAt[s] = extent[1] > high ? Math.min(extent[1] + shift + 0.05f, above >= 1 ? split[above - 1] - 0.05f : 1e9f)
+                : splitAbove(k) - 0.05f;
+        chosen.add(name);
+        if (name.contains("_unique")) progression.uniqueTilesSeen.add(name);
+        if (below >= 0) host(floor[below], s, k);
+        if (above >= 0) host(floor[above], s, k);
+    }
+
+    /** The piece's own rock nearest a square, within its slot (x0, y0 its corner), as it was made; null for none. */
+    private static Tile nearestRock(Level m, int x, int y, int x0, int y0) {
+        for (int d = 1; d < PIECE; d++) {
+            for (int yy = y - d; yy <= y + d; yy++) {
+                for (int xx = x - d; xx <= x + d; xx++) {
+                    if (Math.max(Math.abs(xx - x), Math.abs(yy - y)) != d || xx < x0 || yy < y0 || xx >= x0 + PIECE || yy >= y0 + PIECE) continue;
+                    Tile t = m.getTileOrNull(xx, yy);
+                    if (t != null && t.renderSolid) return t;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** How far a piece of the theme goes past the band in a piece's own heights, below or above; 0 when it fits. */
+    private float pastBand(Floor f, GenTile.TileTypes type, String name) {
+        float[] extent = pieceExtent.get(f.theme + "/" + type + "/" + name);
+        if (extent == null) return 0f;
+        float low = -0.5f - SPLIT_BELOW + 0.1f, high = -0.5f + DROP - SPLIT_BELOW - 0.05f;
+        return Math.max(0f, Math.max(low - extent[0], extent[1] - high));
+    }
+
+    /** Whether a piece reaches far enough past the band to be a big room (and so is never cut down to the band). */
+    private boolean reachesFar(Floor f, GenTile.TileTypes type, String[] p) {
+        return "clamped".equals(p[1]) && pastBand(f, type, p[0]) >= BIG_PAST;
+    }
+
+    /**
+     * Whether floor h can give up its slot s to another floor's big room: at most two slots a floor, and never one
+     * whose partner on that side would have to open onto the shaft instead when that partner is a big room (its ways
+     * would change) or is given up itself.
+     */
+    private static boolean mayHost(Floor h, int s) {
+        if (h.hostFor[s] >= 0 || h.big(s) || h.hosts() >= 2) return false;
+        if (!h.inward[s]) return true;
+        int p = partner(s);
+        return p >= 0 && (h.inward[p] || !h.big(p) && h.hostFor[p] < 0);
+    }
+
+    /** Floor h's slot s gives up its space to floor from's big room; it no longer opens onto the shaft (its partner does). */
+    private static void host(Floor h, int s, int from) {
+        h.hostFor[s] = from;
+        if (h.inward[s]) {
+            h.inward[s] = false;
+            h.inward[partner(s)] = true;
+        }
+    }
+
+    /** After every ring is made: each floor's big room takes the space it reaches into from the floor below or above. */
+    private void giveUpSpace() {
+        for (int k = 0; k < floors; k++) {
+            Floor f = floor[k];
+            for (int s = 0; s < 12; s++) {
+                if (!f.big(s)) continue;
+                if (k + 1 < floors && f.bigLowAt[s] < split[k]) giveUp(f, s, floor[k + 1], true);
+                if (k > 0 && f.bigHighAt[s] > split[k - 1]) giveUp(f, s, floor[k - 1], false);
+            }
+        }
+    }
+
+    /**
+     * Floor h's slot under (down) or over floor f's big room gives up the space the big room's air reaches into past
+     * the split between them, over each square and a square round it: below, the ceilings come down under the big
+     * room's lowest floor there (a chasm's bottom), or the square is rock if too little room is left; above, a square
+     * is rock wherever its floor is not over the big room's highest ceiling there. What stood in a square made rock,
+     * or above a ceiling brought down, goes.
+     */
+    private void giveUp(Floor f, int s, Floor h, boolean down) {
+        int x0 = SLOT_X[s] * PIECE, y0 = SLOT_Y[s] * PIECE;
+        float cut = down ? split[f.index] : split[f.index - 1];
+        float[] top = new float[PART * PART];
+        java.util.Arrays.fill(top, Float.MAX_VALUE);
+        boolean[] rock = new boolean[PART * PART];
+        for (int y = y0; y < y0 + PIECE; y++) {
+            for (int x = x0; x < x0 + PIECE; x++) {
+                float lim = down ? Float.MAX_VALUE : -Float.MAX_VALUE;
+                boolean near = false;
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int xx = x + dx, yy = y + dy;
+                        if (xx < x0 || yy < y0 || xx >= x0 + PIECE || yy >= y0 + PIECE) continue;
+                        Tile t = f.made.getTileOrNull(xx, yy);
+                        if (t == null || t.blockMotion || t.renderSolid) continue;
+                        if (down) {
+                            float lowest = t.floorHeight + Math.min(Math.min(t.slopeNE, t.slopeNW), Math.min(t.slopeSE, t.slopeSW));
+                            if (lowest < cut) {
+                                lim = Math.min(lim, lowest);
+                                near = true;
+                            }
+                        } else {
+                            float highest = t.ceilHeight + Math.max(Math.max(t.ceilSlopeNE, t.ceilSlopeNW), Math.max(t.ceilSlopeSE, t.ceilSlopeSW));
+                            if (highest > cut) {
+                                lim = Math.max(lim, highest);
+                                near = true;
+                            }
+                        }
+                    }
+                }
+                if (!near) continue;
+                int i = at(x, y);
+                h.claimed[i] = true;
+                Tile t = h.made.getTileOrNull(x, y);
+                if (t == null || t.blockMotion || t.renderSolid) continue;
+                float[] fl = {t.floorHeight + t.slopeNE, t.floorHeight + t.slopeNW, t.floorHeight + t.slopeSE, t.floorHeight + t.slopeSW};
+                float[] ce = {t.ceilHeight + t.ceilSlopeNE, t.ceilHeight + t.ceilSlopeNW, t.ceilHeight + t.ceilSlopeSE, t.ceilHeight + t.ceilSlopeSW};
+                boolean solid = false, lowered = false;
+                if (down) {
+                    for (int c = 0; c < 4; c++) {
+                        if (ce[c] > lim - 0.15f) {
+                            ce[c] = lim - 0.15f;
+                            lowered = true;
+                        }
+                    }
+                    if (lowered) {
+                        setCorners(t, fl, ce);
+                        solid = t.getMinOpenHeight() < 0.9f;
+                    }
+                } else {
+                    for (int c = 0; c < 4; c++) if (fl[c] < lim + 0.15f) solid = true;
+                }
+                if (solid) {
+                    // Rock with the picture of the piece's own rock nearest it (an open square's wall picture can be
+                    // one the game draws no walls with, and the rock's faces would not be drawn), else the floor's.
+                    Tile r = Tile.NewSolidTile();
+                    Tile like = nearestRock(h.made, x, y, x0, y0);
+                    r.wallTex = like != null ? like.wallTex : h.band.wall;
+                    r.wallTexAtlas = like != null ? like.wallTexAtlas : h.band.atlasWall;
+                    h.made.setTile(x, y, r);
+                    rock[i] = true;
+                    h.givenUp++;
+                } else if (lowered) {
+                    h.ceilingsLowered++;
+                    top[i] = Math.min(Math.min(ce[0], ce[1]), Math.min(ce[2], ce[3]));
+                }
+            }
+        }
+        // An open square beside new rock whose own wall picture is one the game draws no walls with (water's edge, the
+        // sky's) never needed a wall there in the piece: given the nearest rock's picture, or the rock's face is not
+        // drawn and the square looks through it.
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int y = y0; y < y0 + PIECE; y++) {
+            for (int x = x0; x < x0 + PIECE; x++) {
+                Tile t = h.made.getTileOrNull(x, y);
+                if (t == null || t.blockMotion || t.renderSolid || TileManager.instance.drawWalls(t)) continue;
+                boolean byRock = false;
+                for (int[] d : dirs) {
+                    int xx = x + d[0], yy = y + d[1];
+                    if (xx >= 0 && yy >= 0 && xx < PART && yy < PART && rock[at(xx, yy)]) byRock = true;
+                }
+                if (!byRock) continue;
+                Tile like = nearestRock(h.made, x, y, x0, y0);
+                t.wallTex = like != null ? like.wallTex : h.band.wall;
+                t.wallTexAtlas = like != null ? like.wallTexAtlas : h.band.atlasWall;
+                h.wallsGiven++;
+            }
+        }
+        for (Array<Entity> list : Dungeon.lists(h.made)) {
+            for (int q = list.size - 1; q >= 0; q--) {
+                Entity e = list.get(q);
+                if (e == null) continue;
+                int x = (int) Math.floor(e.x), y = (int) Math.floor(e.y);
+                if (x < 0 || y < 0 || x >= PART || y >= PART) continue;
+                int i = at(x, y);
+                if (rock[i] || e.z - 0.5f > top[i] - 0.25f) {
+                    list.removeIndex(q);
+                    h.thingsGivenUp++;
+                }
+            }
+        }
+        for (int q = h.made.editorMarkers.size - 1; q >= 0; q--) {
+            EditorMarker m = h.made.editorMarkers.get(q);
+            if (m.x >= 0 && m.y >= 0 && m.x < PART && m.y < PART && rock[at(m.x, m.y)]) h.made.editorMarkers.removeIndex(q);
+        }
     }
 
     /** Moves a tile's floor and ceiling corners into low..high; whether anything moved. */
@@ -1045,6 +1416,48 @@ final class Pit {
         return true;
     }
 
+    /** How far below its banks water is kept. */
+    static final float BANK = 0.12f;
+
+    /**
+     * Water lifted to fit its floor's band (clampTile) can end up above the ground beside it, and the game draws water at
+     * its floor's height, so it stood on the floor like a block. Each corner of an open square beside water that is lower
+     * than the water is raised to just above it. Returns how many squares were raised.
+     */
+    static int bankWater(Level l, int x0, int y0, int w, int h) {
+        int raised = 0;
+        for (int y = y0; y < y0 + h; y++) {
+            for (int x = x0; x < x0 + w; x++) {
+                Tile water = l.getTileOrNull(x, y);
+                if (water == null || water.blockMotion || water.renderSolid) continue;
+                TileData data = TileManager.instance.getDataForTile(water);
+                if (data == null || !data.isWater) continue;
+                float top = water.floorHeight + Math.max(Math.max(water.slopeNE, water.slopeNW), Math.max(water.slopeSE, water.slopeSW)) + BANK;
+                for (int[] d : DIRS4) {
+                    Tile t = l.getTileOrNull(x + d[0], y + d[1]);
+                    if (t == null || t.blockMotion || t.renderSolid) continue;
+                    TileData beside = TileManager.instance.getDataForTile(t);
+                    if (beside != null && (beside.isWater || beside.darkenFloor)) continue;
+                    float[] fl = {t.floorHeight + t.slopeNE, t.floorHeight + t.slopeNW, t.floorHeight + t.slopeSE, t.floorHeight + t.slopeSW};
+                    float[] ce = {t.ceilHeight + t.ceilSlopeNE, t.ceilHeight + t.ceilSlopeNW, t.ceilHeight + t.ceilSlopeSE, t.ceilHeight + t.ceilSlopeSW};
+                    boolean moved = false;
+                    for (int c = 0; c < 4; c++) {
+                        if (fl[c] < top) {
+                            fl[c] = top;
+                            moved = true;
+                        }
+                    }
+                    if (!moved) continue;
+                    setCorners(t, fl, ce);
+                    raised++;
+                }
+            }
+        }
+        return raised;
+    }
+
+    private static final int[][] DIRS4 = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
     /** Sets a tile's four floor and four ceiling corners (NE, NW, SE, SW: the corners at (0,0), (1,0), (0,1), (1,1)). */
     static void setCorners(Tile t, float[] fl, float[] ce) {
         float lowest = Math.min(Math.min(fl[0], fl[1]), Math.min(fl[2], fl[3]));
@@ -1064,6 +1477,8 @@ final class Pit {
     /** The game's hand-made pieces of a kind for a theme, with whether each fits a band; loaded once. */
     private final Map<String, List<String[]>> pieceLists = new HashMap<String, List<String[]>>();
     private final Map<String, FileHandle> pieceFiles = new HashMap<String, FileHandle>();
+    /** Each hand-made piece's lowest floor and highest ceiling, in its own heights (its floor at -0.5). */
+    private final Map<String, float[]> pieceExtent = new HashMap<String, float[]>();
 
     static String folder(GenTile.TileTypes type) {
         switch (type) {
@@ -1100,6 +1515,7 @@ final class Pit {
             }
             boolean fits = least >= low && most <= high;
             list.add(new String[] {name, fits ? "fits" : "clamped"});
+            pieceExtent.put(key + "/" + name, new float[] {least, most});
         }
         pieceLists.put(key, list);
         return list;
@@ -1130,6 +1546,10 @@ final class Pit {
             List<String> from = new ArrayList<String>();
             for (String[] p : all) {
                 if (fitting && !"fits".equals(p[1])) continue;
+                // A piece that reaches as far past the band as a big room does is used whole, as a big room, or not at
+                // all: cut down to the band, its climbs and drops are broken (More Chunks' BigClimb left a pocket
+                // that was dropped into and never left). Only when there is nothing else at all.
+                if (pass < 3 && reachesFar(f, type, p)) continue;
                 if (used.contains(p[0]) || freshAbove && usedAbove.contains(p[0])) continue;
                 if (p[0].contains("_unique") && progression.uniqueTilesSeen.contains(p[0], false)) continue;
                 from.add(p[0]);
@@ -1182,7 +1602,7 @@ final class Pit {
                 if (start && o != 0) continue;
                 int x = bx + (dx == 0 ? o : 0), y = by + (dy == 0 ? o : 0);
                 Tile ringSide = f.made.getTileOrNull(x - dx, y - dy);
-                if (ringSide == null || !Dungeon.open(ringSide)) continue;
+                if (ringSide == null || !Dungeon.open(ringSide) || !PitTests.stand(ringSide)) continue;   // not onto a chasm
                 // Not onto lava, nor beside it within two squares of the way: a way in that opens onto a room of lava
                 // is a way to burn.
                 if (lavaNear(f.made, x - 2 * dx, y - 2 * dy, 2)) continue;
@@ -1370,7 +1790,9 @@ final class Pit {
                 if (lift <= 0f) continue;
                 float short_ = 0.9f - (t.getMinOpenHeight() - lift);
                 if (short_ > 0f) {
-                    // Too low under its ceiling once raised: the ceiling goes up too, if that keeps under the split above.
+                    // Too low under its ceiling once raised: the ceiling goes up too, if that keeps under the split above
+                    // and the square's space above is not given up to another floor's big room.
+                    if (f.claimed[i]) continue;
                     float cap = roofCap(f.index);
                     float top = Math.max(Math.max(t.ceilHeight + t.ceilSlopeNE, t.ceilHeight + t.ceilSlopeNW),
                             Math.max(t.ceilHeight + t.ceilSlopeSE, t.ceilHeight + t.ceilSlopeSW));
@@ -1487,7 +1909,7 @@ final class Pit {
         for (int o = -half - 1; o <= half + 1; o++) {
             for (int n = 1; n <= 4; n++) {
                 Tile t = f.made.getTileOrNull(x + o * ax - n * dx, y + o * ay - n * dy);
-                if (t == null) return hallNo(f, 2);
+                if (t == null || f.claimed[at(x + o * ax - n * dx, y + o * ay - n * dy)]) return hallNo(f, 2);
                 if (!(t.renderSolid || t.blockMotion) && (lavaNear(f.made, x + o * ax - n * dx, y + o * ay - n * dy, 0) || t.isWater())) return hallNo(f, 2);
             }
         }
@@ -1613,6 +2035,7 @@ final class Pit {
             if (f.kind[at(sx + 2 * dx, sy + 2 * dy)] != GROUND) return false;
             int d = -1;
             for (int n = 1; n <= 6 && d < 0; n++) {
+                if (f.claimed[at(sx - n * dx, sy - n * dy)]) return false;   // given up to another floor's big room
                 Tile t = f.made.getTileOrNull(sx - n * dx, sy - n * dy);
                 if (t != null && Dungeon.open(t)) d = n - 1;
                 else if (t != null && !t.renderSolid && !t.blockMotion) return false;
@@ -2962,7 +3385,10 @@ final class Pit {
                 Entity e = list.get(i);
                 if (e == null) continue;
                 float h = e.z - 0.5f;
-                if (h < low || h > high) {
+                int lx = (int) Math.floor(e.x) - originX, ly = (int) Math.floor(e.y) - originY;
+                int bs = lx >= 0 && ly >= 0 && lx < PART && ly < PART && !inMiddle(lx, ly) ? slotAt(lx, ly) : -1;
+                boolean big = f.big(bs);
+                if (big ? h < f.bigLowAt[bs] - 0.15f || h > f.bigHighAt[bs] + 0.05f : h < low || h > high) {
                     list.removeIndex(i);
                     removedOutOfBand++;
                 }

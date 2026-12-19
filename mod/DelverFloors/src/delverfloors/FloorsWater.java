@@ -90,6 +90,13 @@ final class FloorsWater {
         Main.log("the " + watched.name + " shader is now " + now.getClass().getName() + (FloorsProgram.hasCut(now) ? ", with the cut" : ", without the cut"));
     }
 
+    private static void drawLot(WorldChunk piece, int lot) {
+        if (lot == STILL) piece.renderWater();
+        else if (lot == FALLING) piece.renderWaterfall();
+        else if (lot == EDGES) piece.renderWaterEdges();
+        else piece.renderWaterfallEdges();
+    }
+
     /** Sets the cut in both water shaders (called with the walls', FloorsProgram.band). */
     static void band(float from, float to) {
         band(GlRenderer.waterShaderInfo, WATER, from, to);
@@ -110,7 +117,11 @@ final class FloorsWater {
      * own floor's.
      */
     static void draw(int lot) {
-        if (!FloorsProgram.active || failed) return;
+        if (!FloorsProgram.active || failed) {
+            for (int i = 0; i < FloorsProgram.ownWideWater.size; i++) FloorsProgram.ownWideWater.get(i).visible = true;
+            FloorsProgram.ownWideWater.clear();
+            return;
+        }
         GlRenderer renderer = GameManager.renderer;
         Game game = Game.instance;
         Layout layout = Layout.now;
@@ -123,18 +134,23 @@ final class FloorsWater {
         Matrix4 combined = renderer.camera.combined;
         kept.set(combined);
         int own = Coop.viewFloor(layout, game.player);
+        Array<WorldChunk> wide = FloorsProgram.ownWideWater;
         try {
+            // The player's own floor's pieces with heights of their own, kept out of the game's rounds so that their
+            // water is cut at their own heights, not the floor's; shown again after the last round.
+            for (int i = 0; i < wide.size; i++) {
+                WorldChunk piece = wide.get(i);
+                FloorsProgram.bandOfPiece(own, piece);
+                drawLot(piece, lot);
+            }
             if (on && pieces.size > 0) {
                 for (int i = 0; i < pieces.size; i++) {
                     WorldChunk piece = pieces.get(i);
                     int floor = FloorsProgram.floorOfPiece(piece, layout);
                     if (floor == own) continue;
                     combined.set(kept).mul(shift.setToTranslation(layout.shiftX(floor, own), 0f, layout.shiftY(floor, own)));
-                    FloorsProgram.bandOf(floor);
-                    if (lot == STILL) piece.renderWater();
-                    else if (lot == FALLING) piece.renderWaterfall();
-                    else if (lot == EDGES) piece.renderWaterEdges();
-                    else piece.renderWaterfallEdges();
+                    FloorsProgram.bandOfPiece(floor, piece);
+                    drawLot(piece, lot);
                     if (lot == STILL) piecesDrawn++;
                 }
             }
@@ -145,6 +161,10 @@ final class FloorsWater {
         } finally {
             combined.set(kept);
             FloorsProgram.bandOf(own);
+            if (lot == FALLING_EDGES) {
+                for (int i = 0; i < wide.size; i++) wide.get(i).visible = true;   // for the game's things on them, drawn next
+                wide.clear();
+            }
         }
         if (lot == FALLING_EDGES) millis = (System.nanoTime() - began) / 1e6f;
     }
