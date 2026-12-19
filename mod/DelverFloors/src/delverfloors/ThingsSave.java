@@ -122,6 +122,7 @@ final class ThingsSave {
             for (long v : layout.shownPieces) out.append(' ').append(v);
             out.append('\n');
         }
+        if (layout.pieceBands.length > 0) numbers(out, "pieceBands", layout.pieceBands);
         if (layout.ambient != null) numbers(out, "ambient", layout.ambient);
         if (!layout.kind.isEmpty()) out.append("kind ").append(layout.kind).append(' ').append(layout.seed).append('\n');
         if (layout.settings != null) out.append("settings ").append(layout.settings.write().trim().replace('\n', ';')).append('\n');
@@ -135,7 +136,7 @@ final class ThingsSave {
         int w = -1, h = -1, floors = -1;
         int[] ox = null, oy = null, wd = null, dp = null;
         int[] lf = new int[0], lx = new int[0], ly = new int[0], lw = new int[0], ld = new int[0];
-        float[] split = null, cross = null, ambient = null;
+        float[] split = null, cross = null, ambient = null, pieceBands = null;
         long[] shown = null;
         String kind = "", settings = null, goal = null;
         long seed = 0;
@@ -164,6 +165,7 @@ final class ThingsSave {
             else if (key.equals("settings")) settings = rest;
             else if (key.equals("goal")) goal = rest;
             else if (key.equals("ambient")) ambient = floats(rest);
+            else if (key.equals("pieceBands")) pieceBands = floats(rest);
             else if (key.equals("shownPieces")) {
                 String[] p = rest.split("\\s+");
                 shown = new long[p.length];
@@ -180,6 +182,7 @@ final class ThingsSave {
                 .withLinks(lf, lx, ly, lw, ld);
         if (shown != null && shown.length == layout.floors) layout.shownPieces = shown;
         if (ambient != null && ambient.length == 3) layout.ambient = ambient;
+        if (pieceBands != null && pieceBands.length % 4 == 0) layout.pieceBands = pieceBands;
         layout.kind = kind;
         layout.seed = seed;
         layout.settings = new Settings();

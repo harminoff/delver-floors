@@ -7,7 +7,7 @@
 # each must climb it, cross and reach them; then takes the player up a floor at a time to the top, checking that new
 # chasers go on coming and that no more than six are kept; saves the game mid-escape, starts it again from the save
 # and checks the escape goes on, then leaves through the door with the orb and checks the game's ending is reached and
-# the mod lets go of it. No exceptions in the game's log. Then stops the game.
+# the mod lets go of it. No monster's speed grown without end, and no exceptions, in the game's log. Then stops the game.
 # Pictures and escape-results.txt (escape<Seed>-<Floors>-results.txt for one run) go to test\shots. Look at every
 # picture: the door, the orb and its boss, the orb alone, a chaser, a chaser that climbed to the player, the ending.
 #
@@ -281,7 +281,7 @@ foreach ($run in $Runs) {
 
     # 7. Out through the door with the orb: the game's ending, and the mod lets go.
     $x = Get-Dev '/useexit'
-    Note "the door used with the orb: message '$($x.message)', level changed $($x.levelChanged); after: level '$($x.after.level)' file '$($x.after.levelFile)', in the pit $($x.after.inPit), screen $($x.after.screen)"
+    Note "the door used with the orb: looking at it '$($x.lookingAt)', message '$($x.message)', level changed $($x.levelChanged); after: level '$($x.after.level)' file '$($x.after.levelFile)', in the pit $($x.after.inPit), screen $($x.after.screen)"
     Check ($x.holdingOrbBefore -and $x.levelChanged -and $x.after.levelFile -eq 'levels/camp-ending.bin' -and -not $x.after.inPit) 'with the orb the door wins: the game''s ending (levels/camp-ending.bin)'
     Start-Sleep 6
     $e = Get-Dev '/escape'
@@ -294,6 +294,10 @@ foreach ($run in $Runs) {
     $pictures += "$tag-ending"
 
     Stop-Pit
+    # The game's push between two monsters pressed together once grew without end (a chaser against a resting bat).
+    $broke = @(Select-String -Path $log -Pattern "a monster's speed broke")
+    $held = @(Select-String -Path $log -Pattern "speed held").Count
+    Check ($broke.Count -eq 0) "no monster's speed grew without end$(if ($broke.Count) { ": $($broke[0].Line)" }) ($held held back by the chase)"
     $errors = Get-Exceptions
     Check ($errors.Count -eq 0) "no exceptions in the game's log$(if ($errors.Count) { ": $($errors[0].Line)" })"
     Note "seed $s, $n floors: $(if ($fails -eq $before) { 'all held' } else { "$($fails - $before) FAILED" })"

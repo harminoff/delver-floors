@@ -39,6 +39,8 @@ import java.util.concurrent.TimeUnit;
  *                                            map's size, its pieces and lights, the memory used, how long the first
  *                                            frame in the tower took (the game builds the pieces then) and the slowest
  *                                            of the next 300, and the game's fade from black (fade > 0)
+ *   /god?on=1                               the player can't be hurt (on=0: as the game has it), for a person
+ *                                            trying a level out
  *   /place?floor=A&x=5.5&y=8&feet=&bearing=90&pitch=0
  *                                            stands the player there (feet: the floor's height when left out),
  *                                            looking that way (bearing 0 east, 90 south; pitch above level
@@ -70,6 +72,9 @@ import java.util.concurrent.TimeUnit;
  *   /other?on=0|1&reach=2                    drawing the other floors, off or on, and only those at most reach
  *                                            floors away (to measure what each costs)
  *   /limit?fps=60                            caps the frame rate (0: no cap)
+ *   /tile?floor=E&x=9&y=60&wall=sewer:3     one square's fields (solid, heights, slopes, pictures); with wall, its wall picture
+ *                                            changed and the drawing made again (a trial)
+ *   /widebands?on=0|1                        pieces with heights of their own (Layout.pieceBands) drawn so, or as their floor
  *   /bob?on=0|1                              the game's head bob off or on
  *   /hold                                    if the player holds nothing, takes the first weapon in their pack in hand
  *                                            (/status says what is held)
@@ -80,7 +85,7 @@ import java.util.concurrent.TimeUnit;
  *
  * Monsters, items, sounds and saving (ThingsDev; things are named by id, the test's own by ThingsTest):
  *   /things                                  every monster, item and thing in flight: floor, local place, feet,
- *                                            speed, crossings, held still or not, and for monsters hostile,
+ *                                            speed, crossings, held still or not, and for monsters the name, hostile,
  *                                            alerted, health and where they head; and what drawing the other
  *                                            floors' things did last frame
  *   /thing?id=X&floor=B&x=&y=&feet=&xa=&ya=&za=&hostile=1&alert=1&freeze=1
@@ -120,7 +125,8 @@ import java.util.concurrent.TimeUnit;
  *   /overworld                               where the game is (outdoors, or behind which entrance), the level's size,
  *                                            things, monsters and orbs, and the entrances, and outdoors the lairs of
  *                                            beasts (each one's kind, place, creatures alive, one's place) and any
- *                                            other monsters; answered anywhere
+ *                                            other monsters; the monsters and items by the game's names (monsterKinds,
+ *                                            itemKinds); answered anywhere
  *   /enter?n=0[&look=1]                      fires entrance n's warp as the player's use does (look=1: only stands the
  *                                            player before it)
  *   /leave                                   goes back out as the game's stairs up and exit door do; answered anywhere
@@ -177,6 +183,8 @@ import java.util.concurrent.TimeUnit;
  *   /light                                   the light where the player is
  *   /squares?floor=B&x=60&y=20&r=5&all=0     the floor's squares round a local place: heights, # walls, ~ water,
  *                                            / slopes, * solid things (all=1: and the things listed, solid or not)
+ *   /atlas?name=N                            where a set of textures is used (a mod's, by its name in walltextures.dat):
+ *                                            squares on each floor that have it, by piece of 17 squares
  *   /cut?on=0|1                              drawing only the other floors' pieces near the links that lead to them
  *
  * For the pit (DELVERFLOORS_LEVEL=pit; see PitTests):
@@ -447,12 +455,21 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/god")) return new Job(ask) {
+            boolean step(Game game) {
+                game.player.godMode = !"0".equals(s("on", "1"));
+                body = status(game);
+                return true;
+            }
+        };
         if (path.equals("/place")) return new Job(ask) {
             boolean step(Game game) {
                 main.walking = false;
                 if (!ask.containsKey("floor") && ask.containsKey("half")) ask.put("floor", ask.get("half"));
                 main.place(game.player, floor("floor"), f("x", 5.5f), f("y", 8f), f("feet", Float.NaN), f("bearing", 0f), f("pitch", 0f),
                         "1".equals(s("hold", "0")));
+                // In a game played by a person, placed looking the right way, then the view is theirs again.
+                if (Main.PLAY) main.holdLook = false;
                 body = status(game);
                 return true;
             }
@@ -528,6 +545,37 @@ final class DevServer {
                     later.setDaemon(true);
                     later.start();
                 }
+                return true;
+            }
+        };
+        if (path.equals("/tile")) return new Job(ask) {
+            boolean step(Game game) {
+                Layout l = Layout.now;
+                int k = Math.max(0, floor("floor"));
+                int x = (int) Math.floor(f("x", 0)) + (l == null ? 0 : l.originX[k]), y = (int) Math.floor(f("y", 0)) + (l == null ? 0 : l.originY[k]);
+                com.interrupt.dungeoneer.tiles.Tile t = game.level.getTileOrNull(x, y);
+                String wall = s("wall", "");
+                if (t != null && wall.contains(":")) {
+                    // A trial: the square's wall picture changed and the drawing made again.
+                    t.wallTexAtlas = wall.substring(0, wall.indexOf(':')).isEmpty() ? null : wall.substring(0, wall.indexOf(':'));
+                    t.wallTex = (byte) Integer.parseInt(wall.substring(wall.indexOf(':') + 1));
+                    t.init(com.interrupt.dungeoneer.game.Level.Source.EDITOR);
+                    game.level.isDirty = true;
+                    game.level.rendererDirty = true;
+                }
+                body = t == null ? "{\"tile\":null}" : String.format(Locale.ROOT,
+                        "{\"x\":%d,\"y\":%d,\"renderSolid\":%b,\"blockMotion\":%b,\"hide\":%b,\"drawWalls\":%b,\"space\":\"%s\",\"floor\":%.3f,\"ceil\":%.3f,"
+                                + "\"wallTex\":%d,\"wallAtlas\":%s,\"wallBottomTex\":%d,\"floorTex\":%d,\"water\":%b,\"slopes\":[%.3f,%.3f,%.3f,%.3f],\"chunkOfIt\":%s}",
+                        x, y, t.renderSolid, t.blockMotion, t.hide, t.drawWalls, t.tileSpaceType, t.floorHeight, t.ceilHeight, t.wallTex,
+                        quote(String.valueOf(t.wallTexAtlas)), t.wallBottomTex, t.floorTex, t.isWater(), t.slopeNE, t.slopeNW, t.slopeSE, t.slopeSW,
+                        quote(String.valueOf(t)));
+                return true;
+            }
+        };
+        if (path.equals("/widebands")) return new Job(ask) {
+            boolean step(Game game) {
+                FloorsProgram.drawWide = !s("on", "1").equals("0");
+                body = "{\"drawWide\":" + FloorsProgram.drawWide + "}";
                 return true;
             }
         };
@@ -943,6 +991,12 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/atlas")) return new Job(ask) {
+            boolean step(Game game) {
+                body = DungeonTests.atlasUse(game.level, s("name", ""));
+                return true;
+            }
+        };
         if (path.equals("/cut")) return new Job(ask) {
             boolean step(Game game) {
                 Layout.nearLinksOnly = !"0".equals(s("on", "1"));
@@ -1138,7 +1192,8 @@ final class DevServer {
         }
         return String.format(Locale.ROOT, "{\"floors\":%d,\"names\":[%s],\"originX\":[%s],\"originY\":[%s],\"split\":[%s],\"cross\":[%s],"
                         + "\"map\":\"%dx%d\",\"chunks\":%d,\"lights\":%d,\"memoryMb\":%d,\"maxMemoryMb\":%d,\"firstFrameMs\":%.1f,\"slowestEarlyFrameMs\":%.1f,\"fade\":%.1f,"
-                        + "\"drawnFog\":[%.1f,%.1f],\"drawnFogColour\":[%.3f,%.3f,%.3f],\"ambient\":[%.3f,%.3f,%.3f],\"drawnLevelIsPlayed\":%b}",
+                        + "\"drawnFog\":[%.1f,%.1f],\"drawnFogColour\":[%.3f,%.3f,%.3f],\"ambient\":[%.3f,%.3f,%.3f],\"drawnLevelIsPlayed\":%b,"
+                        + "\"pieceBands\":%s,\"ownWidePiecesDrawn\":%d}",
                 layout.floors, names, x, y, split, cross, game.level.width, game.level.height,
                 com.interrupt.dungeoneer.GameManager.renderer.chunks == null ? -1 : com.interrupt.dungeoneer.GameManager.renderer.chunks.size, lights,
                 (memory.totalMemory() - memory.freeMemory()) >> 20, memory.maxMemory() >> 20, main.firstFrameMs, main.slowestEarlyFrameMs, Game.flashTimer,
@@ -1146,7 +1201,8 @@ final class DevServer {
                 com.interrupt.dungeoneer.gfx.GlRenderer.fogColor.r, com.interrupt.dungeoneer.gfx.GlRenderer.fogColor.g,
                 com.interrupt.dungeoneer.gfx.GlRenderer.fogColor.b, com.interrupt.dungeoneer.game.Level.ambientColor.r,
                 com.interrupt.dungeoneer.game.Level.ambientColor.g, com.interrupt.dungeoneer.game.Level.ambientColor.b,
-                com.interrupt.dungeoneer.GameManager.renderer.loadedLevel == game.level);
+                com.interrupt.dungeoneer.GameManager.renderer.loadedLevel == game.level,
+                java.util.Arrays.toString(layout.pieceBands), FloorsProgram.ownWideDrawn);
     }
 
     /** The last frame shown (the front buffer): read before the game draws the next one. */

@@ -293,12 +293,32 @@ final class FloorsProgram {
         band(active ? low : -1e9f, active ? high : 1e9f);
     }
 
+    /** The player's own floor's pieces with heights of their own (Layout.pieceBands) in view this frame, drawn by the last hook. */
+    private static final Array<WorldChunk> ownWide = new Array<WorldChunk>(false, 8);
+    /** The same pieces, drawn: their water is drawn by the last hook, then they are shown again (FloorsWater.draw). */
+    static final Array<WorldChunk> ownWideWater = new Array<WorldChunk>(false, 8);
+    /** Whether pieces with heights of their own are drawn so (a test can turn it off, /widebands). */
+    static boolean drawWide = true;
+    /** How many of them the last frame drew (for the dev server). */
+    static int ownWideDrawn;
+
     /** The other floors' pieces drawn this frame, for whoever draws what stands on them (ThingsSeen). */
     static final Array<WorldChunk> drawnPieces = new Array<WorldChunk>(false, 32);
 
     /** Sets the cut to a floor's slabs, for whoever draws something of that floor with the world's shader (ThingsSeen). */
     static void bandOf(int floor) {
         band(Layout.now.bandLow(floor), Layout.now.bandHigh(floor));
+    }
+
+    /** Sets the cut to one piece's heights: its own if it has some (Layout.pieceBands), else its floor's slabs. */
+    static void bandOfPiece(int floor, WorldChunk piece) throws Exception {
+        fields();
+        if (!drawWide) {
+            bandOf(floor);
+            return;
+        }
+        int x0 = xOffset.getInt(piece), y0 = yOffset.getInt(piece);
+        band(Layout.now.bandLow(floor, x0, y0), Layout.now.bandHigh(floor, x0, y0));
     }
 
     /** Sets the cut: from now on, each time the game starts drawing with the world's shader, these heights are drawn. */
@@ -363,10 +383,20 @@ final class FloorsProgram {
             if (layout == null || game == null || game.player == null || renderer == null || renderer.chunks == null) return;
             fields();
             int own = Coop.viewFloor(layout, game.player);
+            ownWide.clear();
+            ownWideWater.clear();
+            ShaderInfo info = GlRenderer.worldShaderInfo;
+            boolean wide = drawWide && layout.pieceBands.length > 0 && info != null && info.shader != null && hasCut(info.shader);
             for (int i = 0; i < renderer.chunks.size; i++) {
                 WorldChunk chunk = renderer.chunks.get(i);
                 if (chunk instanceof FloorsHook) continue;
                 if (floorOf(chunk, layout) != own) chunk.visible = false;
+                else if (wide && chunk.visible && layout.pieceBand(own, xOffset.getInt(chunk) + 0.5f, yOffset.getInt(chunk) + 0.5f) >= 0) {
+                    // A piece of the player's own floor drawn between heights of its own (a room reaching into the
+                    // floor below or above): the last hook draws it, with its own cut.
+                    chunk.visible = false;
+                    ownWide.add(chunk);
+                }
             }
         } catch (Throwable problem) {
             active = false;
@@ -432,6 +462,19 @@ final class FloorsProgram {
         boolean[] drawn = new boolean[layout.floors];
         drawnPieces.clear();
         try {
+            // The player's own floor's pieces with heights of their own, where they are, each with its own cut. They
+            // stay out of the game's rounds of water that follow the walls, which would cut their water at the floor's
+            // own slabs (a sinkhole's pool, below them, was not drawn): the last hook draws it (FloorsWater.draw).
+            for (int i = 0; i < ownWide.size; i++) {
+                WorldChunk chunk = ownWide.get(i);
+                int x0 = xOffset.getInt(chunk), y0 = yOffset.getInt(chunk);
+                band(layout.bandLow(own, x0, y0), layout.bandHigh(own, x0, y0));
+                chunk.render();
+                ownWideWater.add(chunk);
+            }
+            ownWideDrawn = ownWide.size;
+            ownWide.clear();
+            band(low, high);
             for (int i = 0; i < renderer.chunks.size; i++) {
                 WorldChunk chunk = renderer.chunks.get(i);
                 if (chunk instanceof FloorsHook) continue;
@@ -444,11 +487,14 @@ final class FloorsProgram {
                 // In view? Its box, moved into place and cut at its slabs (the map's y is the shader's z).
                 float dx = layout.shiftX(floor, own), dz = layout.shiftY(floor, own);
                 BoundingBox box = (BoundingBox) bounds.get(chunk);
-                float bottom = Math.max(box.min.y, layout.bandLow(floor)), top = Math.min(box.max.y, layout.bandHigh(floor));
+                int x0 = xOffset.getInt(chunk), y0 = yOffset.getInt(chunk);
+                float lowest = drawWide ? layout.bandLow(floor, x0, y0) : layout.bandLow(floor), highest = drawWide ? layout.bandHigh(floor, x0, y0) : layout.bandHigh(floor);
+                float bottom = Math.max(box.min.y, lowest), top = Math.min(box.max.y, highest);
                 if (bottom > top) continue;
                 moved.set(movedMin.set(box.min.x + dx, bottom, box.min.z + dz), movedMax.set(box.max.x + dx, top, box.max.z + dz));
                 if (!renderer.camera.frustum.boundsInFrustum(moved)) continue;
                 moveTo(floor, own, layout, combined);
+                band(lowest, highest);
                 ThingsLights.use(floor, own, layout, kept, renderer.camera);
                 chunk.render();
                 drawnPieces.add(chunk);

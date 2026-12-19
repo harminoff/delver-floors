@@ -280,7 +280,7 @@ final class OverworldQuestWatch {
     private static boolean matches(Task t, Monster m) {
         if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type)) return t.key.equals(m.id);
         String name = t.what.substring(t.what.indexOf(':') + 1);
-        return name.isEmpty() || OverworldQuests.plain(name).equals(OverworldQuests.plain(m.name));
+        return name.isEmpty() || OverworldQuests.gone(t.what) || OverworldQuests.plain(name).equals(OverworldQuests.plain(m.name));
     }
 
     private static void news(Game g, String said) {
@@ -319,7 +319,7 @@ final class OverworldQuestWatch {
             return;
         }
         if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type)) return;
-        String name = t.what.substring(t.what.indexOf(':') + 1), theme = t.what.indexOf(':') > 0 ? t.what.substring(0, t.what.indexOf(':')) : OverworldQuests.THEME;
+        String name = OverworldQuests.gone(t.what) ? "" : t.what.substring(t.what.indexOf(':') + 1), theme = t.what.indexOf(':') > 0 ? t.what.substring(0, t.what.indexOf(':')) : OverworldQuests.THEME;
         int living = 0;
         for (int i = 0; i < level.entities.size; i++) {
             Entity e = level.entities.get(i);

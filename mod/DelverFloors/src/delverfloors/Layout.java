@@ -1,5 +1,7 @@
 package delverfloors;
 
+import java.util.List;
+
 /**
  * Where each floor is: its part of the map (the floors lie side by side there) and its heights (they look stacked).
  * Whoever builds the level makes one and sets Layout.now. Drawing, crossing and the dev server ask only this, so a
@@ -180,6 +182,64 @@ final class Layout {
             if (dx <= NEAR_LINK && dy <= NEAR_LINK) return true;
         }
         return false;
+    }
+
+    /**
+     * Pieces drawn between heights of their own, wider than their floor's band: a room that reaches into the floor
+     * below or above (a deep chasm, a tall cavern), whose space there that floor gives up. Each entry is four
+     * numbers: the floor, the piece (px + py * pieces across its part, as shownPieces), and the lowest and highest
+     * heights drawn. Empty for most levels. Saved beside the level (ThingsSave).
+     */
+    float[] pieceBands = new float[0];
+
+    /**
+     * pieceBands for rooms that reach past their floor's band (each: the floor, its first local square x and y, its size
+     * in squares, its lowest and highest heights): every piece of the map a room is in, with the heights of all the rooms
+     * in it.
+     */
+    float[] bandsOf(List<float[]> rooms) {
+        List<float[]> bands = new java.util.ArrayList<float[]>();
+        for (float[] q : rooms) {
+            int k = (int) q[0], x = (int) q[1], y = (int) q[2], size = (int) q[3], across = (width[k] + 16) / 17;
+            for (int py = y / 17; py <= (y + size - 1) / 17; py++) {
+                for (int px = x / 17; px <= (x + size - 1) / 17; px++) {
+                    float bit = px + py * across;
+                    float[] had = null;
+                    for (float[] b : bands) if (b[0] == k && b[1] == bit) had = b;
+                    if (had == null) bands.add(new float[] {k, bit, q[4] - 0.05f, q[5] + 0.05f});
+                    else {
+                        had[2] = Math.min(had[2], q[4] - 0.05f);
+                        had[3] = Math.max(had[3], q[5] + 0.05f);
+                    }
+                }
+            }
+        }
+        float[] out = new float[bands.size() * 4];
+        for (int i = 0; i < bands.size(); i++) System.arraycopy(bands.get(i), 0, out, i * 4, 4);
+        return out;
+    }
+
+    /** Index of floor k's piece at the map's square (x, y) in pieceBands (its first number), or -1 when it has none. */
+    int pieceBand(int k, float x, float y) {
+        if (pieceBands.length == 0 || k < 0 || k >= floors) return -1;
+        int px = (int) Math.floor((x - originX[k]) / 17f), py = (int) Math.floor((y - originY[k]) / 17f);
+        int bit = px + py * ((width[k] + 16) / 17);
+        for (int i = 0; i + 3 < pieceBands.length; i += 4) {
+            if ((int) pieceBands[i] == k && (int) pieceBands[i + 1] == bit) return i;
+        }
+        return -1;
+    }
+
+    /** The lowest height drawn of floor k's piece of the map that starts at the map's square (x0, y0). */
+    float bandLow(int k, float x0, float y0) {
+        int i = pieceBand(k, x0 + 0.5f, y0 + 0.5f);
+        return i < 0 ? bandLow(k) : Math.min(bandLow(k), pieceBands[i + 2]);
+    }
+
+    /** The highest height drawn of that piece. */
+    float bandHigh(int k, float x0, float y0) {
+        int i = pieceBand(k, x0 + 0.5f, y0 + 0.5f);
+        return i < 0 ? bandHigh(k) : Math.max(bandHigh(k), pieceBands[i + 3]);
     }
 
     /** The lowest height drawn of floor k. */

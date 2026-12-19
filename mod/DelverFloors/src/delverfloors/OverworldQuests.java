@@ -558,14 +558,17 @@ final class OverworldQuests {
         return THEME + ":" + kinds.get(new Random(q.key.hashCode() * 31L + q.ring).nextInt(kinds.size()));
     }
 
-    /** The kinds a kill may be asked for: the game's monsters of THEME, one of each plain name, but for bosses. */
+    /**
+     * The kinds a kill may be asked for: the game's monsters of THEME, one of each plain name, but for bosses and things
+     * that never move (a mod's bear trap is a monster to the game, but no beast to hunt).
+     */
     static List<String> kinds() {
         List<String> out = new ArrayList<String>(), plain = new ArrayList<String>();
         MonsterManager mm = Game.GetMonsterManager();
         if (mm == null || mm.monsters == null || mm.monsters.get(THEME) == null) return out;
         List<String> bosses = bossNames();
         for (Monster m : mm.monsters.get(THEME)) {
-            if (m.name == null || m.name.isEmpty() || bosses.contains(m.name) || plain.contains(plain(m.name))) continue;
+            if (m.name == null || m.name.isEmpty() || bosses.contains(m.name) || plain.contains(plain(m.name)) || m.speed <= 0) continue;
             out.add(m.name);
             plain.add(plain(m.name));
         }
@@ -594,8 +597,41 @@ final class OverworldQuests {
         return out;
     }
 
-    /** "THEME:Name" to "skeletons" (or "skeleton" for one); "" is any monster. */
+    /** Whether each "THEME:NAME" asked about is still among the game's monsters, for the manager it was asked of. */
+    private static final java.util.Map<String, Boolean> there = new java.util.HashMap<String, Boolean>();
+    private static MonsterManager thereOf;
+
+    /**
+     * Whether a kill's kind is gone from the game: named, with its theme, and no longer among the game's monsters (a mod
+     * that had it switched off since the task was taken). Such a kill takes any monster instead, and says so.
+     */
+    static boolean gone(String what) {
+        int colon = what == null ? -1 : what.indexOf(':');
+        if (colon <= 0 || colon == what.length() - 1) return false;
+        MonsterManager mm = Game.GetMonsterManager();
+        if (mm == null || mm.monsters == null) return false;
+        if (thereOf != mm) {
+            there.clear();
+            thereOf = mm;
+        }
+        Boolean known = there.get(what);
+        if (known == null) {
+            Array<Monster> list = mm.monsters.get(what.substring(0, colon));
+            String name = what.substring(colon + 1);
+            known = false;
+            for (int i = 0; list != null && i < list.size; i++) if (name.equalsIgnoreCase(list.get(i).name)) known = true;
+            there.put(what, known);
+        }
+        return !known;
+    }
+
+    /** "THEME:Name" to "skeletons" (or "skeleton" for one); "" (or a kind gone from the game) is any monster. */
     static String kindName(String what, int n) {
+        return named(what == null || gone(what) ? "" : what, n);
+    }
+
+    /** "THEME:Name" to "skeletons" (or "skeleton" for one), whether or not the kind is still in the game. */
+    static String named(String what, int n) {
         String name = what == null ? "" : what.substring(what.indexOf(':') + 1);
         if (name.isEmpty()) return n == 1 ? "monster" : "monsters";
         name = plain(name);

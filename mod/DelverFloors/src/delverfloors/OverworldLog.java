@@ -253,6 +253,12 @@ final class OverworldLog {
             s.title = said[3];
             s.full = said[4];
             s.item = said.length == 6 ? said[5] : "";
+            if (OverworldQuests.gone(t.what)) {
+                // A kind gone from the game since (its mod switched off): any monster counts now, and the words say so.
+                String was = OverworldQuests.named(t.what, t.need), now = OverworldQuests.kindName(t.what, t.need);
+                s.title = s.title.replace(was, now);
+                s.full = s.full.replace(was, now);
+            }
         } else {
             s.title = title(q);
         }

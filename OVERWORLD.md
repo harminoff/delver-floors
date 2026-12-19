@@ -780,3 +780,30 @@ Quest log (J), Quit, and as Resume, Options, Multiplayer, Quit in the pit; the Q
 exceptions. Delver HD's built mod put no button on either menu in that copy, so the order with it was not seen.
 `play.ps1`'s menu no longer sets a test level, which had made its menu take the co-op test's settings instead of the
 menu's file.
+
+## With other mods' monsters and weapons (2026-12-18)
+
+The user asked how the Adventure gets on with two Workshop mods that add data only: **Weapon Expansion Pack** (884334031:
+about 70 blades by tier, a bow and four shields, in its `items.dat`) and **Enemy Pack Mod** (2806440139: about 30
+monsters in its `monsters.dat`, under the game's themes DUNGEON, CAVE, UNDEAD and SEWER). Both were copied, with the
+user's leave, from their Workshop folder into the test copy's `mods` folder, and taken out again after.
+
+- **The game merges them into its own lists**, and the Adventure draws from those lists, so they mostly work: on seed 9
+  the pack's monsters were about half of those behind every entrance (26 of 47 in the game's own dungeon, 26 of 57 in
+  the maze, 62 of 109 in the pit, 53 of 90 in the stacked dungeon), drawn with their own pictures; the weapon pack's
+  iron blades lay in every place (2 to 6 in each); and the rewards took its weapons (`/rewards?sweep=1`: 93 given,
+  none broken). Outdoors nothing changed: the lairs are a fixed list of the game's beasts. The town's traders are the
+  game's shops and draw from the same lists (read from the code, not opened).
+- **Kill quests named things that never move.** The pack has a bear trap and a slimer among its dungeon monsters, both
+  with no speed, and the kinds a kill may name grew from 5 to 16 with them. Now a kind that never moves (`speed` 0) is
+  left out (`OverworldQuests.kinds`): 14 with the pack. Its other monsters may be named, and most kill notices name
+  them while it is on.
+- **A kind gone from the game** (its mod switched off since the task was taken) would have left a kill no monster could
+  count for, and none to put in. Now such a kill takes any monster and says so (`OverworldQuests.gone`), in its notice,
+  the news, the quest log and the tasks on screen. Tried: the elder's "Kill 3 zombie thugs" taken with the pack on,
+  saved, loaded without it; it read "Kill 3 monsters", counted a thief and two bats, and was paid. No exceptions.
+- **Still weak.** The rewards lean to the weapon pack's halberds and glaives, which have the most damage at each tier
+  (the better-than check looks at damage alone). A reward taken from a mod switched off since (the Iron sabre the elder
+  gave for a lair in that trial) stays in the pack without its pictures; what the game does with it when held was not
+  tried. `/overworld` now counts the monsters and items of the level by name (`monsterKinds`, `itemKinds`), and
+  `/things` gives each monster's name.
