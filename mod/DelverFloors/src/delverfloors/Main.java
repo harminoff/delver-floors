@@ -34,6 +34,8 @@ import java.util.Map;
  *   DELVERFLOORS_LEVEL=pit   one tall level round an open shaft, a ring of rooms on every floor, paths down the
  *                            shaft's wall (see Pit, which also reads DELVERFLOORS_SEED; floors 8 when not set)
  *   DELVERFLOORS_LEVEL=maze  a maze that goes down, its floors joined by stairs and wells (see Maze; floors 8 when not set)
+ *   DELVERFLOORS_LEVEL=weave  passages over and under each other, a test (see Weave, CROSSOVER.md); DELVERFLOORS_FLOORS
+ *                            is its storeys, 1 to 128, 1 when not set
  *   DELVERFLOORS_LEVEL=overworld  a trial: an outdoor level with dungeons behind entrances (see Overworld, OVERWORLD.md)
  *   DELVERFLOORS_SETTINGS=.. any other setting the menu has, as "theme=cave;monsters=2" (see Settings)
  *   DELVERFLOORS_MENU=1      with DELVERFLOORS_PLAY: the game starts at its own menu, with Delver Floors' settings in it
@@ -472,10 +474,10 @@ public final class Main implements Runnable {
             }
         }
         boolean goal = dungeon != null || pit != null || maze != null;
-        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : outdoors != null ? outdoors.level : Tower.build();
-        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : outdoors != null ? outdoors.layout : Tower.layout();
+        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : outdoors != null ? outdoors.level : Weave.ON ? Weave.build() : Tower.build();
+        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : outdoors != null ? outdoors.layout : Weave.ON ? Weave.layout() : Tower.layout();
         long built = System.nanoTime();
-        ownTower = !goal && outdoors == null;
+        ownTower = !goal && outdoors == null && !Weave.ON;
         if (behind != null) level.needsSaving = true;   // the game saves it under its travel path as the player leaves
         Level old = game.level;
         try {
@@ -574,6 +576,7 @@ public final class Main implements Runnable {
         else if (pit != null) place(player, 0, pit.startX, pit.startY, Float.NaN, pit.startBearing, 0f, false);
         else if (maze != null) place(player, 0, maze.startPlaceX(), maze.startPlaceY(), Float.NaN, 0f, 0f, false);
         else if (outdoors != null) place(player, 0, outdoors.startX, outdoors.startY, Float.NaN, 270f, 0f, false);   // in the town's south street, facing the elder
+        else if (Weave.ON) place(player, Weave.FLOOR, Weave.START_X, Weave.START_Y, Float.NaN, 90f, 0f, false);
         else place(player, 0, 5.5f, 8.0f, Float.NaN, 90f, 0f, false);
         if (PLAY) holdLook = false;   // placed looking the right way, then the view is the player's
         if (dungeon != null) log("the dungeon's level was set going (things, light, paths) in " + initMillis + " ms");

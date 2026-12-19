@@ -123,6 +123,11 @@ final class ThingsSave {
             out.append('\n');
         }
         if (layout.pieceBands.length > 0) numbers(out, "pieceBands", layout.pieceBands);
+        if (layout.anywhere != null) {
+            int[] same = new int[layout.anywhere.length];
+            for (int i = 0; i < same.length; i++) same[i] = layout.anywhere[i] ? 1 : 0;
+            numbers(out, "storeys", same);
+        }
         if (layout.ambient != null) numbers(out, "ambient", layout.ambient);
         if (!layout.kind.isEmpty()) out.append("kind ").append(layout.kind).append(' ').append(layout.seed).append('\n');
         if (layout.settings != null) out.append("settings ").append(layout.settings.write().trim().replace('\n', ';')).append('\n');
@@ -137,6 +142,7 @@ final class ThingsSave {
         int[] ox = null, oy = null, wd = null, dp = null;
         int[] lf = new int[0], lx = new int[0], ly = new int[0], lw = new int[0], ld = new int[0];
         float[] split = null, cross = null, ambient = null, pieceBands = null;
+        int[] storeys = null;
         long[] shown = null;
         String kind = "", settings = null, goal = null;
         long seed = 0;
@@ -166,6 +172,7 @@ final class ThingsSave {
             else if (key.equals("goal")) goal = rest;
             else if (key.equals("ambient")) ambient = floats(rest);
             else if (key.equals("pieceBands")) pieceBands = floats(rest);
+            else if (key.equals("storeys")) storeys = ints(rest);
             else if (key.equals("shownPieces")) {
                 String[] p = rest.split("\\s+");
                 shown = new long[p.length];
@@ -183,6 +190,11 @@ final class ThingsSave {
         if (shown != null && shown.length == layout.floors) layout.shownPieces = shown;
         if (ambient != null && ambient.length == 3) layout.ambient = ambient;
         if (pieceBands != null && pieceBands.length % 4 == 0) layout.pieceBands = pieceBands;
+        if (storeys != null && storeys.length == layout.floors - 1) {
+            boolean[] same = new boolean[storeys.length];
+            for (int i = 0; i < same.length; i++) same[i] = storeys[i] != 0;
+            layout.withStoreys(same);
+        }
         layout.kind = kind;
         layout.seed = seed;
         layout.settings = new Settings();

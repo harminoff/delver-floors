@@ -126,9 +126,41 @@ final class Layout {
         return this;
     }
 
+    /**
+     * For floors that share a storey (CROSSOVER.md: a floor and its gallery layer above it): storey[k] is the storey
+     * floor k is part of, the same for the gallery layer and the floor under it. Null when every floor is a storey of
+     * its own. Saved beside the level (ThingsSave).
+     */
+    int[] storey;
+
+    /**
+     * anywhere[k], for floors k and k + 1: whether a body crosses between them wherever its feet pass the height, even
+     * in a level with links (a floor and its gallery layer: up a ramp, off a deck). Null for none. Saved beside the level.
+     */
+    boolean[] anywhere;
+
+    /** The storey floor k is part of: storey[k], or k itself. */
+    int storeyOf(int k) {
+        return storey != null && k >= 0 && k < storey.length ? storey[k] : k;
+    }
+
+    /** Sets which floors share a storey: k and k + 1 do where same[k]; those cross anywhere. Returns this layout. */
+    Layout withStoreys(boolean[] same) {
+        if (same.length != floors - 1) throw new IllegalArgumentException("a layout of " + floors + " floors has " + (floors - 1) + " pairs");
+        anywhere = same;
+        storey = new int[floors];
+        for (int k = 1; k < floors; k++) storey[k] = storey[k - 1] + (same[k - 1] ? 0 : 1);
+        return this;
+    }
+
+    /** Whether floors upper and upper + 1 cross only in links (with links set and the pair not crossing anywhere). */
+    private boolean linked(int upper) {
+        return linkFloor.length > 0 && !(anywhere != null && upper >= 0 && upper < anywhere.length && anywhere[upper]);
+    }
+
     /** Whether a body at a local place may cross between floor upper and the one below: anywhere, or only in a link. */
     boolean mayCross(int upper, float lx, float ly) {
-        if (linkFloor.length == 0) return true;
+        if (!linked(upper)) return true;
         for (int i = 0; i < linkFloor.length; i++) {
             if (linkFloor[i] == upper && lx >= linkX[i] && lx < linkX[i] + linkW[i] && ly >= linkY[i] && ly < linkY[i] + linkD[i]) return true;
         }
@@ -165,10 +197,20 @@ final class Layout {
     Settings settings;
     Goal goal;
 
-    /** Whether to draw a piece of floor `floor` (the map's squares x0 to x0 + size, y0 to y0 + size) seen from floor own. */
+    /**
+     * Whether to draw a piece of floor `floor` (the map's squares x0 to x0 + size, y0 to y0 + size) seen from floor own.
+     * The player's own storey is always drawn whole (a gallery layer holds the top of every room in it). Another is drawn
+     * near the links it is seen through: those of the first pair from it towards the player's floor that crosses only in
+     * links (a pair that crosses anywhere, a floor and its gallery layer, is passed over: what is seen through it is seen
+     * through the next).
+     */
     boolean mayShow(int floor, int own, float x0, float y0, float size) {
-        if (!nearLinksOnly || linkFloor.length == 0 || floor == own) return true;
+        if (!nearLinksOnly || linkFloor.length == 0 || floor == own || storeyOf(floor) == storeyOf(own)) return true;
         int upper = floor > own ? floor - 1 : floor;
+        while (!linked(upper)) {
+            upper += floor > own ? -1 : 1;
+            if (upper < 0 || upper >= floors - 1 || (floor > own ? upper < own : upper >= own)) return true;
+        }
         float lx = x0 - originX[floor], ly = y0 - originY[floor];
         if (shownPieces != null && floor < shownPieces.length) {
             int px = (int) Math.floor(lx / 17f), py = (int) Math.floor(ly / 17f), across = (width[floor] + 16) / 17;
