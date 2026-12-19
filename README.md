@@ -1,12 +1,13 @@
 # Delver Floors
 
-Players know it as **Delver: Expeditions**, with two buttons on Delver's main menu: **Adventure** (the outdoor run of
-quests and dungeons, `OVERWORLD.md`) and **Custom Game** (a one-off level of floors). Below is the idea it began as.
+Players know it as **Delver: Expeditions**. Pressing Play on an empty save slot asks what the new game is: **Delver** as it
+comes, an **Adventure** (the outdoor run of quests and dungeons, `OVERWORLD.md`) or a **Custom Game** (a one-off level of
+floors). Below is the idea it began as.
 
 A test of one idea for [Delver](https://store.steampowered.com/app/249630/Delver/) (1.08): floors stacked one above the
 other in a single level, so the player can walk down a stairwell or drop through a hole to the floor below with no
 loading, and see one floor from another. Players get it on the Steam Workshop (released as Custom Game up to 0.2.0, and as
-Delver: Expeditions from 0.3.0): a Custom Game button on the main menu chooses what a new game is. It needs the code
+Delver: Expeditions from 0.3.0): Play on an empty save slot asks what a new game is. It needs the code
 mod loader (the one Delver HD installs into `delver.jar`), which its own setup puts in.
 
 What it does now:
@@ -20,7 +21,8 @@ What it does now:
 - the pit: one tall level of random rooms round an open shaft, made to show all of it at once, with the game's own
   goal: take the orb from the bottom floor and get back up to the door by the start, chased by the dead;
 - a downward maze of the same kind, joined by stairs and open wells;
-- **Custom Game**, a button on the game's main menu where the player chooses the kind of level and its settings.
+- **Custom Game**, one of the kinds of new game on the game's main menu, where the player chooses the kind of level and
+  its settings.
 
 Each has limits, listed under [What is not done](#what-is-not-done).
 
@@ -505,15 +507,17 @@ and the door are walked to from the start and back.
 
 ### Custom games
 
-`tools\play.ps1` with nothing given opens the game at its own main menu, with two more buttons on it: **Adventure**
-(a new outdoor run, `OVERWORLD.md`, in an empty slot chosen in its small window) and **Custom Game**,
-which also says what is chosen ("Custom Game: Pit, 8 floors"). It opens a window of settings. They are what a *new*
-game is, in any save slot, and are kept in `save\delverfloors-menu.txt`. (`FloorsMenu.java` is the window, `Settings.java`
-the settings.)
+`tools\play.ps1` with nothing given opens the game at its own main menu. Choosing an empty save slot and pressing Play
+opens a window that asks what the new game is (`FloorsMenu.NewGameWindow`): **Delver** as it comes, an **Adventure** (a new
+outdoor run, `OVERWORLD.md`) or a **Custom Game**, whose button says what is chosen ("Custom Game: Pit, 8 floors"). Delver
+and an Adventure begin at once; Custom Game opens a window of settings, whose Start begins it. The settings, and which
+kind was begun last (chosen first next time, for a controller too), are kept in `save\delverfloors-menu.txt`.
+(`FloorsMenu.java` is the windows, `Settings.java` the settings.) A slot with a game in it goes on as the game does: the
+game's own listener on its Play button is kept, behind ours.
 
 | Setting | Choices |
 |---|---|
-| Style | Pit, Downward Maze, Stacked Dungeon, Normal Delver |
+| Style | Pit, Downward Maze, Stacked Dungeon |
 | Floors | 1 to 16 |
 | Floor size, Passages, Rooms, Open wells | For the maze only: how big, how winding or looped, how many rooms, how many holes through the floors |
 | Looks | All by depth, or one of the game's themes for every floor |
@@ -523,7 +527,7 @@ the settings.)
 
 - **A saved game keeps what it was made with**: its settings and goal are written beside the level. Changing the menu
   changes only new games. After a death, beginning again makes the same kind of level.
-- **Normal Delver is left alone.** With that style, and in any save the mod didn't make, no level of floors is put in.
+- **Normal Delver is left alone.** Begun as Delver, and in any save the mod didn't make, no level of floors is put in.
 - **The same goal in every style**: the orb and its boss at the bottom (the game switches a boss off where it
   doesn't fit; `Goal.seeToBoss` then puts one on the nearest ground to the orb), the exit door, the chase (`Goal.java`,
   `Ways.java`). In the pit and the maze the door is by the start. In the stacked dungeon it is on the bottom floor,
@@ -658,7 +662,7 @@ changed, and the real saves are never read or written.
 ```powershell
 .\tools\play.ps1
 ```
-To play rather than test: the game's main menu, with the Custom Game button. The mouse turns the view, the UI and sound
+To play rather than test: the game's main menu, where Play on an empty slot asks what the new game is. The mouse turns the view, the UI and sound
 are on, and monsters can kill you. It runs in `test\play`, with options and saves of its own, and uses the game copied
 into `test\game` and the newest build of the mod. Games saved there stay there. Its output goes to `test\play.log`.
 
@@ -760,7 +764,7 @@ The settings are listed at the top of `Main.java`, and the dev server's requests
 **A player's copy** is the same code with no `DELVERFLOORS_TEST` set:
 
 - no dev server and no test settings; its messages go to `customgame-log.txt` in Delver's folder;
-- the Custom Game button starts on "off", so new games are Delver as it comes. The drawing and the path finding are
+- Delver as it comes is the first choice for a new game until another is begun. The drawing and the path finding are
   made the mod's own only once a custom game is started or gone on with, so a normal game has the game's own;
 - only the menu's three save slots can have a custom game. Delver Multiplayer keeps its shared run in slots 20 and 21,
   so those are left alone, but for a new run this PC hosts (see "Co-op");
@@ -781,7 +785,8 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `.../Dungeon.java`, `DungeonTests.java` | Builds a stack of the game's generated floors joined by holes; its map, walker and figures for the tests. |
 | `.../Pit.java`, `PitTests.java` | Builds the pit (with the orb's place and the way out); its map, checks and figures for the tests. |
 | `.../Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, Steam held back, the mod letting go after the win; its test requests. |
-| `.../Settings.java`, `FloorsMenu.java` | What the player can choose, kept and read back; the Custom Game button and window. |
+| `.../Settings.java`, `FloorsMenu.java` | What the player can choose, kept and read back; the New game window on Play, and the Custom Game window. |
+| `.../PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons. |
 | `.../Maze.java` | Plans and builds the downward maze. |
 | `.../MazeShape.java` | A maze floor square by square: rooms' shapes, kinds of passage, niches, slits. |
 | `.../MazeSets.java` | What the maze's rooms and passages are furnished as. |
@@ -807,7 +812,7 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 ## Co-op
 
 Players can share a level of floors, from Custom Game 0.2.0 with Delver Multiplayer 0.6.0. A new co-op run is a custom
-game when its host has a style chosen in the Custom Game menu (`DELVERFLOORS_COOP=0` switches that off); every player
+game when the last game its host began from the menu was a Custom Game (`DELVERFLOORS_COOP=0` switches that off); every player
 needs both mods. The host's game sends the whole level,
 so a joiner doesn't make it; its layout goes just before it, as a message of its own (`FLOORS`), and only to a game whose
 greeting says it knows that message: a game that doesn't is sent away with a line saying why. Delver Multiplayer's check

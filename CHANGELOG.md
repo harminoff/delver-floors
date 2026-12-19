@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 (2026-12-18)
+
+- **One way to start a game.** Choose an empty save slot and press Play: a window asks whether the new game is Delver,
+  an Adventure or a Custom Game, with what you began last chosen first. The Adventure and Custom Game buttons under the
+  slots are gone, and so is Custom Game's "off": Delver is a choice of its own. A slot with a game in it goes on as before.
+- The Custom Game window starts the game itself (Start), in the slot chosen.
+- **The pause menu keeps Quit at the bottom**, under the buttons other mods add (Delver HD, Delver Multiplayer), a little
+  apart. During an Adventure it has a Quest log button too.
+- Co-op: a new run hosted with Delver Multiplayer is a Custom Game when that was the last kind of game you began from the
+  window; Delver otherwise. (An Adventure is not for co-op yet.)
+
 ## 0.3.0 (2026-12-18)
 
 - The mod is now called **Delver: Expeditions**. The launch line and the log files keep their names.

@@ -3,7 +3,7 @@
 ;; {ITEM_ID} is replaced with the Workshop item's id. Steam takes under 8000 bytes.
 [h1]Delver: Expeditions[/h1]
 
-Two new ways to play Delver, each a button on the main menu.
+Two new ways to play Delver. Choose an empty save slot and press Play, and pick one.
 
 [b]Adventure:[/b] begin in a town under the open sky, in a land made new for every run. Take work from the elder and from the town's notice board, go down into the caves and ruins in the hills, and bring back what was lost. Quests pay in gold and in gear picked for you as you grow, and as the work gets done, sealed ways open further out, deeper each time.
 
@@ -32,7 +32,7 @@ Press [b]Adventure[/b] on the main menu and choose an empty save slot.
 The goal is the one you know. Take the orb from the boss on the bottom floor, then get out alive. In the pit and the maze that means going all the way back up, with the dead coming after you.
 
 [h2]Make it yours[/h2]
-A [b]Custom Game[/b] button on the main menu opens the settings:
+Choose an empty save slot and press Play, then [b]Custom Game[/b], for its settings:
 [list]
 [*][b]Floors:[/b] 1 to 16
 [*][b]Looks:[/b] dungeon, caves, sewers or ruins, or all of them by depth
@@ -43,9 +43,9 @@ A [b]Custom Game[/b] button on the main menu opens the settings:
 [*][b]For the maze:[/b] the size of its floors, how winding its passages are, how many rooms, how many open wells
 [/list]
 
-Then choose an empty save slot and play. Settings are for new games only: a game you have already started stays as it was. Custom games save and load like any other, and the map shows one floor at a time (mouse wheel or arrow keys for the others).
+Then press Start. Settings are for new games only: a game you have already started stays as it was. Custom games save and load like any other, and the map shows one floor at a time (mouse wheel or arrow keys for the others).
 
-[b]Normal Delver is left alone.[/b] The button starts on "off", and new games are Delver as it comes until you choose something else.
+[b]Normal Delver is left alone.[/b] Play on an empty slot offers Delver as it comes first, until you begin something else.
 
 [h2]Setting it up[/h2]
 [olist]
@@ -64,7 +64,7 @@ That line is for Steam's usual folder. If Delver is in another Steam library (sa
 [list]
 [*]Windows only. Not tested with a controller.
 [*]Adventures and custom games give no Steam achievements, as one can be a single easy floor. Normal Delver gives them as always.
-[*][b]Delver Multiplayer (0.6.0 or later):[/b] a new co-op run is a custom game when its host has a style chosen in the Custom Game menu; set it to "off" for normal Delver. Every player needs both mods. New, and tried on one PC only.
+[*][b]Delver Multiplayer (0.6.0 or later):[/b] a new co-op run is a Custom Game when that was the last kind of game its host began from the menu; begin a Delver game for normal Delver. Every player needs both mods. New, and tried on one PC only.
 [*][b]Delver HD:[/b] works, but you can see its look change a little as you pass from floor to floor.
 [*]Monsters follow you to other floors only when they can see you, except the ones that chase you for the orb.
 [*]If something goes wrong, please send [i]customgame-log.txt[/i] and [i]modloader-log.txt[/i] from Delver's folder.

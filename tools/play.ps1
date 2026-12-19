@@ -1,6 +1,6 @@
-# Starts the game with Delver Floors to be played by a person, at the game's own main menu: its Custom Game button
-# chooses what a new game is (a pit, a maze, a stacked dungeon, how many floors, and more); then pick a save slot and
-# play. With -Seed, -Level or -Floors it starts that level at once instead. Either way the mouse turns the view, the game's UI and
+# Starts the game with Delver Floors to be played by a person, at the game's own main menu: pick an empty save slot and
+# Play, and a window asks what the new game is (Delver, an Adventure, or a Custom Game: a pit, a maze, a stacked dungeon,
+# how many floors, and more). With -Seed, -Level or -Floors it starts that level at once instead. Either way the mouse turns the view, the game's UI and
 # sound are on, and monsters can hurt and kill you. tools\run-test.ps1 is for the tests: it holds the view still, lets
 # the mouse go, hides the UI and mutes the sound, so it can't be played.
 #
@@ -55,7 +55,7 @@ if (-not $menu -and -not (Test-Path $progress)) { [IO.File]::WriteAllText($progr
 
 # Set for this game only, and put back after, so a test started next from this window is a test.
 $set = @{
-    DELVERFLOORS_TEST = '1'; DELVERFLOORS_PLAY = '1'; DELVERFLOORS_LEVEL = $Level; DELVERFLOORS_SEED = $Seed
+    DELVERFLOORS_TEST = '1'; DELVERFLOORS_PLAY = '1'; DELVERFLOORS_LEVEL = $(if ($menu) { $null } else { $Level }); DELVERFLOORS_SEED = $Seed
     DELVERFLOORS_FLOORS = "$Floors"; DELVERFLOORS_SLOT = '0'; DELVERFLOORS_PORT = "$Port"
     DELVERFLOORS_SHOTS = (Join-Path $root 'test\shots'); DELVERFLOORS_ROOMS = '1'
     DELVERFLOORS_MENU = $(if ($menu) { '1' } else { $null }); DELVERFLOORS_SETTINGS = $null
@@ -73,5 +73,5 @@ try {
     foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name, $before[$name]) }
 }
 Set-Content -Path $pidFile -Value $p.Id
-$what = if ($menu) { 'the game''s main menu: its Adventure and Custom Game buttons begin new games' } elseif ($Continue) { 'your saved game' } else { "a new $Level, seed $Seed, $Floors floors" }
+$what = if ($menu) { 'the game''s main menu: Play on an empty slot asks what kind of new game' } elseif ($Continue) { 'your saved game' } else { "a new $Level, seed $Seed, $Floors floors" }
 Write-Host "Starting $what. It takes up to a minute; the window stands still while the level is made."

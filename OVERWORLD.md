@@ -757,3 +757,26 @@ outdoors had failed a frame (the outdoor level's work ran with no level); it no 
 
 **What is weak.** The Adventure has no settings: its size, its monsters and its light are as the trial made them. Not
 tried with a controller, nor with Delver Multiplayer: a co-op run is still made from the Custom Game menu only.
+
+## One way to start, and the pause menu (2026-12-18, eleventh step)
+
+The user found the main menu confusing: the Adventure and Custom Game buttons sat under the slots beside the other mods'
+buttons, and looked like two ways to play at once, while Custom Game was really a setting that changed what Play did.
+
+- **The game's way is kept**: choose a slot, then Play. Play on an empty slot opens a window (`FloorsMenu.NewGameWindow`)
+  that asks what the new game is: Delver, an Adventure, or a Custom Game, whose own window now starts the game (Start).
+  The two buttons under the slots, the Adventure's window of slots, and Custom Game's "off" are gone. What was begun last
+  is chosen first (`Settings.start`, kept with the menu's settings). The game's own listener on its Play button is kept
+  behind ours, so a slot with a game in it, and a slot's controller button, work as before.
+- **The pause menu keeps Quit last** (`PauseMenu`): other mods add their buttons under the game's Resume, Options and
+  Quit, so Quit was in the middle. Each frame the pause menu is up, if Quit is not last it is moved to the end, a little
+  apart, on screen and in the controller's order. During an Adventure a Quest log button goes above it.
+- **Co-op**: a new run hosted with Delver Multiplayer is a Custom Game when that was the last kind begun; Delver otherwise.
+
+Tried by its menu in `test\advtest`, with Delver HD and Delver Multiplayer copied in from their own built mods: the
+window pictured with each kind remembered (across a restart too); an Adventure, a Delver game and a Custom Game pit
+each begun in slot 1; a saved Adventure gone on with by Play; the pause menu pictured as Resume, Options, Multiplayer,
+Quest log (J), Quit, and as Resume, Options, Multiplayer, Quit in the pit; the Quest log button and Quit pressed. No
+exceptions. Delver HD's built mod put no button on either menu in that copy, so the order with it was not seen.
+`play.ps1`'s menu no longer sets a test level, which had made its menu take the co-op test's settings instead of the
+menu's file.
