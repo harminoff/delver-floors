@@ -24,8 +24,15 @@ import java.util.Random;
 final class Settings {
     /** The styles: the game as it comes, the open pit, the downward maze, the stack of the game's own floors, the test tower. */
     static final String NORMAL = "normal", PIT = "pit", MAZE = "maze", DUNGEON = "dungeon", TOWER = "tower";
-    /** What players call the outdoor level's run (Overworld.STYLE), begun by its own button on the main menu. */
+    /** What players call the outdoor level's run (Overworld.STYLE), one of the kinds of new game the main menu offers. */
     static final String ADVENTURE = "Adventure";
+    /** The kinds of new game the main menu's New game window begins (FloorsMenu). */
+    static final String START_DELVER = "delver", START_ADVENTURE = "adventure", START_CUSTOM = "custom";
+    /**
+     * Which of them was begun last, kept with the menu's settings: chosen for a controller next time, and a new co-op run
+     * this PC hosts (Coop) is a Custom Game only after a Custom Game.
+     */
+    static String start = START_DELVER;
     /** The most floors the menu gives (more take minutes to start). */
     static final int MOST = 16;
 
@@ -153,16 +160,28 @@ final class Settings {
         return Game.getFile("save/delverfloors-menu.txt");
     }
 
-    /** What was last chosen in the menu; the first time, normal Delver (so nothing changes until the player asks), and a style picked then has 8 floors. */
+    /**
+     * What was last chosen in the menu; the first time, the pit of 8 floors, and Delver as it comes last begun. A file from
+     * before the New game window, which had no start, said normal Delver by its style.
+     */
     static void loadMenu() {
         Settings s = new Settings();
         s.style = NORMAL;
+        start = START_DELVER;
         try {
-            if (file().exists()) s.read(file().readString("UTF-8"));
+            if (file().exists()) {
+                String text = file().readString("UTF-8");
+                s.read(text);
+                start = NORMAL.equals(s.style) ? START_DELVER : START_CUSTOM;
+                for (String line : text.split("[\\r\\n]+")) {
+                    String v = line.startsWith("start=") ? line.substring(6).trim() : null;
+                    if (START_DELVER.equals(v) || START_ADVENTURE.equals(v) || START_CUSTOM.equals(v)) start = v;
+                }
+            }
         } catch (Exception problem) {
             Main.log("could not read the menu's settings: " + problem);
         }
-        if (TOWER.equals(s.style) || !(PIT.equals(s.style) || MAZE.equals(s.style) || DUNGEON.equals(s.style) || NORMAL.equals(s.style))) s.style = PIT;
+        if (!(PIT.equals(s.style) || MAZE.equals(s.style) || DUNGEON.equals(s.style))) s.style = PIT;
         s.tidy();
         s.floors = Math.min(MOST, s.floors);
         menu = s;
@@ -172,7 +191,7 @@ final class Settings {
         menu.tidy();
         try {
             FileHandle f = file();
-            if (ThingsSave.safe(f)) f.writeString(menu.write(), false, "UTF-8");
+            if (ThingsSave.safe(f)) f.writeString(menu.write() + "start=" + start + "\n", false, "UTF-8");
         } catch (Exception problem) {
             Main.log("could not write the menu's settings: " + problem);
         }

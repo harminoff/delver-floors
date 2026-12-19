@@ -18,7 +18,8 @@ import java.util.function.Predicate;
 
 /**
  * What Delver Multiplayer asks of a level of floors, so several players can share one. A new co-op run is made one of
- * floors when the host has chosen a style in the Custom Game menu (DELVERFLOORS_COOP=0 switches that off). Delver Multiplayer finds this class by name (its Floors.java), so nothing
+ * floors when the last new game the host began from the menu was a Custom Game, made as its window says (DELVERFLOORS_COOP=0
+ * switches that off). Delver Multiplayer finds this class by name (its Floors.java), so nothing
  * here may be renamed without it, and neither mod needs the other to run.
  *
  * The host's game runs the world and sends the level; with it goes the layout, as text (layout), which a joiner's game

@@ -38,19 +38,21 @@ import com.interrupt.dungeoneer.screens.MainMenuScreen;
 import com.interrupt.dungeoneer.screens.OverlayWrapperScreen;
 import com.interrupt.dungeoneer.ui.SpinnerButton;
 import com.interrupt.dungeoneer.ui.UiSkin;
+import com.interrupt.managers.StringManager;
 
 import java.lang.reflect.Field;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Delver Floors in the game's own main menu: a button under the save slots says what a new game will be, and opens a
- * window, made of the game's own menu parts, where it is chosen: the style, how many floors, and the rest (Settings).
- * It is for new games only. The player then picks an empty save slot, as always; a game already in a slot goes on as it
- * was, whatever the window says, and one begun again after a death is of the same kind as the one before it.
+ * Delver: Expeditions in the game's own main menu. The game's way to start is kept: choose a save slot, then Play. Play on
+ * an empty slot opens a window that asks what the new game is to be: Delver as it comes, an Adventure (the outdoor level),
+ * or a Custom Game, whose window (made of the game's own menu parts) chooses the style, how many floors and the rest
+ * (Settings) and starts it. A game already in a slot goes on as it was, and one begun again after a death is of the same
+ * kind as the one before it.
  *
- * Only in a player's copy, or a test with DELVERFLOORS_MENU (Main.MENU). No game class is changed: the button is added to the screen the game has
- * built, each time it builds it.
+ * Only in a player's copy, or a test with DELVERFLOORS_MENU (Main.MENU). No game class is changed: the game's own listener
+ * on its Play button is put behind one of ours, on each menu the game builds.
  */
 final class FloorsMenu {
     private FloorsMenu() {
@@ -66,12 +68,12 @@ final class FloorsMenu {
 
     private static Screen seen;
     private static boolean fromMenu;
-    private static TextButton button, adventureButton;
-    /** The next new game, begun by the Adventure button, is an Adventure (the outdoor level), whatever Custom Game says. */
-    static boolean adventure;
-    private static AdventureWindow adventureOpen;
-    private static Table slots;
-    private static Field uiField, slotsField, entriesField, slotField;
+    /** What the New game window began: the next game started from the menu is made so. */
+    private static Settings chosen;
+    /** The game's Play button that ours stands in front of. */
+    private static TextButton hooked;
+    private static NewGameWindow chooserOpen;
+    private static Field uiField, overlayUi, playField, savesField, selectedField, slotField;
     private static boolean failed;
     private static Window open;
     private static Texture white;
@@ -83,7 +85,6 @@ final class FloorsMenu {
             Screen screen = GameApplication.instance == null ? null : GameApplication.instance.getScreen();
             if (screen != seen) {
                 seen = screen;
-                button = null;
                 if (screen instanceof LoadingScreen) starting((LoadingScreen) screen);
                 if (screen != null) fromMenu = screen instanceof MainMenuScreen || fromMenu && screen instanceof OverlayWrapperScreen;
             }
@@ -114,11 +115,12 @@ final class FloorsMenu {
             Main.log("going on with the game in slot " + slot);
             return;
         }
-        Settings normal = new Settings();
-        normal.style = Settings.NORMAL;
-        next = fromMenu || slot == Coop.RUN_SLOT ? Settings.menu.copy() : played != null ? played.copy() : normal;
-        if (adventure && slot < MENU_SLOTS) next = adventureSettings();
-        adventure = false;
+        // From the menu, what the New game window chose. The co-op run this PC hosts is a Custom Game when that was the
+        // last thing begun from the window; Delver as it comes otherwise (an Adventure is not for co-op yet).
+        if (slot == Coop.RUN_SLOT) next = Settings.START_CUSTOM.equals(Settings.start) ? Settings.menu.copy() : normal();
+        else if (fromMenu) next = chosen != null ? chosen.copy() : normal();
+        else next = played != null ? played.copy() : normal();
+        chosen = null;
         if (!Settings.NORMAL.equals(next.style)) screen.text = Overworld.STYLE.equals(next.style) ? "A new " + Settings.ADVENTURE : "Custom Game: " + next.describe();
         Main.log("a new game in slot " + slot + ": " + next.describe());
         if (Settings.NORMAL.equals(next.style)) return;
@@ -127,6 +129,12 @@ final class FloorsMenu {
         // starts with the usual things. (The game reads this file a moment later, as it fades in.)
         FileHandle progress = Game.getFile("save/game_" + slot + ".dat");
         if (!progress.exists() && ThingsSave.safe(progress)) progress.writeString("{\n\"sawTutorial\": true\n}", false, "UTF-8");
+    }
+
+    private static Settings normal() {
+        Settings s = new Settings();
+        s.style = Settings.NORMAL;
+        return s;
     }
 
     private static Field field(Class<?> of, String name) throws Exception {
@@ -140,87 +148,51 @@ final class FloorsMenu {
     private static void onMainMenu(final MainMenuScreen screen) throws Exception {
         if (uiField == null) {
             uiField = field(BaseScreen.class, "ui");
-            slotsField = field(MainMenuScreen.class, "buttonTable");
-            entriesField = field(BaseScreen.class, "gamepadEntries");
+            playField = field(MainMenuScreen.class, "playButton");
+            savesField = field(MainMenuScreen.class, "saveGames");
+            selectedField = field(MainMenuScreen.class, "selectedSave");
         }
-        if (button == null) {
-            Stage stage = (Stage) uiField.get(screen);
-            slots = (Table) slotsField.get(screen);
-            if (stage == null || slots == null || slots.getStage() == null || slots.getChildren().size == 0) return;   // not built yet
-            button = new TextButton(" Custom Game: " + (Settings.NORMAL.equals(Settings.menu.style) ? "off" : Settings.menu.describe()) + " ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
-            button.addListener(new ClickListener() {
-                @Override
-                public void clicked(InputEvent event, float x, float y) {
-                    GameApplication.SetScreen(new OverlayWrapperScreen(new Window()));
-                }
-            });
-            stage.addActor(button);
-            adventureButton = new TextButton(" " + Settings.ADVENTURE + " ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
-            adventureButton.addListener(new ClickListener() {
-                @Override
-                public void clicked(InputEvent event, float x, float y) {
-                    GameApplication.SetScreen(new OverlayWrapperScreen(new AdventureWindow()));
-                }
-            });
-            stage.addActor(adventureButton);
-            Main.log("the Custom Game and " + Settings.ADVENTURE + " buttons are on the main menu: " + Settings.menu.describe());
-        }
-        // A line of its own under the game's row of buttons, which other mods add theirs to. Gone while the menu asks
-        // something (Erase), when that row is not shown.
-        button.setVisible(slots.getStage() != null);
-        adventureButton.setVisible(button.isVisible());
-        if (!button.isVisible()) return;
-        // Side by side, the Adventure first, between what the game has in that row at either side (its version number,
-        // the Discord button); the Custom Game button says only its name if there is no room for what it is set to.
-        Vector2 at = slots.localToStageCoordinates(new Vector2(slots.getWidth() / 2f, 0f));
-        float y = Math.round(Math.max(4f, at.y - 24f));
-        float[] room = {0f, button.getStage().getWidth()};
-        room(button.getStage().getRoot(), y, y + 20f, at.x, room);
-        String what = Settings.NORMAL.equals(Settings.menu.style) ? "off" : Settings.menu.describe();
-        float wide = room[1] - room[0] - 12f;
-        for (String says : new String[] {" Custom Game: " + what + " ", " Custom Game: " + what.split(",")[0] + " ", " Custom Game "}) {
-            if (!button.getText().toString().equals(says)) button.setText(says);
-            if (adventureButton.getPrefWidth() + 6f + button.getPrefWidth() <= wide) break;
-        }
-        button.setSize(button.getPrefWidth(), 20f);
-        adventureButton.setSize(adventureButton.getPrefWidth(), 20f);
-        float both = adventureButton.getWidth() + 6f + button.getWidth();
-        float left = Math.round(Math.max(room[0] + 6f, Math.min(at.x - both / 2f, room[1] - 6f - both)));
-        adventureButton.setPosition(left, y);
-        button.setPosition(left + adventureButton.getWidth() + 6f, y);
-        // The game makes its list of what a controller can reach anew with the menu; ours go last in it.
-        @SuppressWarnings("unchecked")
-        Array<BaseScreen.GamepadEntry> entries = (Array<BaseScreen.GamepadEntry>) entriesField.get(screen);
-        for (BaseScreen.GamepadEntry entry : entries) if (entry.table == button) return;
-        for (final TextButton b : new TextButton[] {adventureButton, button}) {
-            entries.add(screen.new GamepadEntry(b, screen.new GamepadEntryListener() {
-                @Override
-                public void onPress() {
-                    click(b);
-                }
-            }, screen.new GamepadEntryListener()));
-        }
-    }
-
-    /**
-     * The room in the row from y0 to y1 about x: room[0] is raised to the right edge of whatever the game has in that row
-     * (over half of it, or of the row) to the left of x, room[1] lowered to the left edge of what is to the right. Buttons and words
-     * count; ours do not, nor what fills the screen behind the menu.
-     */
-    private static void room(Group group, float y0, float y1, float x, float[] room) {
-        for (Actor a : group.getChildren()) {
-            if (!a.isVisible() || a == button || a == adventureButton) continue;
-            boolean leaf = a instanceof com.badlogic.gdx.scenes.scene2d.ui.Button || !(a instanceof Group);
-            if (!leaf) {
-                room((Group) a, y0, y1, x, room);
-                continue;
+        TextButton play = (TextButton) playField.get(screen);
+        if (play == null || play == hooked) return;
+        hooked = play;
+        // The game's own listener (made in MainMenuScreen) is taken off and called by ours. A slot's controller button and
+        // the game's other ways to play go through the button's listeners too, so they come to ours as well.
+        Array<EventListener> listeners = play.getListeners();
+        ClickListener game = null;
+        for (int i = 0; i < listeners.size; i++) {
+            EventListener l = listeners.get(i);
+            if (l instanceof ClickListener && l.getClass().getName().startsWith(MainMenuScreen.class.getName())) {
+                game = (ClickListener) l;
+                listeners.removeIndex(i);
+                break;
             }
-            Vector2 lo = a.localToStageCoordinates(new Vector2(0f, 0f)), hi = a.localToStageCoordinates(new Vector2(a.getWidth(), a.getHeight()));
-            float overlap = Math.min(hi.y, y1) - Math.max(lo.y, y0);
-            if (overlap < Math.min(y1 - y0, hi.y - lo.y) / 2f || hi.x - lo.x <= 0f || hi.x - lo.x > group.getStage().getWidth() / 2f) continue;
-            if ((lo.x + hi.x) / 2f < x) room[0] = Math.max(room[0], hi.x);
-            else room[1] = Math.min(room[1], lo.x);
         }
+        if (game == null) {
+            Main.log("the game's Play button is not as this mod knows it: new games are Delver as it comes");
+            return;
+        }
+        final ClickListener theirs = game;
+        play.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                int slot = -1;
+                try {
+                    Integer selected = (Integer) selectedField.get(screen);
+                    Object[] saves = (Object[]) savesField.get(screen);
+                    if (selected != null && selected >= 0 && selected < MENU_SLOTS && selected < saves.length && saves[selected] == null) slot = selected;
+                } catch (Exception problem) {
+                    Main.log("the menu could not tell whether the slot is empty: " + problem);
+                }
+                if (slot < 0) {
+                    chosen = null;
+                    theirs.clicked(event, x, y);
+                    return;
+                }
+                Main.log("Play on the empty slot " + slot + ": the New game window");
+                GameApplication.SetScreen(new OverlayWrapperScreen(new NewGameWindow(slot)));
+            }
+        });
+        Main.log("the main menu's Play button asks what a new game is to be");
     }
 
     /** What an Adventure is made as: the outdoor level, from a new seed each time. */
@@ -231,12 +203,26 @@ final class FloorsMenu {
         return s;
     }
 
+    /** A new game in an empty slot, made as chosen, started as the game's own Play starts one. */
+    private static void begin(int slot, Settings as, String which) {
+        chosen = as;
+        Settings.start = which;
+        Settings.saveMenu();
+        fromMenu = true;
+        Main.log("a new game asked for in slot " + slot + ": " + as.describe());
+        OverlayManager.instance.clear();
+        GameApplication.SetScreen(new LoadingScreen(StringManager.get("screens.MainMenuScreen.creatingDungeon"), slot));
+    }
+
     /**
-     * The Adventure button's window: an Adventure begins in the town, so there is nothing to choose but the save slot. An
-     * empty one begins at once; one with a game in it must be erased first from the game's own menu.
+     * Play on an empty slot: what the new game is to be. Delver and an Adventure begin at once; Custom Game opens its window,
+     * which starts it. What was begun last is chosen for a controller.
      */
-    static final class AdventureWindow extends WindowOverlay {
-        AdventureWindow() {
+    static final class NewGameWindow extends WindowOverlay {
+        private final int slot;
+
+        NewGameWindow(int slot) {
+            this.slot = slot;
             dimScreen = false;
         }
 
@@ -246,17 +232,31 @@ final class FloorsMenu {
             ui.addListener(new InputListener() {
                 @Override
                 public boolean keyDown(InputEvent event, int keycode) {
-                    if (keycode == 131 || keycode == 4) OverlayManager.instance.remove(AdventureWindow.this);   // Escape, or Back
+                    if (keycode == 131 || keycode == 4) {
+                        if (OverlayManager.instance.current() == NewGameWindow.this) OverlayManager.instance.remove(NewGameWindow.this);   // Escape, or Back
+                    }
                     return false;
                 }
             });
-            adventureOpen = this;
+            chooserOpen = this;
         }
 
         @Override
         public void onHide() {
             super.onHide();
-            adventureOpen = null;
+            chooserOpen = null;
+        }
+
+        @Override
+        public void resume() {
+            super.resume();
+            makeLayout();   // the Custom Game button says what it is set to
+        }
+
+        /** Drawn only while it is the window in front: under the Custom Game window it is out of sight. */
+        @Override
+        protected void draw(float delta) {
+            if (running) super.draw(delta);
         }
 
         Stage ui() {
@@ -271,7 +271,7 @@ final class FloorsMenu {
             return l;
         }
 
-        private TextButton button(String text, final Runnable action) {
+        private void choice(Table content, String text, String about, final Runnable action, boolean last) {
             TextButton b = new TextButton(" " + text + " ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
             b.addListener(new ClickListener() {
                 @Override
@@ -279,7 +279,12 @@ final class FloorsMenu {
                     action.run();
                 }
             });
-            return b;
+            content.add(b).width(WIDTH).height(18f).padTop(4f);
+            content.row();
+            content.add(label(about, HINT)).width(WIDTH - 8f).padLeft(8f).padTop(1f);
+            content.row();
+            if (last) gamepadSelectionIndex = buttonOrder.size;
+            addGamepadButtonOrder(b, null);
         }
 
         @Override
@@ -287,49 +292,36 @@ final class FloorsMenu {
             buttonOrder.clear();
             buttonLabels.clear();
             Table content = new Table();
-            content.add(label(Settings.ADVENTURE, Color.WHITE)).width(WIDTH).align(Align.left).padBottom(4f);
+            content.add(label("New game in slot " + (slot + 1), Color.WHITE)).width(WIDTH).align(Align.left).padBottom(2f);
             content.row();
-            content.add(label("You begin in a town under the open sky. Its elder has work for you, its folk post their troubles on a board, "
-                    + "and the old ways under the hills lead down into the dark. Bring back what was lost, and the land opens further.", HINT)).width(WIDTH).padBottom(6f);
-            content.row();
-            for (int i = 0; i < MENU_SLOTS; i++) {
-                final int slot = i;
-                boolean used = Game.getFile("save/" + slot + "/player.dat").exists();
-                if (used) {
-                    content.add(label("Slot " + (slot + 1) + ": a game is saved here (erase it from the menu to use it)", DIM)).width(WIDTH).padTop(2f);
-                } else {
-                    TextButton b = button("Begin in slot " + (slot + 1), new Runnable() {
-                        public void run() {
-                            begin(slot);
-                        }
-                    });
-                    content.add(b).width(WIDTH).height(18f).padTop(2f);
-                    addGamepadButtonOrder(b, null);
-                }
-                content.row();
-            }
-            TextButton back = button("Back", new Runnable() {
+            choice(content, "Delver", "The game as it comes.", new Runnable() {
                 public void run() {
-                    OverlayManager.instance.remove(AdventureWindow.this);
+                    begin(slot, normal(), Settings.START_DELVER);
+                }
+            }, Settings.START_DELVER.equals(Settings.start));
+            choice(content, Settings.ADVENTURE, "A town under the open sky, with work from its elder and its notice board, and old ways under the hills "
+                    + "that lead down into the dark.", new Runnable() {
+                public void run() {
+                    begin(slot, adventureSettings(), Settings.START_ADVENTURE);
+                }
+            }, Settings.START_ADVENTURE.equals(Settings.start));
+            choice(content, "Custom Game: " + Settings.menu.describe(), "One level of floors to the orb and back out: a pit, a maze or the game's own floors "
+                    + "stacked, made as you choose.", new Runnable() {
+                public void run() {
+                    OverlayManager.instance.push(new Window(slot));
+                }
+            }, Settings.START_CUSTOM.equals(Settings.start));
+            TextButton back = new TextButton(" Back ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
+            back.addListener(new ClickListener() {
+                @Override
+                public void clicked(InputEvent event, float x, float y) {
+                    OverlayManager.instance.remove(NewGameWindow.this);
                 }
             });
             content.add(back).align(Align.right).padTop(8f);
             addGamepadButtonOrder(back, null);
             return content;
         }
-
-        /** A new Adventure in an empty slot, as the game's own play button starts a game there. */
-        private void begin(int slot) {
-            adventure = true;
-            fromMenu = true;
-            Main.log("a new " + Settings.ADVENTURE + " asked for, in slot " + slot);
-            OverlayManager.instance.remove(this);
-            GameApplication.SetScreen(new LoadingScreen("A new " + Settings.ADVENTURE, slot));
-        }
-    }
-
-    private static void click(Actor actor) {
-        for (EventListener l : actor.getListeners()) if (l instanceof ClickListener) ((ClickListener) l).clicked(new InputEvent(), 0f, 0f);
     }
 
     // ------------------------------------------------------------------------------------------------ the window
@@ -338,7 +330,7 @@ final class FloorsMenu {
     private static final Color HINT = new Color(0.82f, 0.82f, 0.82f, 1f), DIM = new Color(0.6f, 0.6f, 0.6f, 1f);
 
     /** A choice of a few things, each with its name. */
-    private static final String[][] STYLES = {{Settings.PIT, "The Pit"}, {Settings.MAZE, "Downward Maze"}, {Settings.DUNGEON, "Stacked Dungeon"}, {Settings.NORMAL, "Normal Delver"}};
+    private static final String[][] STYLES = {{Settings.PIT, "The Pit"}, {Settings.MAZE, "Downward Maze"}, {Settings.DUNGEON, "Stacked Dungeon"}};
     private static final String[][] THEMES = {{"all", "All, by depth"}, {"dungeon", "Dungeon"}, {"cave", "Caves"}, {"sewer", "Sewers"}, {"ruins", "Ruins"}};
     private static final String[][] MONSTERS = {{"0.0", "None"}, {"0.5", "Few"}, {"1.0", "Normal"}, {"1.75", "Many"}, {"2.5", "Swarming"}};
     private static final String[][] LOOT = {{"0.5", "Scarce"}, {"1.0", "Normal"}, {"2.0", "Plenty"}};
@@ -369,6 +361,8 @@ final class FloorsMenu {
     }
 
     static final class Window extends WindowOverlay {
+        /** The empty save slot it starts a game in. */
+        private final int slot;
         private final Map<Actor, String> hints = new IdentityHashMap<Actor, String>();
         private Label hint;
         private String hovered;
@@ -378,7 +372,8 @@ final class FloorsMenu {
         /** A choice that changes which lines there are: the window is made again at the next tick, not inside its own button. */
         private boolean again;
 
-        Window() {
+        Window(int slot) {
+            this.slot = slot;
             dimScreen = false;
         }
 
@@ -388,7 +383,7 @@ final class FloorsMenu {
             ui.addListener(new InputListener() {
                 @Override
                 public boolean keyDown(InputEvent event, int keycode) {
-                    if (keycode == 131 || keycode == 4) OverlayManager.instance.remove(Window.this);   // Escape, or Back
+                    if ((keycode == 131 || keycode == 4) && OverlayManager.instance.current() == Window.this) OverlayManager.instance.remove(Window.this);   // Escape, or Back
                     return false;
                 }
             });
@@ -537,7 +532,7 @@ final class FloorsMenu {
                     s.style = v;
                     again = true;
                 }
-            }, "What a new game is: an open pit, a maze going down, the game's own floors stacked up, or Delver as it comes.");
+            }, "What the level is: an open pit, a maze going down, or the game's own floors stacked up.");
             if (!Settings.NORMAL.equals(s.style)) {
                 final Label count = label("" + s.floors, Color.WHITE);
                 count.setAlignment(Align.right);
@@ -621,7 +616,14 @@ final class FloorsMenu {
             content.add(hint).width(WIDTH).height(UiSkin.getFont().getLineHeight() * 4f + 2f).padTop(4f);
             content.row();
             Table foot = new Table();
-            TextButton done = button("Done", new Runnable() {
+            TextButton start = button("Start", new Runnable() {
+                public void run() {
+                    takeSeed();
+                    seed = null;
+                    begin(slot, Settings.menu.copy(), Settings.START_CUSTOM);
+                }
+            });
+            TextButton back = button("Back", new Runnable() {
                 public void run() {
                     OverlayManager.instance.remove(Window.this);
                 }
@@ -635,12 +637,15 @@ final class FloorsMenu {
                     again = true;
                 }
             });
-            foot.add(done).align(Align.left).expandX();
-            foot.add(usual).align(Align.right);
-            hints.put(done, "Keeps these and goes back. Then choose an empty save slot and play.");
+            foot.add(start).align(Align.left).expandX();
+            foot.add(usual).align(Align.right).padRight(4f);
+            foot.add(back).align(Align.right);
+            hints.put(start, "Begins a new game in slot " + (slot + 1) + " made as these say.");
             hints.put(usual, "Puts everything but the style back as it comes.");
-            buttonOrder.add(done);
+            hints.put(back, "Keeps these and goes back to choose another kind of game.");
+            buttonOrder.add(start);
             buttonOrder.add(usual);
+            buttonOrder.add(back);
             content.add(foot).width(WIDTH).padTop(4f);
             return content;
         }
@@ -676,7 +681,7 @@ final class FloorsMenu {
         if (Settings.PIT.equals(s.style)) return "A huge open shaft with rooms and caves off every floor. Get down it, take the orb at the bottom, and climb back out.";
         if (Settings.MAZE.equals(s.style)) return "A maze on every floor. Find the stairs down, take the orb at the bottom, and find your way back up and out.";
         if (Settings.DUNGEON.equals(s.style)) return "The game's own floors, one above another, joined by holes. No way back up: the way out is at the bottom.";
-        return "New games are Delver as it comes.";
+        return "";
     }
 
     // ------------------------------------------------------------------------------------------------ for the tests
@@ -686,13 +691,18 @@ final class FloorsMenu {
     }
 
     /**
-     * /menu[?press=text[&at=0..1][&button=0|1]|key=N|type=text|title=1|again=1]: works the menus as a player does, by the
+     * /menu[?press=text[&at=0..1][&button=0|1]|key=N|type=text|title=1|again=1|pause=1]: works the menus as a player does, by the
      * mouse, at the place the thing is drawn, and says what is up and what is chosen.
      */
     static String dev(Map<String, String> ask) throws Exception {
         String did = "";
         Screen screen = GameApplication.instance == null ? null : GameApplication.instance.getScreen();
-        Stage stage = open != null ? open.ui() : adventureOpen != null ? adventureOpen.ui() : screen instanceof BaseScreen && uiField != null ? (Stage) uiField.get(screen) : null;
+        Overlay up = OverlayManager.instance == null ? null : OverlayManager.instance.current();
+        if (overlayUi == null) {
+            overlayUi = field(Overlay.class, "ui");
+        }
+        Stage stage = open != null ? open.ui() : chooserOpen != null ? chooserOpen.ui() : up != null && up.visible ? (Stage) overlayUi.get(up)
+                : screen instanceof BaseScreen && uiField != null ? (Stage) uiField.get(screen) : null;
         InputProcessor input = Gdx.input.getInputProcessor();
         if (ask.containsKey("title")) {
             GameApplication.ShowMainMenuScreen();
@@ -703,6 +713,11 @@ final class FloorsMenu {
             GameApplication.instance.mainScreen.didStart = false;
             GameApplication.SetScreen(new LoadingScreen("LOADING", Game.instance.getSaveSlot()));
             did = "begun again";
+        } else if (ask.containsKey("pause")) {
+            // The game's pause menu, as Escape opens it in play.
+            if (Game.instance == null || OverlayManager.instance == null) return "{\"error\":\"not playing\"}";
+            OverlayManager.instance.push(new com.interrupt.dungeoneer.overlays.PauseOverlay());
+            did = "paused";
         } else if (ask.containsKey("key")) {
             input.keyDown(Integer.parseInt(ask.get("key")));
             did = "key";
@@ -720,7 +735,7 @@ final class FloorsMenu {
             input.touchUp((int) at.x, (int) at.y, 0, mouse);
             did = "pressed at " + (int) at.x + "," + (int) at.y;
         }
-        return "{\"did\":" + DevServer.quote(did) + ",\"screen\":" + DevServer.quote(screen == null ? "none" : screen.getClass().getSimpleName()) + ",\"window\":" + (open != null || adventureOpen != null)
+        return "{\"did\":" + DevServer.quote(did) + ",\"screen\":" + DevServer.quote(screen == null ? "none" : screen.getClass().getSimpleName()) + ",\"window\":" + (open != null || chooserOpen != null)
                 + ",\"settings\":" + DevServer.quote(Settings.menu.write().trim().replace('\n', ' ')) + ",\"shown\":" + (stage == null ? "\"\"" : shown(stage)) + "}";
     }
 

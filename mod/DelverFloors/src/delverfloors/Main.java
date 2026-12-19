@@ -161,6 +161,8 @@ public final class Main implements Runnable {
         // Normally given back as last frame was drawn (FloorsHook); here in case that frame was not drawn or failed.
         Things.releaseExperience();
         if (MENU && started) FloorsMenu.everyFrame();
+        // The pause menu's Quit kept last, under other mods' buttons (PauseMenu).
+        if (started) PauseMenu.everyFrame();
         // Never a real Steam achievement from a test, nor from a custom game (one can be a single easy floor).
         Escape.guardSteam(TEST || custom);
         if (TEST || needed) {
@@ -171,7 +173,10 @@ public final class Main implements Runnable {
             started = true;
             if (TEST && (!PLAY || !Options.instance.fullScreen)) Gdx.graphics.setWindowedMode(1280, 720);
             if (PLAY) saveOnClose();
-            if (MENU && Coop.TRIAL && TEST && System.getenv("DELVERFLOORS_LEVEL") != null) Settings.menu = Settings.fromOptions();
+            if (MENU && Coop.TRIAL && TEST && System.getenv("DELVERFLOORS_LEVEL") != null) {
+                Settings.menu = Settings.fromOptions();
+                Settings.start = Settings.START_CUSTOM;   // a co-op test hosts the level asked for
+            }
             else if (MENU) Settings.loadMenu();
             else {
                 Settings.menu = Settings.fromOptions();

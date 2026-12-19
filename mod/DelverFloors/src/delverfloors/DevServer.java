@@ -200,9 +200,10 @@ import java.util.concurrent.TimeUnit;
  *   /floorsmap[?open=1|key=N|wheel=1|click=K|reveal=1|shut=1|ui=1]  the map of the floors: opens it as the map key
  *                                            does, turns its pages, clicks floor K's bar, casts the game's map-filling
  *                                            spell (reveal), shows the corner map (ui); says what is on it
- *   /menu[?press=TEXT|key=N|type=TEXT|title=1|again=1]  the game's own menu and our windows in it (Custom Game, Adventure): presses what says
- *                                            that (or "Floors:", the control on that line; at=0..1 along it; button=1
- *                                            the right mouse button) as the mouse does, and says what is shown
+ *   /menu[?press=TEXT|key=N|type=TEXT|title=1|again=1|pause=1]  the game's own menu and our windows in it (New game, Custom Game)
+ *                                            and the window in front in play: presses what says that (or "Floors:", the
+ *                                            control on that line; at=0..1 along it; button=1 the right mouse button) as
+ *                                            the mouse does, and says what is shown; pause=1 opens the game's pause menu
  *
  * The pit's goal and escape (see Escape and EscapeTests), in the others too:
  *   /escape                                  where the game is (the pit, or the game's ending after the way out),
