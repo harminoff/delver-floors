@@ -358,6 +358,23 @@ off: one tall cave with an open shaft down its middle, and on every floor a ring
   for a way up. On some floors rock cuts the rim, so the way on goes through the rooms.
 - **Falling.** A slip off a path or rim is meant to land one floor down at most, and wherever a fall lands there is
   a way back up.
+- **Big rooms.** Nine floors in ten get a room kept whole though it reaches well into the floor below or above, and
+  half of those a second. A big room is one of the game's hand-made pieces (a chasm, a sunken hall, a tall cavern),
+  another mod's (More Chunks' CaveBridge), or more often one of our own caverns (`PitCaverns.java`), made from the
+  seed as natural rock:
+  - **a chasm**: a rift 6 to 9 deep across the cave, the game's deadly fall at its bottom, crossed on bridges of rock
+    two squares wide where the ways in cross it, sometimes with a spire of rock standing up out of it;
+  - **a sinkhole**: a round pit 4.5 to 6 deep with a ledge round its rim and a ramp curling down its wall to a floor
+    with the game's loot, sometimes a pool;
+  - **a vault**: a cave whose roof rises 6 to 10 above its floor, with columns, rock hanging from the roof, a ramp up
+    its wall to a shelf with loot, and in half of them a shallow lake.
+
+  They are chosen first, before the rest of the rings, and the floor next to one gives up that part of its ring: rock,
+  or lower ceilings, where it would meet the big room. A big room is drawn to its own depth, not cut at the floor's
+  band, so a chasm is seen going down into the dark and a vault's roof is seen high overhead. A piece that reaches that
+  far is used only whole, never cut down to a floor: cut down, More Chunks' BigClimb left a pocket that was dropped into
+  and never left. Every way of our caverns can be walked by the game's monsters, and every way in reaches every other
+  and the loot on foot. The game's pits stay deadly, as in the game.
 - **Monsters and loot** are the game's, from its own markers, with none left within 7 squares of a way's end at the
   start. A monster on another floor gives experience only if the player hurt it, so one that dies on a trap gives
   none.
@@ -390,6 +407,41 @@ monsters in, and saves and loads. It exits 1 if anything fails.
   the shaft shows through the walls.
 - **Reviews.** It was reviewed, scored and improved three times: 33, 43 and 43 of 60. It was not scored again after
   the third improvement.
+- **Big rooms** (2026-12-19). The map checks (`/pitcheck`) passed on seeds 1, 9 and 47 of the game alone and on seeds
+  1, 2, 3, 4, 9 and 47 with More Chunks, at 8 floors: nothing reached and not left, no air of one floor in another's,
+  nothing open on one side of a split only, the orb and the way out walked to and back, every floor walked both ways, no
+  exceptions. CaveBridge (seed 4) and BigClimb (seed 2) were big rooms; cut down to a floor, BigClimb had left 36 squares
+  that were dropped into and never left (seeds 3, 9 and 47). The full proof on seed 1 passed but for a piece used twice
+  on a floor (since fixed, and checked by the map checks) and the frame rate, 173 a second at the slowest view: on the
+  same PC that day, the build before big rooms measured the same (208 against 215 at the bottom looking up, 182 against
+  178 at the top looking down). At first the escape test held on seeds 1, 9, 47 and 11, but on seed 5 at 2 floors 3 of
+  24 chasers put on the bottom floor did not climb, in four runs. Three things held walking chasers still, all on ground
+  the player walks. A ramp rising 1.8 in a square is too steep for the game's monsters, which are wider than the player.
+  A ladder of a big room stood on the line between two squares. And the guide sometimes aimed a chaser at a ledge 4
+  higher, nearer the way by another route. A skeleton pressed against a resting vampire bat, and the game's push
+  between two monsters grew both their speeds without end, so neither moved again. The chase now leads round all of
+  these and keeps the speeds in bounds. After that, seed 5 at 2 floors held three times (12 of 12 chasers climbed), and
+  the full escape test held on seeds 1, 9 and 47 at 8 floors, 5 at 2 and 11 at 1, with no speed out of bounds.
+- **Our caverns** (2026-12-19). The map checks (`-Sweep`) passed on seeds 1, 2, 3, 9 and 47 at 8 floors, 5 at 2, 11 at
+  1, 16 at 3 and 22 at 5: nothing reached and not left, nothing open on one side of a split only, the orb and the way
+  out walked to and back, no exceptions. Seed 1 had twelve big rooms on seven of its eight floors, six of them ours
+  (three vaults, two chasms, a sinkhole); seed 3 had ten on seven floors, nine of them ours (three chasms, four sinkholes, two vaults). The
+  escape test held on seeds 1 and 9 at 8 floors, 5 at 2 and 11 at 1. On seed 47 the chase, the save and the load held,
+  but the door used with the orb did nothing (no message, the level unchanged); run again, seed 47 held to the game's
+  ending. The cause wasn't found; a chaser between the player and the door is likely, and the test now notes what the
+  player was looking at when they used it.
+- **Our caverns in the maze and the dungeon** (2026-12-19). In the maze (`Maze.layCaverns`, `Settings.maze` 3) a
+  cavern takes the place of one of the maze's pieces, with two or three ways in (a vault two, on sides next to each
+  other, which leave wall for its shelf), and every other floor it reaches gives up that place (cell 5, rock). It goes
+  only where no piece of the map it is in holds stairs or a well going its way: such a piece is drawn between the
+  cavern's heights, and from the next floor its copy of the stairs, in its own floor's stone, was drawn over that
+  floor's own (seen on seed 1's floor A before this). A chasm's or a sinkhole's roof is kept under the floor above. In
+  the dungeon (`Dungeon.caverns`) a cavern replaces one of the generator's corners, halls or crossings, with its ways,
+  where every floor it reaches is solid rock there and no hole is in its pieces. `test-styles.ps1` passed on the maze
+  of seed 1 at 8 floors (eight caverns, four sinkholes, three chasms, a vault with its shelf), seed 3 at 4 floors
+  (`size=3;tangle=2;wells=2;theme=cave`: a vault and a chasm) and the dungeon of seed 1 at 8 floors (four: two
+  chasms, a sinkhole, a vault), with every stairs crossing unseen and no exceptions. The dungeon's caverns reach less
+  far past their floors than the pit's, as its floors are further apart.
 
 ### The pit's goal and escape
 

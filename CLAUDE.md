@@ -6,10 +6,12 @@ through a hole to the floor below with no loading, and sees one floor from anoth
 the code mod loader. This file is the orientation for a new session. The depth is in `README.md`: the idea, what
 was proved with what figures, how to build and run, and what is not done. Read it before changing anything.
 
-## Where it stands (2026-12-18)
+## Where it stands (2026-12-19)
 
-- **Released privately: 0.3.0 as Delver: Expeditions** (2026-12-18), after 0.2.0 as Custom Game (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
+- **Released privately: 0.3.1 as Delver: Expeditions** (2026-12-18; 0.3.0 the same day), after 0.2.0 as Custom Game (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
   `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
+- **On `master`, not on Steam yet** (2026-12-19): big rooms and our caverns in every level of floors, and the fixes
+  listed under "Not released yet" in `CHANGELOG.md`. Upload only when the user asks.
 - **Four kinds of level.** The test tower (`Tower`, built by hand, 1 to 256 floors, 3 by default) and a stack of
   the game's own generated floors (`Dungeon`, `DELVERFLOORS_LEVEL=dungeon`, 1 to 32 floors, 8 by default, joined
   by holes only), and the pit (`Pit`, `DELVERFLOORS_LEVEL=pit`, 1 to 16 floors, 8 by default): random rooms round an
@@ -27,6 +29,11 @@ was proved with what figures, how to build and run, and what is not done. Read i
   that needs changes inside Delver HD (the README says which).
 - **The pit** was built, then reviewed, scored and improved three times (33, 43 and 43 of 60; not scored after the
   third improvement). Proved at 8 floors on seeds 1, 9 and 47 (`test-pit.ps1`). The README has what is still weak.
+  Big rooms (2026-12-19): pieces that go well past a floor's band (a chasm, a sinkhole, a tall cavern), one or two a
+  floor, are chosen first and kept whole, the next floor giving up that slot (`Pit.planBig`, `giveUp`), and drawn to
+  their own heights (`Layout.pieceBands`); the game's pits stay deadly. Most are caverns of our own made from the seed
+  (`PitCaverns`: a rift with bridges, a sinkhole with a ramp, a vault with a shelf), the rest the game's or other mods'.
+  The same caverns go full depth in the maze (`Maze.layCaverns`) and the stacked dungeon (`Dungeon.caverns`).
 - **The pit has the game's goal**: the orb and a boss on the bottom floor (the game's boss marker), the game's exit
   door by the start (`ExitTile`: stuck without the orb, the game's win and ending with it), and a chase of the
   game's undead while the orb is carried (`Escape`; the game's own spawner can't work in a level of floors). Proved
@@ -36,7 +43,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **Water, lava and particles** show on other floors (`test-water.ps1`).
 - **The generated dungeon** was run with 3, 8 and 16 floors. Its ways down are holes with no way back up.
 - **The maze has rooms and set pieces**: furnished rooms of 30 kinds, the game's own hand-made rooms, and passages of
-  many kinds. The first, plain maze is kept for games saved with it (`Settings.maze`).
+  many kinds, and our caverns reaching through the floors (`Settings.maze` 3). The first, plain maze is kept for games
+  saved with it (`Settings.maze`).
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -106,6 +114,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Tower.java` | Builds the test tower: heights, holes, stairwells, looks, lights, and the lights for things that move. |
 | `Dungeon.java`, `DungeonTests.java` | A stack of the game's generated floors joined by holes, and its dev requests (map, walker, figures). |
 | `Pit.java`, `PitTests.java` | The pit, and its dev requests and checks. `Finishing.java` has the game's finishing steps, shared with the dungeon. The orb's place (`placeBoss`) and the way out (`placeExit`) are in `Pit`. |
+| `PitCaverns.java` | Our caverns, big rooms made from the seed as natural rock: a chasm, a sinkhole, a vault. In the pit, the maze and the dungeon. |
 | `Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, the game's Steam achievements held back, the mod letting go after the win (`leftThePit`); its dev requests. |
 | `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level); the game's Play on an empty slot made to ask what the new game is (Delver, Adventure, Custom Game), and the Custom Game window. |
 | `PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons, and a Quest log button during an Adventure. |
@@ -218,7 +227,7 @@ somewhere else.
 - **Dev server.** It answers on `127.0.0.1:47830`, never 47811, which is Delver HD's. Delver HD's own dev tools
   in a test go on 47842 (`run-test.ps1 -HDDev`). The requests are listed at the top of `DevServer.java`: the
   tower's (`/status`, `/layout`, `/place`, `/shot`, `/walk`, `/cross`, `/auto`, `/diff`, `/fps`, `/other`,
-  `/limit`, `/hold`, `/thinglights`, `/movinglights`), the things' (`/things`, `/thing`, `/thingcross`, `/freeze`, `/seen`,
+  `/limit`, `/hold`, `/thinglights`, `/movinglights`, `/god`: the player can't be hurt), the things' (`/things`, `/thing`, `/thingcross`, `/freeze`, `/seen`,
   `/turns`, `/hear`, `/hearrecord`, `/sounds`, `/save`, `/track`) and the dungeon's (`/dungeon`, `/map`, `/goto`,
   `/monsters`, `/doors`, `/light`, `/squares`, `/cut`), and the pit's (`/pit`, `/pitmap`, `/pitcheck`, `/pitlight`,
   `/pitthings`, `/exp`, `/deaths`, `/overlays`, `/clock`), and the escape's (`/escape`, `/boss`, `/takeorb`,
@@ -261,6 +270,8 @@ Tests and pictures:
   and leaves the game running without one.
 - Each test script takes `-Port`, so copies of `tools` and `test\game` in folders of their own can run side by side.
   Frame rates and start-up times from such a run don't count.
+- The test's view is very wide: a wall 4 squares ahead looks like the far end of a long corridor. Stand close, or
+  walk to it, before calling a wall missing.
 - A picture taken from inside solid rock shows the shaft through the walls. Check `/squares` for `#` at the eye
   before blaming the drawing.
 - A monster can stand in the way of a test's walk or fall. Try again with `/monsters?on=0` before blaming the level.
@@ -290,6 +301,13 @@ Drawing:
 - Walls are split every 1.25 squares of height, so a hole open through many floors costs many walls.
 - Drawing the other floors only checks what falls in the view (`frustum.boundsInFrustum`), not what hides what. A
   floor behind a slab is still drawn if it is in the view. On a level with links, only pieces near a link are drawn.
+- The game makes a wall's face with the open square that faces it, so everything inside a 17-square slot is in that
+  slot's own piece of the map. One piece can therefore be cut to heights of its own with no seam (`Layout.pieceBands`);
+  the player's own floor's such pieces are drawn in the last hook, the rest hidden at the first.
+- The game draws water in four rounds over its pieces after the walls, with whatever cut was set last. A piece with
+  heights of its own is kept out of those rounds and its water drawn by the last hook with its own cut
+  (`FloorsWater.draw`): in the game's rounds, a sinkhole's pool below the floor's slab wasn't drawn, and the floor
+  below showed through.
 - Pieces of the map with no open square aren't kept, so `/status` shows few pieces for a wide tower. The two
   hooks are counted too.
 - Far from the map's corner, pictures differ by single pixels along texture edges after a crossing (0.048 at x
@@ -341,12 +359,21 @@ Levels:
   under the player, so a new way needs a new `Settings.maze` number and the old way kept.
 - The game's hand-made rooms are 17 squares a side, their ways in three squares wide at the middle of a side, which is
   six of the maze's cells. `Level.paste` and `rotate90` do the placing.
+- The game's chasm floor is a picture of its own (`t1` 37) whose tile data darkens it, kills (`hurts` 1000) and puts the
+  true floor 30 below (`Tile.getFloorHeight`); water is `t1` 3. `PitCaverns` finds both in `TileManager.tileData`. A piece
+  of ours is made in a piece's own heights (floor at -0.5) and already turned, so it is never `rotate90`'d.
+- A piece of the map with heights of its own (`Layout.pieceBands`) is drawn whole between them, so it must hold no stairs or
+  hole to the floor it reaches: from that floor, its copy of the stairs, in its own floor's stone, is drawn over the real
+  ones. The maze's pieces are not lined up with the map's, so a cavern there checks every piece it touches.
 - Many of the game's props are solid though they look like trifles (a pilaster, a headstone, a crystal), and one stood over
   the line between two squares blocks both. `MazeSets.HARD` lists them; a new prop that is solid must go in it.
 - The game's only rock, `Rock Debris` (`meshes/debris_0.obj`), is made to lean on a wall and has no back: free-standing, it
   shows a thin edge from behind. `OverworldLand.prop` puts a second one back to back with it.
 - The game draws a water square's surface at its floor height (and wades a body 0.4 below it), with a dark strip down
   its edge. Water level with the ground beside it looks laid on top of it: keep water below its banks (`OverworldLand.SINK`).
+- A game room's water cut deeper than a floor's band is lifted to fit (`Pit.clampTile`, to 0.45 above the band's
+  bottom, as a body wades 0.4 below it), and then stood above its sloped banks like a block. `Pit.bankWater` raises
+  ground beside water to just above it, in the pit's and the maze's game rooms.
 - A level of ours must be named "Custom Game: ..." (`Loading.ours`): only then is its path finding set up quickly. The
   outdoor level, named otherwise, took 10 s to start and 10 s on every return to it.
 - A square is under the sky when its ceiling texture is 36 of the first atlas (`tiles.dat`: no ceiling drawn, lit by
@@ -440,7 +467,17 @@ Levels:
 - The game's escape drops magic beams near the player that count as the player's: monsters they kill give
   experience. The checks count only experience from monsters the player didn't hurt (`/exp` `unexplainedExp`).
 - To see why chasers do what they do, `/chase?trace=all` (or ids) logs each one's place, aim and the reasons it was
-  led or let be; `/chase?put=H&from=8&to=14` puts one that far from the way.
+  led or let be, and what holds it still (its speed, stun, waiting); `/chase?put=H&from=8&to=14` puts one that far from
+  the way.
+- A monster moves only where the floor under each corner of its body (0.3 from its middle) is at most 0.5 above the
+  floor under its middle (`Level.isFree`, with the monster's step of 0.5), so a ramp rising 1.8 in a square stops a
+  skeleton that the narrower player walks up. Thin solid things count too: a game room's ladder on the line between
+  two squares. `Escape`'s flood (`walks`) leaves out both, and the guide steps only to a square it can walk to from
+  where it stands: a square nearer the way by another route (a ledge 4 higher) was once its aim.
+- The game's push between two monsters pressed together (`Monster.encroached`) gives each a share of the other's
+  speed. A led skeleton pressing on a resting vampire bat grew both without end (infinity, then not a number), and
+  neither moved again. `Escape.holdSpeeds` keeps a chaser's and its neighbours' speed to 0.6; in a test, a monster
+  whose speed is not a finite number is logged ("a monster's speed broke") and `test-escape.ps1` fails on it.
 - Winning calls Steam (`SteamApi.api.achieve`), and so does the orb if its `giveAchievement` is set. `Escape`
   wraps `SteamApi.api` every frame so a test never grants one.
 - A blow knocks the player back even when they can't be hurt, so a test's walk stalls once monsters reach the

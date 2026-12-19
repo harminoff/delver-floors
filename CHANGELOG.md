@@ -1,5 +1,26 @@
 # Changelog
 
+## Not released yet
+
+- **Big rooms in the pit.** Most floors of a pit now have one room kept whole that reaches deep into the floor below or
+  up into the one above: a chasm, a sunken hall, a tall cavern, the game's own or another mod's (More Chunks' CaveBridge
+  and BigClimb among them). The next floor gives up that corner of its ring to make room, and a chasm is seen going down
+  into the dark. The game's pits are deadly again, as in the game.
+- **Caverns of our own in the pit**, made new from each seed: a rift crossed by bridges of rock, a sinkhole with a ramp
+  curling down to its loot, and a tall vault with columns, a shelf up its wall and sometimes a lake. They are big rooms
+  too, and half the floors with one get a second.
+- **The same caverns in the maze and the stacked dungeon**, full depth: a chasm or a sinkhole goes down into the floor
+  below, a vault up into the one above, and that floor gives up the place. In the maze most floors have one, the bigger
+  mazes sometimes two; in the dungeon most floors have one in place of one of the game's rooms, with the same ways out.
+  Mazes begun before this are laid out differently and should be begun again.
+- A sinkhole's pool is drawn when stood in or looked down on, where the floor below showed through it.
+- Water in the game's rooms in a pit or a maze lies below the ground beside it, where some stood above it like a block.
+- With More Chunks, a pit no longer has places that can be dropped into and never left.
+- While the orb is carried, the undead coming up from below no longer stop at a ramp too steep for them, a ladder in
+  the way or another monster: they go round. A monster pressed by one no longer ends up stuck in place for good.
+- An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
+  kill of a kind whose mod has since been switched off takes any monster, and says so.
+
 ## 0.3.1 (2026-12-18)
 
 - **One way to start a game.** Choose an empty save slot and press Play: a window asks whether the new game is Delver,
