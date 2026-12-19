@@ -1,0 +1,258 @@
+# Crossover mazes: passages over and under each other
+
+A design note (2026-12-19). Its first step is built and proved: one floor with a gallery layer, a weave crossing
+and a bridge over a tall room (`Weave.java`, below). The maze and the map are not done. It asks whether the maze (`Maze`, `Settings.maze` 3) could wind over and
+under itself, with bridges across halls, galleries, windows from one passage into another and passages that cross
+over others, so a floor is a place to get lost in and not a set of corridors with one stair down. It also covers how
+the map could show such a maze.
+
+## What a crossover maze is
+
+- **Weave mazes.** A maze drawn on a flat grid in which a passage may pass under another where they cross. Walter
+  Pullen's *Think Labyrinth* calls them 2.5D: more than flat, less than a true 3D maze. The point is that they can
+  still be drawn on paper. Jamis Buck (*Mazes for Programmers*, ch. 9 and 10) makes them with the usual algorithms and
+  a few rules: a passage goes straight through a crossing, both ways on are open, and no dead end lies over or under
+  another passage. Robin Houston's way, which Buck also gives, is the one that fits here. **Scatter the crossings on
+  the blank grid first, then grow the maze round them.**
+- **3D mazes.** Several levels, joined up and down at many places, not one. This is Pullen's 3D maze, and it is what
+  the stack of floors already is, with few joins.
+- **What makes a dungeon good to get lost in.** Justin Alexander's *Jaquaying* (now *Xandering*) *the Dungeon*:
+  loops, more than one way between levels, joins that skip a level, sub-levels off the main way, and seeing places
+  before you can reach them. He also warns that players lose track of how far they have gone up or down. The map has
+  to answer that.
+
+Sources: [Mazes for Programmers, weaves](https://www.oreilly.com/library/view/mazes-for-programmers/9781680501315/f_0070.html),
+[Buck's weave maze gist](https://gist.github.com/jamis/854218), [Houston's scattered crossings](https://gist.github.com/robinhouston/874649),
+[Think Labyrinth glossary](https://astrolog.org/labyrnth/glossary.htm),
+[Xandering the Dungeon, techniques](https://thealexandrian.net/wordpress/13103/roleplaying-games/xandering-the-dungeon-part-2-xandering-techniques).
+
+## What the code has now
+
+- A square has one floor and one ceiling, so two places to stand at one spot must lie on two floors' parts of the
+  map. The tower's holes prove the trick that solves it. A floor's square may open below its band (a hole) or above
+  it (a shaft). Each floor is drawn only within its band, so the column is put together from every floor's slice of
+  it, with no seam (proofs 1 and 2).
+- **The caverns** (PR 8, `Layout.pieceBands`) go the other way. One 17-square piece of the map is drawn whole between
+  heights of its own, and every floor it reaches gives that slot up. That suits a big room, but it is too coarse for
+  crossovers: a bridge over a passage is a few squares, not a slot of 17 by 17. The rift with its bridges works
+  because the drop under the bridge is deadly and empty. Nothing walks under it.
+- **The maze already has the small parts.** Humps and dips, low squeezes, slits through thin walls (windows within a
+  floor), wells through two floors, and dead ends opened into loops. What it lacks is a second height to stand at
+  within a floor.
+
+## The idea: a gallery layer inside each floor
+
+Give each maze floor a second, sparse part of the map, its **gallery layer** (U), above the floor's own (L). To
+`Layout` it is just another floor, so drawing, crossing, things, sound and saving work as they do now. To the
+player and the maze's plan, a floor and its gallery layer are one floor.
+
+It fits inside the 4 squares the maze already has from floor to floor, so stairs, wells and caverns keep their
+heights. With `g` the floor's walking height:
+
+```
+ g+3.3  ---------------- split under the floor above (as now: 0.7 below its walk)
+        |  U band       |  U walks at g+1.7, roof up to g+3.2 (MazeShape.TOP, as now)
+ g+1.6  ---------------- new split: just above a passage's roof (1.5)
+        |  L band       |  passages (roof g+1.5) never reach U; rooms (roof g+2.5) do
+ g-0.7  ---------------- split above the floor below (as now)
+```
+
+- **Most of U is rock.** Passages stop below the split, so they never touch U and cost nothing more to draw. Only
+  rooms poke through: U carries their upper part as open air, the way the tower's holes are carried. That open air
+  is where bridges and galleries go.
+- **A deck** (bridge, gallery, raised passage) is a U square: floor g+1.7, the deck 0.5 thick (underside g+1.2), the
+  split inside it.
+- **Going up to U** is a ramp of 1.7 over 6 squares, two cells. That is 0.28 a tread, about the maze's own stair tread
+  (0.27), and well under the 0.5 the player climbs. The crossing height goes halfway up, where both parts look the
+  same, as on every stairwell now.
+
+Cross-section of a weave crossing (looking along the under passage):
+
+```
+              ramp up      deck       ramp down          U: over passage, walks at g+1.7
+          ___________/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\___________
+ L: ________________|  under: roof   |________________   L: under passage, level at g,
+                    |  g+1.2 (a low  |                      a low squeeze under the deck
+                    |  squeeze)      |                      (headroom 1.2; a doorway is 1.1)
+```
+
+The over passage is a hump of 5 cells (2 up, 1 across, 2 down). The under passage stays level and goes through a
+squeeze one cell long. Both shapes are already in `MazeShape`.
+
+### Every crossover is one shape: ramp, deck, ramp, over something
+
+| Over what | What the player gets |
+|---|---|
+| a passage | a **weave crossing**: the maze goes over itself |
+| a tall room | a **bridge across a hall**: you see the room and what is in it below you, and it sees you |
+| along a room's wall | a **gallery** or balcony, with a stair down inside the room, or a dead end with a cache on it |
+| a chasm (`PitCaverns` rift) | a bridge over a deadly drop, as now, but joined to the U layer |
+| part of a room | a **split-level room**: a raised half with a crawl space under it (the `DAIS` shape, made real) |
+
+**Windows across heights.** A slit (`MazeShape.SLIT`) in a wall between a deck and a room's air shows the room from
+above. One in a passage beside a sunken room shows it from the side. Slits are already squares seen through and not
+walked through. Only the heights change.
+
+**Falling off.** A deck over a room or a passage drops you about 1.7 into the place under it. It does no harm, and it
+is a one-way way in. That is Alexander's discontinuous join and Dark Souls' shortcut: see a place from the bridge,
+drop into it, and find the way back up later.
+
+## How the plan makes it
+
+Following Houston and the maze's own rule of "the big things first, then the maze round them" (`Maze.layRooms`):
+
+1. **Place the crossovers first**, after the rooms and before `carve`. A weave crossing needs a straight run of 5
+   free cells one way and 3 across its middle. A bridge needs a tall room with free cells in line with two of its
+   sides. A gallery needs a room's wall and one way up.
+2. **Each crossover's two ways through are made beforehand and count as places.** "A room counts as one place" today;
+   a crossing is *two* places, one over and one under, each joined only to the cells at its own two ends. Growing
+   the maze round them keeps Buck's rules for free: straight through, open both ways, no dead end under a deck.
+3. **Squares** (`MazeShape`): a second set of heights for U, `deck[i]` and `deckRoof[i]`, beside `lift` and `roof`.
+4. **Slicing** (`Maze.finish`): write L's squares as now, with a roof above g+1.6 carried on into U. Write U's squares
+   as deck where there is one, open air over every L square whose roof goes past the split, and rock everywhere else.
+   One check covers every case: at most one open space per square within each band. Anything that breaks it is a plan
+   bug, caught at build time.
+5. **Lights.** Each part has its own lights, so a bridge over a lit hall would be dark. Copy every light whose reach
+   touches the other layer's open squares into that layer, as the tower's stairwells do by hand.
+6. A new `Settings.maze` number (4), keeping 3 for saved games, as CLAUDE.md requires.
+
+## What `Layout` needs
+
+The first three are done (`Layout.withStoreys`, `mayShow`) and proved on storeys of the weave test (below). Caverns
+and stairs in the maze come with the maze.
+
+- **`storey[k]`**: which maze floor each layer belongs to, so the map, the bars, `Ways` and the floor names can treat
+  L and U as one floor.
+- **Cross anywhere between a floor and its own gallery layer.** The maze has links (its stairs and wells), and with
+  links a body crosses only inside one. Between L and U it must cross wherever its feet pass the height (ramps,
+  falling off a deck), as on the tower. A flag for each pair of floors is enough.
+- **Always draw the gallery layer of the player's own floor.** `mayShow` draws other floors only near links. U holds
+  the top half of every room on the floor, so it must never be cut to "near links", or room ceilings vanish.
+- **Caverns** reach through U as they reach through the floors now. The span check in `layCaverns` already loops over
+  floors and compares bands, so U gives up the slot too.
+- Stairs between floors now cross twice (L to the U below, then to its L). Falls already do this.
+
+## The map
+
+At present the page shows one floor at a time, cut from the game's own map picture. Its bars are one per floor, and
+it takes squares seen only on the player's floor (`FloorsMap.Seen`). With gallery layers, a page per layer would
+break every crossing in half, with the over passage on one page and the under passage on another. So:
+
+1. **A page per floor, made of both its layers.** Draw L's part of the game's map picture, then U's deck squares
+   over it. The mask of deck squares comes from the plan, which can always be made again from the seed. Draw the
+   page from a picture made like the corner map's (`FloorsMap.Corner` already copies from the game's `Pixmap`), not
+   straight from its texture.
+2. **Draw it the way weave mazes are drawn on paper.** A deck gets a dark edge along both sides, so the passage
+   under it visibly stops at the edge and comes out on the far side. That is how a crossing reads on paper, and it
+   is why weave mazes count as 2.5D.
+3. **The player's own layer goes on top.** On U, decks are drawn solid over L. On L, decks are drawn as their two
+   edges only, so the squeeze or hall the player is in shows through. The arrow is filled on L and hollow on U.
+4. **Seen means seen at that spot.** A square seen on either layer of the player's floor is put on the map. A bridge
+   seen from the hall below it is mapped, and the hall seen from the bridge.
+5. **Seen versus been.** Squares seen from afar (through a window, from a bridge, down a well) are drawn faint, and
+   squares walked on are drawn full. The player can see on the map that they have seen the orb's room but have not
+   found the way in. That is the "seeing places before you can reach them" that makes the maze an adventure, and the
+   map is how it is kept.
+6. **New marks**: ramp up and ramp down (a chevron, like the stairs marks), and bridge. Weave crossings need no mark;
+   the edges show them.
+7. The bars stay one per floor. The corner map shows the same picture for the player's own floor.
+
+The design keeps each spot to at most two places to stand per floor (L and U). That limit keeps the map drawable,
+just as the 2.5D limit keeps a weave maze drawable on paper. A third layer would need a map that pages by height.
+
+## What to watch
+
+- **Drawing cost.** U is mostly rock and only rooms reach it, but the player's own floor now draws its rooms' upper
+  halves as moved copies every frame. Measure with `/fps` on an 8-floor maze before and after.
+- **Paths and chasers.** `FloorsPaths`, `Ways` and the escape's chasers have to path across L and U: up ramps, and
+  down by falling off decks (one way). The chasers' fixes in PR 8 (round steep ramps and ladders) are the place to
+  start.
+- **Delver HD.** With HD's look on, a crossing is not invisible (CLAUDE.md). The ramps would add many crossings, so
+  check how it looks with HD on.
+- **Monsters on decks.** A monster on a bridge over a hall is the best picture this gives, and also the first thing to
+  test: aim, line of sight and hits across the deck.
+
+## What was proved: the weave test (2026-12-19)
+
+`DELVERFLOORS_LEVEL=weave` (`.\tools\run-test.ps1 -Level weave`) builds one floor with its gallery layer, laid by hand
+(`Weave.java`): a passage that goes over another on a ramp, deck and ramp, and a bridge across a tall room, reached by
+ramps from passages that loop back. To `Layout` they are floors A (the gallery layer) and B (the floor), split at
+G + 1.6 and crossed at G + 0.85, with no links, so a body crosses anywhere and every part is drawn. The level is first
+laid out as columns of open spaces, then each part takes the one space of each square that reaches into its band; two
+in one band stop the build. Every light is in both parts at the same place.
+
+`.\tools\test-weave.ps1`, at 1280 by 720 on Delver's own Java 8, pictures in `test\shots` (`w1-` to `w4-`), figures in
+`test\shots\weave-results.txt`. Mean difference of each pixel's colour (0 to 255) and the share of pixels changed by
+more than 24, as for the tower.
+
+| Proof | Result |
+|---|---|
+| The places | Under the crossing, the deck's edge and its low roof over the passage ahead (`w1-under-crossing`, `-near`). Up the ramp to it, and from its top, the deck going on over the passage (`w1-ramp-up-to-crossing`, `w1-on-crossing`). From the tall room's floor, the bridge across it with its edge half a square thick (`w1-bridge-from-under`, `-from-corner`). From the bridge, along it, down off its edge and across the room below (`w1-along-bridge`, `w1-down-off-bridge`, `w1-across-from-bridge`). |
+| Crossing standing still | Nine places: both ramps of the crossing up and down, both of the bridge, and the tall room from below the bridge and from its corner. Mean difference 0.001 to 0.012, 0.001% to 0.022% of pixels; the same eye pictured twice without crossing: 0.000 everywhere. The tower gave 0.001 to 0.007. |
+| Walking over the crossing | Up from R2, over the deck and down: 2 crossings. B to A at feet 0.471, the frame across differing by 25.0 (48.9%) against 20.3 (40.2%) before; the same walk with crossing off, 26.0 (51.2%) against 22.8 (44.6%), so it is the step up a tread, not the crossing (as on the tower's stairs). A to B on the way down, 12.3 against 13.0. |
+| Walking under it | Along the passage under the deck (headroom 1.2): no crossing, on B all the way to x 20. |
+| Over the bridge | Up one ramp, across, down the other: 2 crossings, 28.9 against 24.6 going up (the tread again), 19.4 against 19.4 going down. Walking under the bridge in the tall room: no crossing. |
+| Off the bridge | Walked off its north edge, fell into the room, crossed A to B at feet 0.317 falling 0.080 a frame: 15.7 (31.2%) across, 15.1 (29.8%) before; with crossing off, 15.7 against 15.2. Landed on B at feet -0.5. |
+| Down the ramp | A to B at feet 0.347: 22.0 against 21.3; with crossing off, 21.8 against 21.7. |
+| The gallery layer left out | `/other?on=0`: from under the bridge, the bridge and the room's upper half are black; up the ramp, its upper half and the deck are black (`w4-`). What makes them is the gallery layer's part, drawn moved into place. |
+| Frame rate | From under the bridge, no cap: 3,707 and 3,692 a second with only the own part, 3,538 and 3,440 with both (0.27 to 0.29 ms a frame; drawing the gallery layer 0.014 ms, 3 pieces). |
+| The game's output | No exceptions. |
+
+## What was proved: storeys of it, to the tower's most (2026-12-19)
+
+`.\tools\run-test.ps1 -Level weave -Floors N` stacks N storeys of the weave floor (1 to 128: two parts each, the
+tower's 256), each 4 lower than the one above, as the maze's floors are. Every storey has the same plan, and two ways
+down to the next:
+- **A stair:** 13 steps of 0.286, straight down from a passage off P1 to one off P5 in the storey below.
+- **A hole:** at the end of an alcove off P5, onto the end of the same alcove below. Its place swaps between two
+  alcoves from storey to storey, so holes never line up.
+
+The level then has what the maze has:
+- **Links.** Between a storey's floor and the gallery layer of the storey below, a body crosses only on the stair or
+  in the hole.
+- **The `Layout` changes above.** Between a storey's own two parts it crosses anywhere (`Layout.withStoreys`:
+  `storey[k]`, `anywhere[k]`). The player's own storey is always drawn whole. Another storey is drawn near the links
+  of the first pair towards the player that crosses only in links (`mayShow`, passing over pairs that cross
+  anywhere). Both are saved beside a level (`ThingsSave`, `storeys`).
+- **Lights.** A light that reaches where a body crosses between storeys (the stair's middle, the hole) is put in the
+  parts of both storeys (`Weave.shareAtCrossings`): 889 of 8,170 at 128 storeys.
+
+At 128 storeys the level is 816 by 799 squares. It is planned and cut in 130 ms, started in 0.3 s, and uses 177 MB.
+
+`.\tools\test-weave.ps1` runs every proof of the single storey on the top, middle and bottom storeys (0, 64, 127). It
+also runs new proofs of the way down from storeys 0 and 64. Figures are in `test\shots\weave-results.txt`; the
+pictures are named `w-s<storey>-` and `w-d<storey>-`.
+
+| Proof | Result |
+|---|---|
+| A storey's own crossings, standing still | Nine places in each storey. Storey 0: 0.001 to 0.012. Storey 64: 0.004 to 0.053. Storey 127: 0.009 to 0.140 (at most 0.26% of pixels). The same eye pictured twice without crossing: 0.000 everywhere. The changes at storey 127 are scattered single pixels and thin lines along texture edges (2,364 of 2,377), with none on the held dagger or across a wall. That is the precision of the numbers that place things, which the tower shows too far from the map's corner (x about 780, heights near -508). |
+| A storey's own walks | In all three storeys: over the crossing 2 crossings, under it 0, over the bridge 2, under it 0, off the bridge 1, down the ramp 1. Each frame across a crossing is like the same walk's frame with crossing off (storey 127, up the ramp: 26.0 against 22.0 before, control 26.0 against 22.5). |
+| The gallery layer left out | Black where the bridge and ramps' upper halves were, in every storey. |
+| Between storeys, standing still | Seven places from storeys 0 and 64: both stair crossings going down and going up, and the hole looking down, up and across. From storey 0: 0.000 to 0.008. From storey 64: 0.006 to 0.052. |
+| Down the stair | 2 crossings. From storey 64: 129 to 130 at 22.8 against 22.9 before, then 130 to 131 at 10.2 against 9.8. Crossing off: 22.3 against 21.3, and 9.5 against 9.5. |
+| Up the stair | 2 crossings. From storey 65: 24.6 against 20.1, then 20.9 against 16.3. Crossing off: 24.5 against 19.2, and 20.6 against 17.1. Each step up a tread is the larger change, as on the ramps and the tower's stairs. |
+| Down the hole | 2 crossings in one fall, 10 frames apart. From storey 64: 36.9 against 37.2, then 15.4 against 18.1. Crossing off: 37.9 against 36.4, then 14.6 against 15.6. The player lands on the storey below. |
+| Frame rate, no cap | At 128 storeys, storey 64: 722 to 740 frames a second with only the own part drawn, 533 to 577 with the other parts (0.8 to 0.9 ms of each frame for them). At one storey, measured the same way: about 3,600 and 3,400. The plain tower at 256 floors (816 by 527 squares, 2,938 lights): about 1,050 and 890, with 0.47 ms of each frame spent hiding the other floors' pieces even when they are not drawn. So most of the cost is the size of the whole level, in the tower as in the weave, and the weave at 128 storeys is half as big again. Every run had another copy of the game open on the PC. |
+| The game's output | No exceptions. |
+
+Seen in the pictures: from the stair's head down it and from its foot up it, the hole from its alcove and from
+below. Every before and after pair of a still crossing is the same picture. The holes' alcoves are dark at their end,
+where no light reaches.
+
+The single storey (`-Floors 1`, no links) was proved again after these changes with the same figures as before
+(worst still crossing 0.012, every walk's crossings right). So was the tower, which has no
+storeys: at 3 floors its worst still crossings were 0.006 (stairwells) and 0.007 (holes), and at 64 floors 0.049 and
+0.047, with a fall through all 63 crossings, as before.
+
+Not tried yet: monsters, items and saving on it (the weave level is never saved), Delver HD, and the map.
+
+## A way to build it
+
+1. **Prove it on the tower** (hand-built, like the first proof): done, above.
+2. **The `Layout` changes** above, with the tower's proofs run again at 3 and 64 floors: done, above, proved on
+   storeys of the weave up to 128 (256 parts).
+3. **The maze, `Settings.maze` 4**: weave crossings first (the simplest), then bridges over halls and galleries,
+   then windows across heights.
+4. **The map**: a page per floor with both layers, decks with edges, seen versus been.
+5. **Play it**: loops across heights, drops that are shortcuts, the orb's room seen from a bridge long before it is
+   reached.

@@ -697,6 +697,25 @@ drawing. A saved game shows it too, for a twentieth of a second. The level is ma
 A game made after another was saved in the same sitting took 11 s instead of 2: the game's copying of things keeps a list
 as big as the biggest level saved, and wipes it all for each thing copied. `Finishing.quickCopies` gives it a new one.
 
+### Passages over and under each other (the weave test)
+
+A test for a maze that winds over and under itself (`CROSSOVER.md`): one floor with a **gallery layer**, a second part
+of the map that is the same place as the floor, cut apart at 1.6 above its walking height, just over a passage's roof.
+Passages stay in the floor's part; decks (bridges, raised passages) are in the gallery layer's; ramps and the tall room
+are in both, as the tower's stairwells and holes are. It has a passage that goes over another (ramp up, deck, ramp down,
+the passage under it going through a low squeeze) and a bridge across a tall room, both on loops.
+`.\tools\run-test.ps1 -Level weave`, then `.\tools\test-weave.ps1`. Proved on 2026-12-19: crossing standing still at
+nine places changed the picture by at most 0.012 (0.022% of pixels), walks and a fall off the bridge across the
+crossings changed frames like the same walks with crossing off, walking under the deck and the bridge crossed nothing,
+and the gallery layer cost 0.014 ms a frame.
+
+`-Floors N` stacks N such storeys (1 to 128, two parts each: the tower's 256), 4 apart, joined by a stair and a hole
+down from each. Between storeys a body crosses only there (links, as in the maze), and between a storey's own two parts
+anywhere (`Layout.withStoreys`), and the player's own storey is always drawn whole. At 128 storeys it starts in 0.3 s;
+on the top, middle and bottom storeys, and down the stair, up it and down the hole from storeys 0 and 64, every proof
+held (the worst still crossing 0.140 at storey 127, scattered pixels from the precision of places far from the map's
+corner), at 533 to 740 frames a second. The figures are in `CROSSOVER.md`.
+
 ## Build and run
 
 PowerShell, from the repository's folder. Delver is looked for in
@@ -834,6 +853,7 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `mod/DelverFloors/src/delverfloors/Main.java` | Starts the test game, puts in the tower, the dungeon or the pit, or takes back a saved level of floors, and moves the player across. |
 | `.../Layout.java` | Where each floor is, the one rule for crossing, each floor's band, and the links between floors. |
 | `.../Tower.java` | Builds the test tower: the floors and their heights, the holes, the stairwells, the looks and the lights. |
+| `.../Weave.java` | Builds the weave test: storeys of a floor and its gallery layer, joined by a stair and a hole, laid as columns of open spaces and cut into the parts. |
 | `.../Dungeon.java`, `DungeonTests.java` | Builds a stack of the game's generated floors joined by holes; its map, walker and figures for the tests. |
 | `.../Pit.java`, `PitTests.java` | Builds the pit (with the orb's place and the way out); its map, checks and figures for the tests. |
 | `.../Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, Steam held back, the mod letting go after the win; its test requests. |
