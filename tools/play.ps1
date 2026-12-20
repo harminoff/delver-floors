@@ -13,11 +13,12 @@
 #   .\tools\play.ps1 -Level maze         # straight into a maze
 #   .\tools\play.ps1 -Level weave        # straight into the weave test: passages over and under each other (CROSSOVER.md),
 #                                        # -Floors storeys of it joined by stairs and holes (8 when not given)
+#   .\tools\play.ps1 -Level layers       # straight into the layers test: a way through thin layers (CROSSOVER.md), -Floors of them
 #   .\tools\play.ps1 -Level maze -Settings 'maze=4'   # a maze with passages over and under each other (on trial)
 #   .\tools\play.ps1 -Continue           # straight into the game saved in the first slot
 param(
     [string]$Seed = '1',
-    [ValidateSet('pit', 'maze', 'dungeon', 'tower', 'overworld', 'weave')][string]$Level = 'pit',
+    [ValidateSet('pit', 'maze', 'dungeon', 'tower', 'overworld', 'weave', 'layers')][string]$Level = 'pit',
     [int]$Floors = 0,
     # Settings for the level, as the tests give them ('a=b;c=d', Settings.java).
     [string]$Settings = '',

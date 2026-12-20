@@ -34,6 +34,10 @@ final class ThingsTest {
             populateWeave(level);
             return;
         }
+        if (Layers.ON) {
+            populateLayers(level);
+            return;
+        }
         Layout layout = Layout.now;
         if (layout == null || layout.floors < 2) {
             Main.log("no test things: they need two floors or more");
@@ -74,6 +78,18 @@ final class ThingsTest {
         item(level, "i2", b, 5.5f, 7.4f, false);
         Things.frozen = true;
         Main.log("weave test things put in, held still: " + Things.all(level).size());
+    }
+
+    /**
+     * The layers test's things (tools\test-layers-things.ps1): monsters m1 to m4 and items i1 and i2, parked along the
+     * top layer's gallery, its south side, and held still. Each proof puts the ones it needs where it wants them.
+     */
+    private static void populateLayers(Level level) {
+        for (int i = 1; i <= 4; i++) monster(level, "m" + i, 0, 20.5f + 1.5f * i, 23f);
+        item(level, "i1", 0, 28f, 22.6f, true);
+        item(level, "i2", 0, 29.5f, 22.6f, false);
+        Things.frozen = true;
+        Main.log("layers test things put in, held still: " + Things.all(level).size());
     }
 
     private static Monster monster(Level level, String id, int floor, float lx, float ly) {

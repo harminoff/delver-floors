@@ -19,6 +19,7 @@ param(
     # -Level pit: one tall level round an open shaft, rooms on every floor (tools\test-pit.ps1); 8 floors when
     # -Floors is not given; -Seed as for the dungeon.
     # -Level weave: passages over and under each other (tools\test-weave.ps1, CROSSOVER.md); -Floors: its storeys, 1 to 128, 1 when not given.
+    # -Level layers: thin layers a way climbs and drops through (tools\test-layers.ps1, CROSSOVER.md); -Floors: its layers, 1 to 64, 6 when not given.
     [string]$Level = 'tower',
     [string]$Seed = '',
     [string]$Rooms = '1',
@@ -30,6 +31,7 @@ if ($HDDev -and $HDPort -eq 47811) { throw 'not 47811: that is the port of the u
 $ErrorActionPreference = 'Stop'
 if ($Level -in 'pit', 'maze' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 8 }
 if ($Level -eq 'weave' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 1 }
+if ($Level -eq 'layers' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 6 }
 $test = (Resolve-Path (Join-Path $PSScriptRoot '..\test')).Path
 $game = Join-Path $test 'game'
 $pidFile = Join-Path $test 'game.pid'

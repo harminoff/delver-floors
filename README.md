@@ -756,6 +756,23 @@ picture no more than it changes on its own, every walk crossed as it should, and
 `test-styles.ps1 -Settings 'maze=5'` passed whole on seed 3 at 8 floors once chasers could pass a resting monster at
 the edge of a doorway (`Escape.standsIn`, for every kind of level; the pit's escape held as before).
 
+### Thin layers (the layers test)
+
+Another way to the same end (`CROSSOVER.md`): instead of floors of two parts, one stack of **thin layers**, each one
+passage high and 1.7 below the one above, any two neighbours crossing anywhere by height as the tower's floors do. A way
+climbs or drops a layer wherever it has a ramp (7 steps of 0.243, not a stair a storey tall), so passages lie over
+passages over passages, as many deep as the stack. The test (`DELVERFLOORS_LEVEL=layers`, 1 to 64 layers, 6 by default)
+is a well through every layer with a gallery round it on each, a bridge across it on each crossing the one below, and
+ramps down from each layer to the next.
+
+`.\tools\run-test.ps1 -Level layers [-Floors N]`, then `.\tools\test-layers.ps1`; `.\tools\test-layers-things.ps1`
+starts its own game. Proved on 2026-12-20 at 6, 16 and 64 layers: crossing standing still on every ramp both ways and
+in the well changed the picture by at most 0.076 (0.125% of pixels, at 64), the whole way down and back up crossed once
+for every layer, a fall down the well crossed every layer (63 at 64) and landed on its floor, and every layer in view
+cost about a millisecond a frame at 64 (830 to 1,030 frames a second, against 1,900 to 2,100 for the player's own
+layer alone). Monsters and items, on 6 layers: seen from other layers, crossing, falling the whole well, chasing down
+and up ramps, seeing up the well but not through a floor or a bridge, and blows across the line on a ramp.
+
 ## Build and run
 
 PowerShell, from the repository's folder. Delver is looked for in
@@ -893,6 +910,7 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `mod/DelverFloors/src/delverfloors/Main.java` | Starts the test game, puts in the tower, the dungeon or the pit, or takes back a saved level of floors, and moves the player across. |
 | `.../Layout.java` | Where each floor is, the one rule for crossing, each floor's band, and the links between floors. |
 | `.../Tower.java` | Builds the test tower: the floors and their heights, the holes, the stairwells, the looks and the lights. |
+| `.../Layers.java` | Builds the layers test: a stack of thin layers round a well, with galleries, bridges crossing each other and ramps between layers. |
 | `.../Weave.java` | Builds the weave test: storeys of a floor and its gallery layer, joined by a stair and a hole, laid as columns of open spaces and cut into the parts. |
 | `.../Dungeon.java`, `DungeonTests.java` | Builds a stack of the game's generated floors joined by holes; its map, walker and figures for the tests. |
 | `.../Pit.java`, `PitTests.java` | Builds the pit (with the orb's place and the way out); its map, checks and figures for the tests. |

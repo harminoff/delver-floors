@@ -205,6 +205,7 @@ import java.util.concurrent.TimeUnit;
  *   /goal                                    whether the orb, the way out, every floor and everything to be had are
  *                                            walked to, and whether the squares two floors share agree (GoalTests)
  *   /mazemap?floor=A                         the maze's plan of a floor, in letters (Maze.map)
+ *   /layers                                  the layers test's plan: its layers, heights and places (Layers)
  *   /crossovers                              a maze laid the fourth way: each floor's passages over others and its
  *                                            flight down, with their parts, heights and places (Maze.crossovers)
  *   /floorsmap[?open=1|key=N|wheel=1|click=K|reveal=1|shut=1|ui=1]  the map of the floors: opens it as the map key
@@ -765,6 +766,12 @@ final class DevServer {
                 Layout l = Layout.now;
                 if (l == null || !Settings.MAZE.equals(l.kind)) body = "{\"error\":\"the level is not a maze\"}";
                 else body = "{\"floor\":" + floor("floor") + ",\"map\":" + quote(Maze.plan(l.settings).map(floor("floor"))) + "}";
+                return true;
+            }
+        };
+        if (path.equals("/layers")) return new Job(ask) {
+            boolean step(Game game) {
+                body = Layers.ON ? Layers.describe() : "{\"error\":\"the level is not the layers test\"}";
                 return true;
             }
         };

@@ -55,6 +55,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
   proved with `test-crossover.ps1` and `test-styles.ps1 -Settings 'maze=4'`. `Settings.maze` 5 (on trial): bridges across
   rooms and galleries along their walls, out through the end wall or ending at it with a cache (`Crossover.kind`,
   `layRoomCrossings`); proved the same way on seeds 1, 3 and 9. Windows across heights are next.
+- **Thin layers** (2026-12-20, branch `feat/thin-layers`, `CROSSOVER.md`): another way to passages over and under each
+  other, one stack of layers each a passage high (1.7 apart), any two neighbours crossing anywhere, ramps of 7 small
+  steps between them. The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers) is proved at 6, 16 and 64
+  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze planned in layers is not begun.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -122,6 +126,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Main.java` | Started by the loader. Starts the test game, puts in the tower or the dungeon (or takes back a saved one), moves the player between floors (`crossIfDue`). The settings are listed at its top. |
 | `Layout.java` | Where each floor is: its part of the map, its slab and crossing heights, the links between floors, and which floors share a storey (`withStoreys`: they cross anywhere and are drawn together). The one rule for crossing (`crossTo`), each floor's band (`bandLow`, `bandHigh`), how far to move things (`shiftX`, `shiftY`), and what to draw (`mayShow`). `Layout.now` is the level being played. |
 | `Tower.java` | Builds the test tower: heights, holes, stairwells, looks, lights, and the lights for things that move. |
+| `Layers.java` | The layers test (`DELVERFLOORS_LEVEL=layers`): a stack of thin layers (`DELVERFLOORS_FLOORS`, 1 to 64), each a passage high, crossing anywhere, round a well with galleries, bridges crossing each other and ramps between layers; laid as the weave is; `/layers`. |
 | `Weave.java` | The weave test (`DELVERFLOORS_LEVEL=weave`): storeys (`DELVERFLOORS_FLOORS`, 1 to 128) of a floor with a gallery layer, a passage over another and a bridge over a tall room, joined by a stair and a hole, laid as columns of open spaces and cut into parts. `CROSSOVER.md` has the plan and the proofs. |
 | `Dungeon.java`, `DungeonTests.java` | A stack of the game's generated floors joined by holes, and its dev requests (map, walker, figures). |
 | `Pit.java`, `PitTests.java` | The pit, and its dev requests and checks. `Finishing.java` has the game's finishing steps, shared with the dungeon. The orb's place (`placeBoss`) and the way out (`placeExit`) are in `Pit`. |
@@ -162,7 +167,7 @@ Elsewhere in the repository:
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
-| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -218,6 +223,8 @@ somewhere else.
 .\tools\test-weave.ps1                        # the weave test's proofs, for run-test.ps1 -Level weave [-Floors N storeys]
 .\tools\test-weave-things.ps1                 # monsters and items in the weave: starts and stops its own games
 .\tools\test-crossover.ps1 [-Most N] [-Caches] # the maze's crossings, for run-test.ps1 -Level maze -Settings 'maze=5'
+.\tools\test-layers.ps1 [-Parts falls,...]   # the layers test's proofs, for run-test.ps1 -Level layers [-Floors N layers]
+.\tools\test-layers-things.ps1               # monsters and items in the layers test: starts and stops its own game
 .\tools\stop-test.ps1                         # stop the copy run-test.ps1 started
 .\tools\test-things.ps1                       # monsters, items, sound, saving: starts and stops its own games
 .\tools\test-dungeon.ps1 -Seed S -Floors N    # a generated dungeon: starts and stops its own game
@@ -235,7 +242,7 @@ somewhere else.
   the game is run with `test\game\jre-x64-windows`.
 - **Test options**, as environment variables (see the top of `Main.java`): `DELVERFLOORS_TEST=1`,
   `DELVERFLOORS_FLOORS` (the tower 1 to 256, 3 by default; the dungeon 1 to 32, 8 by default),
-  `DELVERFLOORS_LEVEL=dungeon`, `pit`, `maze`, `overworld` or `weave`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
+  `DELVERFLOORS_LEVEL=dungeon`, `pit`, `maze`, `overworld`, `weave` or `layers`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
   `DELVERFLOORS_WATER=1`, `DELVERFLOORS_PLAY=1` (mouse, UI and health as in the game; set by `play.ps1` only),
   `DELVERFLOORS_SLOT`, `DELVERFLOORS_PORT`, `DELVERFLOORS_SHOTS`.
 - **Dev server.** It answers on `127.0.0.1:47830`, never 47811, which is Delver HD's. Delver HD's own dev tools
@@ -502,6 +509,12 @@ Levels:
   another floor right under the player would see them through the slab. `Things.UNSEEN_OFF` stands them 0.8 off.
 - A test's walk (0.05 a frame) is three times a skeleton's pace, and across floors a monster follows by sight only: a
   chase in a test walks ahead with the monster held, then waits where it can see the player (`test-weave-things.ps1`).
+- A monster on the step of a ramp where the crossing height lies stands on the higher of the squares under its body, so it
+  crosses back and forth as it moves (nothing shows). A test counts a monster's crossings give or take pairs, and reads
+  where it stood every 2 frames to say which side a blow came from (`test-layers-things.ps1`).
+- A dev request waits 120 s for its job: a walk through many layers is walked in pieces (`test-layers.ps1`). A test's
+  `/walk` with a direction keeps walking while falling, so a long fall drifts: fall with `speed=0` from a held place.
+- A potion that lands faster than 0.2 breaks (`Potion.hitWorld`): a test's long fall uses food.
 - In a maze laid the fourth way a floor is two parts, so anything that takes a floor must say which it means: a part
   (`Layout.floorAt`, `/place?floor=`, the letters in logs) or a storey (`Ways`, the map's pages, the escape's counts;
   `Layout.storeyOf`, `bottomOf`, `topOf`). The upper part leaves out caverns' pieces, so a crossing there had a ramp in

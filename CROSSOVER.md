@@ -412,6 +412,67 @@ Three faults were found and fixed:
 Not done yet: bridges over a cavern's drop joined to the upper part, windows across heights, the map's deck edges and
 seen versus been, and a default.
 
+## Thin layers: the layers test (2026-12-20)
+
+The weave makes each floor two parts, a passage's floor and a gallery layer over it. That limits a floor to two
+heights, and the stairs between floors stay a whole storey tall. Thin layers are a different way to the same end: one
+stack of layers, each one passage high and only `PITCH` (1.7) below the one above, every two neighbours crossing
+anywhere by height, as the tower's floors do. A way goes up or down a layer wherever it climbs, so a passage can climb a
+layer, run on, climb another and come down again, and passages lie over passages over passages, as many deep as the
+stack. There are no floors and no storeys: a level's depth is the layer. Each climb is a ramp of 7 steps of 0.243, not a
+stair of 4.
+
+`Layers.java` (`DELVERFLOORS_LEVEL=layers`, `DELVERFLOORS_FLOORS` layers, 6 by default, 1 to 64) is a hand-built test
+of it, laid as the weave is (columns of open spaces cut into parts, one part a layer, with no links):
+
+- a **well** 10 squares across through every layer, from the bottom layer's floor to above the top one;
+- a **gallery** 2 wide round it on every layer, open to the well;
+- a **bridge** across the well on every layer but the bottom, east-west on even layers and north-south on odd ones, so
+  each crosses over the one below, on a slab 0.5 thick;
+- **ramps** of 6 steps down a lane outside the gallery, from each layer to the next, the east lane on even layers and
+  the west on odd ones, so the way down goes half round a gallery and down a ramp, half round the next and down the
+  other lane;
+- lamps on every gallery, in the ramps and over the well, each put in every part whose band it reaches. None casts
+  shadows: the game traces shadows along the map only, through solid squares, which differ from layer to layer.
+
+A layer's split from the one below is 1.45 over the lower one's walk (above its passages' roof, under the upper one's
+slab); a body crosses at 0.85 over it, halfway down a ramp, between its third and fourth steps.
+
+**Proved** with `.\tools\test-layers.ps1` (pictures named `l-`, figures in `test\shots\layers-results.txt`) and
+`.\tools\test-layers-things.ps1` (it starts its own game; `lt-`, `layers-things-results.txt`):
+
+| Layers | Still crossings (every ramp both ways, the well at three heights) | Walks and falls | Frames a second, uncapped: own layer / every layer | Start |
+|---|---|---|---|---|
+| 6 | 19, the most a picture changed 0.019 (0.030% of pixels) | Down from the top to the bottom and back up, 5 crossings each way; a fall down the well, 5; off a bridge onto the one below, 1 | 3,600 / 2,500 to 2,700 | 12 ms to lay |
+| 16 | 39, the most 0.050 (0.079%) | The same, 15 each way; the fall 15 | 2,900 to 3,300 / 1,500 to 1,700 | 7 ms to lay |
+| 64 | 135, the most 0.076 (0.125%) | The same, 63 each way (in 11 walks of up to 6 layers); the fall 63 | 1,900 to 2,100 / 830 to 1,030 | 28 ms to lay; the game up 24 s after it was started; 740 MB in all |
+
+Each crossing on a walk changed the picture about as much as the frame before it did, and as the same walk with
+crossing off. Two pictures of the same eye with nothing done differ by 0.000; the changes after a crossing are scattered
+single pixels, more of them far from the map's corner (as in the tower). Looking down the well from the top
+layer, every layer's bridge is drawn, crossing the one below into the dark; with the other layers left out the well is
+empty under the top gallery.
+
+Monsters and items (6 layers): seen on the bridge a layer down, on the well's floor from the top layer and on a gallery
+two layers down across the well; a monster and an item moved between layers on a ramp with no change to the picture; a
+monster and an item falling the whole well (5 crossings) and a monster off the gallery's edge onto the bridge below (1);
+chasing the player down a ramp, up a ramp, and along a gallery under another; seeing the player from the well's floor
+at its top edge, and not through a gallery's floor or a bridge from right under it; hitting the player beside them and
+across the crossing line on a ramp (2 of 7 blows struck from the layer above), but not through a floor or a bridge; and
+the player's blow across that line. No exceptions in any run.
+
+What the proofs taught:
+- **A monster on the step where a crossing lies crosses back and forth.** Its body spans both steps' squares, the game
+  stands it on the higher, and it steps up and down as it moves. Each crossing moves nothing, so nothing shows, but a
+  chase up a ramp crossed 3 or 5 times for 1. The same holds for the weave and the maze's ramps.
+- **A potion that falls far breaks**, as anywhere in the game (`Potion.hitWorld`, landing faster than 0.2).
+- **A walk through many layers takes longer than a dev request may** (120 s): the test walks the way in pieces.
+
+Not done: rooms, a planner that lays a maze in layers, the escape's chasers and the map counting layers, and the light
+(the test is dim, and black above the top layer). A level of 64 layers is 816 by 187 squares; the bands keep the
+drawing cheap, but every layer's walls in the well are built in each part, so the well's cost grows with the square of
+its depth.
+
 ## A way to build it
 
 1. **Prove it on the tower** (hand-built, like the first proof): done, above.
@@ -422,3 +483,5 @@ seen versus been, and a default.
 4. **The map**: a page per floor with both layers (done, above), decks with edges, seen versus been.
 5. **Play it**: loops across heights, drops that are shortcuts, the orb's room seen from a bridge long before it is
    reached.
+6. **Thin layers** in place of floors of two parts (above): the test level is proved to 64 layers, with monsters. Next,
+   a maze planned in layers.
