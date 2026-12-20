@@ -1,12 +1,18 @@
 # Proves the levels with a goal whatever their style, the maze above all (-Level maze, pit or dungeon): every floor is
 # walked to and back, the orb and the way out with them, the squares two floors share agree; the maze's stairs are
 # walked down and up, and a crossing on them is not seen; the orb is taken, the undead chase and climb the stairs, the
-# game is saved and started again mid-escape, and the way out wins. Pictures and results go to test\shots.
+# game is saved and started again mid-escape, and the way out wins; the map opens on the player's floor with a page a
+# floor, the way out marked, and turns. Pictures and results go to test\shots.
+#
+# Parts: goal (the walks of /goal, the exit and orb), stairs (the maze's, down and up, a crossing on them not seen), map,
+# escape (the boss, the door, the orb, the chase, a save mid-escape, the win). All when left out; the level is always
+# started and /goal always asked, as the others need it.
 #
 #   .\tools\test-styles.ps1 -Level maze -Seed 1 -Floors 8
+#   .\tools\test-styles.ps1 -Level pit -Seed 1 -Parts map               # only the map: a minute
 #   .\tools\test-styles.ps1 -Level maze -Seed 3 -Floors 4 -Settings 'size=3;tangle=2;wells=2;theme=cave'
 #   .\tools\test-styles.ps1 -Level dungeon -Seed 1 -Floors 3
-#   .\tools\test-styles.ps1 -Level maze -Seed 3 -Floors 16 -PlanOnly     # only the walks and the start-up time
+#   .\tools\test-styles.ps1 -Level maze -Seed 3 -Floors 16 -PlanOnly     # only the walks and the start-up time (-Parts goal)
 param(
     [ValidateSet('maze', 'pit', 'dungeon')][string]$Level = 'maze',
     [string]$Seed = '1',
@@ -14,8 +20,12 @@ param(
     [string]$Settings = '',
     [string]$Name = '',
     [int]$Port = 47830,
+    [string[]]$Parts = @('goal', 'stairs', 'map', 'escape'),
     [switch]$PlanOnly
 )
+$Parts = @($Parts | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # powershell -File gives one string
+if ($PlanOnly) { $Parts = @('goal') }
+foreach ($part in $Parts) { if ($part -notin 'goal', 'stairs', 'map', 'escape') { throw "no part $part`: goal, stairs, map, escape" } }
 $ErrorActionPreference = 'Stop'
 if ($Port -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
 $tools = $PSScriptRoot
@@ -68,7 +78,7 @@ function Find-Tread([string[]]$rows, [char]$letter) {
     , @((($xs | Measure-Object -Average).Average + 0.5), (($ys | Measure-Object -Average).Average + 0.5))
 }
 
-Set-Content -Path $results -Value "$Level, seed $Seed, $Floors floors, settings '$Settings' ($(Get-Date -Format s))"
+Set-Content -Path $results -Value "$Level, seed $Seed, $Floors floors, settings '$Settings', parts $($Parts -join ',') ($(Get-Date -Format s))"
 $dir = Join-Path $test "game\save\$slot"
 if (Test-Path $dir) { Remove-Item -Recurse -Force -LiteralPath $dir }
 Start-Level
@@ -84,6 +94,7 @@ function OnFloor([string]$letter, [int]$k) { $letter -eq (Letter $k) -or ($halve
 if ($halves) { Note "two parts a floor: $($g.floors) parts" }
 if ($g.error) { Check $false "a $Level with a goal ($($g.error))"; & (Join-Path $tools 'stop-test.ps1') | Out-Null; exit 1 }
 Check ($g.kind -eq $Level -and ($g.floors -eq $Floors -or $halves)) "a $Level of $Floors floors"
+if ($Parts -contains 'goal') {
 Check $g.orbWalkedBothWays 'the orb and the way out are walked between'
 # (The dungeon's floors are the game's own, with slopes and things a body slips past that this walk, by whole squares,
 # takes for shut: that its floors are got to through the holes is proved by test-dungeon.ps1, which walks and falls.)
@@ -102,17 +113,14 @@ Get-Dev '/look?at=exit&back=2.5&pitch=0' | Out-Null
 Shot 'exit'
 Get-Dev '/look?at=orb&back=5&pitch=-12' | Out-Null
 Shot 'orb'
+}
 
-if (-not $PlanOnly) {
-    Get-Dev '/look?at=orb&back=3&pitch=-10' | Out-Null
-    $there = @((Get-Dev '/boss').bosses | Where-Object { $_.active -and [double]$_.hp -gt 0 }).Count
-    $b = Get-Dev '/boss?do=kill'
-    Check ($there -eq 1 -and @($b.bosses | Where-Object { $_.active -and $_.hp -gt 0 }).Count -eq 0) 'the boss was there, and dies to the blow'
-    if ($Level -eq 'maze') {
+    if ($Level -eq 'maze' -and $Parts -contains 'stairs') {
         Get-Dev '/monsters?on=0' | Out-Null
         for ($k = 0; $k + 1 -lt $Floors; $k++) {
             $rows = @((Get-Dev "/mazemap?floor=$k").map -split '\s+' | Where-Object { $_ })
             $top = Find-Tread $rows 'a'; $two = Find-Tread $rows 'b'; $end = Find-Tread $rows 'n'
+            if (-not $top -or -not $end) { Note "no lettered stairs on floor $([char](65 + $k)) (a maze in layers has ramps: test-maze-layers.ps1)"; break }
             $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]
             $hx = $top[0] - 2 * $dx; $hy = $top[1] - 2 * $dy; $fx = $end[0] + 2 * $dx; $fy = $end[1] + 2 * $dy
             Clear-Screens
@@ -142,6 +150,40 @@ if (-not $PlanOnly) {
         }
         Get-Dev '/monsters?on=1' | Out-Null
     }
+
+if ($Parts -contains 'map') {
+    # By the way out (the start), the map revealed round it: our page, the player's floor, a page a floor, the door
+    # marked; then, with another floor been to (the stairs part walks to each), the arrow keys turn to it.
+    Get-Dev '/monsters?on=0' | Out-Null
+    Get-Dev '/look?at=exit&back=2.5&pitch=0' | Out-Null
+    Clear-Screens
+    Get-Dev '/floorsmap?ui=1&reveal=1&open=1' | Out-Null
+    Get-Dev '/shot?name=styles-settle&frames=10' | Out-Null   # the game's page is swapped for ours on the next frame
+    $m = Get-Dev '/floorsmap'
+    Note "map: $($m | ConvertTo-Json -Compress -Depth 4)"
+    Get-Dev "/shot?name=$tag-map&frames=30" | Out-Null
+    $seen = @($m.seen)
+    $been = @(for ($k = 0; $k -lt $Floors; $k++) { if ([int]$seen[(Part $k)] -gt 0 -or ($halves -and [int]$seen[2 * $k] -gt 0)) { $k } })
+    Check ($m.up -eq 'FloorsMapPage' -and [int]$m.page -eq [int]$m.own -and [int]$m.page -ge 0) "the map is ours, open on the player's floor (page $($m.page), the player on $($m.own))"
+    Check (@($m.marks).Count -eq $Floors) "the map has a page a floor ($(@($m.marks).Count) of $Floors)"
+    Check ([string]@($m.marks)[[int]$m.own] -match 'Way out') "the way out is marked on the player's page ($(@($m.marks)[[int]$m.own]))"
+    Check ($m.cornerUsed -and [int]$m.corner -ge 0) "the corner map is ours (part $($m.corner))"
+    if ($been.Count -ge 2) {
+        $key = if (@($been | Where-Object { $_ -gt [int]$m.page }).Count) { 20 } else { 19 }   # down a page, or up from the last
+        $t = Get-Dev "/floorsmap?key=$key"
+        Get-Dev "/shot?name=$tag-map-turned&frames=30" | Out-Null
+        Check ([int]$t.page -ne [int]$m.page -and $been -contains [int]$t.page) "the arrow keys turn to another floor been to ($($m.page) to $($t.page); been to $($been -join ','))"
+    } else { Note "only one floor been to ($($been -join ',')): the turning is not tried" }
+    Get-Dev '/floorsmap?shut=1&ui=0' | Out-Null
+    Clear-Screens
+    Get-Dev '/monsters?on=1' | Out-Null
+}
+
+if ($Parts -contains 'escape') {
+    Get-Dev '/look?at=orb&back=3&pitch=-10' | Out-Null
+    $there = @((Get-Dev '/boss').bosses | Where-Object { $_.active -and [double]$_.hp -gt 0 }).Count
+    $b = Get-Dev '/boss?do=kill'
+    Check ($there -eq 1 -and @($b.bosses | Where-Object { $_.active -and $_.hp -gt 0 }).Count -eq 0) 'the boss was there, and dies to the blow'
     Clear-Screens
     $x = Get-Dev '/useexit'
     Check ($x.message -match 'ORB' -and $x.levelChanged -eq $false) "without the orb the door refuses ($($x.message))"
@@ -157,6 +199,8 @@ if (-not $PlanOnly) {
         $k = $Floors - 2
         $rows = @((Get-Dev "/mazemap?floor=$k").map -split '\s+' | Where-Object { $_ })
         $top = Find-Tread $rows 'a'; $two = Find-Tread $rows 'b'
+    }
+    if ($Level -eq 'maze' -and $Floors -ge 2 -and $top) {
         $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]
         Get-Dev '/chase?on=0&clear=1' | Out-Null
         Get-Dev "/place?floor=$(Part $k)&x=$(F ($top[0] - 2 * $dx))&y=$(F ($top[1] - 2 * $dy))&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-20&hold=1" | Out-Null

@@ -13,11 +13,16 @@
 # (two crossings each), still crossings at both, and the same with crossing off. Then the map, the walk from start to
 # orb to exit (/goal), and the log.
 #
+# Parts: crossings, stairs, map, goal (all when left out). The log is always looked at.
+#
 #   .\tools\test-crossover.ps1                   # every crossing, every stair
+#   .\tools\test-crossover.ps1 -Parts map        # only the map: a minute
 #   .\tools\test-crossover.ps1 -Most 2           # the first two crossings of each kind only
 #   .\tools\test-crossover.ps1 -Caches           # only the galleries that end at their wall with a cache
-param([int]$Port = 47830, [int]$Most = 0, [switch]$Caches)
+param([int]$Port = 47830, [int]$Most = 0, [switch]$Caches, [string[]]$Parts = @('crossings', 'stairs', 'map', 'goal'))
 $ErrorActionPreference = 'Stop'
+$Parts = @($Parts | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # powershell -File gives one string
+foreach ($part in $Parts) { if ($part -notin 'crossings', 'stairs', 'map', 'goal') { throw "no part $part`: crossings, stairs, map, goal" } }
 $u = "http://127.0.0.1:$Port"
 $root = Join-Path $PSScriptRoot '..'
 $shots = Join-Path $root 'test\shots'
@@ -34,7 +39,7 @@ function Check($what, $ok) {
     if ($ok) { Out-Result "  ok: $what" } else { Out-Result "  FAILED: $what"; $script:failed.Add($what) }
 }
 New-Item -ItemType Directory -Force $shots | Out-Null
-Set-Content -Path $results -Value "Delver Floors crossover proofs, $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+Set-Content -Path $results -Value "Delver Floors crossover proofs, parts $($Parts -join ','), $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 $started = Get-Date
 $logStart = (Get-Content (Join-Path $root 'test\game.log')).Count
 
@@ -122,7 +127,7 @@ function LowEnd($c) { $lo = [int]$c.deckLo - 6; if (InRoom $c ($lo - 1)) { retur
 function HighEnd($c) { $hi = [int]$c.deckHi + 6; if (InRoom $c ($hi + 1)) { return $hi + 1.5 } else { return $hi + 2.5 } }
 
 $n = 0
-foreach ($c in $overs) {
+foreach ($c in $(if ($Parts -contains 'crossings') { $overs } else { @() })) {
     $p = "x-c$n"; $n++
     $lo = $c.lower; $up = $c.upper
     $kind = [int]$c.kind; $dLo = [int]$c.deckLo; $dHi = [int]$c.deckHi
@@ -202,7 +207,7 @@ foreach ($c in $overs) {
 # The stairs from each floor to the next: its own part (the link) to the next floor's upper part, then that to the
 # next floor's own part (one storey).
 $n = 0
-foreach ($s in @($plan.stairs)) {
+foreach ($s in $(if ($Parts -contains 'stairs') { @($plan.stairs) } else { @() })) {
     $p = "x-s$n"; $n++
     $top = $s.parts[0]; $mid = $s.parts[1]; $low = $s.parts[2]
     $down = if ([int]$s.dx -gt 0) { 0 } elseif ([int]$s.dx -lt 0) { 180 } elseif ([int]$s.dy -gt 0) { 90 } else { 270 }
@@ -225,9 +230,10 @@ foreach ($s in @($plan.stairs)) {
     Walk "$p-control-down-2" "floor=$mid&x=$(Num $mx)&y=$(Num $my)&feet=$(Num (([double]$c1[2] + [double]$c2[2]) / 2))&bearing=$down&pitch=0" "route=$(Num $s.foot[0]),$(Num $s.foot[1])&marks=$(Num $c2[2])&seconds=20"
     Get-Dev '/auto?on=1' | Out-Null
 }
-Out-Result "still crossings, the most a picture changed: $script:worst"
+if ($Parts -contains 'crossings' -or $Parts -contains 'stairs') { Out-Result "still crossings, the most a picture changed: $script:worst" }
 
 # The map: the top floor's page, revealed, with its decks drawn over its own part.
+if ($Parts -contains 'map') {
 Get-Dev "/place?floor=$($overs[0].upper)&$(At $overs[0] ([int]$overs[0].deckLo + 0.5) 1)&feet=$(Num $overs[0].deck)&bearing=0&pitch=0&hold=1" | Out-Null
 Get-Dev '/floorsmap?ui=1&reveal=1&open=1' | Out-Null
 Get-Dev '/shot?name=x-settle&frames=10' | Out-Null   # the game's page is swapped for ours on the next frame
@@ -238,8 +244,10 @@ $m = $map | ConvertFrom-Json
 Check "the map shows the player's floor ($($m.page)) as storey $($overs[0].floor)" ([int]$m.page -eq [int]$overs[0].floor -and [int]$m.own -eq [int]$overs[0].floor)
 Check "the map has one page a floor ($(@($m.marks).Count))" (@($m.marks).Count -eq [int]$plan.floors)
 Get-Dev '/floorsmap?shut=1&ui=0' | Out-Null
+}
 
 # From start to orb to exit, every square and item reached, and both parts of each floor the same where they share.
+if ($Parts -contains 'goal') {
 Get-Dev '/monsters?on=1' | Out-Null
 $goal = Get-Dev '/goal'
 Out-Result "goal: $goal"
@@ -252,6 +260,7 @@ Check "stairs and wells the same from both floors ($($g.sharedDiffer) of $($g.sh
 $own = @(for ($k = 0; $k -lt [int]$plan.floors; $k++) { @($g.gotToFromPlayer)[2 * $k + 1] })   # an upper part holds only its decks
 Check "every floor got to from the start ($(@($g.gotToFromPlayer) -join ','))" (@($own | Where-Object { $_ -lt 50 }).Count -eq 0)
 Check "both parts of each floor the same ($($g.storeyDiffer) of $($g.storeySquares) differ)" ([int]$g.storeyDiffer -eq 0)
+}
 
 $log = Get-Content (Join-Path $root 'test\game.log') | Select-Object -Skip $logStart
 $errors = @($log | Where-Object { $_ -match 'Exception|Error' })

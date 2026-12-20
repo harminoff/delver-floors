@@ -228,7 +228,7 @@ somewhere else.
 .\tools\test-floors.ps1                       # the tower's proofs, for the game run-test.ps1 started
 .\tools\test-weave.ps1                        # the weave test's proofs, for run-test.ps1 -Level weave [-Floors N storeys]
 .\tools\test-weave-things.ps1                 # monsters and items in the weave: starts and stops its own games
-.\tools\test-crossover.ps1 [-Most N] [-Caches] # the maze's crossings, for run-test.ps1 -Level maze -Settings 'maze=5'
+.\tools\test-crossover.ps1 [-Most N] [-Caches] [-Parts map,...] # the maze's crossings, for run-test.ps1 -Level maze -Settings 'maze=5'
 .\tools\test-layers.ps1 [-Parts falls,...]   # the layers test's proofs, for run-test.ps1 -Level layers [-Floors N layers]
 .\tools\test-layers-things.ps1               # monsters and items in the layers test: starts and stops its own game
 .\tools\test-maze-layers.ps1 [-Parts goal,...] [-Most N]  # a maze in layers, for run-test.ps1 -Level maze -Settings 'maze=6' [-Floors F]
@@ -237,12 +237,32 @@ somewhere else.
 .\tools\test-dungeon.ps1 -Seed S -Floors N    # a generated dungeon: starts and stops its own game
 .\tools\test-pit.ps1 -Seed S [-Sweep|-Repeat]  # the pit (25 minutes a seed): starts and stops its own games
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
-.\tools\test-styles.ps1 -Level maze|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d']  # any style, any settings
+.\tools\test-styles.ps1 -Level maze|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
 .\tools\test-overworld.ps1 -Seed S            # the outdoor level, its town, quests and entrances (8 minutes): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
 ```
+
+- **Which tests after a change.** Run what the change can reach, not everything: read the diff first, and where a change
+  is behind a setting or kind (`Layout.thin()`, `Settings.maze`), the other styles need no run. Use `-Parts` for one
+  part; a whole script is for a change to what it all rests on. The big sizes (64 layers, 256 floors: half an hour or
+  more) only when size or speed is what changed. Full runs take: the tower at 3 floors 3 minutes, at 64 44; the layers
+  test at 6 layers 5, at 16 11, at 64 37; a maze in layers at 16 17; the crossings of maze 5 4 to 24; monsters in the
+  weave 4, in the layers 3; the pit's escape 3 to 8 a pit; the pit 25 a seed; the outdoor level 8.
+
+  | What changed | Run |
+  |---|---|
+  | How one style is built (`MazeLayersBuild`, `Maze`, `Pit`, `Dungeon`, `Weave`, `Layers`) | That style's test: its pictures, standing-still, walks and falls |
+  | A plan only (`MazeLayers`, `Maze.plan`, `MazeShape`) | Its `goal` part, or `test-styles.ps1 -Parts goal` (`-PlanOnly`) |
+  | The chase (`Escape`, `Ways`, `Goal`) | The style's `chase` part; for the shared code, `test-escape.ps1` on one pit and `test-styles.ps1 -Parts escape` on one maze |
+  | Monsters and items (`Things*`, `ThingsLights`) | `test-things.ps1` and the style's monsters test (`test-weave-things`, `test-layers-things`), and a frame rate |
+  | Crossing and drawing (`Layout`, `Main.crossIfDue`, `FloorsHook`, `FloorsProgram`) | `test-floors.ps1` at 3 floors and the still parts of the weave and layers tests; with Delver HD if the shader changed |
+  | The map (`FloorsMap`, `FloorsMapPage`) | `-Parts map` of `test-styles` (a maze, a pit, a dungeon), `test-crossover` and `test-maze-layers` |
+  | Water, lava, particles | `test-water.ps1` |
+  | Saving (`ThingsSave`) | `test-things.ps1 -Parts save` |
+  | The outdoor level (`Overworld*`) | `test-overworld.ps1` |
+  | The menu, the pause menu, a player's copy | `/menu`, and a player's copy as in the lessons |
 
 - **Java versions.** The mod is compiled with `javac --release 8` against `delver.jar.original`, because the
   game runs on its own Java 8. The JDK on the path is newer. It compiles for 8, but it can't run the loader, so
