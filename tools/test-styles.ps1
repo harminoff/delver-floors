@@ -87,20 +87,24 @@ $g = Get-Dev '/goal'
 Note ($g | ConvertTo-Json -Compress)
 # A maze laid the fourth way (CROSSOVER.md) has two parts a floor, its decks (2k) over its own (2k + 1): floor k is
 # part Part(k) to stand on, and its letter is either part's.
-$halves = $Level -eq 'maze' -and [int]$g.floors -eq 2 * $Floors
+# A maze in layers (maze 6 or more) has two layers a floor too, each a page of its own: not halves of one.
+$inLayers = $Level -eq 'maze' -and $Settings -match '(^|;)\s*maze\s*=\s*([6-9]|\d\d)'
+$halves = $Level -eq 'maze' -and [int]$g.floors -eq 2 * $Floors -and -not $inLayers
 function Part([int]$k) { if ($halves) { 2 * $k + 1 } else { $k } }
 function Letter([int]$k) { "$([char](65 + (Part $k)))" }
 function OnFloor([string]$letter, [int]$k) { $letter -eq (Letter $k) -or ($halves -and $letter -eq "$([char](65 + 2 * $k))") }
 if ($halves) { Note "two parts a floor: $($g.floors) parts" }
+# The map's pages and the floors walked: a floor each, or in a maze in layers (Settings.maze 6) a layer each, two a floor.
+$pages = if ($halves) { $Floors } else { [int]$g.floors }
 if ($g.error) { Check $false "a $Level with a goal ($($g.error))"; & (Join-Path $tools 'stop-test.ps1') | Out-Null; exit 1 }
-Check ($g.kind -eq $Level -and ($g.floors -eq $Floors -or $halves)) "a $Level of $Floors floors"
+Check ($g.kind -eq $Level -and ($g.floors -eq $Floors -or $halves -or $g.floors -eq 2 * $Floors)) "a $Level of $Floors floors"
 if ($Parts -contains 'goal') {
 Check $g.orbWalkedBothWays 'the orb and the way out are walked between'
 # (The dungeon's floors are the game's own, with slopes and things a body slips past that this walk, by whole squares,
 # takes for shut: that its floors are got to through the holes is proved by test-dungeon.ps1, which walks and falls.)
 if ($Level -ne 'dungeon') { Check $g.orbGotToFromPlayer 'the orb is got to from the start' }
 Check ($g.exitIsDoor -and $g.exitWalkedBothWays) 'the way out is the game''s exit door, walked to and back'
-$own = @(for ($k = 0; $k -lt $Floors; $k++) { @($g.gotToFromPlayer)[(Part $k)] })   # a floor's upper part holds only its decks
+$own = @(for ($k = 0; $k -lt $pages; $k++) { @($g.gotToFromPlayer)[(Part $k)] })   # a floor's upper part holds only its decks
 if ($Level -ne 'dungeon') { Check (@($own | Where-Object { $_ -lt 50 }).Count -eq 0) "every floor is got to from the start ($($g.gotToFromPlayer -join ', ') squares)" }
 if ($halves) { Check ($g.storeyDiffer -eq 0) "both parts of each floor are the same where they share ($($g.storeySquares) squares; $(@($g.sharedDifferAt) -join '; '))" }
 if ($Level -eq 'maze') {
@@ -163,9 +167,9 @@ if ($Parts -contains 'map') {
     Note "map: $($m | ConvertTo-Json -Compress -Depth 4)"
     Get-Dev "/shot?name=$tag-map&frames=30" | Out-Null
     $seen = @($m.seen)
-    $been = @(for ($k = 0; $k -lt $Floors; $k++) { if ([int]$seen[(Part $k)] -gt 0 -or ($halves -and [int]$seen[2 * $k] -gt 0)) { $k } })
+    $been = @(for ($k = 0; $k -lt $pages; $k++) { if ([int]$seen[(Part $k)] -gt 0 -or ($halves -and [int]$seen[2 * $k] -gt 0)) { $k } })
     Check ($m.up -eq 'FloorsMapPage' -and [int]$m.page -eq [int]$m.own -and [int]$m.page -ge 0) "the map is ours, open on the player's floor (page $($m.page), the player on $($m.own))"
-    Check (@($m.marks).Count -eq $Floors) "the map has a page a floor ($(@($m.marks).Count) of $Floors)"
+    Check (@($m.marks).Count -eq $pages) "the map has a page a floor ($(@($m.marks).Count) of $pages)"
     Check ([string]@($m.marks)[[int]$m.own] -match 'Way out') "the way out is marked on the player's page ($(@($m.marks)[[int]$m.own]))"
     Check ($m.cornerUsed -and [int]$m.corner -ge 0) "the corner map is ours (part $($m.corner))"
     if ($been.Count -ge 2) {

@@ -306,7 +306,10 @@ $t = Get-Dev '/takeorb' | ConvertFrom-Json
 Check "the orb is picked up" ($t.holdingOrb -eq $true)
 Get-Dev '/chase?on=0&clear=1' | Out-Null
 Get-Dev '/monsters?on=1' | Out-Null
+# The escape's beams kill monsters near the player for them, and a level up's window holds the game still: shut it.
+function Clear-Screens { for ($i = 0; $i -lt 3; $i++) { if (-not (Get-Dev '/overlays?clear=1').cleared) { break }; Start-Sleep -Milliseconds 300 } }
 function Chase($what, $place, $from, $put, $to, $want, $seconds, $near) {
+    Clear-Screens
     Get-Dev '/chase?clear=1' | Out-Null
     Get-Dev "/place?$place&pitch=-15&hold=1" | Out-Null
     Start-Sleep 1
@@ -317,6 +320,7 @@ function Chase($what, $place, $from, $put, $to, $want, $seconds, $near) {
     $c = $null
     while ($clock.Elapsed.TotalSeconds -lt $seconds) {
         Start-Sleep 1
+        Clear-Screens
         $c = @((Get-Dev '/escape' | ConvertFrom-Json).chasers | Where-Object { $_.id -eq $id }) | Select-Object -First 1
         if ($c -and $c.floor -eq $want -and [double]$c.fromPlayer -lt 7) { break }   # a mage stops to cast from some way off
     }
@@ -344,7 +348,7 @@ Get-Dev '/chase?clear=1' | Out-Null
 $e0 = Get-Dev '/escape' | ConvertFrom-Json   # those put above are counted too
 Get-Dev '/chase?on=1' | Out-Null
 $clock = [Diagnostics.Stopwatch]::StartNew()
-do { Start-Sleep 2; $e = Get-Dev '/escape' | ConvertFrom-Json } while ($e.chase.spawned - $e0.chase.spawned -lt 3 -and $clock.Elapsed.TotalSeconds -lt 90)
+do { Start-Sleep 2; Clear-Screens; $e = Get-Dev '/escape' | ConvertFrom-Json } while ($e.chase.spawned - $e0.chase.spawned -lt 3 -and $clock.Elapsed.TotalSeconds -lt 90)
 $came = $e.chase.spawned - $e0.chase.spawned
 Check "the undead come, on good ground and not too near ($came in $([Math]::Round($clock.Elapsed.TotalSeconds)) s, on: $(@($e.chasers | ForEach-Object { $_.floor }) -join ' '); $($e.spawnsOnBadGroundAt -join '; '))" ($came -ge 3 -and $e.spawnsOnBadGround -eq $e0.spawnsOnBadGround -and $e.spawnsTooNear -eq $e0.spawnsTooNear)
 Get-Dev '/chase?clear=1&on=0' | Out-Null
