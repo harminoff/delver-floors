@@ -58,7 +58,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **Thin layers** (2026-12-20, branch `feat/thin-layers`, `CROSSOVER.md`): another way to passages over and under each
   other, one stack of layers each a passage high (1.7 apart), any two neighbours crossing anywhere, ramps of 7 small
   steps between them. The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers) is proved at 6, 16 and 64
-  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze planned in layers is not begun.
+  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze in layers: its plan is made and swept (`MazeLayers`, step 1 of `CROSSOVER.md`'s plan; `/mazelayers`), nothing built yet.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -136,6 +136,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons, and a Quest log button during an Adventure. |
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
 | `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); from 5, bridges and galleries in rooms (`layRoomCrossings`, `layBridge`, `layGallery`); `/crossovers`. |
+| `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb; from the settings alone, swept outside the game by its `main`; `/mazelayers`. Nothing built yet. |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along, and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |

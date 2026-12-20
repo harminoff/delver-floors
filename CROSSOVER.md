@@ -588,6 +588,53 @@ All of it from the settings alone (rule 1 of the maze: `Ways`, `/mazemap`, `/goa
 5. **Monsters and loot**, lit and furnished: `test-styles.ps1 -Settings 'maze=6'` whole, saved and started again.
 6. **Played**: on trial in the Custom Game, not yet the default.
 
+### Step 1 done: the plan alone (2026-12-20)
+
+`MazeLayers` makes the plan from the settings (seed, floors, size, tangle, chambers, wells; twice as many layers as
+floors) with nothing of the game's, so it is swept outside the game (`java -cp mod\DelverFloors\java;<delver.jar.original>
+delverfloors.MazeLayers sweep FROM TO LAYERS SIZE [TANGLE CHAMBERS WELLS]`, or `map SEED LAYERS SIZE` for every layer in
+letters), and in a running game by `/mazelayers` (answered anywhere; nothing is built yet, so `/mazemap` is left to the
+built maze). The last plan made is kept, as the level, the chasers and the map will each ask for it.
+
+What changed from the order above, each found by a sweep:
+
+- **The way is laid first, as a spine.** One tree grown from the start over every layer took ramps as they came, and
+  the way to the orb climbed 0 or 1 times in 16 layers: the tree reaches each layer by the nearest ramp down. Now a
+  profile of depths is drawn first (down one or two, now and then up one or two, about a fifth of the layers' count of
+  climbs, spread down the depth, never two climbs without two descents between, so the way doesn't bob between two
+  layers), and on each layer a winding passage is cut through rock from where the way came on to a far ramp of the
+  profile. It may cross a room's floor, never a passage or room it has been through: coming back to one lets the way
+  skip the climbs between. Where it is stuck (the pair's ramps used by earlier visits), it lays a fresh ramp where it
+  fits. The tree then grows off it.
+- **Nothing may skip a climb.** A ramp left over, a dead end opened onto a neighbour, a hole: each is kept only if the
+  way from the start to the orb keeps its number of climbs and at least 85% of its length. A well's lower rooms are come
+  into only by falling (their doors lead out): a passage beside the bottom of a well joined it from the side, and the
+  fall closed a loop that skipped four climbs.
+- **Rooms the tree never reaches are rock again** (0 to 2 a plan), rather than walled-in rooms.
+- **Dead ends** open onto a neighbour more than a layer's width away by walking from the start, worked out again every
+  ten opened (10 to 17 ways round on 16 layers). A walk from each dead end was most of the time.
+- **Blocks of rock** (2 to 4 cells a side, a third of each layer's free cells) are laid after the spine, so a layer is
+  part maze, part rock: about a quarter passages, a third rooms (tall rooms take their cells on every layer they reach).
+
+The figures, from the sweeps (seeds 1 to 12 unless said; ms is a whole plan, all its tries):
+
+| Floors (layers) | Size | Planned | Climbs on the way | Its length (cells) | ms |
+|---|---|---|---|---|---|
+| 1 (2) | 3, 4, 5 | 36 of 36 | 0 (0 to 2 at size 5) | 34 to 79 | 9 to 16 |
+| 2 (4) | 3, 5 | 24 of 24 | 0 to 3 | 62 to 218 | 9 to 24 |
+| 4 (8) | 3, 5 | 24 of 24 | 1 to 3 | 124 to 314 | 19 to 71 |
+| 8 (16), the default | 4 | 200 of 200 (seeds 1 to 200) | 3 to 8, mean 5.1 | 371 to 575 | 123 |
+| 16 (32) | 3 | 100 of 100 (seeds 2000 to 2099) | 3 to 10 | 459 to 783 | 63 |
+| 16 (32) | 5 | 50 of 50 (seeds 1000 to 1049) | 6 to 11 | 863 to 1,165 | 771 |
+
+Every plan of every sweep reaches every passage cell and every room it keeps from the start. Every setting of tangle,
+chambers and wells (0 and 2) plans on all 12 seeds at 8 floors. The maps were looked at layer by layer (seeds 1 and 9):
+passages winding between rooms and rock, galleries along tall rooms, ramps three cells long going down (`vvv`) and
+coming in (`^^^`), a well's holes, the orb's room on the bottom layer.
+
+Still to judge in the built maze: whether rooms a third of a layer are too many, and whether a way about 30 cells a
+layer is long enough.
+
 ## A way to build it
 
 1. **Prove it on the tower** (hand-built, like the first proof): done, above.

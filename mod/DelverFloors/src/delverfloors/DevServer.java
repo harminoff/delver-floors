@@ -205,6 +205,10 @@ import java.util.concurrent.TimeUnit;
  *   /goal                                    whether the orb, the way out, every floor and everything to be had are
  *                                            walked to, and whether the squares two floors share agree (GoalTests)
  *   /mazemap?floor=A                         the maze's plan of a floor, in letters (Maze.map)
+ *   /mazelayers?seed=S&floors=F[&size=Z&tangle=T&chambers=C&wells=W&layer=K]  the plan of a maze in thin layers
+ *                                            (MazeLayers, twice F layers; nothing built): its figures, and layer K in
+ *                                            letters, or every layer with layer=all; the menu's settings where not
+ *                                            given; answered anywhere
  *   /layers                                  the layers test's plan: its layers, heights and places (Layers)
  *   /crossovers                              a maze laid the fourth way: each floor's passages over others and its
  *                                            flight down, with their parts, heights and places (Maze.crossovers)
@@ -769,6 +773,33 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/mazelayers")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Settings s = Settings.menu.copy();
+                    s.seed = Long.parseLong(s("seed", String.valueOf(s.seed)));
+                    s.floors = (int) f("floors", s.floors);
+                    s.size = (int) f("size", s.size);
+                    s.tangle = (int) f("tangle", s.tangle);
+                    s.chambers = (int) f("chambers", s.chambers);
+                    s.wells = (int) f("wells", s.wells);
+                    long began = System.nanoTime();
+                    MazeLayers m = MazeLayers.plan(s);
+                    long ms = (System.nanoTime() - began) / 1000000;
+                    String which = s("layer", "0");
+                    StringBuilder maps = new StringBuilder();
+                    for (int k = 0; k < m.layers; k++) {
+                        if (!which.equals("all") && !which.equals(String.valueOf(k))) continue;
+                        maps.append(maps.length() > 0 ? "," : "").append("\"").append(k).append("\":").append(quote(m.map(k)));
+                    }
+                    String figures = m.describe();
+                    body = figures.substring(0, figures.length() - 1) + ",\"ms\":" + ms + ",\"maps\":{" + maps + "}}";
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
         if (path.equals("/layers")) return new Job(ask) {
             boolean step(Game game) {
                 body = Layers.ON ? Layers.describe() : "{\"error\":\"the level is not the layers test\"}";
