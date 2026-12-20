@@ -230,6 +230,11 @@ final class Things {
         int k = layout.floorAt(e.x, e.y);
         if (k <= 0 || !layout.thin()) return;   // (not the weave's storeys)
         float top = layout.cross[k - 1] + 0.5f - 0.25f;   // its z: its feet are 0.5 under it, as crossing has them
+        // Over a ramp's upper steps it rises with the ground, its feet a little over it, and so crosses up as a walker
+        // does: kept under the crossing height everywhere, a flier never climbed to the layer above.
+        Level level = Game.instance == null ? null : Game.instance.level;
+        Tile under = level == null ? null : level.getTileOrNull((int) Math.floor(e.x), (int) Math.floor(e.y));
+        if (under != null && !under.blockMotion) top = Math.max(top, under.floorHeight + 0.5f + 0.3f);
         Monster m = (Monster) e;
         if (m.z > top) m.z = top;
         if (m.targetz > top) m.targetz = top;

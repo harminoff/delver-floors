@@ -19,7 +19,7 @@ import java.util.Random;
  * on, each with its own props (the game's, named by their category and name in its own list), paving, walls and light. A
  * solid thing is put down only where the squares round it still join, so nothing is ever walled off by furniture.
  */
-final class MazeSets {
+class MazeSets {
     /** The sets of each place, and whether each wants a room of some breadth ("3": 3 cells the short way, "L": long). */
     private static final String[] DUNGEON = {"library", "barracks", "mess3", "store", "shrine3", "crypt3", "jail3", "arena4", "galleryL", "study", "messL", "mess", "cellar", "chapel", "ruin", "crypt"},
             CAVE = {"crystals", "nest", "mine3", "camp3", "pool3", "grove3", "mineL", "nest3", "crystals3", "camp", "grove", "pool", "bones", "mine"},
@@ -41,6 +41,18 @@ final class MazeSets {
     private final List<int[]> lit = new ArrayList<int[]>();
     int props;
 
+    /** For a maze laid otherwise (MazeLayersBuild): the grid's hooks below are given by a subclass. */
+    MazeSets(Level made, Random r, int part) {
+        m = null;
+        f = null;
+        s = null;
+        this.made = made;
+        this.r = r;
+        this.part = part;
+        taken = new boolean[part * part];
+        blocked = new boolean[part * part];
+    }
+
     MazeSets(Maze m, Maze.Floor f, Level made, Random r) {
         this.m = m;
         this.f = f;
@@ -56,7 +68,20 @@ final class MazeSets {
 
     /** What a room of w by d cells is: one the floor doesn't have yet, while there is one that suits it. */
     static String pick(Maze.Floor f, List<String> had, int w, int d, Random r) {
-        String[] all = f.cave() ? CAVE : f.sewer() ? SEWER : f.ruins() ? RUINS : DUNGEON;
+        return pick(f.cave() ? CAVE : f.sewer() ? SEWER : f.ruins() ? RUINS : DUNGEON, had, w, d, r);
+    }
+
+    /** The same for a place of a theme given by its name (the game's: DUNGEON, CAVE, SEWER, TEMPLE...). */
+    static String pick(String theme, List<String> had, int w, int d, Random r) {
+        String t = theme == null ? "" : theme.toUpperCase(java.util.Locale.ROOT);
+        return pick(t.contains("CAVE") ? CAVE : t.contains("SEWER") ? SEWER : ruinsTheme(t) ? RUINS : DUNGEON, had, w, d, r);
+    }
+
+    private static boolean ruinsTheme(String t) {
+        return t.contains("UNDEAD") || t.contains("TEMPLE") || t.contains("RUIN");
+    }
+
+    private static String pick(String[] all, List<String> had, int w, int d, Random r) {
         List<String> fit = new ArrayList<String>(), fresh = new ArrayList<String>();
         int little = Math.min(w, d), big = Math.max(w, d);
         for (String one : all) {
@@ -111,22 +136,34 @@ final class MazeSets {
     }
 
     static String floorOf(Maze.Floor f, String set) {
+        String own = floorOfSet(set, f.ruins());
+        return own != null ? own : skin(f, ROOM_FLOOR);
+    }
+
+    /** A set's own floor, or null for its place's. */
+    static String floorOfSet(String set, boolean ruins) {
         if (is(set, "library", "study", "gallery")) return "dungeon:16,16,24";
         if (is(set, "barracks", "mess", "cellar")) return "dungeon:24,16,25,26,16";
         if (is(set, "store", "jail")) return "dungeon:12,13";
-        if (is(set, "crypt", "tombs")) return f.ruins() ? "temple:17,11,16" : "dungeon:19";
+        if (is(set, "crypt", "tombs")) return ruins ? "temple:17,11,16" : "dungeon:19";
         if (is(set, "treasury")) return "temple:20,21,22";
-        if (is(set, "arena")) return f.ruins() ? "temple:16,8" : "dungeon:14,13";
-        return skin(f, ROOM_FLOOR);
+        if (is(set, "arena")) return ruins ? "temple:16,8" : "dungeon:14,13";
+        return null;
     }
 
     static String wallOf(Maze.Floor f, String set) {
+        String own = wallOfSet(set);
+        return own != null ? own : skin(f, ROOM_WALL);
+    }
+
+    /** A set's own walls, or null for its place's. */
+    static String wallOfSet(String set) {
         if (is(set, "library")) return "dungeon:28,28,1";
         if (is(set, "study", "gallery")) return "t1:15";
         if (is(set, "crystals")) return "cave:1,1,0,2";
         if (is(set, "treasury")) return "temple:3";
         if (is(set, "temple")) return "temple:2,2,5";
-        return skin(f, ROOM_WALL);
+        return null;
     }
 
     /** The picture a place has of a list, always the same one there. */
@@ -160,12 +197,75 @@ final class MazeSets {
         }
     }
 
+    // ------------------------------------------------------------------------------------------------ the grid
+
+    /** What the rooms' furnishing asks of the place it is in: the maze's floor here, another maze's in a subclass. */
+    int at(int x, int y) {
+        return s.at(x, y);
+    }
+
+    int kindAt(int x, int y) {
+        return s.kindAt(x, y);
+    }
+
+    byte lookAt(int x, int y) {
+        return s.look[s.at(x, y)];
+    }
+
+    int roomAt(int x, int y) {
+        return s.room[s.at(x, y)];
+    }
+
+    float walkZ() {
+        return Maze.walk(f.index);
+    }
+
+    /** The roof's height over a square. */
+    float roofZ(int x, int y) {
+        return Maze.walk(f.index) + s.roof[s.at(x, y)];
+    }
+
+    /** How high a room's lamps hang. */
+    float lampZ(int n) {
+        return Maze.walk(f.index) + 1.9f;
+    }
+
+    boolean cave() {
+        return f.cave();
+    }
+
+    boolean sewer() {
+        return f.sewer();
+    }
+
+    boolean ruins() {
+        return f.ruins();
+    }
+
+    String setOf(int n) {
+        return f.sets.get(n);
+    }
+
+    /** What a room is for (Maze.PLAIN, START, ORB, PIECE, CLOSET...). */
+    int whatOf(int n) {
+        return f.rooms.get(n)[4];
+    }
+
+    /** Whether a square's cell is kept clear (a crossing's run). */
+    boolean keptAt(int x, int y) {
+        return m.kept(f, Math.max(0, m.cellAt(x, y))) && m.cellAt(x, y) >= 0;
+    }
+
+    /** Whether a square is a hole: open, but not walked on. */
+    boolean holeAt(int x, int y) {
+        return m.hole(f.index, x, y);
+    }
+
     // ------------------------------------------------------------------------------------------------ finding places
 
     /** A room's first and last squares, or null if nothing of it is open. */
-    private int[] box(int n) {
-        int[] q = f.rooms.get(n);
-        if (q[4] == Maze.PIECE) return null;
+    int[] box(int n) {
+        if (whatOf(n) == Maze.PIECE) return null;
         int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, -1, -1};
         for (int[] p : squares(n)) {
             b[0] = Math.min(b[0], p[0]);
@@ -177,35 +277,35 @@ final class MazeSets {
     }
 
     /** A room's open squares, none over a hole or under one. */
-    private List<int[]> squares(int n) {
+    List<int[]> squares(int n) {
         int[] q = f.rooms.get(n);
         List<int[]> out = new ArrayList<int[]>();
         for (int y = Maze.square(q[1]); y < Maze.square(q[1] + q[3]) - 1; y++) {
             for (int x = Maze.square(q[0]); x < Maze.square(q[0] + q[2]) - 1; x++) {
-                if (s.kind[s.at(x, y)] == MazeShape.ROOM && !off(x, y)) out.add(new int[] {x, y});
+                if (kindAt(x, y) == MazeShape.ROOM && !off(x, y)) out.add(new int[] {x, y});
             }
         }
         return out;
     }
 
     private boolean byDoor(int x, int y) {
-        for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (s.kindAt(x + a, y + b) == MazeShape.DOOR) return true;
+        for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (kindAt(x + a, y + b) == MazeShape.DOOR) return true;
         return false;
     }
 
     /** Whether a solid thing may stand on a square: the open squares round it still join without it. */
     boolean mayBlock(int x, int y) {
-        if (m.kept(f, Math.max(0, m.cellAt(x, y))) && m.cellAt(x, y) >= 0) return false;
-        if (s.kindAt(x, y) == MazeShape.DOOR) return false;
+        if (keptAt(x, y)) return false;
+        if (kindAt(x, y) == MazeShape.DOOR) return false;
         // The eight squares round it, in order; odd ones share a side with it.
         int[][] ring = {{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};
         boolean[] pass = new boolean[8];
         int groups = 0;
         for (int q = 0; q < 8; q++) {
             int bx = x + ring[q][0], by = y + ring[q][1];
-            if (q % 2 == 1 && s.kindAt(bx, by) == MazeShape.DOOR) return false;
-            if (q % 2 == 1 && blocked[s.at(bx, by)] && !reached(bx, by, x, y)) return false;
-            pass[q] = MazeShape.open(s.kindAt(bx, by)) && !blocked[s.at(bx, by)] && !m.hole(f.index, bx, by);
+            if (q % 2 == 1 && kindAt(bx, by) == MazeShape.DOOR) return false;
+            if (q % 2 == 1 && blocked[at(bx, by)] && !reached(bx, by, x, y)) return false;
+            pass[q] = MazeShape.open(kindAt(bx, by)) && !blocked[at(bx, by)] && !holeAt(bx, by);
         }
         // Each run of open squares round it with a side in it is a way past; more than one means it would part them.
         for (int q = 0; q < 8; q++) {
@@ -221,25 +321,25 @@ final class MazeSets {
     private boolean reached(int x, int y, int notX, int notY) {
         for (int[] d : Maze.DIRS) {
             int bx = x + d[0], by = y + d[1];
-            if ((bx != notX || by != notY) && MazeShape.open(s.kindAt(bx, by)) && !blocked[s.at(bx, by)]) return true;
+            if ((bx != notX || by != notY) && MazeShape.open(kindAt(bx, by)) && !blocked[at(bx, by)]) return true;
         }
         return false;
     }
 
-    private float ground(int x, int y) {
-        return Maze.walk(f.index) + s.lift[s.at(x, y)];
+    float ground(int x, int y) {
+        return walkZ() + s.lift[at(x, y)];
     }
 
     /** Puts one of the game's things on a square; false if it may not stand there. */
     private boolean put(String category, String name, int x, int y, float ox, float oy, float up, float turn, boolean solid) {
-        int i = s.at(x, y);
+        int i = at(x, y);
         solid |= HARD.contains(name);
         if (taken[i] || off(x, y) || solid && (byDoor(x, y) || !mayBlock(x, y))) return false;
         taken[i] = true;
         if (solid) {
             blocked[i] = true;
             int nx = (int) Math.floor(x + 0.5f + ox), ny = (int) Math.floor(y + 0.5f + oy);   // it may stand over the line
-            if (MazeShape.open(s.kindAt(nx, ny))) blocked[s.at(nx, ny)] = true;
+            if (MazeShape.open(kindAt(nx, ny))) blocked[at(nx, ny)] = true;
         }
         thing(category, name, x + 0.5f + ox, y + 0.5f + oy, ground(x, y) + 0.5f + up, turn);
         return true;
@@ -256,7 +356,7 @@ final class MazeSets {
     }
 
     /** Whether a square must be left bare: in two floors' parts (a tread, a hole), or in a crossing (Settings.maze 4). */
-    private boolean off(int x, int y) {
+    boolean off(int x, int y) {
         return m.shared(f.index, x, y) || m.crossing(f.index, x, y, 0) != null;
     }
 
@@ -284,9 +384,9 @@ final class MazeSets {
         int done = 0;
         for (int[] q : all) {
             if (done >= most) break;
-            if (byDoor(q[0], q[1]) || s.look[s.at(q[0], q[1])] == MazeShape.WATER) continue;
+            if (byDoor(q[0], q[1]) || lookAt(q[0], q[1]) == MazeShape.WATER) continue;
             for (int[] d : Maze.DIRS) {
-                if (s.kindAt(q[0] + d[0], q[1] + d[1]) != MazeShape.ROCK) continue;
+                if (kindAt(q[0] + d[0], q[1] + d[1]) != MazeShape.ROCK) continue;
                 float off = 0.49f - depth;
                 if (put(category, name, q[0], q[1], d[0] * off, d[1] * off, 0f, turnTo(d[0], d[1]), solid)) done++;
                 break;
@@ -302,7 +402,7 @@ final class MazeSets {
         int done = 0;
         for (int[] q : all) {
             if (done >= most) break;
-            if (s.look[s.at(q[0], q[1])] == MazeShape.WATER) continue;
+            if (lookAt(q[0], q[1]) == MazeShape.WATER) continue;
             float off = solid ? 0.1f : 0.25f;
             if (put(category, name, q[0], q[1], (r.nextFloat() - 0.5f) * 2 * off, (r.nextFloat() - 0.5f) * 2 * off, 0f, r.nextInt(4) * 90f, solid)) done++;
         }
@@ -315,7 +415,7 @@ final class MazeSets {
         int done = 0;
         for (int y = b[1] + 1 + (b[3] - b[1] - 2) % apart / 2; y < b[3]; y += apart) {
             for (int x = b[0] + 1 + (b[2] - b[0] - 2) % apart / 2; x < b[2] && done < most; x += apart) {
-                if (s.room[s.at(x, y)] == n && s.kind[s.at(x, y)] == MazeShape.ROOM && s.look[s.at(x, y)] != MazeShape.WATER && put(category, name, x, y, 0f, 0f, 0f, turn, solid)) done++;
+                if (roomAt(x, y) == n && kindAt(x, y) == MazeShape.ROOM && lookAt(x, y) != MazeShape.WATER && put(category, name, x, y, 0f, 0f, 0f, turn, solid)) done++;
             }
         }
         return done;
@@ -327,7 +427,7 @@ final class MazeSets {
         double least = 1e9;
         for (int[] q : squares(n)) {
             double far = Math.hypot(q[0] - (b[0] + b[2]) / 2.0, q[1] - (b[1] + b[3]) / 2.0);
-            if (taken[s.at(q[0], q[1])] || far >= least) continue;
+            if (taken[at(q[0], q[1])] || far >= least) continue;
             least = far;
             best = q;
         }
@@ -336,11 +436,11 @@ final class MazeSets {
 
     /** Hung from the roof over a room or a passage. */
     private void hang(String category, String name, int x, int y, float down) {
-        thing(category, name, x + 0.5f, y + 0.5f, Maze.walk(f.index) + s.roof[s.at(x, y)] + 0.5f - down, 0f);
+        thing(category, name, x + 0.5f, y + 0.5f, roofZ(x, y) + 0.5f - down, 0f);
     }
 
     private void mark(GenInfo.Markers what, int x, int y) {
-        taken[s.at(x, y)] = true;
+        taken[at(x, y)] = true;
         made.editorMarkers.add(new EditorMarker(what, x, y));
     }
 
@@ -428,28 +528,29 @@ final class MazeSets {
         }
     }
 
-    private void room(int n) {
-        int[] q = f.rooms.get(n), b = box(n);
-        String set = f.sets.get(n);
+    void room(int n) {
+        int[] b = box(n);
+        int what = whatOf(n);
+        String set = setOf(n);
         int size = squares(n).size(), walls = Math.max(2, (int) Math.sqrt(size));
-        float up = Maze.walk(f.index) + 1.9f;
+        float up = lampZ(n);
         int[] mid = middle(n);
-        if (q[4] == Maze.CLOSET) {
+        if (what == Maze.CLOSET) {
             closet(n, mid);
             return;
         }
         if (set == null) {   // the start's room, the orb's, a well's
-            if (q[4] == Maze.START) {
+            if (what == Maze.START) {
                 along(n, "Breakables", "Barrel", 2, 0.25f, false);
                 scatter(n, "Clutter", "Bones_1", 1, false);
                 lamps(b, up, 0.8f, 0.55f, 0.3f, 5f);
-            } else if (q[4] == Maze.ORB) {
-                along(n, f.cave() ? "Cave Sets" : "Generator", f.cave() ? "Crystal" : "Temple Brazier", 6, 0.4f, !f.cave());
+            } else if (what == Maze.ORB) {
+                along(n, cave() ? "Cave Sets" : "Generator", cave() ? "Crystal" : "Temple Brazier", 6, 0.4f, !cave());
                 scatter(n, "Clutter", "Bones_1", 3, false);
                 scatter(n, "Clutter", "Skull", 4, false);
             } else {
-                if (f.cave()) along(n, "Misc Meshes", "Log", 2, 0.3f, false);
-                else if (!f.sewer()) along(n, f.ruins() ? "Misc Meshes" : "Dungeon Sets", f.ruins() ? "Obelisk" : "Pilaster", 6, f.ruins() ? 0.2f : 0.13f, false);
+                if (cave()) along(n, "Misc Meshes", "Log", 2, 0.3f, false);
+                else if (!sewer()) along(n, ruins() ? "Misc Meshes" : "Dungeon Sets", ruins() ? "Obelisk" : "Pilaster", 6, ruins() ? 0.2f : 0.13f, false);
                 lamps(b, up, 0.5f, 0.5f, 0.45f, 5.5f);
             }
             return;
@@ -517,12 +618,12 @@ final class MazeSets {
             rows(n, "Misc Meshes", "Headstone", 3, Math.max(4, size / 12), 0f, false);
             scatter(n, "Clutter", "Skeleton", 2, false);
             scatter(n, "Clutter", "Candle_2", 4, false);
-            along(n, "Misc Meshes", f.ruins() ? "Obelisk" : "Well", f.ruins() ? 4 : 0, 0.2f, false);
+            along(n, "Misc Meshes", ruins() ? "Obelisk" : "Well", ruins() ? 4 : 0, 0.2f, false);
             lamps(b, up, 0.35f, 0.75f, 0.6f, 5.5f);
         } else if (is(set, "jail")) {
             jail(n, b);
         } else if (is(set, "arena")) {
-            around(n, mid, 4, f.ruins() ? "Generator" : "Dungeon Sets", f.ruins() ? "Temple Brazier" : "Wood Post", f.ruins());
+            around(n, mid, 4, ruins() ? "Generator" : "Dungeon Sets", ruins() ? "Temple Brazier" : "Wood Post", ruins());
             scatter(n, "Clutter", "Bones_1", 5, false);
             scatter(n, "Clutter", "Skull", 4, false);
             scatter(n, "Clutter", "Skeleton", 1, false);
@@ -551,9 +652,9 @@ final class MazeSets {
             lamps(b, up, 0.45f, 0.75f, 0.2f, 4.5f);
         } else if (is(set, "mine")) {
             for (int[] at : squares(n)) {
-                int i = s.at(at[0], at[1]);
-                if ((s.look[i] == MazeShape.RAIL_X || s.look[i] == MazeShape.RAIL_Y) && !taken[i] && r.nextFloat() < 0.2f) {
-                    if (put("Misc Meshes", "Mine Cart", at[0], at[1], 0f, 0f, 0f, s.look[i] == MazeShape.RAIL_X ? 0f : 90f, true)) break;
+                int i = at(at[0], at[1]);
+                if ((lookAt(at[0], at[1]) == MazeShape.RAIL_X || lookAt(at[0], at[1]) == MazeShape.RAIL_Y) && !taken[i] && r.nextFloat() < 0.2f) {
+                    if (put("Misc Meshes", "Mine Cart", at[0], at[1], 0f, 0f, 0f, lookAt(at[0], at[1]) == MazeShape.RAIL_X ? 0f : 90f, true)) break;
                 }
             }
             along(n, "Dungeon Sets", "Wood Beam Vertical", walls / 2, 0.26f, false);
@@ -567,8 +668,8 @@ final class MazeSets {
             scatter(n, "Clutter", "Bowl", 2, false);
             along(n, "Breakables", "Crate", 2, 0.28f, false);
         } else if (is(set, "pool", "cistern")) {
-            along(n, f.cave() ? "Cave Sets" : "Breakables", f.cave() ? "Crystal" : "Barrel", 4, 0.28f, false);
-            if (f.sewer()) along(n, "Generator", "Upward Pipe", 3, 0.28f, true);
+            along(n, cave() ? "Cave Sets" : "Breakables", cave() ? "Crystal" : "Barrel", 4, 0.28f, false);
+            if (sewer()) along(n, "Generator", "Upward Pipe", 3, 0.28f, true);
             else along(n, "Misc Meshes", "Log", 2, 0.3f, false);
             for (int k = 0; k < 3; k++) {
                 int[] at = any(n);
@@ -637,7 +738,7 @@ final class MazeSets {
     private void around(int n, int[] mid, int far, String category, String name, boolean solid) {
         for (int c = 0; c < 4; c++) {
             int x = mid[0] + (c % 2 == 0 ? -far : far), y = mid[1] + (c / 2 == 0 ? -far : far);
-            if (s.kindAt(x, y) == MazeShape.ROOM && s.room[s.at(x, y)] == n) put(category, name, x, y, 0f, 0f, 0f, c % 2 * 90f, solid);
+            if (kindAt(x, y) == MazeShape.ROOM && roomAt(x, y) == n) put(category, name, x, y, 0f, 0f, 0f, c % 2 * 90f, solid);
         }
     }
 
@@ -649,7 +750,7 @@ final class MazeSets {
     private void creature(int n) {
         for (int tries = 0; tries < 30; tries++) {
             int[] q = any(n);
-            if (q == null || taken[s.at(q[0], q[1])] || s.look[s.at(q[0], q[1])] == MazeShape.WATER || byDoor(q[0], q[1])) continue;
+            if (q == null || taken[at(q[0], q[1])] || lookAt(q[0], q[1]) == MazeShape.WATER || byDoor(q[0], q[1])) continue;
             mark(GenInfo.Markers.monster, q[0], q[1]);
             return;
         }
@@ -662,15 +763,15 @@ final class MazeSets {
         for (int a = from; a <= to; a++) {
             boolean gap = (a - from) % 3 == 1;
             int x = alongX ? a : wall + 2, y = alongX ? wall + 2 : a;
-            if (!gap && s.kindAt(x, y) == MazeShape.ROOM) put("Misc Meshes", "Bars", x, y, 0f, 0f, 0f, alongX ? 0f : 90f, true);
+            if (!gap && kindAt(x, y) == MazeShape.ROOM) put("Misc Meshes", "Bars", x, y, 0f, 0f, 0f, alongX ? 0f : 90f, true);
             if (!gap) continue;
             x = alongX ? a : wall;
             y = alongX ? wall : a;
-            if (s.kindAt(x, y) == MazeShape.ROOM && r.nextFloat() < 0.8f) put("Clutter", r.nextBoolean() ? "Skeleton" : "Bones_1", x, y, 0f, 0f, 0f, 0f, false);
+            if (kindAt(x, y) == MazeShape.ROOM && r.nextFloat() < 0.8f) put("Clutter", r.nextBoolean() ? "Skeleton" : "Bones_1", x, y, 0f, 0f, 0f, 0f, false);
         }
         along(n, "Furniture", "Bed", 2, 0.26f, false);
         put("Furniture", "Table", middle(n)[0], middle(n)[1], 0f, 0f, 0f, 0f, true);
-        lamp((b[0] + b[2] + 1) / 2f, (b[1] + b[3] + 1) / 2f, Maze.walk(f.index) + 1.9f, 0.6f, 0.4f, 0.25f, 4.5f);
+        lamp((b[0] + b[2] + 1) / 2f, (b[1] + b[3] + 1) / 2f, lampZ(n), 0.6f, 0.4f, 0.25f, 4.5f);
         creature(n);
     }
 
@@ -681,8 +782,8 @@ final class MazeSets {
         if (pick < 0.35f) {
             scatter(n, "Clutter", "Skeleton", 1, false);
             scatter(n, "Clutter", "Candle_1", 1, false);
-        } else if (pick < 0.7f) along(n, "Breakables", f.ruins() ? "Pot" : f.cave() ? "Spider_Egg" : "Crate", 2, 0.28f, false);
-        else along(n, f.cave() ? "Cave Sets" : "Dungeon Sets", f.cave() ? "Crystal" : "Shelf Filled", 1, 0.15f, false);
+        } else if (pick < 0.7f) along(n, "Breakables", ruins() ? "Pot" : cave() ? "Spider_Egg" : "Crate", 2, 0.28f, false);
+        else along(n, cave() ? "Cave Sets" : "Dungeon Sets", cave() ? "Crystal" : "Shelf Filled", 1, 0.15f, false);
     }
 
     /** What stands in the halls' bays, the same down both sides of a hall so that it reads as one. */

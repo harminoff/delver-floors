@@ -182,7 +182,8 @@ import java.util.concurrent.TimeUnit;
  *   /doors                                   opens every door
  *   /light                                   the light where the player is
  *   /squares?floor=B&x=60&y=20&r=5&all=0     the floor's squares round a local place: heights, # walls, ~ water,
- *                                            / slopes, * solid things (all=1: and the things listed, solid or not)
+ *                                            / slopes, * solid things (all=1: and the things listed, solid or not;
+ *                                            roofs=1: the roofs' heights in place of the floors')
  *   /atlas?name=N                            where a set of textures is used (a mod's, by its name in walltextures.dat):
  *                                            squares on each floor that have it, by piece of 17 squares
  *   /cut?on=0|1                              drawing only the other floors' pieces near the links that lead to them
@@ -202,8 +203,9 @@ import java.util.concurrent.TimeUnit;
  *                                            clear=1 takes it away; such a screen pauses the game and hides the view
  *
  * Any level with a goal (the pit, the maze, the dungeon):
- *   /goal                                    whether the orb, the way out, every floor and everything to be had are
- *                                            walked to, and whether the squares two floors share agree (GoalTests)
+ *   /goal?at=N                               whether the orb, the way out, every floor and everything to be had are
+ *                                            walked to, and whether the squares two floors share agree (GoalTests);
+ *                                            with at, the squares not walked listed on floor N (a letter) only
  *   /mazemap?floor=A                         the maze's plan of a floor, in letters (Maze.map); in a maze in layers,
  *                                            a layer's
  *   /mazelayers?seed=S&floors=F[&size=Z&tangle=T&chambers=C&wells=W&layer=K&places=1]  the plan of a maze in thin
@@ -828,7 +830,8 @@ final class DevServer {
         };
         if (path.equals("/goal")) return new Job(ask) {
             boolean step(Game game) {
-                body = GoalTests.check(game);
+                String at = ask.get("at");
+                body = GoalTests.check(game, at == null || at.isEmpty() ? -1 : Character.toUpperCase(at.charAt(0)) - 'A');
                 return true;
             }
         };
@@ -1051,7 +1054,7 @@ final class DevServer {
         };
         if (path.equals("/squares")) return new Job(ask) {
             boolean step(Game game) {
-                body = DungeonTests.squares(game.level, floor("floor"), (int) f("x", 0f), (int) f("y", 0f), (int) f("r", 5f), "1".equals(s("all", "0")));
+                body = DungeonTests.squares(game.level, floor("floor"), (int) f("x", 0f), (int) f("y", 0f), (int) f("r", 5f), "1".equals(s("all", "0")), "1".equals(s("roofs", "0")));
                 return true;
             }
         };

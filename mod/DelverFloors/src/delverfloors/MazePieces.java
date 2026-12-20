@@ -72,7 +72,7 @@ final class MazePieces {
             fit(m, f.index, piece);
             made.paste(piece, p.x, p.y);
             ways(m, f, p, made);
-            unstick(m, p, made);
+            unstick(m.part, p, made);
         }
     }
 
@@ -108,7 +108,7 @@ final class MazePieces {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<Object[]> read(String folder) throws Exception {
+    static List<Object[]> read(String folder) throws Exception {
         Method files = DungeonGenerator.class.getDeclaredMethod("getLevelFilesInDir", String.class);
         files.setAccessible(true);
         ArrayMap<String, FileHandle> found = (ArrayMap<String, FileHandle>) files.invoke(null, folder);
@@ -124,8 +124,12 @@ final class MazePieces {
 
     /** Moves a room to its floor's height and keeps it between the floors above and below. */
     private static void fit(Maze m, int k, Level piece) {
+        fit(piece, Maze.walk(k) + 0.5f, Maze.walk(k) - 0.6f, Maze.walk(k) + MazeShape.TOP);
+    }
+
+    /** Moves a room up by shift and keeps its floors over low and its roofs under high; its bottomless pits made shallow. */
+    static void fit(Level piece, float shift, float low, float high) {
         int n = Maze.PIECE_WIDE;
-        float shift = Maze.walk(k) + 0.5f, low = Maze.walk(k) - 0.6f, high = Maze.walk(k) + MazeShape.TOP;
         List<int[]> pits = new ArrayList<int[]>();
         for (int y = 0; y < n; y++) {
             for (int x = 0; x < n; x++) {
@@ -193,14 +197,14 @@ final class MazePieces {
      * No place in the room that a body gets into and can't walk out of again: such a square is raised to a step under the
      * one it would climb to, again and again from the new edge, and what still can't be left is filled in.
      */
-    private static void unstick(Maze m, Maze.Piece p, Level made) {
-        int part = m.part, n = part * part;
+    static void unstick(int part, Maze.Piece p, Level made) {
+        int n = part * part;
         boolean[] held = new boolean[n];
         PitTests.markBlocked(made, part, part, held);
         float[] e = new float[3];
         for (int pass = 0; pass < 80; pass++) {
             boolean last = pass == 79;
-            boolean[] got = flood(m, p, made, held, true), back = flood(m, p, made, held, false);
+            boolean[] got = flood(part, p, made, held, true), back = flood(part, p, made, held, false);
             boolean changed = false, stuck = false;
             for (int y = p.y; y < p.y + Maze.PIECE_WIDE; y++) {
                 for (int x = p.x; x < p.x + Maze.PIECE_WIDE; x++) {
@@ -236,8 +240,7 @@ final class MazePieces {
     }
 
     /** The room's squares got to from its ways in, jumping and dropping (or, the other way about, those walked back from). */
-    private static boolean[] flood(Maze m, Maze.Piece p, Level made, boolean[] held, boolean out) {
-        int part = m.part;
+    private static boolean[] flood(int part, Maze.Piece p, Level made, boolean[] held, boolean out) {
         boolean[] seen = new boolean[part * part];
         ArrayDeque<Integer> todo = new ArrayDeque<Integer>();
         for (int s = 0; s < 4; s++) {

@@ -58,11 +58,13 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **Thin layers** (2026-12-20, branch `feat/thin-layers`, `CROSSOVER.md`): another way to passages over and under each
   other, one stack of layers each a passage high (1.7 apart), any two neighbours crossing anywhere, ramps of 7 small
   steps between them. The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers) is proved at 6, 16 and 64
-  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze in layers, `Settings.maze` 6 (on trial, not in the menu): planned (`MazeLayers`) and built (`MazeLayersBuild`), no
-  monsters or loot yet; the escape's chasers led along a way that climbs and drops (`Ways.OfLayers`), a map of a page a layer with
-  the layers above and below faint and the ways' ends marked (steps 2 to 4 of `CROSSOVER.md`'s plan); proved at 16 and 32 layers (`test-maze-layers.ps1`): crossings standing still, walking and
-  falling, `/goal` on seeds 1, 3 and 9, a save and load, chasers a layer below, a layer above and two below reaching the
-  player (fliers the weakest); 0.3 to 0.4 s to make, 720 to 1,300 frames a second with every layer drawn.
+  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze in layers, `Settings.maze` 6 (on trial, not in the menu): planned (`MazeLayers`) and built (`MazeLayersBuild`);
+  the escape's chasers led along a way that climbs and drops (`Ways.OfLayers`), a map of a page a layer with
+  the layers above and below faint and the ways' ends marked; monsters, loot, the game's rooms, our caverns and rooms
+  furnished as the maze's (`MazeSets`) (steps 2 to 5 of `CROSSOVER.md`'s plan); proved at 16 and 32 layers (`test-maze-layers.ps1`): crossings standing still, walking and
+  falling, `/goal` on seeds 1, 3 and 9, a save and load mid-escape and the win (`test-styles.ps1 -Settings 'maze=6'`), chasers a
+  layer below, a layer above and two below reaching the player (fliers coming down the weakest); 0.8 to 1 s to make, 275 to
+  560 frames a second with every layer drawn and its monsters.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -141,8 +143,8 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
 | `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); from 5, bridges and galleries in rooms (`layRoomCrossings`, `layBridge`, `layGallery`); `/crossovers`. |
 | `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`, `Settings.maze` 6): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb, every place got to leading back; from the settings alone, swept outside the game by its `main`; `/mazelayers` (with `places=1`, where things are). |
-| `MazeLayersBuild.java` | The maze in thin layers built from its plan: columns of open spaces cut into a part a layer, the game's torches by its markers (copied into a part that shares their squares), the orb and door. No monsters or loot yet. |
-| `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
+| `MazeLayersBuild.java` | The maze in thin layers built from its plan: columns of open spaces cut into a part a layer, the game's torches by its markers (copied into a part that shares their squares), the orb and door; each layer finished as the maze's floors are (monsters, loot, decoration, traps), the game's rooms (`piece`, two layers high, tried until their ways in join on foot) and our caverns (`cavern`) in their slots, and the rooms furnished by `MazeSets` (`Sets`, the layer's squares as it asks for them). |
+| `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms (reaching its grid through hooks a subclass gives for the maze in layers), and the game's own rooms put in it. |
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along (in a maze in layers, by a walk over its plan: `Ways.OfLayers`), and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
 | `FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and their sounds, and the test's own. |
@@ -248,7 +250,7 @@ somewhere else.
   is behind a setting or kind (`Layout.thin()`, `Settings.maze`), the other styles need no run. Use `-Parts` for one
   part; a whole script is for a change to what it all rests on. The big sizes (64 layers, 256 floors: half an hour or
   more) only when size or speed is what changed. Full runs take: the tower at 3 floors 3 minutes, at 64 44; the layers
-  test at 6 layers 5, at 16 11, at 64 37; a maze in layers at 16 17; the crossings of maze 5 4 to 24; monsters in the
+  test at 6 layers 5, at 16 11, at 64 37; a maze in layers at 16 20 (its chase alone 10 to 13); the crossings of maze 5 4 to 24; monsters in the
   weave 4, in the layers 3; the pit's escape 3 to 8 a pit; the pit 25 a seed; the outdoor level 8.
 
   | What changed | Run |
@@ -281,7 +283,7 @@ somewhere else.
   `/pitthings`, `/exp`, `/deaths`, `/overlays`, `/clock`), and the escape's (`/escape`, `/boss`, `/takeorb`,
   `/useexit`, `/chase`, `/look`). Jobs run only in the level of floors, except those marked to run anywhere
   (`/escape`, `/useexit`, `/shot`, `/menu`), which see the game's ending too. `/menu` works the menus by mouse and key
-  (the Custom Game window too), `/goal` walks any style from start to orb to exit, `/mazemap` draws the maze, `/paths` compares
+  (the Custom Game window too), `/goal` walks any style from start to orb to exit (`at=F` lists a floor's squares not walked; `/squares?roofs=1` gives roofs), `/mazemap` draws the maze, `/paths` compares
   the quick path finding with the game's.
 - **A passing run** means three things: the figures in the results file hold, `test\game.log` has no exceptions,
   and you have looked at every picture yourself. A figure alone has misled before.
@@ -561,8 +563,22 @@ Levels:
 - A test that puts a chaser "so many steps from its way" says nothing of how far its walk to the player is: in a maze in
   layers that walk can wind through other layers. Put them by the walk (`/chase?put=...&near=N`).
 - The game's animated skull flies 1.1 over the floor, past a thin layer's crossing height: in a level of thin layers a
-  flier is kept under it (`Things.keepLow`). `Layout.thin()` says which levels those are (the layers test's flag, or a
+  flier is kept under it (`Things.keepLow`), but over a ramp's upper steps it rises with the ground, or it never climbs to
+  the layer above. `Layout.thin()` says which levels those are (the layers test's flag, or a
   maze of 6 or more by its settings); a band's height can't say it, as the top and bottom layers' bands are open.
+- In a test's chase the escape's beams kill monsters near the player for them, and a level up's window then holds the game
+  still: every chaser after it stood where it was put. Shut it as the test goes (`/overlays?clear=1`, `Clear-Screens`).
+- The game's `Tile.copy` leaves out a roof's slopes (`ceilSlopeNE` and the rest) and the tile's `data`: a cavern's dome
+  copied with it is flat (`MazeLayersBuild.copy`).
+- Some of the game's rooms have a step higher than a body climbs (0.57 from a hall's way in to its walkway), and clamping a
+  room's pits to a band leaves more: a room laid in thin layers is stepped (`MazeLayersBuild.stepped`, `shallow`) and
+  tried until its ways in join on foot (`joins`).
+- The lowest bit of `Dungeon.mix` is not fair: chosen by it, one kind of cavern came 49 times to the other's 312. Take a
+  higher bit (`>>> 20`).
+- Rooms laid on squares two layers share must be kept a layer at a time: one room's squares written over another's on
+  other layers rebuilt a hall's pool as plain floor (`MazeLayersBuild.pieceTile[k]`).
+- A well's holes must be strictly smaller going down: two the same size leave the room between them got to by nothing,
+  not even a fall (`/goal` found its dead end).
 - The game puts a square on its map only when the player sees it in their own part, and `/floorsmap?reveal=1` (the game's
   map spell) reveals round the player's place in the whole map, so parts beside theirs, of other layers, get some too.
 - The game keeps an empty list for every colour of halo it ever drew (`GlRenderer.stencilHaloColors`) until the next

@@ -21,6 +21,11 @@ final class GoalTests {
     }
 
     static String check(Game game) {
+        return check(game, -1);
+    }
+
+    /** With only, the squares not walked are listed on that floor alone (-1: any). */
+    static String check(Game game, int only) {
         Goal g = Goal.now();
         if (g == null) return "{\"error\":\"the level has no goal\"}";
         Layout l = Layout.now;
@@ -40,9 +45,11 @@ final class GoalTests {
             int f = l.floorAt(i % W + 0.5f, i / W + 0.5f);
             nodes[f]++;
             if (r.walkReach[i] && r.walkBack[i]) walked[f]++;
-            else if (inPiece(maze, l, f, i % W, i / W)) inPieces++;   // a ledge or a pool of the game's own rooms, as it made them
+            else if (inPiece(maze, layers, l, f, i % W, i / W)) inPieces++;   // a ledge or a pool of the game's own rooms, as it made them
             else if (inWell(layers, l, f, i % W, i / W)) inWells++;   // a well's room under its top: fallen into, never walked up from
-            else if (notWalkedAt.size() < 20) notWalkedAt.add(at(l, f, i % W, i / W));
+            // And what is got to only by falling, a well's or a hole's, and is not a trap: a dead end off a well's room's door.
+            else if (layers != null && r.reach[i] && r.back[i] && !r.walkReach[i]) inWells++;
+            else if (notWalkedAt.size() < (only < 0 ? 20 : 60) && (only < 0 || only == f)) notWalkedAt.add(at(l, f, i % W, i / W));
             if (p.start >= 0 && p.reach[i]) {
                 got[f]++;
                 // Got to, with no way on to the way out.
@@ -65,7 +72,7 @@ final class GoalTests {
                     int c = r.at(x + a + 0.5f, y + b + 0.5f);
                     near |= c >= 0 && p.start >= 0 && p.reachJumping[c];
                 }
-                if (!near && !inPiece(maze, l, f, x, y)) {
+                if (!near && !inPiece(maze, layers, l, f, x, y)) {
                     itemsShut[f]++;
                     if (shutAt.size() < 20) shutAt.add(at(l, f, x, y) + " " + e.getClass().getSimpleName());
                 }
@@ -131,7 +138,14 @@ final class GoalTests {
         return room >= 0 && m.wellAbove(room);
     }
 
-    private static boolean inPiece(Maze maze, Layout l, int f, int x, int y) {
+    private static boolean inPiece(Maze maze, MazeLayers m, Layout l, int f, int x, int y) {
+        if (m != null) {
+            // A maze in layers: a slot for one of the game's rooms or our caverns, on any of its layers.
+            int i = (x - l.originX[f] - MazeLayers.EDGE) / MazeLayers.CELL, j = (y - l.originY[f] - MazeLayers.EDGE) / MazeLayers.CELL;
+            if (x - l.originX[f] < MazeLayers.EDGE || y - l.originY[f] < MazeLayers.EDGE || i >= m.n || j >= m.n) return false;
+            int room = m.roomAt[f][j * m.n + i];
+            return room >= 0 && (m.rooms.get(room).what == MazeLayers.PIECE || m.rooms.get(room).what == MazeLayers.CAVERN);
+        }
         int k = l.storeyOf(f);   // a maze laid the fourth way has two parts a floor
         return maze != null && maze.floor[k].shape != null && maze.floor[k].shape.kindAt(x - l.originX[f], y - l.originY[f]) == MazeShape.PIECE;
     }

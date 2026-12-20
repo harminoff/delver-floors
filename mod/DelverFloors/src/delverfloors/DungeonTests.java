@@ -446,6 +446,11 @@ final class DungeonTests {
 
     /** The squares of a floor round a local place, one line each row: floor height (# for a wall, ~ water, solid things *). */
     static String squares(Level level, int floor, int cx, int cy, int r, boolean all) {
+        return squares(level, floor, cx, cy, r, all, false);
+    }
+
+    /** With roofs, each square's roof height in place of its floor's. */
+    static String squares(Level level, int floor, int cx, int cy, int r, boolean all, boolean roofs) {
         Layout l = Layout.now;
         StringBuilder out = new StringBuilder("{\"rows\":[");
         for (int y = cy - r; y <= cy + r; y++) {
@@ -464,7 +469,7 @@ final class DungeonTests {
                         if (e.isSolid && !(e instanceof Light) && (int) Math.floor(e.x) == l.originX[floor] + x && (int) Math.floor(e.y) == l.originY[floor] + y) thing = true;
                     }
                 }
-                row.append(String.format(Locale.ROOT, "%7.2f", t.floorHeight + t.slopeNE)).setCharAt(row.length() - 7,
+                row.append(String.format(Locale.ROOT, "%7.2f", roofs ? t.ceilHeight + t.ceilSlopeNE : t.floorHeight + t.slopeNE)).setCharAt(row.length() - 7,
                         thing ? '*' : data != null && data.isWater ? '~' : t.isFlat() ? ' ' : '/');
             }
             out.append(DevServer.quote(row.toString()));

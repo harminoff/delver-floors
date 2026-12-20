@@ -771,6 +771,74 @@ arrow keys turning to the layer above, the corner map the player's layer; pictur
 Not done: seen from afar against walked (the plan's point 5) and the ramps' marks saying which layer (they always lead
 to the next).
 
+### Step 5 done: monsters and loot, lit and furnished (2026-12-20)
+
+Each layer is finished as the maze finishes a floor (`MazeLayersBuild.finish`): its squares in a level of their own,
+pasted into its theme's, which makes the game's surprises, prefabs, decoration and the markers' things; then traps. A
+thing stays only where it stands on its own layer's floor (`owns`), and a solid one only where it blocks no passage or
+way on (`roomy`). The markers are the maze's, a layer at a time: torches, the boss by the orb, a secret at the furthest
+dead end, loot, monsters and piles by walking distance from the start, none by a ramp's end or the start.
+
+**The game's rooms** go in the PIECE slots, two layers high (`piece`): of the theme's rooms of the kind and turn with
+the fewest extra ways in, the first not yet used whose ways in join on foot both ways once fitted to the band
+(`joins`, as a monster walks: no jump, no ladder, their solid things in the way). Two or three a maze are refused so.
+Their pits and pools are clamped into the band, as in the maze, and then made walkable again: squares the clamp
+lifted are stepped up from their neighbours (`shallow`), and any step a body can't climb is raised under it if the roof
+allows (`stepped`). One hall's way in had 0.57 of its own. A door is cut in each side used, and the way in to its
+first open square. Its squares, things and markers are kept a layer at a time (`keep`, `pieceTile[k]`): two rooms on
+other layers over the same squares once made one's pool plain floor.
+
+**Our caverns** go in the CAVERN slots, three layers high (`cavern`): a sinkhole come into at its rim on its top layer
+by three sides, its floor and pool on its bottom one, or a vault come into on its floor by two sides next to each
+other, its dome over all three (`PitCaverns.make` at the slot's band, roofs' slopes copied too: `Tile.copy` drops them).
+The plan comes into them only where they are entered (`MazeLayers.Room.entered`, `passCost`), and the way still climbs
+(mean 5 climbs over 100 plans, at least 2).
+
+**The rooms furnished** as the maze's are (`MazeSets`): each plain room gets a set by its layer's theme (a library,
+a barracks, a nest, a cistern, a temple...), none twice on a floor while others suit, with the set's own floor and walls,
+every layer of a tall room walled alike. `MazeSets` reaches its grid through hooks, and `MazeLayersBuild.Sets` gives
+them from the layer's spaces (rock, passage, room, the way in beside a room, kept-clear squares as ways in); mazes 3 to
+5 are built exactly as before (a 4-floor maze 3 on seed 1: the same rooms, props, monsters and lights).
+
+What else changed, each found by a walk or a chase that went wrong:
+
+- **A well's holes strictly smaller going down** (9, 7, 5, 3): a well four deep had two holes of 7, and the room between
+  them was got to by nothing, not even a fall.
+- **A flier climbs a ramp.** Kept under its layer's crossing height everywhere (step 3), a skull could never cross up;
+  over a ramp's upper steps it now rises with the ground (`Things.keepLow`).
+- **The test shuts the level-up window.** The escape's beams kill monsters near the player for them; a level up then
+  held the game still, and every chaser after it stood where it was put.
+
+Proved on seeds 1, 9 and 3 at 16 layers:
+
+| | seed 1 | seed 9 | seed 3 |
+|---|---|---|---|
+| Our caverns | 4 (2 sinkholes, 2 vaults) | 2 | 4 |
+| Set pieces in the rooms | 586 | 544 | 551 |
+| Monsters, items | 112, 395 | 115, 494 | 113, 355 |
+| Built in | 0.8 s | 1.0 s | 0.9 s |
+| `/goal` | orb and exit walked both ways; every square walked both ways but in the game's rooms and wells; nothing stuck; every item in reach | the same | the same |
+
+`test-styles.ps1 -Level maze -Seed 9 -Floors 8 -Settings 'maze=6'` whole passed: every layer walked to and back, the
+map a page a layer, the boss, the door refusing without the orb, the orb, the undead, a save mid-escape and the game
+started again with the orb carried and the chase going on, and the door winning. The layers test's monsters
+(`test-layers-things.ps1`) pass as before.
+
+Pictures looked at: a sinkhole from its rim and floor, a vault (its ramp, lake, crystal and dome), one of the game's
+pool rooms, and eight furnished rooms (a study, a chapel, a jail, a temple, a crystal cave, a shrine, a mine, a mess).
+
+The chase (`test-maze-layers.ps1 -Parts chase`, seed 1, run alone): a layer below 6 of 6, two below 4 of 5, the
+undead come; a layer above 4 of 6, one short (a skull hovering 4.3 squares off on the layer above, a mage that came down
+and stood 10 off to cast). Before fliers rose over ramps, all four skulls put below the player stopped short.
+
+Frame rates (seed 1, with its monsters, after the rooms were furnished): 275 to 560 frames a second with every layer
+drawn, 800 to 1,270 the player's layer only, against 750 to 850 and 1,640 to 2,070 in step 3 with no monsters. The
+other layers' things are the most of it; still far above 60.
+
+Weak: fliers coming down to the player; the frame rate with every layer drawn, which the other layers' things more than
+halved. Not done: the squares of the game's rooms that `/goal` doesn't walk to (49 to 82 a maze) are counted
+apart and not looked into; seen from afar against walked on the map; played (step 6).
+
 ## A way to build it
 
 1. **Prove it on the tower** (hand-built, like the first proof): done, above.
@@ -781,5 +849,6 @@ to the next).
 4. **The map**: a page per floor with both layers (done, above), decks with edges, seen versus been.
 5. **Play it**: loops across heights, drops that are shortcuts, the orb's room seen from a bridge long before it is
    reached.
-6. **Thin layers** in place of floors of two parts (above): the test level is proved to 64 layers, with monsters. Next,
-   a maze in layers, `Settings.maze` 6: planned above, not begun.
+6. **Thin layers** in place of floors of two parts (above): the test level is proved to 64 layers, with monsters. A
+   maze in layers, `Settings.maze` 6: planned, built, chased, mapped, and with monsters, loot, the game's rooms, our
+   caverns and furnished rooms (steps 1 to 5 above). Next, played (step 6).

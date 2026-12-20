@@ -54,6 +54,8 @@ final class MazeLayers {
     static final byte ROCK = 0, PASS = 1, ROOM = 2, RAMP = 3, SOLID = 5;
     /** What a room is for. */
     static final int PLAIN = 0, START = 1, ORB = 2, WELL = 3, PIECE = 4, CAVERN = 5, LOW = 6, GONE = 7;
+    /** Room.cavern: which of our caverns. */
+    static final int SINKHOLE = 1, VAULT = 2;
     static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     /** Wall sides, as bits: north (j0), east, south, west. */
     static final int N = 1, E = 2, S = 4, W = 8;
@@ -81,6 +83,12 @@ final class MazeLayers {
         int i, j, w, d, bottom, height, what;
         /** Its gallery's layer (-1: none) and the walls it runs along; a bridge across at that layer (-1 none, 0 east-west, 1 north-south). */
         int gallery = -1, sides, bridge = -1;
+        /**
+         * One of our caverns (PitCaverns), from the seed: a sinkhole (entered at its rim, on its top layer, by three sides; its
+         * floor its bottom layer's) or a vault (entered on its floor by two sides next to each other). The sides it is
+         * entered by: north 1, east 2, south 4, west 8. Chasms are not used: a body falls through thin layers.
+         */
+        int cavern, ways;
         boolean taken;
 
         int top() {
@@ -98,6 +106,13 @@ final class MazeLayers {
         /** Whether its cell at layer k is a place to come into it from outside: its floor's edge, or its gallery's walls and bridge ends. */
         boolean entered(int k, int i0, int j0) {
             if (!edge(i0, j0)) return false;
+            // One of the game's rooms (MazeLayersBuild.piece) is come into as it was made: at the middle of a side, on its floor.
+            if (what == PIECE || what == CAVERN) {
+                boolean midI = i0 - i == 2 || i0 - i == 3, midJ = j0 - j == 2 || j0 - j == 3;
+                int open = what == PIECE ? N | E | S | W : ways;
+                return k == (cavern == SINKHOLE ? top() : bottom)
+                        && (j0 == j && midI && (open & N) != 0 || j0 == j + d - 1 && midI && (open & S) != 0 || i0 == i && midJ && (open & W) != 0 || i0 == i + w - 1 && midJ && (open & E) != 0);
+            }
             if (k == bottom) return true;
             if (k != gallery) return false;
             if ((sides & N) != 0 && j0 == j || (sides & S) != 0 && j0 == j + d - 1 || (sides & W) != 0 && i0 == i || (sides & E) != 0 && i0 == i + w - 1) return true;
@@ -232,7 +247,12 @@ final class MazeLayers {
         for (int made = 0, tries = 0; made < caverns && tries < 60 * caverns; tries++) {
             int b = 2 + r.nextInt(Math.max(1, layers - 2)), i = r.nextInt(n - 5), j = r.nextInt(n - 5);
             if (b >= layers || !free(i, j, 6, 6, b, 3)) continue;
-            addRoom(i, j, 6, 6, b, 3, CAVERN);
+            Room q = rooms.get(addRoom(i, j, 6, 6, b, 3, CAVERN));
+            // Its kind and ways from the seed alone, so the dice of the rest of the plan are as they were.
+            long h = Dungeon.mix(seed, 650, made);
+            int side = (int) ((h >>> 8) & 3);
+            q.cavern = ((h >>> 20) & 1) == 0 ? SINKHOLE : VAULT;
+            q.ways = q.cavern == SINKHOLE ? (N | E | S | W) & ~(1 << side) : (1 << side) | (1 << ((side + 1) & 3));
             made++;
         }
         // Rooms of the maze's own: great ones (three layers, a gallery and sometimes a bridge), tall ones (two, half with
@@ -907,12 +927,13 @@ final class MazeLayers {
     private int passCost(int k, int a, int b, boolean[] in) {
         byte cb = cell[k][b];
         int rb = roomAt[k][b], ra = roomAt[k][a];
-        if (cb == ROCK) return in[k * nn + b] ? -1 : weights[b] + (rampAt[k][b] >= 0 ? 40 : 0);
+        // Out of a room and into it only where it is come into (a game's room at the middle of a side).
+        if (cb == ROCK) return in[k * nn + b] || ra >= 0 && cell[k][a] == ROOM && !rooms.get(ra).entered(k, a % n, a / n) ? -1 : weights[b] + (rampAt[k][b] >= 0 ? 40 : 0);
         if (cb != ROOM) return -1;
         Room q = rooms.get(rb);
         if (k != q.bottom || q.what == ORB || q.what == WELL) return -1;
         if (rb == ra) return 2;
-        return !q.taken && q.edge(b % n, b / n) ? 8 : -1;
+        return !q.taken && q.entered(k, b % n, b / n) ? 8 : -1;
     }
 
 
@@ -1113,6 +1134,11 @@ final class MazeLayers {
     }
 
     /** A passage cell with one way on, that is no ramp's end. */
+    /** Whether a node is a passage's dead end: one way on, and that a passage on its own layer (not a ramp's end, not the start). */
+    boolean deadEnd(int v) {
+        return deadEnd(v, new int[6]);
+    }
+
     private boolean deadEnd(int v, int[] out) {
         int k = v / nn, c = v % nn;
         if (cell[k][c] != PASS || rampAt[k][c] >= 0 || k == 0 && c == start) return false;
@@ -1470,16 +1496,18 @@ final class MazeLayers {
                 seed, layers, size, n, attempt, route.length, route.ups, route.downs, route.score, route.layers));
         int[] kinds = new int[8];
         for (Room q : rooms) kinds[q.what]++;
-        int galleries = 0, bridges = 0;
+        int galleries = 0, bridges = 0, sinkholes = 0, vaults = 0;
         for (Room q : rooms) {
             if (q.what == GONE) continue;
+            if (q.what == CAVERN && q.cavern == SINKHOLE) sinkholes++;
+            if (q.what == CAVERN && q.cavern == VAULT) vaults++;
             if (q.gallery >= 0) galleries++;
             if (q.bridge >= 0) bridges++;
         }
         int open = 0;
         for (Ramp p : ramps) if (p.open) open++;
-        out.append(String.format(Locale.ROOT, ",\"rooms\":{\"plain\":%d,\"low\":%d,\"wells\":%d,\"pieces\":%d,\"caverns\":%d,\"galleries\":%d,\"bridges\":%d,\"gone\":%d},\"ramps\":%d,\"rampsDropped\":%d,\"holes\":%d,\"deadEnds\":%d,\"opened\":%d,\"filled\":%d,\"blocked\":%d,\"unreachedCells\":%d,\"unreachedRooms\":%d,\"shortcutsRefused\":%d,\"backOuts\":%d,\"cutOff\":%d,\"spine\":\"%s\",\"passages\":[",
-                kinds[PLAIN], kinds[LOW], kinds[WELL], kinds[PIECE], kinds[CAVERN], galleries, bridges, roomsGone, open, rampsDropped, holes.size(), deadEnds, opened, filled, blocked, left[0], left[1], shortcuts, backOuts, cutOff, profile));
+        out.append(String.format(Locale.ROOT, ",\"rooms\":{\"plain\":%d,\"low\":%d,\"wells\":%d,\"pieces\":%d,\"caverns\":%d,\"sinkholes\":%d,\"vaults\":%d,\"galleries\":%d,\"bridges\":%d,\"gone\":%d},\"ramps\":%d,\"rampsDropped\":%d,\"holes\":%d,\"deadEnds\":%d,\"opened\":%d,\"filled\":%d,\"blocked\":%d,\"unreachedCells\":%d,\"unreachedRooms\":%d,\"shortcutsRefused\":%d,\"backOuts\":%d,\"cutOff\":%d,\"spine\":\"%s\",\"passages\":[",
+                kinds[PLAIN], kinds[LOW], kinds[WELL], kinds[PIECE], kinds[CAVERN], sinkholes, vaults, galleries, bridges, roomsGone, open, rampsDropped, holes.size(), deadEnds, opened, filled, blocked, left[0], left[1], shortcuts, backOuts, cutOff, profile));
         for (int k = 0; k < layers; k++) {
             int pass = 0, room = 0;
             for (int c = 0; c < nn; c++) {
