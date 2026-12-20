@@ -49,7 +49,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
   test (`Weave`, `test-weave.ps1`): one floor with a gallery layer, a passage over another and a bridge over a tall
   room, crossing invisible on every ramp and in a fall off the bridge. Its second step, the `Layout` changes (a storey of
   two parts crossing anywhere, in a level with links), is proved on storeys of it up to 128 (256 parts), joined by stairs
-  and holes. The maze and the map are not done.
+  and holes. Monsters and items on it are proved too (`test-weave-things.ps1`): seen, crossing, falling, chasing over and
+  under and between storeys, sight and blows across a deck. The maze and the map are not done.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -157,7 +158,7 @@ Elsewhere in the repository:
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
-| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`, `test-weave-things.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -211,6 +212,7 @@ somewhere else.
 .\tools\play.ps1 [-Level L -Seed S] [-Continue] # for a person to play, in test\play: the main menu with nothing given; never give them run-test.ps1
 .\tools\test-floors.ps1                       # the tower's proofs, for the game run-test.ps1 started
 .\tools\test-weave.ps1                        # the weave test's proofs, for run-test.ps1 -Level weave [-Floors N storeys]
+.\tools\test-weave-things.ps1                 # monsters and items in the weave: starts and stops its own games
 .\tools\stop-test.ps1                         # stop the copy run-test.ps1 started
 .\tools\test-things.ps1                       # monsters, items, sound, saving: starts and stops its own games
 .\tools\test-dungeon.ps1 -Seed S -Floors N    # a generated dungeon: starts and stops its own game
@@ -489,6 +491,12 @@ Levels:
   wraps `SteamApi.api` every frame so a test never grants one.
 - A blow knocks the player back even when they can't be hurt, so a test's walk stalls once monsters reach the
   player. Walk first, then let them come.
+- The game sees an unseen player within 0.75 along the map, as if bumping into them (`Monster.tick`), so a monster on
+  another floor right under the player would see them through the slab. `Things.UNSEEN_OFF` stands them 0.8 off.
+- A test's walk (0.05 a frame) is three times a skeleton's pace, and across floors a monster follows by sight only: a
+  chase in a test walks ahead with the monster held, then waits where it can see the player (`test-weave-things.ps1`).
+- A way shared by two parts only at its middle (the weave's stair) is where sight across parts goes wrong first: the
+  line leaves one part a square after the last place both hold it (`Things.sight`).
 
 ## Open questions (do not act on these unasked)
 

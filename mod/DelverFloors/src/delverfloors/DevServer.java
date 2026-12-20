@@ -39,8 +39,8 @@ import java.util.concurrent.TimeUnit;
  *                                            map's size, its pieces and lights, the memory used, how long the first
  *                                            frame in the tower took (the game builds the pieces then) and the slowest
  *                                            of the next 300, and the game's fade from black (fade > 0)
- *   /god?on=1                               the player can't be hurt (on=0: as the game has it), for a person
- *                                            trying a level out
+ *   /god?on=1&hp=N                          the player can't be hurt (on=0: as the game has it), for a person
+ *                                            trying a level out; hp: their health set to N (a test counting blows)
  *   /place?floor=A&x=5.5&y=8&feet=&bearing=90&pitch=0
  *                                            stands the player there (feet: the floor's height when left out),
  *                                            looking that way (bearing 0 east, 90 south; pitch above level
@@ -458,6 +458,10 @@ final class DevServer {
         if (path.equals("/god")) return new Job(ask) {
             boolean step(Game game) {
                 game.player.godMode = !"0".equals(s("on", "1"));
+                if (ask.containsKey("hp")) {
+                    game.player.maxHp = Math.max(game.player.maxHp, (int) f("hp", 8f));
+                    game.player.hp = (int) f("hp", 8f);
+                }
                 body = status(game);
                 return true;
             }

@@ -716,6 +716,13 @@ on the top, middle and bottom storeys, and down the stair, up it and down the ho
 held (the worst still crossing 0.140 at storey 127, scattered pixels from the precision of places far from the map's
 corner), at 533 to 740 frames a second. The figures are in `CROSSOVER.md`.
 
+Monsters and items work on it (`.\tools\test-weave-things.ps1`, which starts its own games): seen on a bridge from the
+hall below it and the other way, crossing between the parts standing still with no change, falling off the bridge and
+down the hole, chasing the player over the deck, under it, over the bridge and down and up the stair between storeys,
+seeing the player across the hall but not through a deck, and hitting them only where the game's reach allows: not
+through a deck, but across the line between the parts on a ramp. Making the stair work fixed how a monster on another
+part sees the player along a way shared by two parts only at its middle.
+
 ## Build and run
 
 PowerShell, from the repository's folder. Delver is looked for in

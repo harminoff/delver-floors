@@ -30,6 +30,10 @@ final class ThingsTest {
     /** Puts the test's things in, if asked for. Called once the tower is the level. */
     static void populate(Level level) {
         if (!WANTED || Goal.now() != null) return;   // the test's places are the tower's
+        if (Weave.ON) {
+            populateWeave(level);
+            return;
+        }
         Layout layout = Layout.now;
         if (layout == null || layout.floors < 2) {
             Main.log("no test things: they need two floors or more");
@@ -57,6 +61,19 @@ final class ThingsTest {
         // They start held still, so they are where they were put when the proofs begin; the test lets them go.
         Things.frozen = true;
         Main.log("test things put in, held still: " + Things.all(level).size());
+    }
+
+    /**
+     * The weave test's things (tools\test-weave-things.ps1): monsters m1 to m4 and items i1 and i2, parked along the top
+     * storey's R1 (its floor, B) and held still. Each proof puts the ones it needs where it wants them.
+     */
+    private static void populateWeave(Level level) {
+        int b = Weave.floorOf(0);
+        for (int i = 1; i <= 4; i++) monster(level, "m" + i, b, 2.5f + 1.5f * i, 2.6f);
+        item(level, "i1", b, 4f, 7.4f, true);
+        item(level, "i2", b, 5.5f, 7.4f, false);
+        Things.frozen = true;
+        Main.log("weave test things put in, held still: " + Things.all(level).size());
     }
 
     private static Monster monster(Level level, String id, int floor, float lx, float ly) {

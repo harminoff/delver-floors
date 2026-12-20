@@ -430,6 +430,9 @@ final class Things {
     }
 
     /** One turn of a thing on another floor, with the player and the eye moved to the spot on its floor stacked with the player's. */
+    /** How far along the map from a monster that can't see the player across the floors the player is stood for its turn. */
+    static final float UNSEEN_OFF = 0.8f;
+
     private static void takeStackedTurn(Layout layout, Level level, Player player, Entity e, int floor, int own, float delta) {
         float sx = layout.shiftX(own, floor), sy = layout.shiftY(own, floor);
         int view = Coop.viewFloor(layout, player);   // their own floor, but when they watch their partner
@@ -458,8 +461,25 @@ final class Things {
                 // seen only through a stairwell that leaves the monster's floor's part of the map (the player at its
                 // foot, say), the monster is shown the player where that way leaves its floor, and goes there.
                 Sight sight = sight(layout, level, e.x, e.y, e.z, floor, player.x, player.y, player.z, own);
-                if (!sight.sees) player.invisible = true;
-                else if (sight.leaves && !level.canSee(e.x, e.y, player.x, player.y)) {
+                if (!sight.sees) {
+                    player.invisible = true;
+                    // The game sees even an unseen player within 0.75 along the map (as if it bumped into them), so a
+                    // monster right under a deck or a slab would see the player standing on it: keep it further off.
+                    float dx = player.x - e.x, dy = player.y - e.y, d = (float) Math.sqrt(dx * dx + dy * dy);
+                    if (d < UNSEEN_OFF) {
+                        if (d < 0.001f) {
+                            dx = 1f;
+                            dy = 0f;
+                            d = 1f;
+                        }
+                        player.x = e.x + dx / d * UNSEEN_OFF;
+                        player.y = e.y + dy / d * UNSEEN_OFF;
+                    }
+                } else if (sight.leaves && (!level.canSee(e.x, e.y, player.x, player.y)
+                        || !holds(layout, level, floor, player.x - layout.originX[floor], player.y - layout.originY[floor], player.z - 0.5f))) {
+                    // Shown where the way leaves its floor when its own part is closed between them, or when the stacked
+                    // spot is somewhere else in its own part (the weave's stair: the top of the next storey's own stair,
+                    // 4 below the player, which the game's path finding would reach the long way round).
                     player.x = sight.leaveX;
                     player.y = sight.leaveY;
                 }
@@ -476,7 +496,13 @@ final class Things {
             float wasX = e.x, wasY = e.y, wasZ = e.z;
             int exp = player.exp;
             boolean finiteBefore = finite(e);
+            boolean alertedBefore = e instanceof Monster && ((Monster) e).alerted;
             e.tick(level, delta);   // its experience is held off unless the player hurt it (see releaseExperience)
+            if (Main.TEST && alertedBefore && !((Monster) e).alerted) Main.log(String.format(java.util.Locale.ROOT,
+                    "%s on floor %s forgot the player: at (%.3f, %.3f, feet %.3f), the player stood at (%.3f, %.3f, %.3f)%s, sight %s",
+                    name(e), Layout.name(floor), e.x - layout.originX[floor], e.y - layout.originY[floor], e.z - 0.5f,
+                    player.x - layout.originX[floor], player.y - layout.originY[floor], player.z, player.invisible ? " unseen" : "",
+                    sights.get(e) == null ? "none" : sights.get(e).text(layout)));
             if (Main.TEST && finiteBefore && !finite(e)) speedBroke(layout, level, e, "a stacked turn on floor " + Layout.name(floor)
                     + String.format(java.util.Locale.ROOT, ", the player stood at (%.3f, %.3f, %.3f), delta %s", player.x - layout.originX[floor], player.y - layout.originY[floor], player.z, delta));
             if (player.exp != exp) expRose(player.exp - exp, "the turn of " + name(e) + " on floor " + Layout.name(floor));
@@ -581,9 +607,11 @@ final class Things {
             int next = k + dir;
             boolean canGo = k != target && openAt(layout, level, next, lx, ly);
             // Go on into the next floor's part where this floor's is closed and the two were linked at the last
-            // open point, or where the line's height has left this floor's part for the next one's.
+            // open point, or where the line's height has left this floor's part for the next one's and the two are
+            // linked here or were at the last point (a long stair shared by two parts only where they meet).
             boolean go = canGo && (!here ? link(layout, level, k, next, lastLX, lastLY)
-                    : link(layout, level, k, next, lx, ly) && !holds(layout, level, k, lx, ly, h) && holds(layout, level, next, lx, ly, h));
+                    : (link(layout, level, k, next, lx, ly) || link(layout, level, k, next, lastLX, lastLY))
+                            && !holds(layout, level, k, lx, ly, h) && holds(layout, level, next, lx, ly, h));
             if (go) {
                 if (k == floor) {
                     sight.leaves = true;

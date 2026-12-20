@@ -18,6 +18,7 @@
 - With More Chunks, a pit no longer has places that can be dropped into and never left.
 - While the orb is carried, the undead coming up from below no longer stop at a ramp too steep for them, a ladder in
   the way or another monster: they go round. A monster pressed by one no longer ends up stuck in place for good.
+- A monster right under the floor the player stands on no longer notices them through it.
 - An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
   kill of a kind whose mod has since been switched off takes any monster, and says so.
 

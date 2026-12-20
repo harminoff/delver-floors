@@ -170,7 +170,7 @@ just as the 2.5D limit keeps a weave maze drawable on paper. A third layer would
 - **Delver HD.** With HD's look on, a crossing is not invisible (CLAUDE.md). The ramps would add many crossings, so
   check how it looks with HD on.
 - **Monsters on decks.** A monster on a bridge over a hall is the best picture this gives, and also the first thing to
-  test: aim, line of sight and hits across the deck.
+  test: aim, line of sight and hits across the deck. Done on the weave test (below).
 
 ## What was proved: the weave test (2026-12-19)
 
@@ -244,7 +244,41 @@ The single storey (`-Floors 1`, no links) was proved again after these changes w
 storeys: at 3 floors its worst still crossings were 0.006 (stairwells) and 0.007 (holes), and at 64 floors 0.049 and
 0.047, with a fall through all 63 crossings, as before.
 
-Not tried yet: monsters, items and saving on it (the weave level is never saved), Delver HD, and the map.
+## What was proved: monsters and items on it (2026-12-19)
+
+`.\tools\test-weave-things.ps1` starts its own games: one storey, then three. `DELVERFLOORS_THINGS=1` with the weave
+puts four skeletons and two items in R1, held still (`ThingsTest.populateWeave`), and each proof puts the ones it needs
+where it wants them. Figures are in `test\shots\weave-things-results.txt`; the pictures are named `wt`.
+
+| Proof | Result |
+|---|---|
+| Seen across the parts | A skeleton and a potion on the bridge (A), seen from the hall under it (B); a skeleton in the hall, seen from the bridge's edge; a skeleton on the crossing's deck, seen up the ramp. Each is drawn in place, and is gone with other parts' things left out (`/seen?on=0`: the picture changes by 0.14 to 0.47). |
+| Crossing standing still | A skeleton on the ramp at the crossing height, B to A and back, and a skeleton and a potion in the hall, B to A: the picture changes by 0.004 to 0.008. |
+| Falling | A skeleton and a potion off the bridge into the hall: one crossing each (A to B at feet 0.30 and 0.32), landing on the hall's floor. Down the hole from storey 0: two crossings each, landing in the alcove below. |
+| Chasing | The player walks ahead while the monster is held, then waits where it can see them. Up the ramp onto the deck and down the far side: 2 crossings. Along the passage under the deck: none. Up onto the bridge and down its far ramp: 2. Down the stair to the next storey (B, C, D) and up it (D, C, B): 2 each. Each time the skeleton comes to within 1.3 of the player, on their part. |
+| Sight | A skeleton in the hall sees the player on the bridge's edge at once. One in the passage right under the deck doesn't see the player on the deck, nor one on the deck the player under it, in 5 s. |
+| Blows | A skeleton under the bridge or the deck, or on the deck over the player, does them no harm in 5 s, as the game's reach in height (0.6) is less than the 1.7 between them. A skeleton beside the player on the bridge takes 14 to 33 health in 5 s. One on A a step up the ramp hits the player on B, and the player's blow there takes 80 from one on A. |
+| The game's output | No exceptions. |
+
+Two faults were found and fixed in `Things.sight`, the sight of a monster on another part:
+- **The stair.** Two parts hold its middle steps both, but only there. The line of sight went on into the next part only
+  where the two met at the point the line had reached; on the stair it had left the first part one square later,
+  where they no longer meet. So a monster at the stair's foot never saw past its own part. It now goes on where they
+  met at the last point too.
+- **Where to go.** A monster that sees the player only by a way out of its part is shown the player where that way
+  leaves it, but only when its own part was closed between them. On the stair its own part is open all along, at
+  another height: the player's stacked spot was the top of the next storey's own stair, which the game's path finding
+  reached the long way round. It is now shown the way out whenever its own part doesn't hold the player's height there.
+
+And one for every level of floors: the game sees an unseen player within 0.75 along the map, as if it bumped into
+them, so a monster right under a deck (or a tower's slab) would see the player standing over it. A monster that can't
+see the player across the parts now takes its turn with them stood 0.8 off (`Things.UNSEEN_OFF`).
+
+After these changes the tower's things proofs (`test-things.ps1`) held as before: chases down and up the stairwell, a
+monster seeing the player through a hole and not through a slab, sound and saving. So did the pit's escape on seed 1 at
+8 floors: 4 of 4 chasers put on the bottom floor climbed to the player, then the win, with no exceptions.
+
+Not tried yet: saving on it (the weave level is never saved), Delver HD, and the map.
 
 ## A way to build it
 
