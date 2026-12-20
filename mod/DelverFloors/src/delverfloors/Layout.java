@@ -144,6 +144,26 @@ final class Layout {
         return storey != null && k >= 0 && k < storey.length ? storey[k] : k;
     }
 
+    /** The lowest floor of a storey, where its ground is (the storey itself when every floor is one). */
+    int bottomOf(int s) {
+        if (storey == null) return s;
+        int last = -1;
+        for (int k = 0; k < floors; k++) if (storey[k] == s) last = k;
+        return last < 0 ? s : last;
+    }
+
+    /** The highest floor of a storey. */
+    int topOf(int s) {
+        if (storey == null) return s;
+        for (int k = 0; k < floors; k++) if (storey[k] == s) return k;
+        return s;
+    }
+
+    /** How many storeys. */
+    int storeys() {
+        return storey == null ? floors : storey[floors - 1] + 1;
+    }
+
     /** Sets which floors share a storey: k and k + 1 do where same[k]; those cross anywhere. Returns this layout. */
     Layout withStoreys(boolean[] same) {
         if (same.length != floors - 1) throw new IllegalArgumentException("a layout of " + floors + " floors has " + (floors - 1) + " pairs");
@@ -158,8 +178,14 @@ final class Layout {
         return linkFloor.length > 0 && !(anywhere != null && upper >= 0 && upper < anywhere.length && anywhere[upper]);
     }
 
-    /** Whether a body at a local place may cross between floor upper and the one below: anywhere, or only in a link. */
+    /**
+     * Whether a body at a local place may cross between floor upper and the one below: anywhere, or only in a link. In
+     * one storey, not in a piece of the lower floor drawn whole between heights of its own (pieceBands: a maze's cavern,
+     * which the floor above it in the storey leaves out), however high its feet: it stays where the cavern is.
+     */
     boolean mayCross(int upper, float lx, float ly) {
+        if (anywhere != null && upper >= 0 && upper < anywhere.length && anywhere[upper] && pieceBands.length > 0
+                && pieceBand(upper + 1, originX[upper + 1] + lx, originY[upper + 1] + ly) >= 0) return false;
         if (!linked(upper)) return true;
         for (int i = 0; i < linkFloor.length; i++) {
             if (linkFloor[i] == upper && lx >= linkX[i] && lx < linkX[i] + linkW[i] && ly >= linkY[i] && ly < linkY[i] + linkD[i]) return true;
@@ -282,6 +308,20 @@ final class Layout {
     float bandHigh(int k, float x0, float y0) {
         int i = pieceBand(k, x0 + 0.5f, y0 + 0.5f);
         return i < 0 ? bandHigh(k) : Math.max(bandHigh(k), pieceBands[i + 3]);
+    }
+
+    /** The lowest height drawn of any floor of floor k's storey (Layout.withStoreys), for what stands across its split. */
+    float storeyLow(int k) {
+        int j = k;
+        while (j + 1 < floors && storeyOf(j + 1) == storeyOf(k)) j++;
+        return bandLow(j);
+    }
+
+    /** The highest height drawn of any floor of floor k's storey. */
+    float storeyHigh(int k) {
+        int j = k;
+        while (j > 0 && storeyOf(j - 1) == storeyOf(k)) j--;
+        return bandHigh(j);
     }
 
     /** The lowest height drawn of floor k. */

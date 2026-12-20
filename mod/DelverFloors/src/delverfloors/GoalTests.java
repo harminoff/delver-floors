@@ -70,13 +70,26 @@ final class GoalTests {
             }
         }
         // The squares floors share: the same heights on both sides of a crossing, at every square of every link.
-        int shared = 0, differ = 0;
+        // A floor and its upper part (Maze, Settings.maze 4): the same squares but for the decks (over the lower part's
+        // ground, or its rock) and the caverns (drawn whole from the lower part).
+        int shared = 0, differ = 0, storeySquares = 0, storeyDiffer = 0;
         List<String> differAt = new ArrayList<String>();
         for (int u = 0; u + 1 < floors; u++) {
+            boolean storey = l.anywhere != null && u < l.anywhere.length && l.anywhere[u];
             for (int y = 0; y < Math.min(l.depth[u], l.depth[u + 1]); y++) {
                 for (int x = 0; x < Math.min(l.width[u], l.width[u + 1]); x++) {
-                    if (!l.mayCross(u, x + 0.5f, y + 0.5f)) continue;
                     Tile a = level.getTileOrNull(l.originX[u] + x, l.originY[u] + y), b = level.getTileOrNull(l.originX[u + 1] + x, l.originY[u + 1] + y);
+                    if (storey) {
+                        if (a == null || b == null || a.floorHeight > b.ceilHeight - 0.01f || b.renderSolid && !a.renderSolid) continue;
+                        storeySquares++;
+                        if (a.renderSolid != b.renderSolid || Math.abs(a.floorHeight - b.floorHeight) > 0.01f || Math.abs(a.ceilHeight - b.ceilHeight) > 0.01f
+                                || a.floorTex != b.floorTex || a.ceilTex != b.ceilTex || a.wallTex != b.wallTex) {
+                            storeyDiffer++;
+                            if (differAt.size() < 20) differAt.add(at(l, u, l.originX[u] + x, l.originY[u] + y) + " (upper part)");
+                        }
+                        continue;
+                    }
+                    if (!l.mayCross(u, x + 0.5f, y + 0.5f)) continue;
                     shared++;
                     boolean same = a != null && b != null && a.renderSolid == b.renderSolid && Math.abs(a.floorHeight - b.floorHeight) < 0.01f && Math.abs(a.ceilHeight - b.ceilHeight) < 0.01f
                             && a.floorTex == b.floorTex && a.ceilTex == b.ceilTex;
@@ -99,11 +112,13 @@ final class GoalTests {
                 + ",\"squares\":" + ints(nodes) + ",\"walkedBothWays\":" + ints(walked) + ",\"notWalkedInTheGamesRooms\":" + inPieces + ",\"notWalkedAt\":" + strings(notWalkedAt)
                 + ",\"gotToFromPlayer\":" + ints(got) + ",\"stuck\":" + ints(stuck) + ",\"stuckAt\":" + strings(stuckAt)
                 + ",\"items\":" + ints(items) + ",\"itemsOutOfReach\":" + ints(itemsShut) + ",\"itemsOutOfReachAt\":" + strings(shutAt)
-                + ",\"sharedSquares\":" + shared + ",\"sharedDiffer\":" + differ + ",\"sharedDifferAt\":" + strings(differAt) + "}";
+                + ",\"sharedSquares\":" + shared + ",\"sharedDiffer\":" + differ + ",\"storeySquares\":" + storeySquares + ",\"storeyDiffer\":" + storeyDiffer
+                + ",\"sharedDifferAt\":" + strings(differAt) + "}";
     }
 
     private static boolean inPiece(Maze maze, Layout l, int f, int x, int y) {
-        return maze != null && maze.floor[f].shape != null && maze.floor[f].shape.kindAt(x - l.originX[f], y - l.originY[f]) == MazeShape.PIECE;
+        int k = l.storeyOf(f);   // a maze laid the fourth way has two parts a floor
+        return maze != null && maze.floor[k].shape != null && maze.floor[k].shape.kindAt(x - l.originX[f], y - l.originY[f]) == MazeShape.PIECE;
     }
 
     private static String at(Layout l, int f, int x, int y) {

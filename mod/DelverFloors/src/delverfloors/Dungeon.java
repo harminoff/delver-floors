@@ -754,6 +754,11 @@ final class Dungeon {
     }
 
     static int[] shareLight(Level level, Layout layout, List<Link> links) {
+        return shareLight(level, layout, links, k -> k + 1);
+    }
+
+    /** The same, a link joining floor upper to floor below.applyAsInt(upper) (the maze's lower parts, two apart: Maze). */
+    static int[] shareLight(Level level, Layout layout, List<Link> links, java.util.function.IntUnaryOperator below) {
         int unshadowedLights = 0;
         List<Entity> copies = new ArrayList<Entity>();
         for (Link link : links) {
@@ -761,13 +766,13 @@ final class Dungeon {
                 for (Entity e : list) {
                     if (!(e instanceof Light)) continue;
                     Light l = (Light) e;
-                    int floor = layout.floorAt(l.x, l.y);
-                    if (floor != link.upper && floor != link.upper + 1) continue;
+                    int floor = layout.floorAt(l.x, l.y), lower = below.applyAsInt(link.upper);
+                    if (floor != link.upper && floor != lower) continue;
                     float lx = l.x - layout.originX[floor], ly = l.y - layout.originY[floor];
                     float dx = Math.max(0f, Math.max(link.x - lx, lx - (link.x + link.w)));
                     float dy = Math.max(0f, Math.max(link.y - ly, ly - (link.y + link.d)));
                     if (Math.sqrt(dx * dx + dy * dy) > l.range + 0.5f) continue;
-                    int other = floor == link.upper ? link.upper + 1 : link.upper;
+                    int other = floor == link.upper ? lower : link.upper;
                     if (l.shadowTiles) unshadowedLights++;
                     l.shadowTiles = false;
                     Light copy = new Light(l.x + layout.shiftX(floor, other), l.y + layout.shiftY(floor, other), l.z, new Color(l.lightColor), l.range,
@@ -793,6 +798,11 @@ final class Dungeon {
     }
 
     static int lightShafts(Level level, Layout layout, List<Link> links) {
+        return lightShafts(level, layout, links, k -> k + 1);
+    }
+
+    /** The same, a link joining floor upper to floor below.applyAsInt(upper). */
+    static int lightShafts(Level level, Layout layout, List<Link> links, java.util.function.IntUnaryOperator below) {
         int shaftLights = 0;
         Color colour = new Color(0.5f, 0.42f, 0.3f, 1f);   // dim: they are up to 3 squares apart, and add up
         for (Link link : links) {
@@ -802,7 +812,7 @@ final class Dungeon {
             int n = top <= bottom ? 1 : 1 + (int) Math.ceil((top - bottom) / 3f);
             float[] heights = new float[n];
             for (int i = 0; i < n; i++) heights[i] = n == 1 ? (link.upperFloor + link.lowerFloor) / 2f : top - (top - bottom) * i / (n - 1);
-            for (int floor = link.upper; floor <= link.upper + 1; floor++) {
+            for (int floor : new int[] {link.upper, below.applyAsInt(link.upper)}) {
                 for (float h : heights) {
                     level.non_collidable_entities.add(new Light(layout.originX[floor] + cx, layout.originY[floor] + cy, h + 0.5f, new Color(colour), 3.5f, false, true));
                     shaftLights++;

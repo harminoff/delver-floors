@@ -13,17 +13,20 @@
 #   .\tools\play.ps1 -Level maze         # straight into a maze
 #   .\tools\play.ps1 -Level weave        # straight into the weave test: passages over and under each other (CROSSOVER.md),
 #                                        # -Floors storeys of it joined by stairs and holes (8 when not given)
+#   .\tools\play.ps1 -Level maze -Settings 'maze=4'   # a maze with passages over and under each other (on trial)
 #   .\tools\play.ps1 -Continue           # straight into the game saved in the first slot
 param(
     [string]$Seed = '1',
     [ValidateSet('pit', 'maze', 'dungeon', 'tower', 'overworld', 'weave')][string]$Level = 'pit',
     [int]$Floors = 0,
+    # Settings for the level, as the tests give them ('a=b;c=d', Settings.java).
+    [string]$Settings = '',
     [switch]$Continue,
     [int]$Port = 47831,
     # For the tests: another folder in test\ to play in, so a test never touches a person's saved games.
     [ValidatePattern('^[a-z-]+$')][string]$In = 'play'
 )
-$menu = -not ($Continue -or $PSBoundParameters.ContainsKey('Seed') -or $PSBoundParameters.ContainsKey('Level') -or $PSBoundParameters.ContainsKey('Floors'))
+$menu = -not ($Continue -or $PSBoundParameters.ContainsKey('Settings') -or $PSBoundParameters.ContainsKey('Seed') -or $PSBoundParameters.ContainsKey('Level') -or $PSBoundParameters.ContainsKey('Floors'))
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $game = Join-Path $root 'test\game'
@@ -60,7 +63,7 @@ $set = @{
     DELVERFLOORS_TEST = '1'; DELVERFLOORS_PLAY = '1'; DELVERFLOORS_LEVEL = $(if ($menu) { $null } else { $Level }); DELVERFLOORS_SEED = $Seed
     DELVERFLOORS_FLOORS = "$Floors"; DELVERFLOORS_SLOT = '0'; DELVERFLOORS_PORT = "$Port"
     DELVERFLOORS_SHOTS = (Join-Path $root 'test\shots'); DELVERFLOORS_ROOMS = '1'
-    DELVERFLOORS_MENU = $(if ($menu) { '1' } else { $null }); DELVERFLOORS_SETTINGS = $null
+    DELVERFLOORS_MENU = $(if ($menu) { '1' } else { $null }); DELVERFLOORS_SETTINGS = $(if ($Settings) { $Settings } else { $null })
     DELVERFLOORS_THINGS = $null; DELVERFLOORS_WATER = $null; DELVERFLOORS_SAMPLE = $null
 }
 $before = @{}

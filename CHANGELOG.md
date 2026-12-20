@@ -19,6 +19,9 @@
 - While the orb is carried, the undead coming up from below no longer stop at a ramp too steep for them, a ladder in
   the way or another monster: they go round. A monster pressed by one no longer ends up stuck in place for good.
 - A monster right under the floor the player stands on no longer notices them through it.
+- **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
+  a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
+  the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.
 - An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
   kill of a kind whose mod has since been switched off takes any monster, and says so.
 

@@ -75,14 +75,23 @@ Start-Level
 Note ((Select-String -Path $log -Pattern 'the tower is up' | Select-Object -Last 1).Line)
 $g = Get-Dev '/goal'
 Note ($g | ConvertTo-Json -Compress)
+# A maze laid the fourth way (CROSSOVER.md) has two parts a floor, its decks (2k) over its own (2k + 1): floor k is
+# part Part(k) to stand on, and its letter is either part's.
+$halves = $Level -eq 'maze' -and [int]$g.floors -eq 2 * $Floors
+function Part([int]$k) { if ($halves) { 2 * $k + 1 } else { $k } }
+function Letter([int]$k) { "$([char](65 + (Part $k)))" }
+function OnFloor([string]$letter, [int]$k) { $letter -eq (Letter $k) -or ($halves -and $letter -eq "$([char](65 + 2 * $k))") }
+if ($halves) { Note "two parts a floor: $($g.floors) parts" }
 if ($g.error) { Check $false "a $Level with a goal ($($g.error))"; & (Join-Path $tools 'stop-test.ps1') | Out-Null; exit 1 }
-Check ($g.kind -eq $Level -and $g.floors -eq $Floors) "a $Level of $Floors floors"
+Check ($g.kind -eq $Level -and ($g.floors -eq $Floors -or $halves)) "a $Level of $Floors floors"
 Check $g.orbWalkedBothWays 'the orb and the way out are walked between'
 # (The dungeon's floors are the game's own, with slopes and things a body slips past that this walk, by whole squares,
 # takes for shut: that its floors are got to through the holes is proved by test-dungeon.ps1, which walks and falls.)
 if ($Level -ne 'dungeon') { Check $g.orbGotToFromPlayer 'the orb is got to from the start' }
 Check ($g.exitIsDoor -and $g.exitWalkedBothWays) 'the way out is the game''s exit door, walked to and back'
-if ($Level -ne 'dungeon') { Check (@($g.gotToFromPlayer | Where-Object { $_ -lt 50 }).Count -eq 0) "every floor is got to from the start ($($g.gotToFromPlayer -join ', ') squares)" }
+$own = @(for ($k = 0; $k -lt $Floors; $k++) { @($g.gotToFromPlayer)[(Part $k)] })   # a floor's upper part holds only its decks
+if ($Level -ne 'dungeon') { Check (@($own | Where-Object { $_ -lt 50 }).Count -eq 0) "every floor is got to from the start ($($g.gotToFromPlayer -join ', ') squares)" }
+if ($halves) { Check ($g.storeyDiffer -eq 0) "both parts of each floor are the same where they share ($($g.storeySquares) squares; $(@($g.sharedDifferAt) -join '; '))" }
 if ($Level -eq 'maze') {
     Check (@($g.notWalkedAt).Count -eq 0) "every open square is walked to and back ($(@($g.notWalkedAt) -join '; '))"
     Check (($g.stuck | Measure-Object -Sum).Sum -eq 0) 'nowhere got to is without a way out'
@@ -107,20 +116,20 @@ if (-not $PlanOnly) {
             $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]
             $hx = $top[0] - 2 * $dx; $hy = $top[1] - 2 * $dy; $fx = $end[0] + 2 * $dx; $fy = $end[1] + 2 * $dy
             Clear-Screens
-            Get-Dev "/place?floor=$k&x=$(F $hx)&y=$(F $hy)&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-12" | Out-Null
+            Get-Dev "/place?floor=$(Part $k)&x=$(F $hx)&y=$(F $hy)&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-12" | Out-Null
             if ($k -eq 0) { Shot 'stairs-down' }
             $w = Get-Dev "/walk?route=$(F $fx),$(F $fy)&speed=0.06&seconds=25&name=$tag-down$k"
             $s = Get-Dev '/status'
-            $down = $s.floor -eq "$([char](66 + $k))"
+            $down = OnFloor $s.floor ($k + 1)
             Clear-Screens
             $w = Get-Dev "/walk?route=$(F $hx),$(F $hy)&speed=0.06&seconds=25&name=$tag-up$k"
             $s2 = Get-Dev '/status'
-            Check ($down -and $s2.floor -eq "$([char](65 + $k))") "floor $([char](65 + $k))'s stairs are walked down and back up (down to $($s.floor) $($s.local -join ','), up to $($s2.floor) $($s2.local -join ','))"
+            Check ($down -and (OnFloor $s2.floor $k)) "floor $([char](65 + $k))'s stairs are walked down and back up (down to $($s.floor) $($s.local -join ','), up to $($s2.floor) $($s2.local -join ','))"
             # A crossing halfway down, standing still: the same picture from either floor's part.
             $mx = $top[0] + 7 * $dx; $my = $top[1] + 7 * $dy
             Get-Dev "/freeze?on=1" | Out-Null
             Get-Dev '/auto?on=0' | Out-Null
-            Get-Dev "/place?floor=$k&x=$(F $mx)&y=$(F $my)&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-8&hold=1" | Out-Null
+            Get-Dev "/place?floor=$(Part $k)&x=$(F $mx)&y=$(F $my)&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-8&hold=1" | Out-Null
             Shot "cross$k-a"; Shot "cross$k-n" 20
             Get-Dev '/cross?dir=down' | Out-Null
             Shot "cross$k-b"
@@ -150,15 +159,15 @@ if (-not $PlanOnly) {
         $top = Find-Tread $rows 'a'; $two = Find-Tread $rows 'b'
         $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]
         Get-Dev '/chase?on=0&clear=1' | Out-Null
-        Get-Dev "/place?floor=$k&x=$(F ($top[0] - 2 * $dx))&y=$(F ($top[1] - 2 * $dy))&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-20&hold=1" | Out-Null
+        Get-Dev "/place?floor=$(Part $k)&x=$(F ($top[0] - 2 * $dx))&y=$(F ($top[1] - 2 * $dy))&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-20&hold=1" | Out-Null
         $climbed = 0
         for ($r = 1; $r -le 4; $r++) {
             Get-Dev '/chase?clear=1' | Out-Null
             Start-Sleep 1
-            $put = Get-Dev "/chase?put=$([char](65 + $k + 1))&from=4&to=12"
+            $put = Get-Dev "/chase?put=$(Letter ($k + 1))&from=4&to=12"
             if (-not $put.put) { Note "no ground for a chaser: $($put | ConvertTo-Json -Compress -Depth 4)"; continue }
             $id = $put.put.id
-            $up = { param($c) $c.id -eq $id -and $c.floor -eq "$([char](65 + $k))" -and [double]$c.fromPlayer -lt 7 }   # a mage stops to cast from some way off
+            $up = { param($c) $c.id -eq $id -and (OnFloor $c.floor $k) -and [double]$c.fromPlayer -lt 7 }   # a mage stops to cast from some way off
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $e = Wait-Escape 75 { param($q) @($q.chasers | Where-Object { & $up $_ }).Count -gt 0 }
             $ok = @($e.chasers | Where-Object { & $up $_ }).Count -gt 0

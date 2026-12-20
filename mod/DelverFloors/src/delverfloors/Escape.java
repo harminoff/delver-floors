@@ -98,7 +98,9 @@ final class Escape {
         // The aim given last frame, changed since by the game's own turn of the monster (traced).
         if (!Float.isNaN(track[4]) && (m.targetx != track[4] || m.targety != track[5])) why(m, "aim changed in the game's turn");
         track[4] = track[5] = Float.NaN;
-        if (k == own || k < 0 || own < 0) return why(m, "on the player's floor");
+        // Floors here are storeys (Layout.withStoreys): a floor and its upper part are one (a maze laid the fourth way).
+        int ks = layout.storeyOf(k), os = layout.storeyOf(own);
+        if (ks == os || k < 0 || own < 0) return why(m, "on the player's floor");
         if (Coop.fightsOther(layout, level, m, k)) return why(m, "at the other player");
         // One that hasn't moved for a second while led is let be for two, so the game's own way out of being stuck
         // (wandering) works.
@@ -114,9 +116,9 @@ final class Escape {
                 return why(m, "stuck: let be");
             }
         }
-        if (Math.abs(k - own) > LEAD_FLOORS) return why(m, "more than two floors from the player's");
-        boolean up = k > own;
-        int pathFloor = up ? k - 1 : k;   // the way from pathFloor down to pathFloor + 1
+        if (Math.abs(ks - os) > LEAD_FLOORS) return why(m, "more than two floors from the player's");
+        boolean up = ks > os;
+        int pathFloor = up ? ks - 1 : ks;   // the way from pathFloor down to pathFloor + 1
         if (pathFloor < 0 || !ways.joined(pathFloor)) return why(m, "no way between the floors");
         // One square nearer the way's end at the crossing, walking, by a flood over its floor (toWay); there, on along
         // the way past the crossing.
@@ -130,11 +132,11 @@ final class Escape {
         String how;
         if (here == 0) {
             how = "led over the crossing";
-            ways.over(k, up, m.x - layout.originX[k], m.y - layout.originY[k], aim);
+            ways.over(ks, up, m.x - layout.originX[k], m.y - layout.originY[k], aim);
             tx = layout.originX[k] + aim[0];
             ty = layout.originY[k] + aim[1];
         } else {
-            how = ways.onWay(k, up, cx, cy) ? "led up or down the way" : "led over the floor";
+            how = ways.onWay(ks, up, cx, cy) ? "led up or down the way" : "led over the floor";
             int best = -1;
             boolean blocked = false;
             for (int[] n : NEXT) {
@@ -268,9 +270,9 @@ final class Escape {
     private static void traceLine(Ways ways, Layout layout, Level level, Player player, Monster m, int k, int own) {
         float sx = player.x + layout.shiftX(own, k), sy = player.y + layout.shiftY(own, k);
         String flood = "";
-        if (ways != null && k != own && k >= 0 && own >= 0) {
-            boolean up = k > own;
-            int pathFloor = up ? k - 1 : k;
+        if (ways != null && layout.storeyOf(k) != layout.storeyOf(own) && k >= 0 && own >= 0) {
+            boolean up = layout.storeyOf(k) > layout.storeyOf(own);
+            int pathFloor = up ? layout.storeyOf(k) - 1 : layout.storeyOf(k);
             if (pathFloor >= 0 && ways.joined(pathFloor)) {
                 int[] dist = toWay(ways, layout, level, k, pathFloor, up, true);
                 int cx = (int) Math.floor(m.x) - layout.originX[k], cy = (int) Math.floor(m.y) - layout.originY[k];
@@ -338,7 +340,7 @@ final class Escape {
         for (int pass = 0; pass < 2; pass++) {
             for (int y = 0; y < d; y++) {
                 for (int x = 0; x < w; x++) {
-                    if (!ways.onWay(k, up, x, y)) continue;
+                    if (!ways.onWay(layout.storeyOf(k), up, x, y)) continue;
                     Tile t = level.getTileOrNull(ox + x, oy + y);
                     if (!PitTests.stand(t)) continue;
                     float h = t.getFloorHeight(ox + x + 0.5f, oy + y + 0.5f);
@@ -480,7 +482,8 @@ final class Escape {
             int k = layout.floorAt(m.x, m.y);
             // One left more than two floors from the player's is out of the chase: taken out, so that new ones go on
             // coming however deep the pit (a level of floors would otherwise fill up with them, far below).
-            if (Math.abs(k - own) > LEAD_FLOORS && !Coop.otherOn(layout, k)) {
+            int apart = Math.abs(layout.storeyOf(k) - layout.storeyOf(own));
+            if (apart > LEAD_FLOORS && !Coop.otherOn(layout, k)) {
                 game.level.entities.removeValue(m, true);
                 guideTrack.remove(m);
                 retired++;
@@ -489,10 +492,10 @@ final class Escape {
             }
             near++;
             holdSpeeds(game.level, m);
-            if (k != own && Math.abs(k - own) <= LEAD_FLOORS && !Coop.fightsOther(layout, game.level, m, k)) led.put(m, Boolean.TRUE);
+            if (apart > 0 && apart <= LEAD_FLOORS && !Coop.fightsOther(layout, game.level, m, k)) led.put(m, Boolean.TRUE);
             if (ways != null && guide(ways, layout, game.level, player, m, k, own)) {
                 guided++;
-            } else if (m.floating && m.alerted && k < own) {
+            } else if (m.floating && m.alerted && layout.storeyOf(k) < layout.storeyOf(own)) {
                 // A flying chaser above the player, chasing by sight down the shaft, goes down to the player's height:
                 // the game sets a flyer's height only along a path it found, and its paths stay on one floor.
                 m.targetz = player.z;
@@ -500,7 +503,7 @@ final class Escape {
             if (!trace.isEmpty() && guideFrame % traceEvery == 0 && ("all".equals(trace) || (" " + trace + " ").contains(" " + m.id + " ")))
                 traceLine(ways, layout, game.level, player, m, k, own);
             Integer crossed = Things.crossedBy.get(m);
-            if (crossed != null && crossed > 0 && k == own && Math.hypot(m.x - player.x, m.y - player.y) < 1.5f && reachedAcross.add(m.id)) {
+            if (crossed != null && crossed > 0 && apart == 0 && Math.hypot(m.x - player.x, m.y - player.y) < 1.5f && reachedAcross.add(m.id)) {
                 Main.log("the chase: " + m.id + " (" + m.name + ") reached the player on " + Layout.name(own) + " after crossing " + crossed + " time(s)");
             }
         }
@@ -541,7 +544,8 @@ final class Escape {
         }
         for (int tries = 0; tries < 80; tries++) {
             float roll = dice.nextFloat();
-            int k = Math.max(0, own - (roll < 0.5f ? 0 : roll < 0.85f ? 1 : 2));
+            // On the ground of the player's storey or one or two above (its lowest part, where its ground is).
+            int k = layout.bottomOf(Math.max(0, layout.storeyOf(own) - (roll < 0.5f ? 0 : roll < 0.85f ? 1 : 2)));
             float sx = player.x + layout.shiftX(own, k), sy = player.y + layout.shiftY(own, k);
             double a = dice.nextDouble() * Math.PI * 2;
             float r = NEAR + dice.nextFloat() * (FAR - NEAR);
@@ -580,9 +584,9 @@ final class Escape {
         if (ways == null || layout == null) return null;
         workOutReach(ways, level);
         int own = layout.floorAt(player.x, player.y);
-        if (k == own || k < 0 || k >= layout.floors) return null;
-        boolean up = k > own;
-        int pathFloor = up ? k - 1 : k;
+        if (k < 0 || k >= layout.floors || layout.storeyOf(k) == layout.storeyOf(own)) return null;
+        boolean up = layout.storeyOf(k) > layout.storeyOf(own);
+        int pathFloor = up ? layout.storeyOf(k) - 1 : layout.storeyOf(k);
         if (pathFloor < 0 || !ways.joined(pathFloor)) return null;
         int[] dist = toWay(ways, layout, level, k, pathFloor, up, false);
         int w = layout.width[k];
@@ -610,9 +614,9 @@ final class Escape {
         Layout layout = Layout.now;
         if (ways == null || layout == null) return -1;
         int k = layout.floorAt(m.x, m.y), own = layout.floorAt(player.x, player.y);
-        if (k == own) return -2;
-        boolean up = k > own;
-        int pathFloor = up ? k - 1 : k;
+        if (layout.storeyOf(k) == layout.storeyOf(own)) return -2;
+        boolean up = layout.storeyOf(k) > layout.storeyOf(own);
+        int pathFloor = up ? layout.storeyOf(k) - 1 : layout.storeyOf(k);
         if (k < 0 || pathFloor < 0 || !ways.joined(pathFloor)) return -1;
         int[] dist = toWay(ways, layout, Game.instance.level, k, pathFloor, up, false);
         int cx = (int) Math.floor(m.x) - layout.originX[k], cy = (int) Math.floor(m.y) - layout.originY[k];
@@ -692,8 +696,8 @@ final class Escape {
         // In sight on the player's floor: not ahead of them (within 70 degrees of their facing; the facing is (sin rot,
         // cos rot), Main.rotFor), nor within SEEN squares. Behind them it may: on the open bottom floor every square
         // is in sight, and the game's own spawner only keeps off the player's own square and those round it.
-        if (k == own && level.canSee(x + 0.5f, y + 0.5f, player.x, player.y)) {
-            float dx = x + 0.5f - player.x, dy = y + 0.5f - player.y, d = (float) Math.hypot(dx, dy);
+        if (layout.storeyOf(k) == layout.storeyOf(own) && level.canSee(x + 0.5f, y + 0.5f, sx, sy)) {
+            float dx = x + 0.5f - sx, dy = y + 0.5f - sy, d = (float) Math.hypot(dx, dy);
             float ahead = (dx * (float) Math.sin(player.rot) + dy * (float) Math.cos(player.rot)) / Math.max(0.01f, d);
             if (d < SEEN) return "in the player's sight, near";
             if (ahead > (float) Math.cos(Math.toRadians(70))) return "in the player's sight, ahead";
@@ -711,7 +715,7 @@ final class Escape {
         float h = t.getFloorHeight(x + 0.5f, y + 0.5f);
         if (h < layout.bandLow(k) + 0.1f || h + 1f > layout.bandHigh(k)) return "outside the floor's band";
         if (k < layout.floors - 1 && h < layout.cross[k] + 0.3f) return "below the crossing height";
-        String not = ways.refusal(k, lx, ly);
+        String not = ways.refusal(layout.storeyOf(k), lx, ly);
         if (not != null) return not;
         if (reach != null && reachFor == level) {
             int i = x + y * reach.W;

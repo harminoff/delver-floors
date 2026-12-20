@@ -288,9 +288,32 @@ final class FloorsProgram {
 
     /** The heights the game draws the player's own floor with: between the middles of its slabs. */
     static void ownFloor(int floor) {
+        own = floor;
         low = Layout.now.bandLow(floor);
         high = Layout.now.bandHigh(floor);
         band(active ? low : -1e9f, active ? high : 1e9f);
+    }
+
+    /** The player's own floor, as last set. */
+    private static int own;
+
+    /** The cut back to the player's own floor's slabs (after its static models, drawn with its storey's). */
+    static void ownBand() {
+        band(active ? low : -1e9f, active ? high : 1e9f);
+    }
+
+    /**
+     * The cut for the game's static models (merged into the pieces of the map) of the player's own floor: its whole
+     * storey's heights (Layout.withStoreys), so a pillar in a room that a floor and its upper part share stands whole. The
+     * same as its own slabs where a storey is one floor.
+     */
+    static void storeyBandOfOwn() {
+        if (active && Layout.now != null) band(Layout.now.storeyLow(own), Layout.now.storeyHigh(own));
+    }
+
+    /** The same for another floor's static models (ThingsSeen). */
+    static void storeyBandOf(int floor) {
+        band(Layout.now.storeyLow(floor), Layout.now.storeyHigh(floor));
     }
 
     /** The player's own floor's pieces with heights of their own (Layout.pieceBands) in view this frame, drawn by the last hook. */

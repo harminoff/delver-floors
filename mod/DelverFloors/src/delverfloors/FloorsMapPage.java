@@ -76,7 +76,9 @@ final class FloorsMapPage extends Overlay {
     private int[] part;
     private List<FloorsMap.Mark> marks;
     private int[] drops;
-    private TextureRegion map, page, arrow;
+    private TextureRegion page, arrow;
+    /** The floor shown, each of its parts (a storey's), the lowest first: drawn one over another. */
+    private TextureRegion[] map;
     /** Whether the orb has been seen and not taken. */
     private boolean orbKnown;
     private Group root;
@@ -103,11 +105,11 @@ final class FloorsMapPage extends Overlay {
         long began = System.nanoTime();
         renderer = GameManager.renderer;
         if (icons == null) makeIcons();
-        own = layout.floorAt(player.x, player.y);
+        own = layout.storeyOf(layout.floorAt(player.x, player.y));   // a page is a storey (Layout.withStoreys)
         been = FloorsMap.visited(level, layout);
         been[own] = true;
         Goal goal = Goal.now();
-        if (goal != null) for (FloorsMap.Mark m : FloorsMap.marks(level, layout, player, goal.orbFloor)) if (m.kind == FloorsMap.ORB) orbKnown = true;
+        if (goal != null) for (FloorsMap.Mark m : FloorsMap.marks(level, layout, player, layout.storeyOf(goal.orbFloor))) if (m.kind == FloorsMap.ORB) orbKnown = true;
         page = UiSkin.getSkin().getRegion("map-window");
         arrow = TextureAtlas.getCachedRegion(Entity.ArtType.item.toString()).getSprite(62);   // the game's own, as on its map
 
@@ -154,7 +156,7 @@ final class FloorsMapPage extends Overlay {
             out.add(FloorsMap.DOWN);
             out.add(FloorsMap.UP);
         }
-        if (!Settings.PIT.equals(layout.kind) && layout.linkFloor.length > (stairs ? layout.floors - 1 : 0)) out.add(FloorsMap.HOLE);
+        if (!Settings.PIT.equals(layout.kind) && layout.linkFloor.length > (stairs ? layout.storeys() - 1 : 0)) out.add(FloorsMap.HOLE);
         if (Goal.now() != null) {
             out.add(FloorsMap.EXIT);
             out.add(FloorsMap.ORB);
@@ -178,13 +180,18 @@ final class FloorsMapPage extends Overlay {
         part = FloorsMap.bounds(level, layout, floor);
         marks = FloorsMap.marks(level, layout, player, floor);
         drops = FloorsMap.drops(level, layout, floor);
-        map = new TextureRegion(renderer.mapTextureRegion.getTexture(), (layout.originX[floor] + part[0]) * 4, (layout.originY[floor] + part[1]) * 4, part[2] * 4, part[3] * 4);
-        floorName.setText("Floor " + (floor + 1) + " of " + layout.floors);
+        int bottom = layout.bottomOf(floor);
+        map = new TextureRegion[bottom - layout.topOf(floor) + 1];
+        for (int i = 0; i < map.length; i++) {
+            int k = bottom - i;
+            map[i] = new TextureRegion(renderer.mapTextureRegion.getTexture(), (layout.originX[k] + part[0]) * 4, (layout.originY[k] + part[1]) * 4, part[2] * 4, part[3] * 4);
+        }
+        floorName.setText("Floor " + (floor + 1) + " of " + layout.storeys());
     }
 
     /** Turns to the next floor down (1) or up (-1) that has been seen, if there is one. */
     private void turn(int by) {
-        for (int k = shown + by; k >= 0 && k < layout.floors; k += by) {
+        for (int k = shown + by; k >= 0 && k < layout.storeys(); k += by) {
             if (!been[k]) continue;
             turnTo(k);
             return;
@@ -252,7 +259,7 @@ final class FloorsMapPage extends Overlay {
     }
 
     private float barStep() {
-        return Math.min(9f, BARS_H / layout.floors);
+        return Math.min(9f, BARS_H / layout.storeys());
     }
 
     /** Everything but the writing. */
@@ -273,7 +280,7 @@ final class FloorsMapPage extends Overlay {
             float s = mapScale();
             onPage(part[0], part[1], at);
             colour(MAP, MAP.a);
-            batch.draw(map, at.x, PAGE_H - at.y - part[3] * s, part[2] * s, part[3] * s);
+            for (TextureRegion m : map) batch.draw(m, at.x, PAGE_H - at.y - part[3] * s, part[2] * s, part[3] * s);
             colour(INK, 0.45f);
             for (int i = 0; i < drops.length; i += 2) {
                 onPage(drops[i], drops[i + 1], at);
@@ -285,7 +292,8 @@ final class FloorsMapPage extends Overlay {
             }
             if (shown == own) {
                 float beat = (float) Math.sin(up * 6f), size = 14f * (1.1f + beat * 0.1f);
-                onPage(player.x - layout.originX[own], player.y - layout.originY[own], at);
+                int at0 = layout.floorAt(player.x, player.y);
+                onPage(player.x - layout.originX[at0], player.y - layout.originY[at0], at);
                 colour(Color.WHITE, 0.8f + beat * 0.2f);
                 batch.draw(arrow, at.x - size / 2f, PAGE_H - at.y - size / 2f, size / 2f, size / 2f, size, size, 1f, 1f, player.rot * 57.29578f + 180f);
             }
@@ -294,7 +302,7 @@ final class FloorsMapPage extends Overlay {
             box(PANEL, SIDE_X, SIDE_Y, SIDE_W, SIDE_H);
             float step = barStep(), thick = Math.max(1.2f, step * 0.7f);
             Goal goal = Goal.now();
-            for (int k = 0; k < layout.floors; k++) {
+            for (int k = 0; k < layout.storeys(); k++) {
                 float y = BARS_Y + k * step;
                 if (k == shown) box(INK, BAR_X - 1.2f, y - 1.2f, BAR_W + 2.4f, thick + 2.4f);
                 box(k == shown ? PAPER : been[k] ? BEEN : NOT_BEEN, BAR_X, y, BAR_W, thick);
@@ -302,7 +310,7 @@ final class FloorsMapPage extends Overlay {
                     colour(Color.WHITE, 1f);
                     batch.draw(arrow, BAR_X - 14f, PAGE_H - y - thick / 2f - 6f, 6f, 6f, 12f, 12f, 1f, 1f, 270f);
                 }
-                if (orbKnown && goal.orbFloor == k) icon(FloorsMap.ORB, BAR_X + BAR_W + 8f, y + thick / 2f, 8f);
+                if (orbKnown && layout.storeyOf(goal.orbFloor) == k) icon(FloorsMap.ORB, BAR_X + BAR_W + 8f, y + thick / 2f, 8f);
             }
             for (int i = 0; i < kinds.size(); i++) icon(kinds.get(i), 259f, KEY_Y + i * KEY_STEP, 10f);
             batch.setColor(Color.WHITE);
@@ -366,7 +374,7 @@ final class FloorsMapPage extends Overlay {
             if (ui == null) return false;
             Vector2 at = root.stageToLocalCoordinates(ui.screenToStageCoordinates(new Vector2(x, y)));
             int k = (int) Math.floor((PAGE_H - at.y - BARS_Y) / barStep());
-            if (button == 0 && at.x >= SIDE_X && at.x <= SIDE_X + SIDE_W && k >= 0 && k < layout.floors) {
+            if (button == 0 && at.x >= SIDE_X && at.x <= SIDE_X + SIDE_W && k >= 0 && k < layout.storeys()) {
                 if (been[k]) turnTo(k);
                 return false;
             }

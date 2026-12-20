@@ -13,6 +13,11 @@ abstract class Ways {
         this.layout = layout;
     }
 
+    /*
+     * Floors here are storeys (Layout.withStoreys, a floor and its upper part counted as one), as Escape asks; in a level
+     * with no storeys, its floors.
+     */
+
     /** Whether there is a way walked both up and down between floor upper and the one below. */
     abstract boolean joined(int upper);
 
@@ -123,7 +128,7 @@ abstract class Ways {
             int i = s.tread(lx, ly);
             if (i < 0) return false;
             // To the first tread past the crossing, where the body is moved to the next floor.
-            float h = s.height(i), cross = layout.cross[up ? k - 1 : k];
+            float h = s.height(i), cross = layout.cross[layout.bottomOf(up ? k - 1 : k)];   // into the next storey
             return up ? h <= cross + Maze.STEP + 0.01f : h >= cross - Maze.STEP - 0.01f;
         }
 

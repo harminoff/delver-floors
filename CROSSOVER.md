@@ -280,13 +280,86 @@ monster seeing the player through a hole and not through a slab, sound and savin
 
 Not tried yet: saving on it (the weave level is never saved), Delver HD, and the map.
 
+## The maze's weave crossings: `Settings.maze` 4 (2026-12-19)
+
+The first kind of crossover in the maze itself, built so that bridges over rooms and galleries can follow on the same
+parts and heights.
+
+**Two parts a floor.** Maze floor k is two parts of the map: its upper part (part 2k) and its own (2k + 1), one storey
+(`Layout.withStoreys`). The upper parts are laid below the own parts in the map, so the map stays under 375 squares
+wide (the game keys some things on x + 375 y). An upper part is a copy of its own part's squares, every light copied
+too, with the decks laid in. A 17-square piece that a cavern touches is left out of it: a cavern is drawn whole from
+its own part. Inside a storey a body crosses wherever its feet pass 0.933 above the floor's walk (3.5 steps), except
+in a cavern's piece, where it stays in the own part whatever its height (`Layout.mayCross`). The stairs and wells join
+a floor's own part to the next floor's upper part, so a stair down crosses twice, as on the weave test's storeys.
+`Maze.partOf` and `upperOf` turn a floor into its parts.
+
+**One crossing.** A straight run of 7 cells, east or south, across the middle of 3 cells the other way, placed after
+the rooms and before the maze is grown (`Maze.layCrossovers`; about one for every 220 cells, at least one a floor). It
+keeps off rooms, stairs, the start, other crossings, and the pieces caverns touch. The over-route is 16 squares long:
+6 steps of 4/15 up (every standing height a whole number of steps, none near a crossing), a deck of 4 squares at
+1.867, and 6 steps down. The under-route passes under the deck's middle 2 squares with a roof 1.367 high. The deck
+has a gap open to the high roof on both sides of its middle, so a body walking off it falls into the passage below.
+Lamps light the deck and both ramps. Growing the maze treats a crossing as two ways through: over it from landing to
+landing, and under it from side to side. Each counts in the maze's distances, so the stairs and the orb are placed
+with them. Traps and furniture keep off it.
+
+**The rest.** Every check, plan and request that counted floors as parts now counts storeys:
+- the escape's chasers (`Escape`, `Ways`): led between storeys, come on the ground of the player's storey or one or two
+  above;
+- the map: a page a storey, its upper part's squares drawn over its own, and the corner map the same;
+- `/goal`, which also checks that every square the two parts share is the same in both;
+- `test-styles.ps1`.
+
+Static models are drawn with the whole storey's band, so a tall prop isn't cut at the split. `/crossovers` lists the
+crossings and stairs with their heights; `/mazemap` draws the deck `%`, the ramp steps as digits and the under-route
+`,`.
+
+**Proved** with `.\tools\test-crossover.ps1` against `run-test.ps1 -Level maze -Seed 1 -Floors 3 -Settings 'maze=4'`
+(5 crossings, 2 stairs, 40 squares of deck, 554 lights copied; results in `test\shots\crossover-results.txt`, pictures
+named `x-`):
+
+| Proof | Result |
+|---|---|
+| Pictures | Up each ramp, on each deck, down through the gap, along the passage under it and close under the deck, down the far ramp; each stair from its head and its foot. All 34 looked at: the steps, the deck as a raised walk, the gap down to the passage, the deck's underside spanning the passage, no wall missing. |
+| Crossing standing still | 20 on the ramps (up from the own part, down from the upper part, at both ends of each crossing) and 8 on the stairs: the picture changes by 0.004 to 0.099, no more than the same picture taken again (up to 0.395 where something moves in view: 0.420 after). |
+| Walks | Over each crossing: 2 crossings. Under each: none. Off each deck into the gap: 1. Down each ramp from the deck: 1. Down each stair and up it: 2 each. Each with the same walk with crossing off. |
+| The map | One page a floor ("Floor 1 of 3"), the decks over the floor's own squares; a crossing reads as on paper, the over-route drawn across the passage under it. |
+| `/goal` | The orb got to and walked both ways, the exit a door walked both ways, every open square walked to and back, no item out of reach, and the 10,941 squares the two parts of a floor share all the same. |
+| The game's output | No exceptions. |
+
+The same proofs held on two more mazes, each with `-Most` crossings and every stair:
+
+| Maze | Crossings, stairs | Result |
+|---|---|---|
+| Seed 3, 8 floors | 9 crossings (3 proved), 7 stairs | Every proof held; the worst still crossing 0.231; the 264 squares stairs and wells share the same on both floors, every floor got to. |
+| Seed 9, 5 floors, size 5 | 10 crossings (4 proved), 4 stairs | Every proof held; the worst still crossing 0.243; the 146 shared squares the same, every floor got to. |
+
+`test-styles.ps1 -Settings 'maze=4'` passed whole on seed 3 at 8 floors too (16 parts, 7 stairs walked down and up, the
+chasers 4 of 4). After the changes, the default maze (3, seed 1, 3 floors) passed `test-styles.ps1` (the chasers 3 of
+4, which the test takes), and so did the pit's escape (`test-escape.ps1`, seed 1, 8 floors: 4 of 4 chasers climbed, then
+the win).
+
+Two faults were found and fixed, both from the upper part leaving out a cavern's pieces:
+- **A crossing's ramp ran into a cavern's piece.** The upper part had no ramp there, and a body on it crossed up and
+  fell back 249 times. Crossings now keep out of those pieces, and the crossing rule keeps a body in the own part
+  anywhere in one. That costs places: the top floor of seed 1, with two caverns, had none until the check was narrowed
+  to the squares that matter (the ramps, the deck and the gap).
+- **Stairs and wells from the floor above landed in a cavern's piece** (seed 3 at 8 floors), on rock in the upper part,
+  and nothing below floor 4 could be reached. A cavern now keeps off the stairs and wells arriving from the floor above,
+  whichever way it reaches (`Maze.layCaverns`). `test-crossover.ps1` now checks the shared squares and that every floor
+  is got to.
+
+Not done yet: bridges over rooms and galleries (the next step), windows across heights, the map's deck edges and seen
+versus been, and making 4 the maze's default.
+
 ## A way to build it
 
 1. **Prove it on the tower** (hand-built, like the first proof): done, above.
 2. **The `Layout` changes** above, with the tower's proofs run again at 3 and 64 floors: done, above, proved on
    storeys of the weave up to 128 (256 parts).
-3. **The maze, `Settings.maze` 4**: weave crossings first (the simplest), then bridges over halls and galleries,
-   then windows across heights.
-4. **The map**: a page per floor with both layers, decks with edges, seen versus been.
+3. **The maze, `Settings.maze` 4**: weave crossings first (the simplest): done, above. Then bridges over halls and
+   galleries, then windows across heights.
+4. **The map**: a page per floor with both layers (done, above), decks with edges, seen versus been.
 5. **Play it**: loops across heights, drops that are shortcuts, the orb's room seen from a bridge long before it is
    reached.

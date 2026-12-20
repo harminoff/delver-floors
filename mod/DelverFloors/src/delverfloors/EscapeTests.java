@@ -370,7 +370,7 @@ final class EscapeTests {
         for (int i = 0; i < chasers.size(); i++) {
             Monster m = chasers.get(i);
             int k = layout.floorAt(m.x, m.y);
-            if (Math.abs(k - own) <= 2) nearPlayer++;
+            if (Math.abs(layout.storeyOf(k) - layout.storeyOf(own)) <= 2) nearPlayer++;
             Integer c = Things.crossedBy.get(m);
             if (c != null && c > 0) crossed++;
             float sx = player.x + layout.shiftX(own, k), sy = player.y + layout.shiftY(own, k);
@@ -398,7 +398,8 @@ final class EscapeTests {
                     if (badAt.size() < 10) badAt.add(Layout.name(k) + " " + (x - layout.originX[k]) + "," + (y - layout.originY[k]) + " " + why);
                 }
                 if (s[4] < Escape.NEAR) tooNear++;
-                if (k > pk || k < pk - 2) wrongFloor++;
+                int ks = layout.storeyOf(k), ps = layout.storeyOf(pk);   // floors counted as storeys
+                if (ks > ps || ks < ps - 2) wrongFloor++;
             }
             out.append(",\"spawnsOnBadGround\":").append(bad).append(",\"spawnsOnBadGroundAt\":").append(PitTests.strings(badAt));
             out.append(",\"spawnsTooNear\":").append(tooNear).append(",\"spawnsOnWrongFloor\":").append(wrongFloor);

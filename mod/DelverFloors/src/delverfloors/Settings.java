@@ -55,7 +55,8 @@ final class Settings {
     int chambers = 1;
     /**
      * Which way a maze is laid: 1 the first, of plain passages, which games saved with it must go on being; 2 with rooms;
-     * 3 now, with our caverns (PitCaverns) reaching through the floors above and below.
+     * 3 now, with our caverns (PitCaverns) reaching through the floors above and below; 4, on trial, with passages over
+     * and under each other (CROSSOVER.md: each floor two parts, its decks over its own).
      */
     int maze = 3;
     /** The dungeon: whether the game's room maker is used beside its hand-made pieces. */

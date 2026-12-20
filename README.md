@@ -723,6 +723,24 @@ seeing the player across the hall but not through a deck, and hitting them only 
 through a deck, but across the line between the parts on a ramp. Making the stair work fixed how a monster on another
 part sees the player along a way shared by two parts only at its middle.
 
+### The maze with weave crossings (`Settings.maze` 4, on trial)
+
+`-Settings 'maze=4'` lays a maze whose passages go over and under each other: each floor has one or more **weave
+crossings**, a passage that climbs 6 steps to a deck, crosses another passage running under it, and comes down 6 steps
+the far side. A gap beside the deck drops into the passage below. Each floor is two parts of the map, one storey: its
+upper part (a copy of its squares with the decks laid in) and its own (`Maze.partOf`, `upperOf`), crossing anywhere by
+height but in a cavern's piece. The stairs cross twice. The escape's chasers, the map (a page a floor, its decks drawn
+over it), `/goal` and `test-styles.ps1` count floors as storeys. Mazes of 3 and before are laid as they were, and 3 is
+still what a new game gets. `CROSSOVER.md` has the plan and the proofs.
+
+`.\tools\run-test.ps1 -Level maze -Settings 'maze=4'`, then `.\tools\test-crossover.ps1` (pictures named `x-`, figures in
+`test\shots\crossover-results.txt`). Proved on 2026-12-19 on seed 1 at 3 floors: 5 crossings and 2 stairs, crossing
+standing still in 28 places changed the picture by no more than it changes on its own, every walk over, under, off a deck,
+down a ramp and down and up a stair crossed as it should, and `/goal` found every square walked to and back and the two
+parts of each floor the same. `test-styles.ps1 -Settings 'maze=4'` on the same maze passed whole: chasers climbed the
+stairs to the player (4 of 4), it was saved and started again mid-escape, and the door won. The same held on seed 3 at 8
+floors and seed 9 at 5 floors of size 5, and the default maze and the pit's escape held as before.
+
 ## Build and run
 
 PowerShell, from the repository's folder. Delver is looked for in

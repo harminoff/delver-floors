@@ -195,6 +195,7 @@ final class ThingsSeen {
                 }
                 // The game's static models on that floor (merged into its pieces), cut at its slabs as its walls are.
                 if (floorPieces.size > 0 && GlRenderer.worldShaderInfo != null) {
+                    FloorsProgram.storeyBandOf(floor);
                     GlRenderer.worldShaderInfo.begin();
                     for (int i = 0; i < floorPieces.size; i++) floorPieces.get(i).renderStaticMeshBatch(GlRenderer.worldShaderInfo);
                     GlRenderer.worldShaderInfo.end();

@@ -182,7 +182,7 @@ final class MazeSets {
         List<int[]> out = new ArrayList<int[]>();
         for (int y = Maze.square(q[1]); y < Maze.square(q[1] + q[3]) - 1; y++) {
             for (int x = Maze.square(q[0]); x < Maze.square(q[0] + q[2]) - 1; x++) {
-                if (s.kind[s.at(x, y)] == MazeShape.ROOM && !m.shared(f.index, x, y)) out.add(new int[] {x, y});
+                if (s.kind[s.at(x, y)] == MazeShape.ROOM && !off(x, y)) out.add(new int[] {x, y});
             }
         }
         return out;
@@ -234,7 +234,7 @@ final class MazeSets {
     private boolean put(String category, String name, int x, int y, float ox, float oy, float up, float turn, boolean solid) {
         int i = s.at(x, y);
         solid |= HARD.contains(name);
-        if (taken[i] || m.shared(f.index, x, y) || solid && (byDoor(x, y) || !mayBlock(x, y))) return false;
+        if (taken[i] || off(x, y) || solid && (byDoor(x, y) || !mayBlock(x, y))) return false;
         taken[i] = true;
         if (solid) {
             blocked[i] = true;
@@ -253,6 +253,11 @@ final class MazeSets {
         p.rotation.z = turn;
         made.entities.add(p);
         props++;
+    }
+
+    /** Whether a square must be left bare: in two floors' parts (a tread, a hole), or in a crossing (Settings.maze 4). */
+    private boolean off(int x, int y) {
+        return m.shared(f.index, x, y) || m.crossing(f.index, x, y, 0) != null;
     }
 
     /** A lamp with nothing to be seen of it. */
@@ -386,7 +391,7 @@ final class MazeSets {
             for (int[] q : all) {
                 int i = s.at(q[0], q[1]);
                 boolean room = s.kind[i] == MazeShape.ROOM;
-                if (room != (pass == 0) || taken[i] || s.lift[i] != 0f || byDoor(q[0], q[1]) || m.shared(f.index, q[0], q[1])) continue;
+                if (room != (pass == 0) || taken[i] || s.lift[i] != 0f || byDoor(q[0], q[1]) || off(q[0], q[1])) continue;
                 boolean wall = false;
                 for (int[] d : Maze.DIRS) wall |= s.kindAt(q[0] + d[0], q[1] + d[1]) == MazeShape.ROCK;
                 if (wall && !near(q[0], q[1], room ? 5.5f : 6.5f)) light(q[0], q[1]);
@@ -744,7 +749,7 @@ final class MazeSets {
         for (int[] q : s.crossings) {
             if (r.nextFloat() < 0.5f) continue;
             int x = q[0] + r.nextInt(2), y = q[1] + r.nextInt(2);
-            if (m.shared(f.index, x, y)) continue;
+            if (off(x, y)) continue;
             if (f.cave()) hang("Cave Sets", "Hanging_Crystal", x, y, 0f);
             else if (!f.ruins()) hang("Decorations", "Hanging_Chain_" + (1 + r.nextInt(4)), x, y, 0f);
         }
@@ -757,7 +762,7 @@ final class MazeSets {
         for (int y = 3; y < part - 3; y++) {
             for (int x = 3; x < part - 3; x++) {
                 int i = s.at(x, y);
-                if ((s.kind[i] == MazeShape.ROOM || s.kind[i] == MazeShape.PASSAGE) && !taken[i] && s.look[i] != MazeShape.WATER && near[i] > 14 && !m.shared(f.index, x, y) && !byDoor(x, y)) all.add(new int[] {x, y});
+                if ((s.kind[i] == MazeShape.ROOM || s.kind[i] == MazeShape.PASSAGE) && !taken[i] && s.look[i] != MazeShape.WATER && near[i] > 14 && !off(x, y) && !byDoor(x, y)) all.add(new int[] {x, y});
             }
         }
         java.util.Collections.shuffle(all, r);

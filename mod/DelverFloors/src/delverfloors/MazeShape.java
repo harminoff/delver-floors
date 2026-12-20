@@ -92,7 +92,42 @@ final class MazeShape {
         meetings();
         nichesAndSlits(r);
         pieceDoors();
+        crossovers();
         return close();
+    }
+
+    /**
+     * The crossings' squares (Settings.maze 4), last, over whatever was made of them: the ramps a step a square, the lower
+     * passage low under the deck and high either side of it (into the cells beside), the deck's ends and the rock along
+     * the ramps solid. The deck itself is in the floor's upper part only (Maze.make).
+     */
+    private void crossovers() {
+        for (Maze.Crossover o : f.overs) {
+            for (int b = -3; b <= 4; b++) {
+                for (int a = -7; a <= 8; a++) {
+                    int x = o.x(a, b), y = o.y(a, b);
+                    if (x < 0 || y < 0 || x >= part || y >= part) continue;
+                    int i = at(x, y);
+                    if (Maze.Crossover.ramp(a, b)) {
+                        set(i, PASSAGE, Maze.STEP * Maze.Crossover.step(a));
+                        roof[i] = Math.min(lift[i] + Maze.PASSAGE, TOP - 0.05f);
+                    } else if (Maze.Crossover.lower(a, b)) {
+                        set(i, PASSAGE, 0f);
+                        roof[i] = b == 0 || b == 1 ? Maze.UNDER : TOP - 0.05f;
+                    } else if (Maze.Crossover.upper(a, b) || (b == -1 || b == 2) && a >= -7 && a <= 8) {
+                        kind[i] = ROCK;
+                        room[i] = -1;
+                    } else if (Maze.Crossover.gap(a, b) && kind[i] == PASSAGE) roof[i] = Math.max(roof[i], TOP - 0.05f);
+                }
+            }
+        }
+    }
+
+    private void set(int i, byte k, float raised) {
+        kind[i] = k;
+        look[i] = PLAIN;
+        lift[i] = raised;
+        room[i] = -1;
     }
 
     private void shapeRoom(int index, Random r) {
@@ -320,7 +355,8 @@ final class MazeShape {
 
     /** Whether a square of rock can be opened away from the passage beside it: rock behind it and to both sides of that. */
     private boolean deep(int x, int y, int dx, int dy) {
-        if (!in(x, y) || kindAt(x, y) != ROCK || x + dx < 3 || y + dy < 1 || x + dx >= part - 1 || y + dy >= part - 1 || m.onStairs(f.index, x, y)) return false;
+        if (!in(x, y) || kindAt(x, y) != ROCK || x + dx < 3 || y + dy < 1 || x + dx >= part - 1 || y + dy >= part - 1 || m.onStairs(f.index, x, y)
+                || m.crossing(f.index, x, y, 1) != null) return false;
         for (int s = -1; s <= 1; s++) {
             int bx = x + dx + s * dy, by = y + dy + s * dx;
             if (kindAt(bx, by) != ROCK || m.onStairs(f.index, bx, by)) return false;
@@ -406,7 +442,7 @@ final class MazeShape {
     /** Whether a tread, a hole or the ground under one is within two squares. */
     private boolean nearShared(int x, int y) {
         for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) if (m.shared(f.index, x + a, y + b)) return true;
-        return false;
+        return m.crossing(f.index, x, y, 2) != null;
     }
 
     /** The ways into the game's own rooms: three squares wide at the middle of a side, as the game joins them. */
@@ -442,6 +478,12 @@ final class MazeShape {
                 if (Math.abs(lift[i] - lift[c]) > PitTests.STEP - 0.04f || Math.min(roof[i], roof[c]) - Math.max(lift[i], lift[c]) < 0.95f) continue;
                 seen[i] = true;
                 todo.add(i);
+            }
+            // Over a crossing's deck, from the top of one ramp to the top of the other.
+            int[] over = f.overs.isEmpty() ? null : m.acrossDeck(f, x, y);
+            if (over != null && !seen[at(over[0], over[1])]) {
+                seen[at(over[0], over[1])] = true;
+                todo.add(at(over[0], over[1]));
             }
         }
         for (int i = 0; i < kind.length; i++) {

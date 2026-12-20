@@ -44,10 +44,17 @@ final class FloorsHook extends WorldChunk {
         hasBuilt = true;   // nothing to build
     }
 
+    /** The game draws the static models of every piece in view before any walls, the first hook's first. */
+    @Override
+    public void renderStaticMeshBatch(com.interrupt.dungeoneer.gfx.shaders.ShaderInfo shader) {
+        if (!last) FloorsProgram.storeyBandOfOwn();
+    }
+
     @Override
     public void render() {
         if (last) FloorsProgram.drawOtherFloors();
         else {
+            FloorsProgram.ownBand();
             // The game's turn and the player's are over by the time the frame is drawn.
             Things.releaseExperience();
             FloorsProgram.hideOtherFloors();
