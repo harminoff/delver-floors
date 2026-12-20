@@ -106,6 +106,10 @@ final class ThingsSeen {
             Array<Entity> projected = (Array<Entity>) decalsToRender.get(renderer);
             Array<DrawableMesh> shadows = (Array<DrawableMesh>) stencilShadows.get(renderer);
             HashMap<Color, Array<DrawableMesh>> haloes = (HashMap<Color, Array<DrawableMesh>>) stencilHaloColors.get(renderer);
+            // The game keeps an empty list for every halo colour it ever drew, until the next level: the escape's beams
+            // fade through colours, so with the orb carried three minutes this map had grown enough that going through
+            // it for each floor took 2 ms a frame. An empty one is made again by the game when it is needed.
+            for (java.util.Iterator<Array<DrawableMesh>> it = haloes.values().iterator(); it.hasNext(); ) if (it.next().size == 0) it.remove();
             Array<DrawableText> text = renderer.textToRender;
             Level level = game.level;
             if (things == null || things.length != layout.floors) {
