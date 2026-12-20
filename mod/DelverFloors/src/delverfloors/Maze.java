@@ -220,15 +220,37 @@ final class Maze {
     }
 
     /**
-     * A passage over another (Settings.maze 4). Along the way it runs (east or south) from its middle cell, cells -2 to 2
-     * are its run, taken out of the maze; the upper passage joins the cells at -3 and 3 (its landings) over the run, the
-     * lower one the cells either side of the middle under it. In squares, from the middle cell's first one, `a` along and
-     * `b` across: the upper passage is a 0 to 1 wide and a -7 to 8 long, its ramps a step a square up to a deck at -1 to 2;
-     * the lower passage is a 0 to 1, b -1 to 2, its roof the deck's underside where it is under the deck and high either
-     * side, as far as into the cells beside, so the deck is a bridge over a gap.
+     * A passage over something (Settings.maze 4), all one shape: a ramp of six steps up, a deck, a ramp of six steps down,
+     * running east or south. From its middle cell (i, j) cells are counted t along; in squares, from that cell's first one,
+     * `a` along and `b` across (Crossover.x, y). Its upper passage is b 0 to 1, its deck from deckLo to deckHi along with a
+     * ramp of a step a square each side (rampLo, rampHi).
+     *
+     * - A weave crossing (WEAVE, Settings.maze 4) goes over one passage cell: cells -2 to 2 are its run, taken out of the
+     *   maze; the upper passage joins the landings at -3 and 3 over it, the lower passage the cells either side of the
+     *   middle under it (a 0 to 1, b -1 to 2), its roof the deck's underside under the deck and high either side, as far as
+     *   into the cells beside, so the deck is a bridge over a gap. The deck is a -1 to 2.
+     * - A bridge (BRIDGE, Settings.maze 5) crosses a room wall to wall: its middle is the room's span cells along one of its
+     *   inner rows, its deck from wall to wall (a -1 to 3 span - 1), its ramps in the cells before and after, so its landings
+     *   are at -3 and span + 2. The room under it is as high as the floor allows, and open either side of the deck.
+     * - A gallery (GALLERY, Settings.maze 5) runs along a room's wall, in its first or last row, the wall on side wallSide
+     *   (-1: b -1, 1: b 2): up a ramp inside the room to a deck along the wall, which either goes out through the room's end
+     *   wall to a ramp down to a landing outside (start: before the room; end: after it), or ends at the wall with a cache.
      */
     static final class Crossover {
+        static final int WEAVE = 0, BRIDGE = 1, GALLERY = 2;
         int floor, i, j, dx, dy;
+        int kind = WEAVE;
+        /** Cells in its middle: the passage cell a weave crossing goes over, or the room's cells along the way it runs. */
+        int span = 1;
+        /** The room it is over or in (Floor.rooms), or -1. */
+        int room = -1;
+        /** Its deck's first and last squares along, and whether a ramp leads up to it before and after. */
+        int deckLo = -1, deckHi = 2;
+        boolean rampLo = true, rampHi = true;
+        /** Whether a landing joins it to the maze before its first ramp (at t -3) and after its last (span + 2). */
+        boolean start = true, end = true;
+        /** A gallery's wall: -1 the side at b -1, 1 the side at b 2; 0 none. */
+        int wallSide;
         /** Whether the upper passage and the lower one are walked (all are, once the floor is laid). */
         boolean over, under;
 
@@ -268,43 +290,87 @@ final class Maze {
             return square(j) + a * dy + b * dx;
         }
 
-        static boolean upper(int a, int b) {
-            return a >= -7 && a <= 8 && (b == 0 || b == 1);
+        /** Its upper passage's first and last squares along. */
+        int lo() {
+            return rampLo ? deckLo - 6 : deckLo;
         }
 
-        static boolean deck(int a, int b) {
-            return a >= -1 && a <= 2 && (b == 0 || b == 1);
+        int hi() {
+            return rampHi ? deckHi + 6 : deckHi;
         }
 
-        static boolean ramp(int a, int b) {
+        boolean upper(int a, int b) {
+            return a >= lo() && a <= hi() && (b == 0 || b == 1);
+        }
+
+        boolean deck(int a, int b) {
+            return a >= deckLo && a <= deckHi && (b == 0 || b == 1);
+        }
+
+        boolean ramp(int a, int b) {
             return upper(a, b) && !deck(a, b);
         }
 
-        /** The lower passage: under the deck (b 0 to 1) and through the walls either side of it. */
-        static boolean lower(int a, int b) {
-            return (a == 0 || a == 1) && b >= -1 && b <= 2;
+        /** A weave crossing's lower passage: under the deck (b 0 to 1) and through the walls either side of it. */
+        boolean lower(int a, int b) {
+            return kind == WEAVE && (a == 0 || a == 1) && b >= -1 && b <= 2;
         }
 
-        /** The high roof either side of the deck, in the lower passage and the cells beside. */
-        static boolean gap(int a, int b) {
-            return (a == 0 || a == 1) && (b >= -3 && b <= -1 || b >= 2 && b <= 4);
+        /** The high roof either side of a weave crossing's deck, in the lower passage and the cells beside. */
+        boolean gap(int a, int b) {
+            return kind == WEAVE && (a == 0 || a == 1) && (b >= -3 && b <= -1 || b >= 2 && b <= 4);
         }
 
         /** How many steps up a square of the upper passage is. */
-        static int step(int a) {
-            return a <= -2 ? a + 8 : a >= 3 ? 9 - a : DECK_STEPS;
+        int step(int a) {
+            return a < deckLo ? DECK_STEPS - (deckLo - a) : a > deckHi ? DECK_STEPS - (a - deckHi) : DECK_STEPS;
+        }
+
+        /** Whether a place along is in its room, between the room's walls. */
+        boolean inRoom(int a) {
+            return room >= 0 && a >= 0 && a <= 3 * span - 2;
+        }
+
+        /** Where along (t) the cells its way over joins are: its landings, or a gallery's landing and the room's cell by it. */
+        int fromT() {
+            return start ? -3 : span - 1;
+        }
+
+        int toT() {
+            return end ? span + 2 : 0;
+        }
+
+        /** Whether it is a way through for the maze: a gallery that ends at its wall is not. */
+        boolean through() {
+            return start || end;
+        }
+
+        /** How many cells' walk its way over is, for the maze's distances. */
+        int walk() {
+            return kind == WEAVE ? 6 : Math.max(2, (hi() - lo() + 1) / 3);
         }
 
         /** Whether a local square is within r squares of anything of it: its passages, the rock along them, the gap. */
         boolean near(int x, int y, int r) {
             int a = along(x, y), b = across(x, y);
-            return a >= -7 - r && a <= 8 + r && b >= -1 - r && b <= 2 + r || a >= -r && a <= 1 + r && b >= -3 - r && b <= 4 + r;
+            return a >= lo() - r && a <= hi() + r && b >= -1 - r && b <= 2 + r || kind == WEAVE && a >= -r && a <= 1 + r && b >= -3 - r && b <= 4 + r;
         }
 
         /** Whether a cell is within r cells of any of its own (its run, its landings, the cells beside). */
         boolean nearCell(int ci, int cj, int r) {
             int a = dx != 0 ? ci - i : cj - j, b = dx != 0 ? cj - j : ci - i;
-            return a >= -3 - r && a <= 3 + r && Math.abs(b) <= r || Math.abs(a) <= r && Math.abs(b) <= 1 + r;
+            return a >= -3 - r && a <= span + 2 + r && Math.abs(b) <= r || kind == WEAVE && Math.abs(a) <= r && Math.abs(b) <= 1 + r;
+        }
+
+        /** A dead-end gallery's cache: the deck's square at its wall, by the room's side wall; null for any other. */
+        int[] cache() {
+            if (kind != GALLERY || start || end) return null;
+            int a = rampLo ? deckHi : deckLo, b = wallSide < 0 ? 0 : 1;
+            return new int[] {x(a, b), y(a, b)};
+        }
+
+        String name() {
+            return kind == WEAVE ? "a passage over another" : kind == BRIDGE ? "a bridge across a room" : through() ? "a gallery with a way out" : "a gallery with a cache";
         }
     }
 
@@ -453,6 +519,7 @@ final class Maze {
                     made++;
                 }
             }
+            if (settings.maze >= 5) layRoomCrossings(f, new Random(Dungeon.mix(seed, 371, f.index)));
             if (settings.maze >= 4) layCrossovers(f, new Random(Dungeon.mix(seed, 370, f.index)));
             carve(f, r);
             for (Crossover x : f.overs) x.over = x.under = true;   // a way the carving didn't take is a way round
@@ -475,7 +542,8 @@ final class Maze {
      * end and not where the player comes on, a cell clear of any other crossing.
      */
     private void layCrossovers(Floor f, Random r) {
-        int want = Math.max(1, Math.round(n * n / 220f));
+        // Counted apart from the floor's bridges and galleries (Settings.maze 5), laid before them: for maze 4 the same.
+        int want = Math.max(1, Math.round(n * n / 220f)) + f.overs.size();
         for (int tries = 0; tries < 400 && f.overs.size() < want; tries++) {
             Crossover x = new Crossover();
             x.floor = f.index;
@@ -494,6 +562,131 @@ final class Maze {
     }
 
     /**
+     * Bridges across rooms and galleries along their walls (Settings.maze 5), laid after the rooms and before the weave
+     * crossings: as many bridges as there is a bridge for each 400 cells or so, at least one, and galleries the same for
+     * each 300, one to a room. A bridge needs a room of 3 cells or more each way, crossed along one of its inner rows, with
+     * rock for its ramps and landings before and after. A gallery needs a room 4 cells or more along a wall: it goes out
+     * through the room's end wall to a ramp outside where there is rock for one, and otherwise ends at the wall with a cache.
+     */
+    private void layRoomCrossings(Floor f, Random r) {
+        int bridges = Math.max(1, Math.round(n * n / 400f)), galleries = Math.max(1, Math.round(n * n / 300f));
+        List<Integer> order = new ArrayList<Integer>();
+        for (int k = 0; k < f.rooms.size(); k++) order.add(k);
+        java.util.Collections.shuffle(order, r);
+        for (int k : order) {
+            int[] q = f.rooms.get(k);
+            String set = f.sets.get(k);
+            if (q[4] != PLAIN || set == null) continue;
+            int shape = q[5];
+            if (bridges > 0 && shape != MazeShape.DAIS && layBridge(f, k, r)) bridges--;
+            else if (galleries > 0 && (shape == MazeShape.RECT || shape == MazeShape.PILLARS || shape == MazeShape.POOL || shape == MazeShape.DAIS) && layGallery(f, k, r)) galleries--;
+        }
+    }
+
+    /** A bridge across room k, along a row or a column of its inside: true if one was laid. */
+    private boolean layBridge(Floor f, int k, Random r) {
+        int[] q = f.rooms.get(k);
+        List<Crossover> ways = new ArrayList<Crossover>();
+        for (int east = 0; east < 2; east++) {
+            int along = east == 1 ? q[2] : q[3], width = east == 1 ? q[3] : q[2];
+            if (along < 3 || width < 3) continue;
+            for (int row = 1; row + 1 < width; row++) {
+                Crossover x = new Crossover();
+                x.kind = Crossover.BRIDGE;
+                x.floor = f.index;
+                x.room = k;
+                x.dx = east;
+                x.dy = 1 - east;
+                x.i = east == 1 ? q[0] : q[0] + row;
+                x.j = east == 1 ? q[1] + row : q[1];
+                x.span = along;
+                x.deckLo = -1;
+                x.deckHi = 3 * along - 1;
+                ways.add(x);
+            }
+        }
+        java.util.Collections.shuffle(ways, r);
+        for (Crossover x : ways) if (lay(f, x, new int[] {-3, -2, -1, x.span, x.span + 1, x.span + 2}, new int[] {-2, -1, x.span, x.span + 1})) return true;
+        return false;
+    }
+
+    /** A gallery along a wall of room k: true if one was laid. */
+    private boolean layGallery(Floor f, int k, Random r) {
+        int[] q = f.rooms.get(k);
+        List<Crossover> ways = new ArrayList<Crossover>();
+        for (int east = 0; east < 2; east++) {
+            int along = east == 1 ? q[2] : q[3], width = east == 1 ? q[3] : q[2];
+            if (along < 4 || width < 2) continue;
+            for (int side = -1; side <= 1; side += 2) {
+                int row = side < 0 ? 0 : width - 1;
+                for (int how = 0; how < 4; how++) {
+                    Crossover x = new Crossover();
+                    x.kind = Crossover.GALLERY;
+                    x.floor = f.index;
+                    x.room = k;
+                    x.dx = east;
+                    x.dy = 1 - east;
+                    x.i = east == 1 ? q[0] : q[0] + row;
+                    x.j = east == 1 ? q[1] + row : q[1];
+                    x.span = along;
+                    x.wallSide = side;
+                    int inside = 3 * along - 9;   // the deck's last square in the room when it starts at the room's first wall
+                    // 0, 1: out through the first wall or the last; 2, 3: a cache at the first wall or the last.
+                    x.start = how == 0;
+                    x.end = how == 1;
+                    boolean first = how == 0 || how == 2;
+                    x.rampLo = how != 2;
+                    x.rampHi = how != 3;
+                    x.deckLo = first ? (how == 0 ? -1 : 0) : 3 * along - 2 - inside;
+                    x.deckHi = first ? inside : (how == 1 ? 3 * along - 1 : 3 * along - 2);
+                    ways.add(x);
+                }
+            }
+        }
+        java.util.Collections.shuffle(ways, r);
+        // Those with a way out first, then those with a cache.
+        java.util.Collections.sort(ways, (a, b) -> (a.through() ? 0 : 1) - (b.through() ? 0 : 1));
+        for (Crossover x : ways) {
+            int[] clear = x.start ? new int[] {-3, -2, -1} : x.end ? new int[] {x.span, x.span + 1, x.span + 2} : new int[0];
+            int[] run = x.start ? new int[] {-2, -1} : x.end ? new int[] {x.span, x.span + 1} : new int[0];
+            if (lay(f, x, clear, run)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Lays a bridge or a gallery if the cells it needs (along, t) are clear, it is clear of every other crossing, and none
+     * of its squares is in a cavern's piece of the map: its run cells are taken out of the maze.
+     */
+    private boolean lay(Floor f, Crossover x, int[] clear, int[] run) {
+        for (int t : clear) if (!clearForCrossing(f, x.ci(t), x.cj(t))) return false;
+        for (Crossover o : f.overs) if (o.room == x.room) return false;   // one to a room; the cells' own check keeps the rest apart
+        if (inCavernPiece(f, x)) return false;
+        for (int t : run) f.cell[at(x.ci(t), x.cj(t))] = CROSSING;
+        f.overs.add(x);
+        return true;
+    }
+
+    /**
+     * Whether the maze may not join cell c to the next one d: across a gallery's wall where its ramp inside the room is,
+     * since a way in there would come out on the side of the ramp, too high to step onto.
+     */
+    private boolean barred(Floor f, int c, int[] d) {
+        int to = at(c % n + d[0], c / n + d[1]);
+        for (Crossover x : f.overs) {
+            if (x.kind != Crossover.GALLERY) continue;
+            for (int t = 0; t < x.span; t++) {
+                int a0 = 3 * t, a1 = 3 * t + 1;
+                boolean ramp = x.ramp(a0, 0) && x.inRoom(a0) || x.ramp(a1, 0) && x.inRoom(a1);
+                if (!ramp) continue;
+                int in = at(x.ci(t), x.cj(t)), out = at(x.ci(t) + x.wallSide * x.dy, x.cj(t) + x.wallSide * x.dx);
+                if (c == in && to == out || c == out && to == in) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether any square of a crossing's upper part (its ramps and deck, and the gap beside the deck that a body falls
      * through) is in a 17-square piece of the map that one of the floor's caverns touches: such a piece is drawn whole
      * from the floor's own part and left out of its upper part (upperParts), so the square would be missing there.
@@ -503,9 +696,9 @@ final class Maze {
             if (p.cavern == null) continue;
             int x0 = Math.floorDiv(p.x, 17), x1 = Math.floorDiv(p.x + PIECE_WIDE - 1, 17);
             int y0 = Math.floorDiv(p.y, 17), y1 = Math.floorDiv(p.y + PIECE_WIDE - 1, 17);
-            for (int a = -7; a <= 8; a++) {
+            for (int a = x.lo(); a <= x.hi(); a++) {
                 for (int b = -3; b <= 4; b++) {
-                    if ((b < 0 || b > 1) && (a < 0 || a > 1)) continue;   // only the deck's middle has a gap beside it
+                    if ((b < 0 || b > 1) && !x.gap(a, b) && !(x.kind != Crossover.WEAVE && x.inRoom(a) && b >= -1 && b <= 2)) continue;
                     int sx = Math.floorDiv(x.x(a, b), 17), sy = Math.floorDiv(x.y(a, b), 17);
                     if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) return true;
                 }
@@ -526,8 +719,10 @@ final class Maze {
     int through(Floor f, int c, int[] d) {
         int i = c % n, j = c / n;
         for (Crossover x : f.overs) {
-            if (d[0] == x.dx && d[1] == x.dy && i == x.ci(-3) && j == x.cj(-3)) return at(x.ci(3), x.cj(3));
-            if (d[0] == -x.dx && d[1] == -x.dy && i == x.ci(3) && j == x.cj(3)) return at(x.ci(-3), x.cj(-3));
+            int p = x.fromT(), q = x.toT();
+            if (x.through() && d[0] == x.dx && d[1] == x.dy && i == x.ci(p) && j == x.cj(p)) return at(x.ci(q), x.cj(q));
+            if (x.through() && d[0] == -x.dx && d[1] == -x.dy && i == x.ci(q) && j == x.cj(q)) return at(x.ci(p), x.cj(p));
+            if (x.kind != Crossover.WEAVE) continue;
             if (d[0] == x.dy && d[1] == x.dx && i == x.si(-1) && j == x.sj(-1)) return at(x.si(1), x.sj(1));
             if (d[0] == -x.dy && d[1] == -x.dx && i == x.si(1) && j == x.sj(1)) return at(x.si(-1), x.sj(-1));
         }
@@ -538,8 +733,9 @@ final class Maze {
     private void openThrough(Floor f, int c, int[] d) {
         int i = c % n, j = c / n;
         for (Crossover x : f.overs) {
-            if (d[0] * x.dx + d[1] * x.dy != 0 && (i == x.ci(-3) && j == x.cj(-3) || i == x.ci(3) && j == x.cj(3))) x.over = true;
-            if (d[0] * x.dy + d[1] * x.dx != 0 && (i == x.si(-1) && j == x.sj(-1) || i == x.si(1) && j == x.sj(1))) x.under = true;
+            int p = x.fromT(), q = x.toT();
+            if (x.through() && d[0] * x.dx + d[1] * x.dy != 0 && (i == x.ci(p) && j == x.cj(p) || i == x.ci(q) && j == x.cj(q))) x.over = true;
+            if (x.kind == Crossover.WEAVE && d[0] * x.dy + d[1] * x.dx != 0 && (i == x.si(-1) && j == x.sj(-1) || i == x.si(1) && j == x.sj(1))) x.under = true;
         }
     }
 
@@ -547,8 +743,8 @@ final class Maze {
     private int throughs(Floor f, int c) {
         int w = 0;
         for (Crossover x : f.overs) {
-            if (x.over && (c == at(x.ci(-3), x.cj(-3)) || c == at(x.ci(3), x.cj(3)))) w++;
-            if (x.under && (c == at(x.si(-1), x.sj(-1)) || c == at(x.si(1), x.sj(1)))) w++;
+            if (x.over && x.through() && (c == at(x.ci(x.fromT()), x.cj(x.fromT())) || c == at(x.ci(x.toT()), x.cj(x.toT())))) w++;
+            if (x.under && x.kind == Crossover.WEAVE && (c == at(x.si(-1), x.sj(-1)) || c == at(x.si(1), x.sj(1)))) w++;
         }
         return w;
     }
@@ -564,8 +760,8 @@ final class Maze {
     int[] acrossDeck(Floor f, int x, int y) {
         for (Crossover o : f.overs) {
             int a = o.along(x, y), b = o.across(x, y);
-            if (b != 0 && b != 1 || a != -2 && a != 3) continue;
-            int to = a == -2 ? 3 : -2;
+            if (!o.rampLo || !o.rampHi || b != 0 && b != 1 || a != o.deckLo - 1 && a != o.deckHi + 1) continue;
+            int to = a == o.deckLo - 1 ? o.deckHi + 1 : o.deckLo - 1;
             return new int[] {o.x(to, b), o.y(to, b)};
         }
         return null;
@@ -763,7 +959,8 @@ final class Maze {
     boolean kept(Floor f, int c) {
         if (c == f.in || stairEnd(f, c)) return true;
         for (Crossover x : f.overs) {
-            if (c == at(x.ci(-3), x.cj(-3)) || c == at(x.ci(3), x.cj(3)) || c == at(x.si(-1), x.sj(-1)) || c == at(x.si(1), x.sj(1))) return true;
+            if (x.start && c == at(x.ci(-3), x.cj(-3)) || x.end && c == at(x.ci(x.span + 2), x.cj(x.span + 2))) return true;
+            if (x.kind == Crossover.WEAVE && (c == at(x.si(-1), x.sj(-1)) || c == at(x.si(1), x.sj(1)))) return true;
         }
         for (Piece p : f.pieces) {
             for (int s = 0; s < 4; s++) {
@@ -789,7 +986,7 @@ final class Maze {
                 int most = 7;
                 for (int[] d : DIRS) {
                     int i = c % n + d[0], j = c / n + d[1];
-                    if (!inside(i, j) || f.cell[at(i, j)] != 1 && f.cell[at(i, j)] != 2 || joined(f, c, d) || far[at(i, j)] <= most) continue;
+                    if (!inside(i, j) || f.cell[at(i, j)] != 1 && f.cell[at(i, j)] != 2 || joined(f, c, d) || far[at(i, j)] <= most || barred(f, c, d)) continue;
                     most = far[at(i, j)];
                     best = d;
                 }
@@ -940,7 +1137,7 @@ final class Maze {
                 int to = f.overs.isEmpty() ? -1 : through(f, c, d);
                 if (to >= 0) {
                     if (!in[to] && f.cell[to] < 3) next.add(d);
-                } else if (inside(i, j) && !in[at(i, j)] && f.cell[at(i, j)] < 3) next.add(d);
+                } else if (inside(i, j) && !in[at(i, j)] && f.cell[at(i, j)] < 3 && (f.overs.isEmpty() || !barred(f, c, d))) next.add(d);
             }
             if (next.isEmpty()) {
                 live.remove(pick);
@@ -997,9 +1194,10 @@ final class Maze {
             }
             // Through a crossing: over its run (six cells' walk), or under its deck (two).
             for (Crossover x : f.overs) {
-                int ends = c == at(x.ci(-3), x.cj(-3)) ? at(x.ci(3), x.cj(3)) : c == at(x.ci(3), x.cj(3)) ? at(x.ci(-3), x.cj(-3)) : -1;
-                int sides = c == at(x.si(-1), x.sj(-1)) ? at(x.si(1), x.sj(1)) : c == at(x.si(1), x.sj(1)) ? at(x.si(-1), x.sj(-1)) : -1;
-                int[][] ways = {{x.over ? ends : -1, 6}, {x.under ? sides : -1, 2}};
+                int p = at(x.ci(x.fromT()), x.cj(x.fromT())), q = at(x.ci(x.toT()), x.cj(x.toT()));
+                int ends = !x.through() ? -1 : c == p ? q : c == q ? p : -1;
+                int sides = x.kind != Crossover.WEAVE ? -1 : c == at(x.si(-1), x.sj(-1)) ? at(x.si(1), x.sj(1)) : c == at(x.si(1), x.sj(1)) ? at(x.si(-1), x.sj(-1)) : -1;
+                int[][] ways = {{x.over ? ends : -1, x.walk()}, {x.under ? sides : -1, 2}};
                 for (int[] w : ways) {
                     if (w[0] < 0 || far[w[0]] >= 0 && far[w[0]] <= far[c] + w[1]) continue;
                     far[w[0]] = far[c] + w[1];
@@ -1096,8 +1294,9 @@ final class Maze {
         // A crossing: its ramps and its lower passage are passage; the deck's ends, over the lower passage's walls, rock.
         for (Crossover o : f.overs) {
             int a = o.along(x, y), b = o.across(x, y);
-            if (Crossover.ramp(a, b) || Crossover.lower(a, b)) return 1;
-            if (Crossover.upper(a, b)) return 0;
+            if (o.inRoom(a)) continue;   // a bridge's or a gallery's squares in its room are the room's, shaped later
+            if (o.ramp(a, b) || o.lower(a, b)) return 1;
+            if (o.upper(a, b)) return 0;
         }
         int i = Math.floorDiv(x - EDGE, PITCH), j = Math.floorDiv(y - EDGE, PITCH);
         int px = Math.floorMod(x - EDGE, PITCH), py = Math.floorMod(y - EDGE, PITCH);
@@ -1139,11 +1338,12 @@ final class Maze {
             }
             if (!f.given.isEmpty()) Main.log("floor " + Layout.name(f.index) + ": " + f.given.size() + " places given up to caverns on other floors");
             for (Crossover o : f.overs) {
-                Main.log(String.format(Locale.ROOT, "floor %s: a passage over another at cell %d,%d running %s, its middle at square %d,%d", Layout.name(f.index),
-                        o.i, o.j, o.dx != 0 ? "east" : "south", square(o.i), square(o.j)));
+                Main.log(String.format(Locale.ROOT, "floor %s: %s at cell %d,%d running %s, its middle at square %d,%d, its deck %d to %d along", Layout.name(f.index),
+                        o.name(), o.i, o.j, o.dx != 0 ? "east" : "south", square(o.i), square(o.j), o.deckLo, o.deckHi));
             }
         }
-        if (m.settings.maze >= 4) Main.log("the maze's floors are two parts each: " + m.decks + " squares of deck, " + m.upperLights + " lights copied into the upper parts");
+        if (m.settings.maze >= 4) Main.log("the maze's floors are two parts each: " + m.decks + " squares of deck, " + m.upperLights + " lights copied into the upper parts"
+                + (m.settings.maze >= 5 ? ", " + m.caches + " things put on galleries" : ""));
         Main.log("the maze is " + m.level.width + " by " + m.level.height + " squares, " + m.wells.size() + " holes in wells; made in "
                 + (System.nanoTime() - began) / 1000000L + " ms");
         Main.log(m.layout.goal.toString());
@@ -1288,8 +1488,8 @@ final class Maze {
         if (two) upperParts();
     }
 
-    /** Lights in the upper parts, copied from the lower ones, and decks laid (for the dev server). */
-    int upperLights, decks;
+    /** Lights in the upper parts, copied from the lower ones, decks laid, and things lifted onto galleries (for the dev server). */
+    int upperLights, decks, caches;
 
     /**
      * Settings.maze 4: each floor's upper part, a copy of its lower part's squares (but for a cavern's, drawn whole from
@@ -1311,10 +1511,24 @@ final class Maze {
             }
             for (Crossover o : floor[k].overs) {
                 for (int b = 0; b <= 1; b++) {
-                    for (int a = -1; a <= 2; a++) {
+                    for (int a = o.deckLo; a <= o.deckHi; a++) {
                         int x = o.x(a, b), y = o.y(a, b);
                         level.setTile(ux + x, uy + y, deckTile(k, x, y));
                         decks++;
+                    }
+                }
+                int[] c = o.cache();
+                if (c == null) continue;
+                Tile under = level.getTileOrNull(px + c[0], py + c[1]);
+                float below = under == null ? walk(k) : under.floorHeight;
+                for (Array<Entity> list : Dungeon.lists(level)) {
+                    for (int e = 0; e < list.size; e++) {
+                        Entity thing = list.get(e);
+                        if (!(thing instanceof Item) || (int) Math.floor(thing.x) != px + c[0] || (int) Math.floor(thing.y) != py + c[1]) continue;
+                        thing.x += ux - px;
+                        thing.y += uy - py;
+                        thing.z += walk(k) + DECK - below;
+                        caches++;
                     }
                 }
             }
@@ -1499,11 +1713,21 @@ final class Maze {
             sets.furnish();
             f.props = sets.props;
         }
+        // A dead-end gallery's cache, the game's secret (gold or a good thing), put down under its deck and lifted onto it
+        // when the floor's upper part is made.
+        for (Crossover o : f.overs) {
+            int[] c = o.cache();
+            if (c != null) made.editorMarkers.add(new EditorMarker(GenInfo.Markers.secret, c[0], c[1]));
+        }
         // A crossing's lamps: over its deck (lighting the gap under it too), and halfway up each ramp, in the floor's light.
         for (Crossover o : f.overs) {
             Color c = new Color(f.band.light).mul(0.8f);
             c.a = 1f;
-            float[][] at = {{1f, 1f, DECK + 1.1f, 4.5f}, {-4f, 1f, STEP * 4 + 1.1f, 3.5f}, {5f, 1f, STEP * 4 + 1.1f, 3.5f}};
+            List<float[]> at = new ArrayList<float[]>();
+            int length = o.deckHi - o.deckLo + 1, lamps = Math.max(1, Math.round(length / 7f));
+            for (int q = 0; q < lamps; q++) at.add(new float[] {o.deckLo + length * (q + 0.5f) / lamps, 1f, DECK + 1.1f, 4.5f});
+            if (o.rampLo) at.add(new float[] {o.deckLo - 3, 1f, STEP * 4 + 1.1f, 3.5f});
+            if (o.rampHi) at.add(new float[] {o.deckHi + 3, 1f, STEP * 4 + 1.1f, 3.5f});
             for (float[] q : at) {
                 float lx = square(o.i) + q[0] * o.dx + q[1] * o.dy, ly = square(o.j) + q[0] * o.dy + q[1] * o.dx;
                 made.entities.add(new Light(lx, ly, walk(k) + q[2], new Color(c), q[3], false, true));
@@ -1534,7 +1758,7 @@ final class Maze {
                 int x = (int) Math.floor(e.x) - ox, y = (int) Math.floor(e.y) - oy;
                 if (x < 0 || y < 0 || x >= part || y >= part || e instanceof Light) continue;
                 if (sets != null && own.contains(e) || f.shape != null && f.shape.kindAt(x, y) == MazeShape.PIECE) continue;
-                boolean out = shared(k, x, y) || crossing(k, x, y, 0) != null;
+                boolean out = shared(k, x, y) || crossing(k, x, y, 0) != null && !(e instanceof Item && cacheAt(f, x, y));
                 boolean loose = e instanceof Monster || e instanceof Item || e instanceof Breakable || e instanceof Door;
                 if (!out && e.isSolid && !loose) {
                     for (int b = -1; b <= 1; b++) {
@@ -1575,6 +1799,15 @@ final class Maze {
         }
         w.editorMarkers.clear();
         return w;
+    }
+
+    /** Whether a local square is a dead-end gallery's cache. */
+    private static boolean cacheAt(Floor f, int x, int y) {
+        for (Crossover o : f.overs) {
+            int[] c = o.cache();
+            if (c != null && c[0] == x && c[1] == y) return true;
+        }
+        return false;
     }
 
     /** Whether a local square is in two floors' parts: a tread, a hole, or the ground under one. */
@@ -1688,8 +1921,10 @@ final class Maze {
             for (Crossover o : f.overs) {
                 int u = upperOf(f.index);
                 out.append(first ? "" : ",").append(String.format(Locale.ROOT,
-                        "{\"floor\":%d,\"lower\":%d,\"upper\":%d,\"walk\":%.3f,\"deck\":%.3f,\"cross\":%.3f,\"x\":%d,\"y\":%d,\"dx\":%d,\"dy\":%d}",
-                        f.index, partOf(f.index), u, walk(f.index), walk(f.index) + DECK, u < l.cross.length ? l.cross[u] : 0f, square(o.i), square(o.j), o.dx, o.dy));
+                        "{\"floor\":%d,\"lower\":%d,\"upper\":%d,\"walk\":%.3f,\"deck\":%.3f,\"cross\":%.3f,\"x\":%d,\"y\":%d,\"dx\":%d,\"dy\":%d,"
+                                + "\"kind\":%d,\"span\":%d,\"deckLo\":%d,\"deckHi\":%d,\"rampLo\":%b,\"rampHi\":%b,\"start\":%b,\"end\":%b,\"wallSide\":%d}",
+                        f.index, partOf(f.index), u, walk(f.index), walk(f.index) + DECK, u < l.cross.length ? l.cross[u] : 0f, square(o.i), square(o.j), o.dx, o.dy,
+                        o.kind, o.span, o.deckLo, o.deckHi, o.rampLo, o.rampHi, o.start, o.end, o.wallSide));
                 first = false;
             }
         }
@@ -1730,9 +1965,9 @@ final class Maze {
                 Crossover o = crossing(k, x, y, 0);
                 if (o != null) {
                     int a = o.along(x, y), b = o.across(x, y);
-                    if (Crossover.deck(a, b)) c = '%';
-                    else if (Crossover.ramp(a, b)) c = (char) ('0' + Crossover.step(a));
-                    else if (Crossover.lower(a, b)) c = ',';
+                    if (o.deck(a, b)) c = '%';
+                    else if (o.ramp(a, b)) c = (char) ('0' + o.step(a));
+                    else if (o.lower(a, b)) c = ',';
                 }
                 if (g != null && g.orbFloor == partOf(k) && g.orbX == x && g.orbY == y) c = '$';
                 if (g != null && g.exitFloor == partOf(k) && g.exitX == x && g.exitY == y) c = '!';

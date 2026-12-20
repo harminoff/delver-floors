@@ -741,6 +741,21 @@ parts of each floor the same. `test-styles.ps1 -Settings 'maze=4'` on the same m
 stairs to the player (4 of 4), it was saved and started again mid-escape, and the door won. The same held on seed 3 at 8
 floors and seed 9 at 5 floors of size 5, and the default maze and the pit's escape held as before.
 
+### Bridges and galleries (`Settings.maze` 5, on trial)
+
+`-Settings 'maze=5'` lays maze 4 with two more kinds of crossing, in rooms. A **bridge** crosses a room from wall to wall
+on a deck reached by ramps from the passages outside: the room is seen below it, and walking off drops into it. A
+**gallery** climbs inside a room to a deck along its wall, and either goes out through the room's end wall to a passage
+beyond, or ends at the wall with a cache on it (gold or one of the game's items). The room's roof is raised, and its
+floor runs on under the deck. Maze 4 is laid as it was. `CROSSOVER.md` has the rules and the proofs.
+
+`.\tools\run-test.ps1 -Level maze -Settings 'maze=5'`, then `.\tools\test-crossover.ps1` (`-Most 2` for two of each
+kind, `-Caches` for the galleries with a cache). Proved on 2026-12-19 on seed 1 at 3 floors (8 crossings, all proved),
+seed 3 at 8 floors and seed 9 at 5 floors of size 5 (two of each kind): every crossing standing still changed the
+picture no more than it changes on its own, every walk crossed as it should, and the shared squares were the same.
+`test-styles.ps1 -Settings 'maze=5'` passed whole on seed 3 at 8 floors once chasers could pass a resting monster at
+the edge of a doorway (`Escape.standsIn`, for every kind of level; the pit's escape held as before).
+
 ## Build and run
 
 PowerShell, from the repository's folder. Delver is looked for in

@@ -52,7 +52,9 @@ was proved with what figures, how to build and run, and what is not done. Read i
   and holes. Monsters and items on it are proved too (`test-weave-things.ps1`): seen, crossing, falling, chasing over and
   under and between storeys, sight and blows across a deck. In the maze, `Settings.maze` 4 (on trial, not the default):
   weave crossings, each floor two parts (`Maze.partOf`, `upperOf`), the chasers, map and `/goal` counting storeys;
-  proved with `test-crossover.ps1` and `test-styles.ps1 -Settings 'maze=4'`. Bridges over rooms and galleries are next.
+  proved with `test-crossover.ps1` and `test-styles.ps1 -Settings 'maze=4'`. `Settings.maze` 5 (on trial): bridges across
+  rooms and galleries along their walls, out through the end wall or ending at it with a cache (`Crossover.kind`,
+  `layRoomCrossings`); proved the same way on seeds 1, 3 and 9. Windows across heights are next.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -128,7 +130,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level); the game's Play on an empty slot made to ask what the new game is (Delver, Adventure, Custom Game), and the Custom Game window. |
 | `PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons, and a Quest log button during an Adventure. |
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
-| `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); `/crossovers`. |
+| `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); from 5, bridges and galleries in rooms (`layRoomCrossings`, `layBridge`, `layGallery`); `/crossovers`. |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along, and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
@@ -215,7 +217,7 @@ somewhere else.
 .\tools\test-floors.ps1                       # the tower's proofs, for the game run-test.ps1 started
 .\tools\test-weave.ps1                        # the weave test's proofs, for run-test.ps1 -Level weave [-Floors N storeys]
 .\tools\test-weave-things.ps1                 # monsters and items in the weave: starts and stops its own games
-.\tools\test-crossover.ps1                    # the maze's crossings, for run-test.ps1 -Level maze -Settings 'maze=4'
+.\tools\test-crossover.ps1 [-Most N] [-Caches] # the maze's crossings, for run-test.ps1 -Level maze -Settings 'maze=5'
 .\tools\stop-test.ps1                         # stop the copy run-test.ps1 started
 .\tools\test-things.ps1                       # monsters, items, sound, saving: starts and stops its own games
 .\tools\test-dungeon.ps1 -Seed S -Floors N    # a generated dungeon: starts and stops its own game
@@ -490,6 +492,8 @@ Levels:
   speed. A led skeleton pressing on a resting vampire bat grew both without end (infinity, then not a number), and
   neither moved again. `Escape.holdSpeeds` keeps a chaser's and its neighbours' speed to 0.6; in a test, a monster
   whose speed is not a finite number is logged ("a monster's speed broke") and `test-escape.ps1` fails on it.
+- The guide steps a chaser only to a square nothing stands in, judged at the square's middle (`Escape.standsIn`): judged
+  over most of it, a skeleton mage resting at the edge of a room's doorway kept every chaser in the room.
 - Winning calls Steam (`SteamApi.api.achieve`), and so does the orb if its `giveAchievement` is set. `Escape`
   wraps `SteamApi.api` every frame so a test never grants one.
 - A blow knocks the player back even when they can't be hurt, so a test's walk stalls once monsters reach the

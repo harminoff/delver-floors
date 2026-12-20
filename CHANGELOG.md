@@ -22,6 +22,9 @@
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
   the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.
+- **On trial too: bridges across rooms and galleries along their walls** (`maze=5`): a bridge spans a hall with the room
+  below it, and a gallery climbs inside a room to a balcony that leads out through the far wall or ends at a cache.
+- While the orb is carried, the undead no longer wait in a room because a monster rests at the edge of its doorway.
 - An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
   kill of a kind whose mod has since been switched off takes any monster, and says so.
 

@@ -1,7 +1,8 @@
 # Crossover mazes: passages over and under each other
 
 A design note (2026-12-19). Its first step is built and proved: one floor with a gallery layer, a weave crossing
-and a bridge over a tall room (`Weave.java`, below). The maze and the map are not done. It asks whether the maze (`Maze`, `Settings.maze` 3) could wind over and
+and a bridge over a tall room (`Weave.java`, below). In the maze, weave crossings (`Settings.maze` 4) and bridges and
+galleries (5) are built and proved, on trial; windows and parts of the map are not done. It asks whether the maze (`Maze`, `Settings.maze` 3) could wind over and
 under itself, with bridges across halls, galleries, windows from one passage into another and passages that cross
 over others, so a floor is a place to get lost in and not a set of corridors with one stair down. It also covers how
 the map could show such a maze.
@@ -350,8 +351,66 @@ Two faults were found and fixed, both from the upper part leaving out a cavern's
   whichever way it reaches (`Maze.layCaverns`). `test-crossover.ps1` now checks the shared squares and that every floor
   is got to.
 
-Not done yet: bridges over rooms and galleries (the next step), windows across heights, the map's deck edges and seen
-versus been, and making 4 the maze's default.
+Not done yet: windows across heights, the map's deck edges and seen versus been, and making 4 or 5 the maze's default.
+Bridges over rooms and galleries followed, as `Settings.maze` 5 (below).
+
+## Bridges and galleries: `Settings.maze` 5 (2026-12-19)
+
+Maze 5 is maze 4 with two more kinds of crossing, both in rooms. Every crossing is now one shape (`Maze.Crossover`):
+a ramp of 6 steps up, a deck, and a ramp of 6 steps down, running east or south, over something. Its `kind` says
+what it is over:
+
+- **A bridge** crosses a room along one of its inner rows, from wall to wall. Its ramps climb in the passages outside,
+  and its deck spans the room at 1.867 over the floor. From the bridge the room and what is in it are seen below, and
+  the room sees the player. Walking off it drops into the room. It needs a room of 3 cells by 3 or more, not a dais.
+- **A gallery** runs along a room's first or last row. Its ramp climbs inside the room, against the wall, to a deck
+  along that wall. The room side of the deck is open. It needs a plain, pillared, pool or dais room at least 4 cells
+  long. A gallery comes in two kinds:
+  - **with a way out**: the deck goes on through the room's end wall to a ramp down outside, into a passage. Its other
+    end is the ramp inside the room, so a gallery is a second way between the room and the passage beyond;
+  - **with a cache**: the deck ends at the room's wall, a dead end to climb to for what lies on it, gold or one of the
+    game's items (the game's secret marker, lifted onto the deck in the upper part).
+  The ones with a way out are tried first.
+
+**The rules.** A room with a bridge or a gallery has its roof raised to the top of the floor's band. Under the deck the
+room's floor runs on with a roof 1.367 high, so the room can be walked under a bridge and below a gallery. A room has
+one crossing at most. Bridges and galleries are laid after the rooms and before the weave crossings. They use dice of
+their own (the seed and the floor), and the weave crossings are counted apart from them. Growing the maze treats a
+bridge's or gallery's deck as a way through, and a gallery with a cache as a way in that ends. The room's wall beside
+a gallery's ramp is never opened (`Maze.barred`), so no door comes out halfway up the ramp. A lamp lights about every
+7 squares of deck, and one lights each ramp. Maze 4 is laid as it was: the plans of every floor of an 8-floor maze 4
+(seed 3) are the same from the code before and after, and only `/crossovers` says more. Mazes of 3 and before are as
+they were, and 3 is still what a new game gets.
+
+**Proved** with `.\tools\test-crossover.ps1`, widened to every kind. A bridge or gallery is pictured up its ramp, on
+its deck and looking off its open side, and from the room under it and close under the deck. It is crossed standing
+still on each ramp, and walked over (or up to the cache and back), under the deck across the room, off the deck and
+down a ramp, each with the same walk with crossing off. A cache must lie on its deck. The runs:
+
+| Maze | Crossings | Result |
+|---|---|---|
+| Seed 1, 3 floors | 8: 1 bridge, 2 galleries with a way out, 5 weave crossings; all proved, and 2 stairs | Every proof held; the worst still crossing 0.288; the 10,867 squares the two parts of a floor share all the same; every floor got to. |
+| Seed 3, 8 floors | 15: 5 bridges, 5 galleries, 5 weave crossings; 2 of each kind proved, and 7 stairs | Every proof held; the worst still crossing 0.575, on a stair (0.815 with nothing done); the 264 squares stairs and wells share the same on both floors; every floor got to. |
+| Seed 9, 5 floors, size 5 | 17: 2 of each kind proved, and 4 stairs; then its one gallery with a cache (floor D) alone, with `-Caches` | Every proof held; the worst still crossing 0.351 (0.112 with nothing done). The cache, gold, lies on its deck; walked up to it and back, one crossing each way. |
+
+All the pictures were looked at: the bridges span their halls with the room below, a pillar standing under one; the
+galleries read as balconies, the room open beside them; a gallery's ramp climbs inside its room. A gallery with a
+cache has no far ramp, so its "ramp down" picture is the end wall close up. `test-styles.ps1 -Settings 'maze=5'` passed whole on seed 3 at 8 floors: every stair walked down and
+up, the chasers 3 of 4, saved and started again mid-escape, and the door won.
+
+Three faults were found and fixed:
+- **The cache vanished.** The game's finishing steps put the secret's item on the deck's square in the own part. Things
+  on crossing squares are cleared there, so it went with them. It is now kept, and lifted onto the deck in the upper part.
+- **A floor with a bridge or a gallery had no weave crossing**, because the count of weave crossings took the room's
+  crossings in. Seed 9 had none at all. They are now counted apart.
+- **Chasers stayed in a gallery's room** on seed 3's bottom floor (1 of 4 climbed). One of the floor's own skeleton
+  mages rested beside the room's door, and its body reached 0.2 into the square before the door. The escape's guide
+  takes a chaser only to a square nothing stands in, and it counted that square as stood in. It now looks only at a
+  square's middle (`Escape.standsIn`), for every kind of level. After that the pit's escape (`test-escape.ps1`, seed 1,
+  8 floors) held as before: 4 of 4 chasers climbed, then the save and the win.
+
+Not done yet: bridges over a cavern's drop joined to the upper part, windows across heights, the map's deck edges and
+seen versus been, and a default.
 
 ## A way to build it
 
@@ -359,7 +418,7 @@ versus been, and making 4 the maze's default.
 2. **The `Layout` changes** above, with the tower's proofs run again at 3 and 64 floors: done, above, proved on
    storeys of the weave up to 128 (256 parts).
 3. **The maze, `Settings.maze` 4**: weave crossings first (the simplest): done, above. Then bridges over halls and
-   galleries, then windows across heights.
+   galleries (`Settings.maze` 5): done, above. Then windows across heights.
 4. **The map**: a page per floor with both layers (done, above), decks with edges, seen versus been.
 5. **Play it**: loops across heights, drops that are shortcuts, the orb's room seen from a bridge long before it is
    reached.

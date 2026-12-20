@@ -97,28 +97,53 @@ final class MazeShape {
     }
 
     /**
-     * The crossings' squares (Settings.maze 4), last, over whatever was made of them: the ramps a step a square, the lower
-     * passage low under the deck and high either side of it (into the cells beside), the deck's ends and the rock along
-     * the ramps solid. The deck itself is in the floor's upper part only (Maze.make).
+     * The crossings' squares (Settings.maze 4), last, over whatever was made of them: the ramps a step a square, a weave
+     * crossing's lower passage low under the deck and high either side of it (into the cells beside), the deck's ends and
+     * the rock along the ramps outside a room solid. A room with a bridge or a gallery (Settings.maze 5) is made as high as
+     * the floor allows; under the deck its ground is never raised and its roof is the deck's underside, and a gallery's
+     * ramp down inside it is the room's own ground stepped up. The deck itself is in the floor's upper part only (Maze.make).
      */
     private void crossovers() {
         for (Maze.Crossover o : f.overs) {
+            if (o.room >= 0) tall(o.room);
             for (int b = -3; b <= 4; b++) {
-                for (int a = -7; a <= 8; a++) {
+                for (int a = o.lo(); a <= o.hi(); a++) {
                     int x = o.x(a, b), y = o.y(a, b);
                     if (x < 0 || y < 0 || x >= part || y >= part) continue;
                     int i = at(x, y);
-                    if (Maze.Crossover.ramp(a, b)) {
-                        set(i, PASSAGE, Maze.STEP * Maze.Crossover.step(a));
+                    boolean in = o.inRoom(a);
+                    if (o.ramp(a, b) && in) {
+                        kind[i] = ROOM;
+                        room[i] = o.room;
+                        look[i] = PLAIN;
+                        lift[i] = Maze.STEP * o.step(a);
+                    } else if (o.ramp(a, b)) {
+                        set(i, PASSAGE, Maze.STEP * o.step(a));
                         roof[i] = Math.min(lift[i] + Maze.PASSAGE, TOP - 0.05f);
-                    } else if (Maze.Crossover.lower(a, b)) {
+                    } else if (o.lower(a, b)) {
                         set(i, PASSAGE, 0f);
                         roof[i] = b == 0 || b == 1 ? Maze.UNDER : TOP - 0.05f;
-                    } else if (Maze.Crossover.upper(a, b) || (b == -1 || b == 2) && a >= -7 && a <= 8) {
+                    } else if (o.deck(a, b) && in) {
+                        if (kind[i] == ROCK) continue;
+                        lift[i] = Math.min(lift[i], 0f);
+                        roof[i] = Maze.UNDER;
+                    } else if (!in && (o.upper(a, b) || b == -1 || b == 2)) {
                         kind[i] = ROCK;
                         room[i] = -1;
-                    } else if (Maze.Crossover.gap(a, b) && kind[i] == PASSAGE) roof[i] = Math.max(roof[i], TOP - 0.05f);
+                    } else if (o.gap(a, b) && kind[i] == PASSAGE) roof[i] = Math.max(roof[i], TOP - 0.05f);
                 }
+            }
+        }
+    }
+
+    /** A room's open ground (inside its walls) under a roof as high as the floor allows. */
+    private void tall(int index) {
+        int[] q = f.rooms.get(index);
+        int x0 = Maze.square(q[0]), y0 = Maze.square(q[1]), w = q[2] * Maze.PITCH - 1, d = q[3] * Maze.PITCH - 1;
+        for (int y = y0; y < y0 + d; y++) {
+            for (int x = x0; x < x0 + w; x++) {
+                int i = at(x, y);
+                if (kind[i] == ROOM && room[i] == index) roof[i] = TOP - 0.05f;
             }
         }
     }
