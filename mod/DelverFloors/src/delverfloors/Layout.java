@@ -159,6 +159,18 @@ final class Layout {
         return s;
     }
 
+    /** Set by the layers test, which has no kind of its own: its floors are thin layers. */
+    boolean thinLayers;
+
+    /**
+     * Whether this is a level of thin layers (the layers test, a maze in layers, Settings.maze 6): floors a passage high,
+     * none sharing a storey, so a tall space is cut into a part on each layer it reaches. A loaded maze says so by its
+     * settings, which are saved with it.
+     */
+    boolean thin() {
+        return thinLayers || Settings.MAZE.equals(kind) && settings != null && settings.maze >= 6;
+    }
+
     /** How many storeys. */
     int storeys() {
         return storey == null ? floors : storey[floors - 1] + 1;

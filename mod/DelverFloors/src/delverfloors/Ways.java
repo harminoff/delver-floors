@@ -2,6 +2,8 @@ package delverfloors;
 
 import com.interrupt.dungeoneer.game.Level;
 
+import java.util.List;
+
 /**
  * How a chaser gets about a level of floors, whatever its style (Escape): which squares of a floor are its way to the
  * next one, where to aim to get over the crossing, and which squares a chaser may not come at.
@@ -133,6 +135,19 @@ abstract class Ways {
     /** For the map: the local place of the top (on floor upper) or the foot (on the floor below) of the way between them. */
     boolean end(int upper, boolean top, float[] to) {
         return false;
+    }
+
+    /**
+     * For the map, in a level of thin layers: the places to mark on layer k, each {kind (FloorsMap.DOWN, UP or HOLE), local
+     * x, local y}, whether seen or not. As it comes, none (the ways' ends and the links are marked by FloorsMap).
+     */
+    List<float[]> layerMarks(int k) {
+        return java.util.Collections.emptyList();
+    }
+
+    /** For the map: the local squares of layer k a body falls through, x, y, x, y... (as it comes, none). */
+    int[] dropSquares(int k) {
+        return new int[0];
     }
 
     /** Getting about from where the goal says (Goal.fromX). */
@@ -562,6 +577,45 @@ abstract class Ways {
             if (k < 0 || k >= m.layers || lx < 0 || ly < 0 || lx >= part || ly >= part) return null;
             byte b = marks[k][lx + ly * part];
             return b == 1 ? "on a ramp or a stair" : b == 2 ? "over a hole" : null;
+        }
+
+        List<float[]> layerMarks(int k) {
+            List<float[]> out = new java.util.ArrayList<float[]>();
+            if (k < 0 || k >= m.layers) return out;
+            // A ramp's top on its upper layer, its foot on the lower; a gallery's stair the same, ledge and floor.
+            for (int p = 0; p < m.ramps.size(); p++) {
+                MazeLayers.Ramp q = m.ramps.get(p);
+                if (!q.open || q.run.length == 0 || q.k != k && q.k + 1 != k) continue;
+                end(p, q.k == k, out);
+            }
+            for (int r = 0; r < m.rooms.size(); r++) {
+                MazeLayers.Room q = m.rooms.get(r);
+                if (q.what == MazeLayers.GONE || q.gallery < 0 || q.gallery != k && q.bottom != k) continue;
+                end(STAIR + r, q.gallery == k, out);
+            }
+            for (int[] h : m.holes) if (h[0] == k) out.add(new float[] {FloorsMap.HOLE, MazeLayers.square(h[1] % n) + 1f, MazeLayers.square(h[1] / n) + 1f});
+            for (int r = 0; r < m.rooms.size(); r++) {
+                MazeLayers.Room q = m.rooms.get(r);
+                if (q.what == MazeLayers.GONE || q.bottom != k || m.wellBelow(r) < 0) continue;
+                out.add(new float[] {FloorsMap.HOLE, (MazeLayers.square(q.i) + MazeLayers.square(q.i + q.w - 1) + 2) / 2f, (MazeLayers.square(q.j) + MazeLayers.square(q.j + q.d - 1) + 2) / 2f});
+            }
+            return out;
+        }
+
+        /** A way's top (on its upper layer, marked down) or its foot (on the lower, marked up), between its two squares across. */
+        private void end(int which, boolean top, List<float[]> out) {
+            float[][] p = profile(which);
+            int a = top ? 0 : p[0].length / 2 - 1;
+            out.add(new float[] {top ? FloorsMap.DOWN : FloorsMap.UP, (p[0][a * 2] + p[0][a * 2 + 1]) * 0.5f + 0.5f, (p[1][a * 2] + p[1][a * 2 + 1]) * 0.5f + 0.5f});
+        }
+
+        int[] dropSquares(int k) {
+            if (marks == null) marks = marks();
+            if (k < 0 || k >= m.layers) return new int[0];
+            com.badlogic.gdx.utils.IntArray out = new com.badlogic.gdx.utils.IntArray();
+            int part = m.part;
+            for (int i = 0; i < part * part; i++) if (marks[k][i] == 2) out.addAll(i % part, i / part);
+            return out.toArray();
         }
 
         private byte[][] marks() {

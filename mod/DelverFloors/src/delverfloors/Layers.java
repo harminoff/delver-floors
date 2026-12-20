@@ -136,7 +136,9 @@ final class Layers {
             w[k] = WIDTH;
             d[k] = DEPTH;
         }
-        return new Layout(x, y, w, d, split, cross);   // no links: a body crosses anywhere, as in the tower
+        Layout layout = new Layout(x, y, w, d, split, cross);   // no links: a body crosses anywhere, as in the tower
+        layout.thinLayers = true;
+        return layout;
     }
 
     static Level build() {

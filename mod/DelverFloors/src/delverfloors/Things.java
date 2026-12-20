@@ -228,7 +228,7 @@ final class Things {
     private static void keepLow(Layout layout, Entity e) {
         if (!(e instanceof Monster) || !((Monster) e).floating) return;
         int k = layout.floorAt(e.x, e.y);
-        if (k <= 0 || layout.storey != null || layout.bandHigh(k) - layout.bandLow(k) > 2.5f) return;   // (not the weave's storeys)
+        if (k <= 0 || !layout.thin()) return;   // (not the weave's storeys)
         float top = layout.cross[k - 1] + 0.5f - 0.25f;   // its z: its feet are 0.5 under it, as crossing has them
         Monster m = (Monster) e;
         if (m.z > top) m.z = top;

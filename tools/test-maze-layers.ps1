@@ -7,18 +7,19 @@
 # got to without a way out, the squares two layers share the same in both); pictures of the start, ramps, galleries and
 # wells; crossings standing still on ramps (up and down), in wells and in rooms with galleries (the same eye in two
 # layers); walks down and up ramps and down galleries' stairs, and falls down wells and holes, each with the crossings
-# it should have, and a walk and a fall with crossing off to compare; chasers led after the player carrying the orb, put a
+# it should have, and a walk and a fall with crossing off to compare; the map (a page a layer, the layers above and below
+# faint, the ways' ends marked, a tall space seen on every layer it reaches); chasers led after the player carrying the orb, put a
 # layer below, a layer above and two layers below (Ways.OfLayers); the frame rate in a few places, with the other layers
 # drawn and not.
 #
 #   .\tools\test-maze-layers.ps1
 #   .\tools\test-maze-layers.ps1 -Parts goal,fps -Most 6
 #
-# Parts: goal, pictures, still, walks, falls, chase, fps (all when left out; chase takes the orb, so it goes last but fps). -Most: how many ramps, galleries and wells each
+# Parts: goal, pictures, still, walks, falls, map, chase, fps (all when left out; chase takes the orb, so it goes last but fps). -Most: how many ramps, galleries and wells each
 # part takes at most (spread over the layers).
 param(
     [int]$Port = 47830,
-    [string[]]$Parts = @('goal', 'pictures', 'still', 'walks', 'falls', 'chase', 'fps'),
+    [string[]]$Parts = @('goal', 'pictures', 'still', 'walks', 'falls', 'map', 'chase', 'fps'),
     [int]$Most = 10
 )
 $ErrorActionPreference = 'Stop'
@@ -267,6 +268,31 @@ if (@($wells).Count -gt 0) {
     Walk 'ml-control-fall-well0' "floor=$top&x=$(Num ([double]$w.middle[0] + 0.5))&y=$(Num ([double]$w.middle[1] + 0.5))&feet=$(Num (Walk-Of $top))&bearing=0&pitch=-60&hold=1" "dx=0&dy=0&speed=0&marks=$(Num (Cross-Of $top))&seconds=10" | Out-Null
     Get-Dev '/auto?on=1' | Out-Null
 }
+}
+
+if ($Parts -contains 'map' -and @($p.ramps).Count -gt 0) {
+Out-Result '--- the map'
+# Down the first ramp of the top layer, then the map: its page is the layer below, the ramp's foot marked up there and its
+# head down on the layer above, and the ramp's squares, one space cut into both layers, seen on both.
+$r = @($p.ramps | Where-Object { [int]$_[0] -eq 0 })[0]
+if (-not $r) { $r = $p.ramps[0] }
+$k = [int]$r[0]
+$st = Walk 'ml-map-walk' "floor=$k&x=$($r[1])&y=$($r[2])&bearing=$(Bearing $r[5] $r[6])&pitch=0" "route=$($r[3]),$($r[4])&seconds=20" 1
+Get-Dev '/floorsmap?ui=1&open=1' | Out-Null
+Get-Dev '/shot?name=ml-settle&frames=10' | Out-Null   # the game's page is swapped for ours on the next frame
+$m = Get-Dev '/floorsmap' | ConvertFrom-Json
+Out-Result "picture ml-map-below: $(Get-Dev '/shot?name=ml-map-below&frames=30')"
+Check "the map opens on the player's layer ($($m.page), the player on $($m.own)) with a page a layer ($(@($m.marks).Count) of $n)" ([int]$m.page -eq $k + 1 -and [int]$m.own -eq $k + 1 -and @($m.marks).Count -eq $n)
+Check "squares of a space two layers share are seen on both ($($m.seenShared) shared; seen $($m.seen[$k]) on $(Name $k), $($m.seen[$k + 1]) on $(Name ($k + 1)))" ([int]$m.seenShared -gt 0)
+function Near-Mark($marks, $what, $x, $y) { @(([string]$marks) -split '; ' | Where-Object { $_ -match "^$what ([\d.]+),([\d.]+)$" -and [Math]::Abs([double]$Matches[1] - $x) -le 2 -and [Math]::Abs([double]$Matches[2] - $y) -le 2 }).Count -gt 0 }
+Check "the ramp's foot is marked up on $(Name ($k + 1)) ($($m.marks[$k + 1]))" (Near-Mark $m.marks[$k + 1] 'Stairs up' ([double]$r[3]) ([double]$r[4]))
+Check "its head is marked down on $(Name $k) ($($m.marks[$k]))" (Near-Mark $m.marks[$k] 'Stairs down' ([double]$r[1]) ([double]$r[2]))
+Get-Dev '/floorsmap?key=19' | Out-Null   # up a page
+$m2 = Get-Dev '/floorsmap' | ConvertFrom-Json
+Out-Result "picture ml-map-above: $(Get-Dev '/shot?name=ml-map-above&frames=30')"
+Check "the arrow keys turn to the layer above ($($m2.page))" ([int]$m2.page -eq $k)
+Check "the corner map is the player's layer ($($m2.corner), in use $($m2.cornerUsed))" ([int]$m2.corner -eq $k + 1 -and $m2.cornerUsed)
+Get-Dev '/floorsmap?shut=1&ui=0' | Out-Null
 }
 
 if ($Parts -contains 'chase') {

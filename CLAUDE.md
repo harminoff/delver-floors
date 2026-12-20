@@ -59,8 +59,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
   other, one stack of layers each a passage high (1.7 apart), any two neighbours crossing anywhere, ramps of 7 small
   steps between them. The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers) is proved at 6, 16 and 64
   (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze in layers, `Settings.maze` 6 (on trial, not in the menu): planned (`MazeLayers`) and built (`MazeLayersBuild`), no
-  monsters or loot yet; the escape's chasers led along a way that climbs and drops (`Ways.OfLayers`; steps 2 and 3 of
-  `CROSSOVER.md`'s plan); proved at 16 and 32 layers (`test-maze-layers.ps1`): crossings standing still, walking and
+  monsters or loot yet; the escape's chasers led along a way that climbs and drops (`Ways.OfLayers`), a map of a page a layer with
+  the layers above and below faint and the ways' ends marked (steps 2 to 4 of `CROSSOVER.md`'s plan); proved at 16 and 32 layers (`test-maze-layers.ps1`): crossings standing still, walking and
   falling, `/goal` on seeds 1, 3 and 9, a save and load, chasers a layer below, a layer above and two below reaching the
   player (fliers the weakest); 0.3 to 0.4 s to make, 720 to 1,300 frames a second with every layer drawn.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
@@ -146,7 +146,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along (in a maze in layers, by a walk over its plan: `Ways.OfLayers`), and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
 | `FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and their sounds, and the test's own. |
-| `FloorsMap.java`, `FloorsMapPage.java` | The player's map: the game's page swapped for one of a floor at a time, the marks on it, the corner map; `/floorsmap`. |
+| `FloorsMap.java`, `FloorsMapPage.java` | The player's map: the game's page swapped for one of a floor at a time, the marks on it, the corner map; in thin layers the layers above and below faint, and a tall space seen on every layer it reaches; `/floorsmap`. |
 | `ThingsDeaths.java` | Which monsters died and which gave experience. |
 | `FloorsProgram.java`, `FloorsHook.java` | The cut at the slabs in whatever world shader is in place, and two empty pieces of the map in the game's list that hide the other floors' real copies and draw them moved. |
 | `Things.java` | Other floors' monsters, items, things in flight and sounds: crossing, their turns with the player moved to the stacked spot, sight across floors. |
@@ -541,7 +541,10 @@ Levels:
 - A test that puts a chaser "so many steps from its way" says nothing of how far its walk to the player is: in a maze in
   layers that walk can wind through other layers. Put them by the walk (`/chase?put=...&near=N`).
 - The game's animated skull flies 1.1 over the floor, past a thin layer's crossing height: in a level of thin layers a
-  flier is kept under it (`Things.keepLow`).
+  flier is kept under it (`Things.keepLow`). `Layout.thin()` says which levels those are (the layers test's flag, or a
+  maze of 6 or more by its settings); a band's height can't say it, as the top and bottom layers' bands are open.
+- The game puts a square on its map only when the player sees it in their own part, and `/floorsmap?reveal=1` (the game's
+  map spell) reveals round the player's place in the whole map, so parts beside theirs, of other layers, get some too.
 - The game keeps an empty list for every colour of halo it ever drew (`GlRenderer.stencilHaloColors`) until the next
   level, and the escape's beams fade through colours: going through them for each floor drawn cost 2.4 ms a frame after
   three minutes with the orb (258 frames a second, 856 with the empty ones dropped each frame, `ThingsSeen`). A frame rate

@@ -747,6 +747,30 @@ short, 4 and 12 squares off); at 32 one skeleton mage stopped 11 squares off on 
 weakest part of the chase. Not done: the map (step 4), monsters and loot (step 5); a chaser follows only by the plan,
 so a monster of step 5 that wanders onto a layer it cannot walk back from is the game's to handle.
 
+### Step 4 done: the map (2026-12-20)
+
+The map of a maze in layers is a page a layer, the player's own first, as in every level of floors; the side's bars are
+the gauge, one a layer, darker for those been to, the player's arrow and the orb's mark beside theirs. What is new:
+
+- **The layers above and below, faint** under the one shown (`FloorsMapPage.faint`), so a passage over or under shows
+  where it crosses this layer's, and a page says where it leads before it is turned. A line under the page says so.
+- **The ways' ends marked**: a ramp's or a gallery stair's top with "Way down", its foot with "Way up", holes and
+  wells with the hole's mark, their squares dotted as falls (`Ways.layerMarks`, `dropSquares`); each once seen.
+- **A tall space seen is seen on every layer it reaches.** The game puts on its map only what the player sees in their
+  own part; a room, a well or a ramp is one space cut into a part on each layer it reaches, so a square seen on one is
+  put on each where the same floor and ceiling stand at that place (`FloorsMap.Seen.shareSeen`). Walking down the first
+  ramp put 12 squares on the layer above that were seen from below.
+- `Layout.thin()` says a level is of thin layers: the layers test, and a maze of `Settings.maze` 6 or more (from its
+  saved settings, so a loaded one is too).
+
+Proved with `test-maze-layers.ps1 -Parts map` (seed 9, 16 layers): down the first ramp, the map opens on the layer
+below with a page a layer, the ramp's foot marked up there and its head down on the layer above, squares shared, the
+arrow keys turning to the layer above, the corner map the player's layer; pictures looked at. Maze 5's map
+(`test-crossover.ps1`) is as it was.
+
+Not done: seen from afar against walked (the plan's point 5) and the ramps' marks saying which layer (they always lead
+to the next).
+
 ## A way to build it
 
 1. **Prove it on the tower** (hand-built, like the first proof): done, above.

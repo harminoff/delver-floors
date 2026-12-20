@@ -79,7 +79,7 @@ final class FloorsMap {
         private final Level of;
         /** Whether the game has drawn its map again since the corner map was last made. */
         boolean drawn = true;
-        int turnedAway;
+        int turnedAway, shared;
 
         Seen(Level of) {
             this.of = of;
@@ -98,6 +98,29 @@ final class FloorsMap {
                 return;
             }
             super.add(at);
+            if (layout != null && layout.thin() && !of.mapIsDirty) shareSeen(layout, at);
+        }
+
+        /**
+         * In thin layers a tall space (a room, a well, a ramp) is cut into a part on each layer it reaches, all at the
+         * same local place: seen on one, it is seen on each (the same floor and ceiling there), as the player sees it whole.
+         */
+        private void shareSeen(Layout layout, Vector2 at) {
+            int k = layout.floorAt(at.x, at.y);
+            if (k < 0) return;
+            Tile here = of.getTileOrNull((int) at.x, (int) at.y);
+            if (!open(here)) return;
+            for (int by = -1; by <= 1; by += 2) {
+                for (int q = k + by; q >= 0 && q < layout.floors; q += by) {
+                    float x = at.x + layout.shiftX(k, q), y = at.y + layout.shiftY(k, q);
+                    Tile t = of.getTileOrNull((int) x, (int) y);
+                    if (!open(t) || t.floorHeight != here.floorHeight || t.ceilHeight != here.ceilHeight) break;
+                    if (t.seen) continue;
+                    t.seen = true;
+                    shared++;
+                    super.add(new Vector2((int) x, (int) y));
+                }
+            }
         }
 
         @Override
@@ -277,6 +300,14 @@ final class FloorsMap {
                 }
             }
         }
+        // Thin layers: holes and wells, where the floor is below the crossing to the layer under.
+        if (layout.thin() && ways != null && s < layout.floors - 1) {
+            int[] cand = ways.dropSquares(s);
+            for (int i = 0; i < cand.length; i += 2) {
+                Tile t = level.getTileOrNull(layout.originX[s] + cand[i], layout.originY[s] + cand[i + 1]);
+                if (open(t) && t.seen && t.getMaxFloorHeight() < layout.cross[s]) out.addAll(cand[i], cand[i + 1]);
+            }
+        }
         return out.toArray();
     }
 
@@ -299,6 +330,9 @@ final class FloorsMap {
                 if (seen(level, layout, k, x, y, w, d)) out.add(new Mark(HOLE, x + w / 2f, y + d / 2f));
             }
         }
+        // Thin layers: the ramps' and galleries' ends (down at the top, up at the foot), the holes and the wells.
+        if (layout.thin() && ways != null)
+            for (float[] m : ways.layerMarks(k)) if (seen(level, layout, k, (int) m[1], (int) m[2], 1, 1)) out.add(new Mark((int) m[0], m[1], m[2]));
         Goal goal = Goal.now();
         if (goal != null) {
             if (layout.storeyOf(goal.exitFloor) == k && goal.exitX >= 0 && seen(level, layout, k, goal.standX, goal.standY, 1, 1)) out.add(new Mark(EXIT, goal.exitX + 0.5f, goal.exitY + 0.5f));
@@ -339,6 +373,7 @@ final class FloorsMap {
         StringBuilder out = new StringBuilder("{\"up\":" + DevServer.quote(up == null ? "" : up.getClass().getSimpleName()) + ",\"page\":" + (page == null ? -1 : page.floor())
                 + ",\"own\":" + layout.storeyOf(layout.floorAt(game.player.x, game.player.y)) + ",\"corner\":" + (corner == null ? -1 : corner.floor) + ",\"cornerUsed\":" + (GameManager.renderer.miniMap == corner)
                 + ",\"shared\":" + shared + ",\"turnedAway\":" + (game.level.dirtyMapTiles instanceof Seen ? ((Seen) game.level.dirtyMapTiles).turnedAway : -1)
+                + ",\"seenShared\":" + (game.level.dirtyMapTiles instanceof Seen ? ((Seen) game.level.dirtyMapTiles).shared : -1)
                 + String.format(Locale.ROOT, ",\"openMs\":%.1f", FloorsMapPage.openMs) + ",\"seen\":" + java.util.Arrays.toString(squares) + ",\"marks\":[");
         for (int k = 0; k < layout.storeys(); k++) {
             StringBuilder row = new StringBuilder();

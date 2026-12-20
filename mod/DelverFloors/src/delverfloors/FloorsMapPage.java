@@ -79,6 +79,10 @@ final class FloorsMapPage extends Overlay {
     private TextureRegion page, arrow;
     /** The floor shown, each of its parts (a storey's), the lowest first: drawn one over another. */
     private TextureRegion[] map;
+    /** In thin layers, the layers under and over the one shown (null where there is none), drawn faint beneath it. */
+    private TextureRegion[] faint = new TextureRegion[2];
+    /** How strongly the layers under and over are drawn, against the layer shown's MAP.a. */
+    static final float FAINT = 0.16f;
     /** Whether the orb has been seen and not taken. */
     private boolean orbKnown;
     private Group root;
@@ -123,7 +127,8 @@ final class FloorsMapPage extends Overlay {
         for (int i = 0; i < kinds.size(); i++) write(name(kinds.get(i)), 0.55f, 269f, KEY_Y + i * KEY_STEP, false, INK);
         int floorsBeen = 0;
         for (boolean b : been) if (b) floorsBeen++;
-        if (floorsBeen > 1) write("Mouse wheel or arrow keys: other floors", 0.6f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
+        if (layout.thin()) write((floorsBeen > 1 ? "Mouse wheel or arrow keys: other layers.  " : "") + "Faint: the layers above and below", 0.6f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
+        else if (floorsBeen > 1) write("Mouse wheel or arrow keys: other floors", 0.6f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
         ui.addActor(root);
         turnTo(own);
 
@@ -140,6 +145,10 @@ final class FloorsMapPage extends Overlay {
     }
 
     private String name(int kind) {
+        if (layout.thin()) {
+            if (kind == FloorsMap.DOWN) return "Way down";
+            if (kind == FloorsMap.UP) return "Way up";
+        }
         if (Settings.PIT.equals(layout.kind)) {
             if (kind == FloorsMap.DOWN) return "Path down";
             if (kind == FloorsMap.UP) return "Path up";
@@ -156,7 +165,7 @@ final class FloorsMapPage extends Overlay {
             out.add(FloorsMap.DOWN);
             out.add(FloorsMap.UP);
         }
-        if (!Settings.PIT.equals(layout.kind) && layout.linkFloor.length > (stairs ? layout.storeys() - 1 : 0)) out.add(FloorsMap.HOLE);
+        if (layout.thin() || !Settings.PIT.equals(layout.kind) && layout.linkFloor.length > (stairs ? layout.storeys() - 1 : 0)) out.add(FloorsMap.HOLE);
         if (Goal.now() != null) {
             out.add(FloorsMap.EXIT);
             out.add(FloorsMap.ORB);
@@ -186,7 +195,12 @@ final class FloorsMapPage extends Overlay {
             int k = bottom - i;
             map[i] = new TextureRegion(renderer.mapTextureRegion.getTexture(), (layout.originX[k] + part[0]) * 4, (layout.originY[k] + part[1]) * 4, part[2] * 4, part[3] * 4);
         }
-        floorName.setText("Floor " + (floor + 1) + " of " + layout.storeys());
+        for (int i = 0; i < 2; i++) {
+            int k = floor + (i == 0 ? 1 : -1);
+            faint[i] = layout.thin() && k >= 0 && k < layout.floors
+                    ? new TextureRegion(renderer.mapTextureRegion.getTexture(), (layout.originX[k] + part[0]) * 4, (layout.originY[k] + part[1]) * 4, part[2] * 4, part[3] * 4) : null;
+        }
+        floorName.setText((layout.thin() ? "Layer " : "Floor ") + (floor + 1) + " of " + layout.storeys());
     }
 
     /** Turns to the next floor down (1) or up (-1) that has been seen, if there is one. */
@@ -279,6 +293,12 @@ final class FloorsMapPage extends Overlay {
 
             float s = mapScale();
             onPage(part[0], part[1], at);
+            // The layers under and over, faint, so passages over and under the one shown show where they cross it.
+            for (TextureRegion f : faint) {
+                if (f == null) continue;
+                colour(MAP, FAINT);
+                batch.draw(f, at.x, PAGE_H - at.y - part[3] * s, part[2] * s, part[3] * s);
+            }
             colour(MAP, MAP.a);
             for (TextureRegion m : map) batch.draw(m, at.x, PAGE_H - at.y - part[3] * s, part[2] * s, part[3] * s);
             colour(INK, 0.45f);
