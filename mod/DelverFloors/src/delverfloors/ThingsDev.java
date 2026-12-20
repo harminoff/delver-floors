@@ -267,6 +267,22 @@ final class ThingsDev {
         out.append("\"lastSight\":").append(Things.lastSight == null ? "null" : Things.lastSight.text(layout)).append(',');
         out.append(String.format(Locale.ROOT, "\"seenLastFrame\":{\"thingsAsked\":%d,\"picturesMoved\":%d,\"modelsDrawn\":%d,\"ms\":%.3f},",
                 ThingsSeen.thingsAsked, ThingsSeen.picturesMoved, ThingsSeen.modelsDrawn, ThingsSeen.millis));
+        // Every thing in the level by kind, solid and not (what the frame's turns and drawing go through).
+        java.util.TreeMap<String, Integer> kinds = new java.util.TreeMap<String, Integer>();
+        for (com.badlogic.gdx.utils.Array<Entity> list : java.util.Arrays.asList(game.level.entities, game.level.non_collidable_entities)) {
+            if (list == null) continue;
+            for (int i = 0; i < list.size; i++) {
+                Entity e = list.get(i);
+                if (e == null) continue;
+                String kind = e.getClass().getSimpleName();
+                Integer c = kinds.get(kind);
+                kinds.put(kind, c == null ? 1 : c + 1);
+            }
+        }
+        out.append("\"kinds\":{");
+        int written = 0;
+        for (java.util.Map.Entry<String, Integer> e : kinds.entrySet()) out.append(written++ == 0 ? "" : ",").append(DevServer.quote(e.getKey())).append(':').append(e.getValue());
+        out.append("},");
         out.append("\"things\":[");
         List<Entity> all = Things.all(game.level);
         for (int i = 0; i < all.size(); i++) out.append(i == 0 ? "" : ",").append(thing(layout, all.get(i)));

@@ -100,8 +100,10 @@ final class Escape {
         track[4] = track[5] = Float.NaN;
         // How far apart, and which way to take, are the level's to say (Ways): on the same storey (Layout.withStoreys, a
         // floor and its upper part counted as one) a chaser is on the player's floor.
-        int apart = ways.apart(k, own);
-        if (apart == 0 || k < 0 || own < 0) return why(m, "on the player's floor");
+        int apart = apart(ways, layout, m, k, player, own);
+        if (k < 0 || own < 0) return why(m, "on no floor");
+        boolean onFloor = apart == 0;
+        if (onFloor && !farOnFloor(ways, m, player)) return why(m, "on the player's floor");
         if (Coop.fightsOther(layout, level, m, k)) return why(m, "at the other player");
         // One that hasn't moved for a second while led is let be for two, so the game's own way out of being stuck
         // (wandering) works.
@@ -117,12 +119,12 @@ final class Escape {
                 return why(m, "stuck: let be");
             }
         }
-        if (apart > LEAD_FLOORS) return why(m, "more than two floors from the player's");
-        Ways.Way way = nextWay(ways, layout, m, k, player, own);
-        if (way == null) return why(m, "no way between the floors");
+        if (apart > ways.lead()) return why(m, "too many floors from the player's");
+        Ways.Way way = onFloor ? null : nextWay(ways, layout, m, k, player, own);
+        if (way == null && !onFloor) return why(m, "no way between the floors");
         // One square nearer the way's end at the crossing, walking, by a flood over its floor (toWay); there, on along
-        // the way past the crossing.
-        int[] dist = toWay(ways, layout, level, k, way, true);
+        // the way past the crossing. On the player's floor and far off, one square nearer the player (toPlayer).
+        int[] dist = onFloor ? toPlayer(layout, level, k, player) : toWay(ways, layout, level, k, way, true);
         int w = layout.width[k], d = layout.depth[k];
         int cx = (int) Math.floor(m.x) - layout.originX[k], cy = (int) Math.floor(m.y) - layout.originY[k];
         if (cx < 0 || cy < 0 || cx >= w || cy >= d) return why(m, "off its floor");
@@ -130,13 +132,14 @@ final class Escape {
         if (here < 0) return why(m, "on a square the flood did not reach");
         float tx, ty;
         String how;
+        if (onFloor && here == 0) return why(m, "at the player's square");
         if (here == 0) {
             how = "led over the crossing";
             ways.over(way, k, m.x - layout.originX[k], m.y - layout.originY[k], aim);
             tx = layout.originX[k] + aim[0];
             ty = layout.originY[k] + aim[1];
         } else {
-            how = ways.onWay(way, k, cx, cy) ? "led up or down the way" : "led over the floor";
+            how = onFloor ? "led over the player's floor" : ways.onWay(way, k, cx, cy) ? "led up or down the way" : "led over the floor";
             int best = -1;
             boolean blocked = false;
             for (int[] n : NEXT) {
@@ -321,6 +324,51 @@ final class Escape {
     private static final Map<String, int[]> toWay = new java.util.HashMap<String, int[]>();
     private static Level toWayFor;
 
+    /** How many ways apart a monster on floor k is from the player on floor own (Ways.apart, from where each is). */
+    private static int apart(Ways ways, Layout layout, Entity m, int k, Player player, int own) {
+        if (k < 0 || own < 0 || own >= layout.floors) return ways.apart(k, own);
+        return ways.apart(k, m.x - layout.originX[k], m.y - layout.originY[k], own, player.x - layout.originX[own], player.y - layout.originY[own]);
+    }
+
+    /** Whether a chaser on the player's floor is far enough off to be led to them there (Ways.leadsOnFloor): 14 squares along either axis. */
+    private static boolean farOnFloor(Ways ways, Entity m, Player player) {
+        return ways.leadsOnFloor() && (Math.abs(m.x - player.x) > 14f || Math.abs(m.y - player.y) > 14f);
+    }
+
+    /** Walking steps from every square of floor k to the player's square on it, worked out again when they move a square. */
+    private static int[] toPlayer(Layout layout, Level level, int k, Player player) {
+        int px = (int) Math.floor(player.x) - layout.originX[k], py = (int) Math.floor(player.y) - layout.originY[k];
+        String key = k + "/player/" + px + "," + py;
+        if (toPlayerFor != level || !key.equals(toPlayerKey)) {
+            int w = layout.width[k], d = layout.depth[k], ox = layout.originX[k], oy = layout.originY[k];
+            toPlayerDist = new int[w * d];
+            java.util.Arrays.fill(toPlayerDist, -1);
+            if (px >= 0 && py >= 0 && px < w && py < d) {
+                java.util.ArrayDeque<Integer> todo = new java.util.ArrayDeque<Integer>();
+                toPlayerDist[px + py * w] = 0;
+                todo.add(px + py * w);
+                float[] e = new float[3];
+                while (!todo.isEmpty()) {
+                    int c = todo.poll(), cx = c % w, cy = c / w;
+                    for (int[] n : NEXT) {
+                        int nx = cx + n[0], ny = cy + n[1];
+                        if (nx < 0 || ny < 0 || nx >= w || ny >= d || toPlayerDist[nx + ny * w] >= 0) continue;
+                        if (!walks(level, ox + cx, oy + cy, ox + nx, oy + ny, e)) continue;
+                        toPlayerDist[nx + ny * w] = toPlayerDist[c] + 1;
+                        todo.add(nx + ny * w);
+                    }
+                }
+            }
+            toPlayerFor = level;
+            toPlayerKey = key;
+        }
+        return toPlayerDist;
+    }
+
+    private static int[] toPlayerDist;
+    private static String toPlayerKey;
+    private static Level toPlayerFor;
+
     /** The next way for a monster on floor k to take towards the player on floor own (Ways.next), or null. */
     private static Ways.Way nextWay(Ways ways, Layout layout, Entity m, int k, Player player, int own) {
         return nextWay(ways, layout, k, m.x - layout.originX[k], m.y - layout.originY[k], player, own);
@@ -497,8 +545,8 @@ final class Escape {
             int k = layout.floorAt(m.x, m.y);
             // One left more than two floors from the player's is out of the chase: taken out, so that new ones go on
             // coming however deep the pit (a level of floors would otherwise fill up with them, far below).
-            int apart = ways != null ? ways.apart(k, own) : Math.abs(layout.storeyOf(k) - layout.storeyOf(own));
-            if (apart > LEAD_FLOORS && !Coop.otherOn(layout, k)) {
+            int apart = ways != null ? apart(ways, layout, m, k, player, own) : Math.abs(layout.storeyOf(k) - layout.storeyOf(own));
+            if (apart > (ways != null ? ways.lead() : LEAD_FLOORS) && !Coop.otherOn(layout, k)) {
                 game.level.entities.removeValue(m, true);
                 guideTrack.remove(m);
                 retired++;
@@ -507,7 +555,8 @@ final class Escape {
             }
             near++;
             holdSpeeds(game.level, m);
-            if (apart > 0 && apart <= LEAD_FLOORS && !Coop.fightsOther(layout, game.level, m, k)) led.put(m, Boolean.TRUE);
+            if ((apart > 0 && apart <= (ways != null ? ways.lead() : LEAD_FLOORS) || apart == 0 && ways != null && farOnFloor(ways, m, player))
+                    && !Coop.fightsOther(layout, game.level, m, k)) led.put(m, Boolean.TRUE);
             if (ways != null && guide(ways, layout, game.level, player, m, k, own)) {
                 guided++;
             } else if (m.floating && m.alerted && (ways != null ? ways.above(k, own) : layout.storeyOf(k) < layout.storeyOf(own))) {
@@ -594,20 +643,33 @@ final class Escape {
      * floor (toWay) is from to until steps, ground a chaser may come on, with nothing there. Null if there is none.
      */
     static Monster put(Level level, Player player, int k, int from, int until) {
+        return put(level, player, k, from, until, -1);
+    }
+
+    /** The same, and where near is 0 or more, only where the walk to the player is at most near of the level's steps (Ways.steps). */
+    static Monster put(Level level, Player player, int k, int from, int until, int near) {
         Ways ways = Ways.now();
         Layout layout = Layout.now;
         if (ways == null || layout == null) return null;
         workOutReach(ways, level);
         int own = layout.floorAt(player.x, player.y);
         if (k < 0 || k >= layout.floors || ways.apart(k, own) == 0) return null;
-        // The way from the middle of floor k (a test puts chasers anywhere on it).
-        Ways.Way way = nextWay(ways, layout, k, layout.width[k] * 0.5f, layout.depth[k] * 0.5f, player, own);
-        if (way == null) return null;
-        int[] dist = toWay(ways, layout, level, k, way, false);
-        int w = layout.width[k];
+        // The way from the middle of floor k (a test puts chasers anywhere on it), or in a maze in layers, where the way
+        // on depends on where the chaser is, each square's own.
+        Ways.Way middle = nextWay(ways, layout, k, layout.width[k] * 0.5f, layout.depth[k] * 0.5f, player, own);
+        boolean each = layout.settings != null && Settings.MAZE.equals(layout.kind) && layout.settings.maze >= 6;
+        if (middle == null && !each) return null;
+        int w = layout.width[k], cells = w * layout.depth[k];
         List<Integer> squares = new ArrayList<Integer>();
-        for (int i = 0; i < dist.length; i++) {
+        for (int i = 0; i < cells; i++) {
+            Ways.Way way = each ? nextWay(ways, layout, k, i % w + 0.5f, i / w + 0.5f, player, own) : middle;
+            if (way == null) continue;
+            int[] dist = toWay(ways, layout, level, k, way, false);
             if (dist[i] < from || dist[i] > until) continue;
+            if (near >= 0) {
+                int s = ways.steps(k, i % w + 0.5f, i / w + 0.5f, own, player.x - layout.originX[own], player.y - layout.originY[own]);
+                if (s < 0 || s > near) continue;
+            }
             int x = layout.originX[k] + i % w, y = layout.originY[k] + i / w;
             if (groundRefusal(ways, layout, level, k, x, y) != null) continue;
             Tile t = level.getTileOrNull(x, y);
@@ -623,13 +685,23 @@ final class Escape {
         return null;
     }
 
+    /** For a test: the level's own steps from a chaser to the player (Ways.steps; -1: not known). */
+    static int stepsToPlayer(Monster m, Player player) {
+        Ways ways = Ways.now();
+        Layout layout = Layout.now;
+        if (ways == null || layout == null) return -1;
+        int k = layout.floorAt(m.x, m.y), own = layout.floorAt(player.x, player.y);
+        if (k < 0 || own < 0) return -1;
+        return ways.steps(k, m.x - layout.originX[k], m.y - layout.originY[k], own, player.x - layout.originX[own], player.y - layout.originY[own]);
+    }
+
     /** For a test: the walk in steps from a chaser's square to the way towards the player's floor (-1: none, -2: on the player's floor). */
     static int walkToWay(Monster m, Player player) {
         Ways ways = Ways.now();
         Layout layout = Layout.now;
         if (ways == null || layout == null) return -1;
         int k = layout.floorAt(m.x, m.y), own = layout.floorAt(player.x, player.y);
-        if (ways.apart(k, own) == 0) return -2;
+        if (k >= 0 && apart(ways, layout, m, k, player, own) == 0) return -2;
         Ways.Way way = k < 0 ? null : nextWay(ways, layout, m, k, player, own);
         if (way == null) return -1;
         int[] dist = toWay(ways, layout, Game.instance.level, k, way, false);

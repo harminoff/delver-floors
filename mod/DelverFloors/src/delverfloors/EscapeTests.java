@@ -71,13 +71,28 @@ final class EscapeTests {
                 }
             }
             String put = "";
-            if (has(ask, "put") && game != null && game.level != null && Layout.now != null) {
-                int k = ask.get("put").toUpperCase(Locale.ROOT).charAt(0) - 'A';
-                int from = has(ask, "from") ? Integer.parseInt(ask.get("from")) : 8, until = has(ask, "to") ? Integer.parseInt(ask.get("to")) : 14;
-                Monster m = Escape.put(game.level, game.player, k, from, until);
+            if (has(ask, "wayat") && game != null && Layout.now != null && Ways.now() != null) {
+                // The way on from a place (floor letter or number, x, y local), for the player where they stand.
+                String[] a = ask.get("wayat").split(",");
                 Layout l = Layout.now;
-                put = m == null ? ",\"put\":null" : String.format(Locale.ROOT, ",\"put\":{\"id\":%s,\"name\":%s,\"floor\":\"%s\",\"place\":[%.1f,%.1f],\"walkToWay\":%d}",
-                        DevServer.quote(m.id), DevServer.quote(m.name), Layout.name(k), m.x - l.originX[k], m.y - l.originY[k], Escape.walkToWay(m, game.player));
+                String which = a[0].toUpperCase(Locale.ROOT);
+                int k = which.matches("\\d+") ? Integer.parseInt(which) : which.charAt(0) - 'A';
+                float lx = Float.parseFloat(a[1]), ly = Float.parseFloat(a[2]);
+                int own = l.floorAt(game.player.x, game.player.y);
+                float olx = game.player.x - l.originX[own], oly = game.player.y - l.originY[own];
+                Ways w = Ways.now();
+                Ways.Way way = w.next(k, lx, ly, own, olx, oly);
+                put = String.format(Locale.ROOT, ",\"wayat\":{\"apart\":%d,\"steps\":%d,\"way\":%s,\"why\":%s}", w.apart(k, lx, ly, own, olx, oly),
+                        w.steps(k, lx, ly, own, olx, oly), way == null ? "null" : DevServer.quote(way.key()), DevServer.quote(w.whyNot(k, lx, ly, own, olx, oly)));
+            }
+            if (has(ask, "put") && game != null && game.level != null && Layout.now != null) {
+                String which = ask.get("put").toUpperCase(Locale.ROOT);   // a letter, or past Z a number (Layout.name)
+                int k = which.matches("\\d+") ? Integer.parseInt(which) : which.charAt(0) - 'A';
+                int from = has(ask, "from") ? Integer.parseInt(ask.get("from")) : 8, until = has(ask, "to") ? Integer.parseInt(ask.get("to")) : 14;
+                Monster m = Escape.put(game.level, game.player, k, from, until, has(ask, "near") ? Integer.parseInt(ask.get("near")) : -1);
+                Layout l = Layout.now;
+                put = m == null ? ",\"put\":null" : String.format(Locale.ROOT, ",\"put\":{\"id\":%s,\"name\":%s,\"floor\":\"%s\",\"place\":[%.1f,%.1f],\"walkToWay\":%d,\"stepsToPlayer\":%d}",
+                        DevServer.quote(m.id), DevServer.quote(m.name), Layout.name(k), m.x - l.originX[k], m.y - l.originY[k], Escape.walkToWay(m, game.player), Escape.stepsToPlayer(m, game.player));
             }
             StringBuilder whys = new StringBuilder("{");
             for (Map.Entry<String, Integer> e : Escape.guideWhy.entrySet()) whys.append(whys.length() > 1 ? "," : "").append(DevServer.quote(e.getKey())).append(':').append(e.getValue());

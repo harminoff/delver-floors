@@ -699,6 +699,54 @@ Not done: monsters and loot (step 5), the chasers (`Ways` has no answer for a ma
 (a page a layer, nothing more, step 4), our caverns and the game's rooms, the menu. Seen in the pictures: the wall over a
 passage's mouth into a tall room is in the passage's stone, and the wells, lit only at their rooms' corners, are dark.
 
+### Step 3 done: the chasers (2026-12-20)
+
+With the orb carried, the undead follow the player through the layers. `Ways` answers for a maze in layers
+(`Ways.OfLayers`) from a walk over the plan's cells from the player's: along passages, ramps (head to foot, both ways)
+and rooms (any place to come in by to any other, a gallery's to its floor's by the stair), never down a well or a
+hole, which nothing could come back up. A chaser's way on is the first ramp or gallery stair on that walk from its own
+cell, and its squares on a layer are the steps whose space reaches that layer's band, as built. Maze 3 to 5, the pit
+and the dungeon answer as before.
+
+What else changed, each found by a chase that went wrong:
+
+- **Apart by the walk, not by the layer.** Two places on one layer need not join on it: the walk between them can go
+  down two layers and up again. A chaser on the player's layer is still led while the walk to the player leaves it
+  (`Ways.apart` with places), and one whose way is not known is never taken for being on the player's floor.
+- **Led on the player's own layer when far off.** A way on can come down onto the player's layer 50 squares from them,
+  and the game moves no monster more than 17 squares from the player. Such a chaser is led over the layer by a flood
+  from the player's square, and given its turn as another layer's are (`Escape.toPlayer`, `Ways.leadsOnFloor`).
+- **Six layers' reach** (`Ways.lead`): a chaser further off is taken out, as one more than two floors off is in the
+  pit; a way on may go down a few layers before it climbs.
+- **A room's inner cells** are as far as the place it was come into by: a chaser stood inside a room had no way on.
+- **Fliers kept low.** The game's animated skull flies 1.1 over the floor, past the crossing height of a thin layer, and
+  crossed up into the layer above standing still. In a level of thin layers with no storeys (this maze, the layers test)
+  a flier is kept a quarter below its layer's crossing height (`Things.keepLow`).
+- **The game's halo colours** (not the layers' own): the game keeps an empty list for every colour of halo it ever drew
+  until the next level, and the escape's beams fade through colours. Drawing other floors' things went through the
+  list for each floor: with the orb carried three minutes, 2.4 ms a frame and 258 frames a second at 16 layers, against
+  856 now that the empty lists are dropped each frame (`ThingsSeen`). The pit and the classic maze had it too.
+
+Proved with `test-maze-layers.ps1 -Parts chase` (seed 9): chasers put on another layer at most 12 cells of the plan's
+walk from the player held at a ramp's end (24 for two layers off), which must reach the player's layer within 7 squares
+of them in 60 s (120 s). `/chase?put=...&near=N` puts them, `/chase?wayat=F,x,y` says what way a place leads to.
+
+| | 16 layers | 32 layers |
+|---|---|---|
+| A layer below, climbing to the player | 6 of 6 | 6 of 6 |
+| A layer above, coming down | 5 of 6 | 5 of 6 |
+| Two layers below | 1 of 2 (2 with no ground near enough) | 5 of 5 |
+| The escape's own undead come round the player | 3 in 10 s, none on a ramp, a hole or in sight | the same |
+
+The whole proof at 16 layers on the final code (`test-maze-layers.ps1`, every part, 16 minutes) passed, the frame rate
+taken after the chase with the orb carried: 750 to 850 frames a second with every layer drawn (1,570 to 1,640 over a
+gallery's room), 1,640 to 2,070 the player's layer only.
+
+The misses at 16 layers were animated skulls (before fliers were kept low, one crossed up; after, two still stopped
+short, 4 and 12 squares off); at 32 one skeleton mage stopped 11 squares off on the player's layer. Fliers are the
+weakest part of the chase. Not done: the map (step 4), monsters and loot (step 5); a chaser follows only by the plan,
+so a monster of step 5 that wanders onto a layer it cannot walk back from is the game's to handle.
+
 ## A way to build it
 
 1. **Prove it on the tower** (hand-built, like the first proof): done, above.

@@ -1173,7 +1173,7 @@ final class MazeLayers {
     }
 
     /** A room's places to come in by, as nodes: worked out once, as a room's shape doesn't change once laid. */
-    private int[] entries(int room) {
+    int[] entries(int room) {
         if (entryCache == null || entryCache.length < rooms.size()) entryCache = entryCache == null ? new int[rooms.size()][] : Arrays.copyOf(entryCache, rooms.size());
         int[] e = entryCache[room];
         if (e != null) return e;

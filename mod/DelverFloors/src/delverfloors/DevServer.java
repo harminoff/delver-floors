@@ -247,7 +247,11 @@ import java.util.concurrent.TimeUnit;
  *                                            within two floors of the player; clear=1 takes every chaser out (but
  *                                            those on floor keep)
  *   /chase?put=H&from=8&to=14                one chaser put on that floor, that many walking steps from its way
- *                                            towards the player (answered as "put", with its walk)
+ *                                            towards the player (answered as "put", with its walk); &near=N: only
+ *                                            where the walk to the player is at most N of the level's steps (a maze
+ *                                            in layers: cells of its plan); the floor a letter or past Z a number
+ *   /chase?wayat=F,x,y                       the way on towards the player from a local place of floor F, as a chaser
+ *                                            there would be led ("wayat": apart, steps, way, and why there is none)
  *   /chase?trace=all|<ids>&traceEvery=30     each chaser named written to the game's output every that many frames:
  *                                            place, feet, aim, flood steps, and why it was led or let be ("guideFrames"
  *                                            in the answer counts those over all chasers)

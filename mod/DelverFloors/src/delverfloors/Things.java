@@ -213,8 +213,26 @@ final class Things {
         if (list == null) return;
         for (int i = 0; i < list.size; i++) {
             Entity e = list.get(i);
-            if (e != null && e.isActive && moves(e) && !isFrozen(e) && !Coop.placedByPartner(e)) cross(layout, e, 0);
+            if (e != null && e.isActive && moves(e) && !isFrozen(e) && !Coop.placedByPartner(e)) {
+                keepLow(layout, e);
+                cross(layout, e, 0);
+            }
         }
+    }
+
+    /**
+     * In a level of thin layers (the layers test, a maze in layers: a passage high, crossing 1.125 over the floor), a flying
+     * monster is kept a quarter below its layer's crossing height. The game's animated skull flies 1.1 over the floor and
+     * crossed up into the layer above, standing still, and was led away from there.
+     */
+    private static void keepLow(Layout layout, Entity e) {
+        if (!(e instanceof Monster) || !((Monster) e).floating) return;
+        int k = layout.floorAt(e.x, e.y);
+        if (k <= 0 || layout.storey != null || layout.bandHigh(k) - layout.bandLow(k) > 2.5f) return;   // (not the weave's storeys)
+        float top = layout.cross[k - 1] + 0.5f - 0.25f;   // its z: its feet are 0.5 under it, as crossing has them
+        Monster m = (Monster) e;
+        if (m.z > top) m.z = top;
+        if (m.targetz > top) m.targetz = top;
     }
 
     /**
@@ -278,7 +296,9 @@ final class Things {
                 continue;
             }
             int floor = layout.floorAt(e.x, e.y);
-            if (floor == own || !stackedTurns || Coop.partnerRuns(e)) continue;
+            // On the player's own floor only a chaser led to them (a maze in layers: its way leaves the floor and comes
+            // back, and the game moves no monster more than 17 squares from the player).
+            if (floor == own && !(e instanceof Monster && Escape.leads((Monster) e)) || !stackedTurns || Coop.partnerRuns(e)) continue;
             takeStackedTurn(layout, level, player, e, floor, own, delta);
         }
     }

@@ -7,17 +7,18 @@
 # got to without a way out, the squares two layers share the same in both); pictures of the start, ramps, galleries and
 # wells; crossings standing still on ramps (up and down), in wells and in rooms with galleries (the same eye in two
 # layers); walks down and up ramps and down galleries' stairs, and falls down wells and holes, each with the crossings
-# it should have, and a walk and a fall with crossing off to compare; the frame rate in a few places, with the other
-# layers drawn and not.
+# it should have, and a walk and a fall with crossing off to compare; chasers led after the player carrying the orb, put a
+# layer below, a layer above and two layers below (Ways.OfLayers); the frame rate in a few places, with the other layers
+# drawn and not.
 #
 #   .\tools\test-maze-layers.ps1
 #   .\tools\test-maze-layers.ps1 -Parts goal,fps -Most 6
 #
-# Parts: goal, pictures, still, walks, falls, fps (all when left out). -Most: how many ramps, galleries and wells each
+# Parts: goal, pictures, still, walks, falls, chase, fps (all when left out; chase takes the orb, so it goes last but fps). -Most: how many ramps, galleries and wells each
 # part takes at most (spread over the layers).
 param(
     [int]$Port = 47830,
-    [string[]]$Parts = @('goal', 'pictures', 'still', 'walks', 'falls', 'fps'),
+    [string[]]$Parts = @('goal', 'pictures', 'still', 'walks', 'falls', 'chase', 'fps'),
     [int]$Most = 10
 )
 $ErrorActionPreference = 'Stop'
@@ -266,6 +267,62 @@ if (@($wells).Count -gt 0) {
     Walk 'ml-control-fall-well0' "floor=$top&x=$(Num ([double]$w.middle[0] + 0.5))&y=$(Num ([double]$w.middle[1] + 0.5))&feet=$(Num (Walk-Of $top))&bearing=0&pitch=-60&hold=1" "dx=0&dy=0&speed=0&marks=$(Num (Cross-Of $top))&seconds=10" | Out-Null
     Get-Dev '/auto?on=1' | Out-Null
 }
+}
+
+if ($Parts -contains 'chase') {
+Out-Result '--- chasers'
+# The orb carried (its boss gone first), no chasers but those put; each put some steps from the way it takes towards the
+# player (Ways.OfLayers: over the plan, ramps and stairs walked, never a fall) and at most so many cells of the plan's
+# walk from the player (3 squares each; a chaser walks about 1.5 squares a second), the player held at a ramp's end.
+Get-Dev '/boss?do=kill' | Out-Null
+Start-Sleep 1
+$t = Get-Dev '/takeorb' | ConvertFrom-Json
+Check "the orb is picked up" ($t.holdingOrb -eq $true)
+Get-Dev '/chase?on=0&clear=1' | Out-Null
+Get-Dev '/monsters?on=1' | Out-Null
+function Chase($what, $place, $from, $put, $to, $want, $seconds, $near) {
+    Get-Dev '/chase?clear=1' | Out-Null
+    Get-Dev "/place?$place&pitch=-15&hold=1" | Out-Null
+    Start-Sleep 1
+    $q = Get-Dev "/chase?put=$put&from=$from&to=$to&near=$near" | ConvertFrom-Json
+    if (-not $q.put) { Out-Result "  $what`: no ground for a chaser"; return $null }
+    $id = $q.put.id
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $c = $null
+    while ($clock.Elapsed.TotalSeconds -lt $seconds) {
+        Start-Sleep 1
+        $c = @((Get-Dev '/escape' | ConvertFrom-Json).chasers | Where-Object { $_.id -eq $id }) | Select-Object -First 1
+        if ($c -and $c.floor -eq $want -and [double]$c.fromPlayer -lt 7) { break }   # a mage stops to cast from some way off
+    }
+    $ok = $c -and $c.floor -eq $want -and [double]$c.fromPlayer -lt 7
+    Out-Result "  $what`: $($q.put.name) put on $put, $($q.put.walkToWay) steps from its way, $($q.put.stepsToPlayer) cells to walk to the player: $(if ($ok) { 'reached the player' } else { 'NOT there' }) in $([Math]::Round($clock.Elapsed.TotalSeconds)) s$(if ($c) { ", on $($c.floor), $($c.fromPlayer) away" } else { ', gone' })"
+    return [bool]$ok
+}
+$chaseRamps = @($ramps | Select-Object -First 6)
+$ups = 0; $downs = 0; $twos = 0; $twoTries = 0
+foreach ($r in $chaseRamps) {
+    $k = [int]$r[0]; $b = Bearing $r[5] $r[6]
+    if (Chase "up ramp to $(Name $k)" "floor=$k&x=$($r[1])&y=$($r[2])&bearing=$b" 2 (Name ($k + 1)) 30 (Name $k) 60 12) { $ups++ }
+    if (Chase "down ramp to $(Name ($k + 1))" "floor=$($k + 1)&x=$($r[3])&y=$($r[4])&bearing=$(($b + 180) % 360)" 2 (Name $k) 30 (Name ($k + 1)) 60 12) { $downs++ }
+    if ($k + 2 -lt $n) {
+        $got = Chase "two layers up to $(Name $k)" "floor=$k&x=$($r[1])&y=$($r[2])&bearing=$b" 2 (Name ($k + 2)) 60 (Name $k) 120 24
+        if ($null -ne $got) { $twoTries++; if ($got) { $twos++ } }
+    }
+}
+Check "chasers a layer below climb to the player ($ups of $($chaseRamps.Count))" ($ups -ge $chaseRamps.Count - 1)
+Check "chasers a layer above come down to the player ($downs of $($chaseRamps.Count))" ($downs -ge $chaseRamps.Count - 1)
+Check "chasers two layers below climb to the player ($twos of $twoTries)" ($twos -ge $twoTries - 1)
+# The escape's own: the undead come round the player, on ground a chaser may stand on, not in sight nor too near.
+Get-Dev "/place?floor=0&x=$($p.start[0])&y=$($p.start[1])&bearing=0&pitch=0&hold=1" | Out-Null
+Get-Dev '/chase?clear=1' | Out-Null
+$e0 = Get-Dev '/escape' | ConvertFrom-Json   # those put above are counted too
+Get-Dev '/chase?on=1' | Out-Null
+$clock = [Diagnostics.Stopwatch]::StartNew()
+do { Start-Sleep 2; $e = Get-Dev '/escape' | ConvertFrom-Json } while ($e.chase.spawned - $e0.chase.spawned -lt 3 -and $clock.Elapsed.TotalSeconds -lt 90)
+$came = $e.chase.spawned - $e0.chase.spawned
+Check "the undead come, on good ground and not too near ($came in $([Math]::Round($clock.Elapsed.TotalSeconds)) s, on: $(@($e.chasers | ForEach-Object { $_.floor }) -join ' '); $($e.spawnsOnBadGroundAt -join '; '))" ($came -ge 3 -and $e.spawnsOnBadGround -eq $e0.spawnsOnBadGround -and $e.spawnsTooNear -eq $e0.spawnsTooNear)
+Get-Dev '/chase?clear=1&on=0' | Out-Null
+Get-Dev '/monsters?on=0' | Out-Null
 }
 
 if ($Parts -contains 'fps') {

@@ -59,9 +59,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
   other, one stack of layers each a passage high (1.7 apart), any two neighbours crossing anywhere, ramps of 7 small
   steps between them. The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers) is proved at 6, 16 and 64
   (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze in layers, `Settings.maze` 6 (on trial, not in the menu): planned (`MazeLayers`) and built (`MazeLayersBuild`), no
-  monsters or loot yet (step 2 of `CROSSOVER.md`'s plan); proved at 16 and 32 layers (`test-maze-layers.ps1`): crossings
-  standing still, walking and falling, `/goal` on seeds 1, 3 and 9, a save and load; 0.3 to 0.4 s to make, 720 to 1,300
-  frames a second with every layer drawn.
+  monsters or loot yet; the escape's chasers led along a way that climbs and drops (`Ways.OfLayers`; steps 2 and 3 of
+  `CROSSOVER.md`'s plan); proved at 16 and 32 layers (`test-maze-layers.ps1`): crossings standing still, walking and
+  falling, `/goal` on seeds 1, 3 and 9, a save and load, chasers a layer below, a layer above and two below reaching the
+  player (fliers the weakest); 0.3 to 0.4 s to make, 720 to 1,300 frames a second with every layer drawn.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -142,7 +143,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`, `Settings.maze` 6): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb, every place got to leading back; from the settings alone, swept outside the game by its `main`; `/mazelayers` (with `places=1`, where things are). |
 | `MazeLayersBuild.java` | The maze in thin layers built from its plan: columns of open spaces cut into a part a layer, the game's torches by its markers (copied into a part that shares their squares), the orb and door. No monsters or loot yet. |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
-| `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along, and `/goal`. |
+| `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along (in a maze in layers, by a walk over its plan: `Ways.OfLayers`), and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
 | `FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and their sounds, and the test's own. |
 | `FloorsMap.java`, `FloorsMapPage.java` | The player's map: the game's page swapped for one of a floor at a time, the marks on it, the corner map; `/floorsmap`. |
@@ -495,7 +496,7 @@ Levels:
   experience. The checks count only experience from monsters the player didn't hurt (`/exp` `unexplainedExp`).
 - To see why chasers do what they do, `/chase?trace=all` (or ids) logs each one's place, aim and the reasons it was
   led or let be, and what holds it still (its speed, stun, waiting); `/chase?put=H&from=8&to=14` puts one that far from
-  the way.
+  the way (`&near=N`: at most N of the level's steps from the player); `/chase?wayat=F,x,y` says which way a place leads to.
 - A monster moves only where the floor under each corner of its body (0.3 from its middle) is at most 0.5 above the
   floor under its middle (`Level.isFree`, with the monster's step of 0.5), so a ramp rising 1.8 in a square stops a
   skeleton that the narrower player walks up. Thin solid things count too: a game room's ladder on the line between
@@ -531,6 +532,21 @@ Levels:
   (`Layout.floorAt`, `/place?floor=`, the letters in logs) or a storey (`Ways`, the map's pages, the escape's counts;
   `Layout.storeyOf`, `bottomOf`, `topOf`). The upper part leaves out caverns' pieces, so a crossing there had a ramp in
   one part only, and a body on it crossed up and fell back each frame: inside a storey nothing crosses in such a piece.
+- In a maze in layers two places on one layer need not join on it, so a chaser is apart from the player by the walk
+  between them (`Ways.apart` with places), not by layers; one can come down onto the player's layer 50 squares off, where
+  the game moves no monster, so it is led there over the layer (`Escape.toPlayer`). A chaser whose way is not known is
+  never taken for being on the player's floor.
+- The guide judges a chaser stuck by frames (60), so a chase in a test needs `/limit?fps=60`: uncapped, every chaser was
+  stuck all the time.
+- A test that puts a chaser "so many steps from its way" says nothing of how far its walk to the player is: in a maze in
+  layers that walk can wind through other layers. Put them by the walk (`/chase?put=...&near=N`).
+- The game's animated skull flies 1.1 over the floor, past a thin layer's crossing height: in a level of thin layers a
+  flier is kept under it (`Things.keepLow`).
+- The game keeps an empty list for every colour of halo it ever drew (`GlRenderer.stencilHaloColors`) until the next
+  level, and the escape's beams fade through colours: going through them for each floor drawn cost 2.4 ms a frame after
+  three minutes with the orb (258 frames a second, 856 with the empty ones dropped each frame, `ThingsSeen`). A frame rate
+  that falls the longer a run goes on is something that grows: count the level's things by kind (`/things`, `kinds`)
+  and sample the game's thread ("LWJGL Application") with `jstack`.
 - A script's `tail -f` (a monitor) on a results file kept PowerShell's `Add-Content` from writing to it, and the test
   stopped: write results with a retry, as `test-styles.ps1` does.
 - A way shared by two parts only at its middle (the weave's stair) is where sight across parts goes wrong first: the
