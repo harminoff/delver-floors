@@ -13,10 +13,78 @@ abstract class Ways {
         this.layout = layout;
     }
 
-    /*
-     * Floors here are storeys (Layout.withStoreys, a floor and its upper part counted as one), as Escape asks; in a level
-     * with no storeys, its floors.
+    // ---- what Escape asks: the floors here are the level's floors (parts, Layout.floorAt), as the chase has them
+
+    /**
+     * A way a chaser takes towards the player: between storey upper and the one below it, gone up or down; which says
+     * which of the ways between those two storeys it is (0 when there is one). Things worked out for a way
+     * (Escape.toWay) are kept by its key.
      */
+    static final class Way {
+        final int upper, which;
+        final boolean up;
+
+        Way(int upper, int which, boolean up) {
+            this.upper = upper;
+            this.which = which;
+            this.up = up;
+        }
+
+        String key() {
+            return upper + (up ? "u" : "d") + which;
+        }
+    }
+
+    /**
+     * The next way for a chaser on floor k at local place (lx, ly) to take towards the player on floor own at local place
+     * (olx, oly), or null if there is none (on the player's storey, or no way walked both up and down to the next one).
+     * As it comes: the one way from the chaser's storey to the next one towards the player's, the floors between taken in
+     * order.
+     */
+    Way next(int k, float lx, float ly, int own, float olx, float oly) {
+        int ks = layout.storeyOf(k), os = layout.storeyOf(own);
+        if (ks == os) return null;
+        boolean up = ks > os;
+        int upper = up ? ks - 1 : ks;
+        return upper >= 0 && joined(upper) ? new Way(upper, 0, up) : null;
+    }
+
+    /** Whether a local square of floor k is on its part of a way (as it comes: onWay of k's storey). */
+    boolean onWay(Way way, int k, int lx, int ly) {
+        return onWay(layout.storeyOf(k), way.up, lx, ly);
+    }
+
+    /** From a local place at the end of floor k's part of a way: the local place to aim at, past the crossing. */
+    void over(Way way, int k, float lx, float ly, float[] to) {
+        over(layout.storeyOf(k), way.up, lx, ly, to);
+    }
+
+    /** How many ways apart floors k and own are, 0 on the same storey (as it comes: storeys apart). */
+    int apart(int k, int own) {
+        return Math.abs(layout.storeyOf(k) - layout.storeyOf(own));
+    }
+
+    /** Whether floor k is above the player's floor own (a flying chaser there goes down to the player's height). */
+    boolean above(int k, int own) {
+        return layout.storeyOf(k) < layout.storeyOf(own);
+    }
+
+    /**
+     * The floor a new chaser may be put on, the player on floor own, from a roll of the dice between 0 and 1. As it
+     * comes: the ground (lowest part) of the player's storey half the time, of the one above about a third, of the one
+     * two above the rest.
+     */
+    int chaserFloor(int own, float roll) {
+        return layout.bottomOf(Math.max(0, layout.storeyOf(own) - (roll < 0.5f ? 0 : roll < 0.85f ? 1 : 2)));
+    }
+
+    /** Why no chaser may come at a local square of floor k that is ground (null: one may). */
+    String refusalOn(int k, int lx, int ly) {
+        return refusal(layout.storeyOf(k), lx, ly);
+    }
+
+    // ---- what each style says: the floors here are storeys (Layout.withStoreys, a floor and its upper part counted as
+    // one); in a level with no storeys, its floors
 
     /** Whether there is a way walked both up and down between floor upper and the one below. */
     abstract boolean joined(int upper);
