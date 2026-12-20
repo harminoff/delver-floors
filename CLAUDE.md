@@ -58,7 +58,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **Thin layers** (2026-12-20, branch `feat/thin-layers`, `CROSSOVER.md`): another way to passages over and under each
   other, one stack of layers each a passage high (1.7 apart), any two neighbours crossing anywhere, ramps of 7 small
   steps between them. The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers) is proved at 6, 16 and 64
-  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze in layers: its plan is made and swept (`MazeLayers`, step 1 of `CROSSOVER.md`'s plan; `/mazelayers`), nothing built yet.
+  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze in layers, `Settings.maze` 6 (on trial, not in the menu): planned (`MazeLayers`) and built (`MazeLayersBuild`), no
+  monsters or loot yet (step 2 of `CROSSOVER.md`'s plan); proved at 16 and 32 layers (`test-maze-layers.ps1`): crossings
+  standing still, walking and falling, `/goal` on seeds 1, 3 and 9, a save and load; 0.3 to 0.4 s to make, 720 to 1,300
+  frames a second with every layer drawn.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -136,7 +139,8 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons, and a Quest log button during an Adventure. |
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
 | `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); from 5, bridges and galleries in rooms (`layRoomCrossings`, `layBridge`, `layGallery`); `/crossovers`. |
-| `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb; from the settings alone, swept outside the game by its `main`; `/mazelayers`. Nothing built yet. |
+| `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`, `Settings.maze` 6): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb, every place got to leading back; from the settings alone, swept outside the game by its `main`; `/mazelayers` (with `places=1`, where things are). |
+| `MazeLayersBuild.java` | The maze in thin layers built from its plan: columns of open spaces cut into a part a layer, the game's torches by its markers (copied into a part that shares their squares), the orb and door. No monsters or loot yet. |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms, and the game's own rooms put in it. |
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along, and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
@@ -168,7 +172,7 @@ Elsewhere in the repository:
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
-| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -226,6 +230,7 @@ somewhere else.
 .\tools\test-crossover.ps1 [-Most N] [-Caches] # the maze's crossings, for run-test.ps1 -Level maze -Settings 'maze=5'
 .\tools\test-layers.ps1 [-Parts falls,...]   # the layers test's proofs, for run-test.ps1 -Level layers [-Floors N layers]
 .\tools\test-layers-things.ps1               # monsters and items in the layers test: starts and stops its own game
+.\tools\test-maze-layers.ps1 [-Parts goal,...] [-Most N]  # a maze in layers, for run-test.ps1 -Level maze -Settings 'maze=6' [-Floors F]
 .\tools\stop-test.ps1                         # stop the copy run-test.ps1 started
 .\tools\test-things.ps1                       # monsters, items, sound, saving: starts and stops its own games
 .\tools\test-dungeon.ps1 -Seed S -Floors N    # a generated dungeon: starts and stops its own game
@@ -513,9 +518,15 @@ Levels:
 - A monster on the step of a ramp where the crossing height lies stands on the higher of the squares under its body, so it
   crosses back and forth as it moves (nothing shows). A test counts a monster's crossings give or take pairs, and reads
   where it stood every 2 frames to say which side a blow came from (`test-layers-things.ps1`).
+- Run with `powershell -File`, a script's list parameter arrives as one string (`goal,walks`): split it on commas.
+  In PowerShell a list of lists put out by a loop or `ForEach-Object` is flattened into one list of numbers: put a comma
+  before each (`, $ramp`). A maze in layers' ramps were once all stood at (0, 0).
 - A dev request waits 120 s for its job: a walk through many layers is walked in pieces (`test-layers.ps1`). A test's
   `/walk` with a direction keeps walking while falling, so a long fall drifts: fall with `speed=0` from a held place.
 - A potion that lands faster than 0.2 breaks (`Potion.hitWorld`): a test's long fall uses food.
+- In a maze in layers (`Settings.maze` 6) a well's rooms under its top are come into only by falling, so `/goal` leaves
+  them out of the walk both ways (`notWalkedInWells`); a place got to with no way back to the start is a fault the plan
+  mends or cuts off (`MazeLayers.backOut`).
 - In a maze laid the fourth way a floor is two parts, so anything that takes a floor must say which it means: a part
   (`Layout.floorAt`, `/place?floor=`, the letters in logs) or a storey (`Ways`, the map's pages, the escape's counts;
   `Layout.storeyOf`, `bottomOf`, `topOf`). The upper part leaves out caverns' pieces, so a crossing there had a ramp in

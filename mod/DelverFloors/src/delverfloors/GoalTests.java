@@ -26,8 +26,9 @@ final class GoalTests {
         Layout l = Layout.now;
         Level level = game.level;
         int floors = l.floors, W = level.width;
-        Maze maze = Settings.MAZE.equals(l.kind) ? Maze.plan(l.settings) : null;
-        int inPieces = 0;
+        Maze maze = Settings.MAZE.equals(l.kind) && l.settings.maze < 6 ? Maze.plan(l.settings) : null;
+        int inPieces = 0, inWells = 0;
+        MazeLayers layers = Settings.MAZE.equals(l.kind) && l.settings.maze >= 6 ? MazeLayers.plan(l.settings) : null;
         PitTests.Reach r = PitTests.reach(l, g.fromFloor, g.fromX, g.fromY, level);
         if (r.start < 0) return "{\"error\":\"where the goal is got to from is not a square to stand on\"}";
         int k = l.floorAt(game.player.x, game.player.y);
@@ -40,6 +41,7 @@ final class GoalTests {
             nodes[f]++;
             if (r.walkReach[i] && r.walkBack[i]) walked[f]++;
             else if (inPiece(maze, l, f, i % W, i / W)) inPieces++;   // a ledge or a pool of the game's own rooms, as it made them
+            else if (inWell(layers, l, f, i % W, i / W)) inWells++;   // a well's room under its top: fallen into, never walked up from
             else if (notWalkedAt.size() < 20) notWalkedAt.add(at(l, f, i % W, i / W));
             if (p.start >= 0 && p.reach[i]) {
                 got[f]++;
@@ -73,6 +75,7 @@ final class GoalTests {
         // A floor and its upper part (Maze, Settings.maze 4): the same squares but for the decks (over the lower part's
         // ground, or its rock) and the caverns (drawn whole from the lower part).
         int shared = 0, differ = 0, storeySquares = 0, storeyDiffer = 0;
+        boolean layered = Settings.MAZE.equals(l.kind) && l.settings.maze >= 6;
         List<String> differAt = new ArrayList<String>();
         for (int u = 0; u + 1 < floors; u++) {
             boolean storey = l.anywhere != null && u < l.anywhere.length && l.anywhere[u];
@@ -90,6 +93,9 @@ final class GoalTests {
                         continue;
                     }
                     if (!l.mayCross(u, x + 0.5f, y + 0.5f)) continue;
+                    // A maze in thin layers (Settings.maze 6) crosses anywhere: a square is shared where both parts have
+                    // it open and their spaces meet (one space, cut to two bands); a passage over another is not.
+                    if (layered && (a == null || b == null || a.renderSolid || b.renderSolid || a.floorHeight >= b.ceilHeight || b.floorHeight >= a.ceilHeight)) continue;
                     shared++;
                     boolean same = a != null && b != null && a.renderSolid == b.renderSolid && Math.abs(a.floorHeight - b.floorHeight) < 0.01f && Math.abs(a.ceilHeight - b.ceilHeight) < 0.01f
                             && a.floorTex == b.floorTex && a.ceilTex == b.ceilTex;
@@ -109,11 +115,20 @@ final class GoalTests {
                 + ",\"orbGotToFromPlayer\":" + (g.orbX >= 0 && orb >= 0 && p.start >= 0 && p.reach[orb]) + ",\"orbWalkedBothWays\":" + (g.orbX >= 0 && r.walkedBothWays(ox, oy))
                 + ",\"exit\":" + DevServer.quote(Layout.name(g.exitFloor) + " " + g.exitX + "," + g.exitY) + ",\"exitIsDoor\":" + (door instanceof ExitTile)
                 + ",\"exitWalkedBothWays\":" + (g.standX >= 0 && r.walkedBothWays(ex, ey))
-                + ",\"squares\":" + ints(nodes) + ",\"walkedBothWays\":" + ints(walked) + ",\"notWalkedInTheGamesRooms\":" + inPieces + ",\"notWalkedAt\":" + strings(notWalkedAt)
+                + ",\"squares\":" + ints(nodes) + ",\"walkedBothWays\":" + ints(walked) + ",\"notWalkedInTheGamesRooms\":" + inPieces + ",\"notWalkedInWells\":" + inWells + ",\"notWalkedAt\":" + strings(notWalkedAt)
                 + ",\"gotToFromPlayer\":" + ints(got) + ",\"stuck\":" + ints(stuck) + ",\"stuckAt\":" + strings(stuckAt)
                 + ",\"items\":" + ints(items) + ",\"itemsOutOfReach\":" + ints(itemsShut) + ",\"itemsOutOfReachAt\":" + strings(shutAt)
                 + ",\"sharedSquares\":" + shared + ",\"sharedDiffer\":" + differ + ",\"storeySquares\":" + storeySquares + ",\"storeyDiffer\":" + storeyDiffer
                 + ",\"sharedDifferAt\":" + strings(differAt) + "}";
+    }
+
+    /** Whether a square of a maze in layers is in a well's room with another of the well above it. */
+    private static boolean inWell(MazeLayers m, Layout l, int f, int x, int y) {
+        if (m == null) return false;
+        int i = (x - l.originX[f] - MazeLayers.EDGE) / MazeLayers.CELL, j = (y - l.originY[f] - MazeLayers.EDGE) / MazeLayers.CELL;
+        if (x - l.originX[f] < MazeLayers.EDGE || y - l.originY[f] < MazeLayers.EDGE || i >= m.n || j >= m.n) return false;
+        int room = m.roomAt[f][j * m.n + i];
+        return room >= 0 && m.wellAbove(room);
     }
 
     private static boolean inPiece(Maze maze, Layout l, int f, int x, int y) {

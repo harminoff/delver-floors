@@ -204,11 +204,13 @@ import java.util.concurrent.TimeUnit;
  * Any level with a goal (the pit, the maze, the dungeon):
  *   /goal                                    whether the orb, the way out, every floor and everything to be had are
  *                                            walked to, and whether the squares two floors share agree (GoalTests)
- *   /mazemap?floor=A                         the maze's plan of a floor, in letters (Maze.map)
- *   /mazelayers?seed=S&floors=F[&size=Z&tangle=T&chambers=C&wells=W&layer=K]  the plan of a maze in thin layers
- *                                            (MazeLayers, twice F layers; nothing built): its figures, and layer K in
- *                                            letters, or every layer with layer=all; the menu's settings where not
- *                                            given; answered anywhere
+ *   /mazemap?floor=A                         the maze's plan of a floor, in letters (Maze.map); in a maze in layers,
+ *                                            a layer's
+ *   /mazelayers?seed=S&floors=F[&size=Z&tangle=T&chambers=C&wells=W&layer=K&places=1]  the plan of a maze in thin
+ *                                            layers (MazeLayers, twice F layers): its figures, and layer K in letters,
+ *                                            or every layer with layer=all; with places=1, where its start, orb, ramps,
+ *                                            wells, galleries and holes are (MazeLayers.places); the level's own settings
+ *                                            in a maze in layers with no seed given, else the menu's; answered anywhere
  *   /layers                                  the layers test's plan: its layers, heights and places (Layers)
  *   /crossovers                              a maze laid the fourth way: each floor's passages over others and its
  *                                            flight down, with their parts, heights and places (Maze.crossovers)
@@ -769,6 +771,7 @@ final class DevServer {
             boolean step(Game game) {
                 Layout l = Layout.now;
                 if (l == null || !Settings.MAZE.equals(l.kind)) body = "{\"error\":\"the level is not a maze\"}";
+                else if (l.settings.maze >= 6) body = "{\"layer\":" + floor("floor") + ",\"map\":" + quote(MazeLayers.plan(l.settings).map(floor("floor"))) + "}";
                 else body = "{\"floor\":" + floor("floor") + ",\"map\":" + quote(Maze.plan(l.settings).map(floor("floor"))) + "}";
                 return true;
             }
@@ -776,7 +779,10 @@ final class DevServer {
         if (path.equals("/mazelayers")) {
             Job job = new Job(ask) {
                 boolean step(Game game) {
-                    Settings s = Settings.menu.copy();
+                    // The level's own, when it is a maze in layers and no seed is given; the menu's otherwise.
+                    Layout l = Layout.now;
+                    boolean own = l != null && Settings.MAZE.equals(l.kind) && l.settings.maze >= 6 && s("seed", "").isEmpty();
+                    Settings s = own ? l.settings.copy() : Settings.menu.copy();
                     s.seed = Long.parseLong(s("seed", String.valueOf(s.seed)));
                     s.floors = (int) f("floors", s.floors);
                     s.size = (int) f("size", s.size);
@@ -793,7 +799,8 @@ final class DevServer {
                         maps.append(maps.length() > 0 ? "," : "").append("\"").append(k).append("\":").append(quote(m.map(k)));
                     }
                     String figures = m.describe();
-                    body = figures.substring(0, figures.length() - 1) + ",\"ms\":" + ms + ",\"maps\":{" + maps + "}}";
+                    body = figures.substring(0, figures.length() - 1) + ",\"ms\":" + ms + ",\"maps\":{" + maps + "}"
+                            + (s("places", "0").equals("1") ? ",\"places\":" + m.places() : "") + "}";
                     return true;
                 }
             };
@@ -810,6 +817,7 @@ final class DevServer {
             boolean step(Game game) {
                 Layout l = Layout.now;
                 if (l == null || !Settings.MAZE.equals(l.kind)) body = "{\"error\":\"the level is not a maze\"}";
+                else if (l.settings.maze >= 6) body = "{\"error\":\"a maze in layers: see /mazelayers?places=1\"}";
                 else body = Maze.plan(l.settings).crossovers(l);
                 return true;
             }

@@ -124,7 +124,7 @@ abstract class Ways {
             Pit pit = PitTests.pit();
             if (pit != null) known = new OfPit(l, pit);
         } else if (Settings.MAZE.equals(l.kind)) {
-            known = new OfMaze(l, Maze.plan(l.settings));
+            if (l.settings.maze < 6) known = new OfMaze(l, Maze.plan(l.settings));   // laid in layers: its ways are to come (CROSSOVER.md, step 3)
         } else if (Settings.DUNGEON.equals(l.kind)) known = new OfDungeon(l);
         return known;
     }

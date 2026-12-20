@@ -1,0 +1,302 @@
+# Runs the proofs of a maze laid in thin layers (Settings.maze 6; CROSSOVER.md, MazeLayers.java, MazeLayersBuild.java)
+# against a test game started with .\tools\run-test.ps1 -Level maze -Settings 'maze=6' [-Seed S -Floors F]: F floors
+# are 2F layers, layer k part k, 2 lower than the one above; a body crosses between any two neighbouring layers anywhere,
+# by its height. Pictures go to test\shots (named ml-...), the figures to the screen and to test\shots\maze-layers-results.txt.
+#
+# The proofs: the goal walked (/goal: the orb and the exit door walked to and back, every square walked both ways, nothing
+# got to without a way out, the squares two layers share the same in both); pictures of the start, ramps, galleries and
+# wells; crossings standing still on ramps (up and down), in wells and in rooms with galleries (the same eye in two
+# layers); walks down and up ramps and down galleries' stairs, and falls down wells and holes, each with the crossings
+# it should have, and a walk and a fall with crossing off to compare; the frame rate in a few places, with the other
+# layers drawn and not.
+#
+#   .\tools\test-maze-layers.ps1
+#   .\tools\test-maze-layers.ps1 -Parts goal,fps -Most 6
+#
+# Parts: goal, pictures, still, walks, falls, fps (all when left out). -Most: how many ramps, galleries and wells each
+# part takes at most (spread over the layers).
+param(
+    [int]$Port = 47830,
+    [string[]]$Parts = @('goal', 'pictures', 'still', 'walks', 'falls', 'fps'),
+    [int]$Most = 10
+)
+$ErrorActionPreference = 'Stop'
+$Parts = @($Parts | ForEach-Object { $_ -split ',' })   # given through -File, a list is one string
+$u = "http://127.0.0.1:$Port"
+$shots = Join-Path $PSScriptRoot '..\test\shots'
+$results = Join-Path $shots 'maze-layers-results.txt'
+$inv = [Globalization.CultureInfo]::InvariantCulture
+function Get-Dev($path) { (Invoke-WebRequest -UseBasicParsing "$u$path" -TimeoutSec 300).Content }
+function Out-Result($line) {
+    Write-Host $line
+    for ($i = 0; $i -lt 20; $i++) { try { Add-Content -Path $results -Value $line -ErrorAction Stop; return } catch { Start-Sleep -Milliseconds 200 } }
+}
+function Num($v) { ([double]$v).ToString('0.###', $inv) }
+function Check($what, $ok) { if ($ok) { Out-Result "  ok: $what" } else { Out-Result "  FAILED: $what" } }
+New-Item -ItemType Directory -Force $shots | Out-Null
+Set-Content -Path $results -Value "Delver Floors maze in layers proofs, $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+$started = Get-Date
+
+$layout = Get-Dev '/layout' | ConvertFrom-Json
+$plan = Get-Dev '/mazelayers?places=1' | ConvertFrom-Json
+if ($plan.error -or -not $plan.places) { throw 'not a maze in layers: start it with .\tools\run-test.ps1 -Level maze -Settings ''maze=6''' }
+$p = $plan.places
+$n = [int]$plan.layers
+function Name($k) { if ($k -lt 26) { [string][char](65 + $k) } else { [string]$k } }   # as Layout.name
+function Walk-Of($k) { -0.5 - 2 * $k }
+function Cross-Of($k) { [double]$layout.cross[$k] }   # between layer k and k + 1
+function Bearing($dx, $dy) { if ($dx -gt 0) { 0 } elseif ($dx -lt 0) { 180 } elseif ($dy -gt 0) { 90 } else { 270 } }
+# At most $Most of a list, spread over it.
+function Spread($list) {
+    $all = @($list)
+    if ($all.Count -le $Most) { return $all }
+    return @(for ($i = 0; $i -lt $Most; $i++) { , $all[[int][Math]::Floor($i * $all.Count / $Most)] })   # the comma keeps a ramp's numbers together
+}
+Out-Result "the maze: seed $($plan.seed), $n layers, size $($plan.size); $(@($p.ramps).Count) ramps, $(@($p.wells).Count) wells, $(@($p.galleries).Count) galleries, $(@($p.holes).Count) holes; the way $($plan.route.length) cells, $($plan.route.ups) climbs ($($plan.route.layers))"
+$log = Join-Path $PSScriptRoot '..\test\game.log'
+$up = Select-String -Path $log -Pattern 'the tower is up' | Select-Object -Last 1
+$made = Select-String -Path $log -Pattern 'the maze in layers:' | Select-Object -Last 1
+if ($made) { Out-Result ("made: " + ($made.Line -replace '^.*\}; ', '')) }
+if ($up) { Out-Result ("started: " + ($up.Line -replace '^.*the tower is up: ', '')) }
+Get-Dev '/limit?fps=60' | Out-Null
+Get-Dev '/other?on=1&reach=9999' | Out-Null
+Get-Dev '/auto?on=1' | Out-Null
+Get-Dev '/god?on=1' | Out-Null
+Get-Dev '/monsters?on=0' | Out-Null
+
+# Ramps one to a layer, galleries and wells spread over the layers.
+$byLayer = @{}
+foreach ($r in @($p.ramps)) { if (-not $byLayer.ContainsKey([int]$r[0])) { $byLayer[[int]$r[0]] = $r } }
+$ramps = Spread @($byLayer.Keys | Sort-Object | ForEach-Object { , $byLayer[$_] })
+$galleries = Spread @($p.galleries)
+$wells = Spread @($p.wells)
+$holes = Spread @($p.holes)
+# A ramp [k, hx, hy, fx, fy, dx, dy]: the middle of step a (a = 1 to 8 down from the head) is head + (1.5 + a) along it.
+function Step($r, $a) { @(([double]$r[1] + $r[5] * (1.5 + $a)), ([double]$r[2] + $r[6] * (1.5 + $a))) }
+# A gallery's ledge to stand on and the foot of its stair, and which way the stair goes: [x, y, fx, fy, dx, dy].
+function Gallery-Way($g) {
+    $x0 = [int]$g.box[0]; $y0 = [int]$g.box[1]; $x1 = [int]$g.box[2]; $y1 = [int]$g.box[3]
+    switch ([int]$g.sides) {
+        1 { return @(($x0 + 4), ($y0 + 0.5), ($x0 + 4), ($y0 + 9.5), 0, 1) }    # north
+        4 { return @(($x0 + 4), ($y1 + 0.5), ($x0 + 4), ($y1 - 8.5), 0, -1) }   # south
+        8 { return @(($x0 + 0.5), ($y0 + 4), ($x0 + 9.5), ($y0 + 4), 1, 0) }    # west
+        default { return @(($x1 + 0.5), ($y0 + 4), ($x1 - 8.5), ($y0 + 4), -1, 0) }   # east
+    }
+}
+
+# The game fades in from black when it starts: wait for its fade to end, then for two still pictures to be the same.
+Get-Dev "/place?floor=0&x=$($p.start[0])&y=$($p.start[1])&bearing=0&pitch=0&hold=1" | Out-Null
+for ($i = 0; $i -lt 60 -and (Get-Dev '/layout' | ConvertFrom-Json).fade -gt 0; $i++) { Start-Sleep -Milliseconds 500 }
+for ($i = 0; $i -lt 30; $i++) {
+    Get-Dev '/shot?name=ml-fade-a&frames=60' | Out-Null
+    Get-Dev '/shot?name=ml-fade-b&frames=60' | Out-Null
+    $d = Get-Dev '/diff?a=ml-fade-a&b=ml-fade-b' | ConvertFrom-Json
+    if ([double]$d.meanDifference -lt 0.01) { break }
+}
+Out-Result "faded in: two still pictures a second apart differ by $($d.meanDifference)"
+
+if ($Parts -contains 'goal') {
+Out-Result '--- the goal'
+$g = Get-Dev '/goal' | ConvertFrom-Json
+if ($g.error) { Check "a maze with a goal ($($g.error))" $false }
+else {
+    Out-Result "orb $($g.orb), exit $($g.exit); squares $($g.squares -join ', '); not walked both ways in wells (fallen into, never walked up from) $($g.notWalkedInWells)"
+    Check "a maze of $n layers" ($g.kind -eq 'maze' -and [int]$g.floors -eq $n)
+    Check 'the orb is got to from the start' $g.orbGotToFromPlayer
+    Check 'the orb and the way out are walked between' $g.orbWalkedBothWays
+    Check 'the way out is the game''s exit door, walked to and back' ($g.exitIsDoor -and $g.exitWalkedBothWays)
+    Check "every open square is walked to and back ($(@($g.notWalkedAt) -join '; '))" (@($g.notWalkedAt).Count -eq 0)
+    Check "nowhere got to is without a way out ($(@($g.stuckAt) -join '; '))" ((($g.stuck | Measure-Object -Sum).Sum) -eq 0)
+    Check "every layer is got to ($($g.gotToFromPlayer -join ', '))" (@($g.gotToFromPlayer | Where-Object { $_ -lt 50 }).Count -eq 0)
+    Check "the squares two layers share are the same in both ($($g.sharedSquares) squares; $(@($g.sharedDifferAt) -join '; '))" ($g.sharedDiffer -eq 0 -and ($g.sharedSquares -gt 0 -or $n -eq 1))
+    Check "everything to find can be got to ($(@($g.itemsOutOfReachAt) -join '; '))" ((($g.itemsOutOfReach | Measure-Object -Sum).Sum) -eq 0)
+}
+}
+
+function Picture($name, $place) {
+    Get-Dev "/place?$place&hold=1" | Out-Null
+    Out-Result "picture $name`: $(Get-Dev "/shot?name=$name&frames=60")"
+}
+
+if ($Parts -contains 'pictures') {
+Out-Result '--- pictures'
+Picture 'ml-start' "floor=0&x=$($p.start[0])&y=$($p.start[1])&bearing=0&pitch=0"
+Get-Dev '/look?at=exit&back=2.5&pitch=0' | Out-Null
+Out-Result "picture ml-exit: $(Get-Dev '/shot?name=ml-exit&frames=60')"
+Get-Dev '/look?at=orb&back=4&pitch=-12' | Out-Null
+Out-Result "picture ml-orb: $(Get-Dev '/shot?name=ml-orb&frames=60')"
+$i = 0
+foreach ($r in @($ramps | Select-Object -First 3)) {
+    $b = Bearing $r[5] $r[6]
+    Picture "ml-ramp$i-head" "floor=$($r[0])&x=$($r[1])&y=$($r[2])&bearing=$b&pitch=-15"
+    Picture "ml-ramp$i-foot-up" "floor=$([int]$r[0] + 1)&x=$($r[3])&y=$($r[4])&bearing=$(($b + 180) % 360)&pitch=12"
+    $i++
+}
+$i = 0
+foreach ($g in @($galleries | Select-Object -First 3)) {
+    $w = Gallery-Way $g
+    Picture "ml-gallery$i-over-the-room" "floor=$($g.layer)&x=$($w[0])&y=$($w[1])&bearing=$(Bearing $w[4] $w[5])&pitch=-25"
+    Picture "ml-gallery$i-up-from-the-floor" "floor=$($g.floor)&x=$($w[2])&y=$($w[3])&bearing=$(Bearing (-$w[4]) (-$w[5]))&pitch=20"
+    $i++
+}
+$i = 0
+foreach ($w in @($wells | Select-Object -First 2)) {
+    $top = [int]$w.layers[0]; $bottom = [int]$w.layers[-1]
+    Picture "ml-well$i-down" "floor=$top&x=$([double]$w.middle[0] - 3)&y=$([double]$w.middle[1])&bearing=0&pitch=-55"
+    Picture "ml-well$i-up" "floor=$bottom&x=$([double]$w.middle[0] - 1)&y=$([double]$w.middle[1])&bearing=0&pitch=65"
+    $i++
+}
+}
+
+# The same held eye pictured in one layer and then, after a forced crossing, in the next; a second picture before
+# gives how much a picture differs from itself.
+$script:worst = 0.0
+$script:worstAlone = 0.0
+function Test-Still($name, $place, $dir) {
+    Get-Dev "/place?$place&hold=1" | Out-Null
+    Get-Dev "/shot?name=$name-before&frames=120" | Out-Null
+    Get-Dev "/shot?name=$name-before-again&frames=60" | Out-Null
+    $crossing = Get-Dev "/cross?dir=$dir"
+    Get-Dev "/shot?name=$name-after&frames=60" | Out-Null
+    $same = Get-Dev "/diff?a=$name-before&b=$name-before-again" | ConvertFrom-Json
+    $after = Get-Dev "/diff?a=$name-before&b=$name-after" | ConvertFrom-Json
+    Out-Result ("still {0}: before again {1} ({2}), after crossing {3} ({4}); {5}" -f $name, $same.meanDifference, $same.pixelsDiffering, $after.meanDifference, $after.pixelsDiffering, $crossing)
+    if ([double]$after.meanDifference -gt $script:worst) { $script:worst = [double]$after.meanDifference; $script:worstAlone = [double]$same.meanDifference }
+    if ([double]$after.meanDifference -gt [double]$same.meanDifference + 0.5) { Out-Result "  FAILED: the crossing changed the picture" }
+}
+
+if ($Parts -contains 'still') {
+Out-Result '--- crossings standing still'
+Get-Dev '/auto?on=0' | Out-Null
+Get-Dev '/freeze?on=1' | Out-Null
+$i = 0
+foreach ($r in $ramps) {
+    $k = [int]$r[0]; $s = Step $r 4; $c = Num (Cross-Of $k); $b = Bearing $r[5] $r[6]
+    Test-Still "ml-still-ramp$i-down" "floor=$k&x=$(Num $s[0])&y=$(Num $s[1])&feet=$c&bearing=$b&pitch=-12" 'down'
+    Test-Still "ml-still-ramp$i-up" "floor=$($k + 1)&x=$(Num $s[0])&y=$(Num $s[1])&feet=$c&bearing=$(($b + 180) % 360)&pitch=6" 'up'
+    $i++
+}
+$i = 0
+foreach ($g in $galleries) {
+    $w = Gallery-Way $g; $k = [int]$g.layer
+    Test-Still "ml-still-gallery$i" "floor=$k&x=$(Num $w[0])&y=$(Num $w[1])&feet=$(Num (Walk-Of $k))&bearing=$(Bearing $w[4] $w[5])&pitch=-20" 'down'
+    $i++
+}
+$i = 0
+foreach ($w in $wells) {
+    $k = [int]$w.layers[0]
+    Test-Still "ml-still-well$i" "floor=$k&x=$(Num ([double]$w.middle[0] + 0.5))&y=$(Num ([double]$w.middle[1] + 0.5))&feet=$(Num (Walk-Of $k))&bearing=45&pitch=-50" 'down'
+    $i++
+}
+Get-Dev '/freeze?on=0' | Out-Null
+Get-Dev '/auto?on=1' | Out-Null
+Out-Result "still crossings, the most a picture changed: $(Num $script:worst) (the same picture again: $(Num $script:worstAlone))"
+}
+
+# Walks and falls at 60 frames a second, as in test-layers.ps1.
+function Out-Walk($what, $json, $want = -1) {
+    Out-Result "$what`: $json"
+    $w = $json | ConvertFrom-Json
+    foreach ($c in $w.crossings) {
+        if ($c.crossing) { Out-Result ("  crossed {0}: across {1} ({2}), before {3} ({4})" -f $c.crossing.Split(':')[0], $c.acrossCrossing.meanDifference, $c.acrossCrossing.pixelsDiffering, $c.beforeCrossing.meanDifference, $c.beforeCrossing.pixelsDiffering) }
+        else { Out-Result ("  passed {0}: across {1} ({2}), before {3} ({4})" -f $c.passedHeight, $c.acrossIt.meanDifference, $c.acrossIt.pixelsDiffering, $c.beforeIt.meanDifference, $c.beforeIt.pixelsDiffering) }
+    }
+    $status = Get-Dev '/status'
+    Out-Result "  then: $status"
+    if ($want -ge 0) {
+        $got = [int]$w.crossed
+        if ($got -ne $want) { Out-Result "  FAILED: $got crossings, not $want" }
+        else { Out-Result "  ok: $got crossings" }
+    }
+    return $status | ConvertFrom-Json
+}
+function Walk($name, $place, $how, $want = -1) {
+    Get-Dev "/place?$place" | Out-Null
+    Get-Dev '/shot?name=ml-settle&frames=30' | Out-Null
+    return Out-Walk "walk $name" (Get-Dev "/walk?$how&speed=0.05&name=$name") $want
+}
+
+if ($Parts -contains 'walks') {
+Out-Result '--- walks'
+$i = 0
+foreach ($r in $ramps) {
+    $k = [int]$r[0]; $b = Bearing $r[5] $r[6]
+    $st = Walk "ml-ramp$i-down" "floor=$k&x=$($r[1])&y=$($r[2])&bearing=$b&pitch=0" "route=$($r[3]),$($r[4])&seconds=20" 1
+    Check "down ramp $i ends on layer $(Name ($k + 1)) ($($st.floor), feet $($st.feet))" ($st.floor -eq (Name ($k + 1)) -and [Math]::Abs([double]$st.feet - (Walk-Of ($k + 1))) -lt 0.1)
+    $st = Walk "ml-ramp$i-up" "floor=$($k + 1)&x=$($r[3])&y=$($r[4])&bearing=$(($b + 180) % 360)&pitch=0" "route=$($r[1]),$($r[2])&seconds=20" 1
+    Check "up ramp $i ends on layer $(Name $k) ($($st.floor), feet $($st.feet))" ($st.floor -eq (Name $k) -and [Math]::Abs([double]$st.feet - (Walk-Of $k)) -lt 0.1)
+    $i++
+}
+$i = 0
+foreach ($g in $galleries) {
+    $w = Gallery-Way $g; $k = [int]$g.layer; $f = [int]$g.floor
+    $st = Walk "ml-gallery$i-down" "floor=$k&x=$($w[0])&y=$($w[1])&bearing=$(Bearing $w[4] $w[5])&pitch=0" "route=$($w[0]),$($w[1]);$($w[0]),$($w[1]);$($w[2]),$($w[3])&seconds=20" ($f - $k)
+    Check "down gallery $i's stair to the floor of the room ($($st.floor), feet $($st.feet))" ($st.floor -eq (Name $f) -and [Math]::Abs([double]$st.feet - (Walk-Of $f)) -lt 0.1)
+    $st = Walk "ml-gallery$i-up" "floor=$f&x=$($w[2])&y=$($w[3])&bearing=$(Bearing (-$w[4]) (-$w[5]))&pitch=0" "route=$($w[0]),$($w[1])&seconds=20" ($f - $k)
+    Check "up gallery $i's stair to the gallery ($($st.floor), feet $($st.feet))" ($st.floor -eq (Name $k) -and [Math]::Abs([double]$st.feet - (Walk-Of $k)) -lt 0.1)
+    $i++
+}
+if (@($ramps).Count -gt 0) {
+    $r = $ramps[0]; $k = [int]$r[0]
+    Get-Dev '/auto?on=0' | Out-Null
+    Walk 'ml-control-down-ramp0' "floor=$k&x=$($r[1])&y=$($r[2])&bearing=$(Bearing $r[5] $r[6])&pitch=0" "route=$($r[3]),$($r[4])&marks=$(Num (Cross-Of $k))&seconds=20" | Out-Null
+    Get-Dev '/auto?on=1' | Out-Null
+}
+}
+
+if ($Parts -contains 'falls') {
+Out-Result '--- falls'
+$i = 0
+foreach ($w in $wells) {
+    $top = [int]$w.layers[0]; $bottom = [int]$w.layers[-1]
+    $st = Walk "ml-fall-well$i" "floor=$top&x=$(Num ([double]$w.middle[0] + 0.5))&y=$(Num ([double]$w.middle[1] + 0.5))&feet=$(Num (Walk-Of $top))&bearing=0&pitch=-60&hold=1" "dx=0&dy=0&speed=0&crossings=$($bottom - $top)&seconds=30" ($bottom - $top)
+    Check "the fall down well $i lands on its bottom room's floor ($($st.floor), feet $($st.feet))" ($st.floor -eq (Name $bottom) -and [Math]::Abs([double]$st.feet - (Walk-Of $bottom)) -lt 0.1)
+    $i++
+}
+$i = 0
+foreach ($h in $holes) {
+    $k = [int]$h[0]
+    $st = Walk "ml-fall-hole$i" "floor=$k&x=$(Num ([double]$h[1]))&y=$(Num ([double]$h[2]))&feet=$(Num (Walk-Of $k))&bearing=0&pitch=-40&hold=1" "dx=0&dy=0&speed=0&crossings=1&seconds=10" 1
+    Check "the fall down hole $i lands on layer $(Name ($k + 1)) ($($st.floor), feet $($st.feet))" ($st.floor -eq (Name ($k + 1)) -and [Math]::Abs([double]$st.feet - (Walk-Of ($k + 1))) -lt 0.1)
+    $i++
+}
+if (@($wells).Count -gt 0) {
+    $w = $wells[0]; $top = [int]$w.layers[0]
+    Get-Dev '/auto?on=0' | Out-Null
+    Walk 'ml-control-fall-well0' "floor=$top&x=$(Num ([double]$w.middle[0] + 0.5))&y=$(Num ([double]$w.middle[1] + 0.5))&feet=$(Num (Walk-Of $top))&bearing=0&pitch=-60&hold=1" "dx=0&dy=0&speed=0&marks=$(Num (Cross-Of $top))&seconds=10" | Out-Null
+    Get-Dev '/auto?on=1' | Out-Null
+}
+}
+
+if ($Parts -contains 'fps') {
+# --- frame rate with no cap, with the other layers drawn and not.
+Get-Dev '/limit?fps=0' | Out-Null
+$where = @(, @('at the start', "floor=0&x=$($p.start[0])&y=$($p.start[1])&bearing=0&pitch=0"))
+if (@($wells).Count -gt 0) { $w = $wells[0]; $where += , @('down a well', "floor=$($w.layers[0])&x=$([double]$w.middle[0] - 3)&y=$($w.middle[1])&bearing=0&pitch=-55") }
+if (@($galleries).Count -gt 0) { $g = $galleries[0]; $gw = Gallery-Way $g; $where += , @('over a gallery''s room', "floor=$($g.layer)&x=$($gw[0])&y=$($gw[1])&bearing=$(Bearing $gw[4] $gw[5])&pitch=-20") }
+$mid = [int][Math]::Floor($n / 2)
+$rm = @($p.ramps | Where-Object { [int]$_[0] -ge $mid } | Select-Object -First 1)
+if ($rm.Count) { $r = $rm[0]; $where += , @('down a ramp in the middle', "floor=$($r[0])&x=$($r[1])&y=$($r[2])&bearing=$(Bearing $r[5] $r[6])&pitch=-10") }
+foreach ($wh in $where) {
+    Get-Dev "/place?$($wh[1])&hold=1" | Out-Null
+    foreach ($round in 1, 2) {
+        Get-Dev '/other?on=0' | Out-Null
+        Get-Dev '/fps?seconds=1' | Out-Null
+        Out-Result "frame rate, $($wh[0]), round $round, own layer only: $(Get-Dev '/fps?seconds=5')"
+        Get-Dev '/other?on=1&reach=9999' | Out-Null
+        Get-Dev '/fps?seconds=1' | Out-Null
+        Out-Result "frame rate, $($wh[0]), round $round, every layer: $(Get-Dev '/fps?seconds=5')"
+    }
+}
+Get-Dev '/limit?fps=60' | Out-Null
+}
+
+# The game's output: any exception is a failure.
+foreach ($name in @('game.log', 'game-errors.log')) {
+    $file = Join-Path $PSScriptRoot "..\test\$name"
+    $bad = if (Test-Path $file) { @(Select-String -Path $file -Pattern 'Exception') } else { @() }
+    Check "test\$name`: $($bad.Count) lines with an exception$(if ($bad.Count) { ': ' + $bad[0].Line })" ($bad.Count -eq 0)
+}
+$failed = @(Select-String -Path $results -Pattern 'FAILED').Count
+Out-Result "done in $([int]((Get-Date) - $started).TotalSeconds) s; $failed failed"
+Write-Host "Figures written to $((Resolve-Path $results).Path)"

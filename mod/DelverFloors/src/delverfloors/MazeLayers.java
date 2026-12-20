@@ -37,8 +37,12 @@ import java.util.Random;
  * long), and of TRIES plans the best is kept.
  */
 final class MazeLayers {
-    /** How far apart layers are, a passage's height; where two layers' bands are split and a body crosses, over the lower one's walk. */
-    static final float PITCH = 2f, PASSAGE = 1.5f, SPLIT_OVER = 1.75f, CROSS_OVER = 1.125f;
+    /**
+     * How far apart layers are, a passage's height; where two layers' bands are split and a body crosses, over the lower
+     * one's walk. Steps are a quarter apart (STEP), so no floor is at the split (in the slab, between the lower passage's
+     * roof at 1.5 and the upper floor at 2) and none at the crossing (between the third and fourth steps of a ramp).
+     */
+    static final float PITCH = 2f, PASSAGE = 1.5f, SPLIT_OVER = 1.8f, CROSS_OVER = 1.125f;
     /** A ramp: a run of so many cells (8 squares), so many steps. */
     static final int RUN = 3, STEPS = 8;
     static final float STEP = PITCH / STEPS;
@@ -69,7 +73,7 @@ final class MazeLayers {
     Route route;
     int attempt;
     /** Dead ends found, opened, filled; ramps taken out; cells made rock by blocks. */
-    int rampsAdded, roomsGone, deadEnds, opened, filled, rampsDropped, blocked, shortcuts, routeBefore, upsBefore;
+    int rampsAdded, roomsGone, deadEnds, opened, filled, rampsDropped, blocked, shortcuts, routeBefore, upsBefore, backOuts, cutOff;
     /** The depth the spine was planned to go through, layer by layer. */
     String profile = "";
 
@@ -248,7 +252,8 @@ final class MazeLayers {
                 if (!free(i, j, w, d, b, h)) continue;
                 Room room = rooms.get(addRoom(i, j, w, d, b, h, h == 1 ? LOW : PLAIN));
                 if (h >= 3 || h == 2 && r.nextBoolean()) gallery(room, b - 1, r);
-                if (h >= 3 && w >= 4 && d >= 4 && r.nextFloat() < 0.5f) room.bridge = w >= d ? 1 : 0;
+                // A bridge across, meeting the gallery: north to south from a gallery on the north or south wall.
+                if (room.gallery >= 0 && w >= 4 && d >= 4 && r.nextFloat() < 0.5f) room.bridge = (room.sides & (N | S)) != 0 ? 1 : 0;
                 made++;
             }
         }
@@ -302,7 +307,259 @@ final class MazeLayers {
         deadEnds(r);
         layHoles(r);
         route = judge();
+        if (!route.reached) return false;
+        if (!backOut()) return fail("a place with no way back");
+        route = judge();
         return route.reached;
+    }
+
+    /**
+     * Sees that every place got to has a way back to the start: a well's lower rooms are taken with its top, and what
+     * grew from them may join the rest only by the fall (seed 9: a well's bottom room and a passage off it). Where a place
+     * has none, a wall between it and a neighbour on its layer that has one is opened, if the way to the orb keeps its
+     * climbs. Returns whether none is left without.
+     */
+    private boolean backOut() {
+        for (int round = 0; round < 40; round++) {
+            boolean[] back = returns();
+            int[] far = distances(start);
+            boolean any = false, opened = false;
+            for (int v = 0; v < layers * nn && !opened; v++) {
+                if (far[v] < 0 || back[v]) continue;
+                any = true;
+                int k = v / nn, c = v % nn;
+                if (!joinable(k, c)) continue;
+                for (int di = 0; di < 4 && !opened; di++) {
+                    int i = c % n + DIRS[di][0], j = c / n + DIRS[di][1];
+                    if (!inside(i, j) || joined(k, c, di)) continue;
+                    int to = at(i, j);
+                    if (!back[k * nn + to] || !joinable(k, to)) continue;
+                    // Two cells of one room are one place already.
+                    if (roomAt[k][c] >= 0 && roomAt[k][c] == roomAt[k][to]) continue;
+                    join(k, c, to);
+                    if (keepsRoute()) {
+                        opened = true;
+                        backOuts++;
+                    } else {
+                        unjoin(k, c, to);
+                    }
+                }
+            }
+            if (!any) {
+                // What was got to only through what was cut off is cut off too.
+                boolean more = false;
+                for (int v = 0; v < layers * nn; v++) {
+                    int k = v / nn, c = v % nn;
+                    if (far[v] >= 0) continue;
+                    boolean gone = cell[k][c] == PASS;
+                    if (cell[k][c] == ROOM && roomAt[k][c] >= 0) {
+                        gone = true;   // a room is got to where any of its places to come in by is
+                        for (int e : entries(roomAt[k][c])) if (far[e] >= 0) gone = false;
+                    }
+                    if (gone) {
+                        if (!cut(v)) return false;
+                        more = true;
+                    }
+                }
+                if (!more) return true;
+                continue;
+            }
+            if (!opened) opened = dig(back, far);
+            if (!opened) {
+                // No way back can be made without a way round the climbs: what has none is taken out, its rooms rock
+                // again, the ramps and holes into it shut. The orb or the start among it: no plan.
+                for (int v = 0; v < layers * nn; v++) {
+                    if (far[v] < 0 || back[v]) continue;
+                    if (!cut(v)) return false;
+                    opened = true;
+                }
+                Route now = judge();
+                if (!now.reached || now.ups < upsBefore) return false;
+            }
+            if (!opened) {
+                if (System.getProperty("backtrace") != null) {
+                    int stuck = 0;
+                    StringBuilder where = new StringBuilder();
+                    for (int v = 0; v < layers * nn; v++) {
+                        if (far[v] < 0 || back[v]) continue;
+                        stuck++;
+                        if (where.length() < 300) where.append(' ').append(v / nn).append(':').append(v % nn % n).append(',').append(v % nn / n).append(cell[v / nn][v % nn] == ROOM ? "r" + roomAt[v / nn][v % nn] + (rooms.get(roomAt[v / nn][v % nn]).what) : "p");
+                    }
+                    System.out.println("attempt " + attempt + " round " + round + " stuck " + stuck + ":" + where);
+                }
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A passage dug through rock on one layer from a place with no way back to the nearest that has one, shortest first,
+     * if the way to the orb keeps its climbs; taken away again if not. Returns whether one was dug.
+     */
+    private boolean dig(boolean[] back, int[] far) {
+        for (int k = 0; k < layers; k++) {
+            int[] from = new int[nn];
+            Arrays.fill(from, -2);
+            int[] queue = new int[nn];
+            int head = 0, tail = 0;
+            for (int c = 0; c < nn; c++) {
+                int v = k * nn + c;
+                if (far[v] >= 0 && !back[v] && joinable(k, c)) {
+                    from[c] = -1;
+                    queue[tail++] = c;
+                }
+            }
+            if (tail == 0) continue;
+            List<Integer> tried = new ArrayList<Integer>();
+            while (head < tail) {
+                int c = queue[head++];
+                for (int di = 0; di < 4; di++) {
+                    int i = c % n + DIRS[di][0], j = c / n + DIRS[di][1];
+                    if (!inside(i, j)) continue;
+                    int to = at(i, j);
+                    if (from[to] != -2) continue;
+                    // A way out found: a place that leads back, reached through rock (one step at least).
+                    if (back[k * nn + to] && joinable(k, to) && cell[k][c] == ROCK) {
+                        if (tunnel(k, from, c, to)) return true;
+                        continue;
+                    }
+                    if (cell[k][to] != ROCK || rampAt[k][to] >= 0 || roomAt[k][to] >= 0) continue;
+                    from[to] = c;
+                    queue[tail++] = to;
+                }
+                if (tail - head > nn) break;
+            }
+        }
+        return false;
+    }
+
+    /** The passage from where the search began, back along from[], through rock cell c to the cell beyond. */
+    private boolean tunnel(int k, int[] from, int c, int beyond) {
+        List<Integer> path = new ArrayList<Integer>();
+        path.add(beyond);
+        for (int x = c; x >= 0; x = from[x]) path.add(x);
+        for (int x : path) if (cell[k][x] == ROCK) cell[k][x] = PASS;
+        for (int a = 0; a + 1 < path.size(); a++) join(k, path.get(a), path.get(a + 1));
+        if (keepsRoute()) {
+            backOuts++;
+            return true;
+        }
+        for (int a = 0; a + 1 < path.size(); a++) unjoin(k, path.get(a), path.get(a + 1));
+        for (int a = 1; a + 1 < path.size(); a++) cell[k][path.get(a)] = ROCK;
+        return false;
+    }
+
+    /** Takes a place out of the maze: a passage cell, or the whole room it is in. Returns false for the start's or orb's room. */
+    private boolean cut(int v) {
+        int k = v / nn, c = v % nn;
+        int q = roomAt[k][c];
+        if (cell[k][c] == ROOM && q >= 0) {
+            Room room = rooms.get(q);
+            if (room.what == START || room.what == ORB) return false;
+            for (int a = room.top(); a <= room.bottom; a++)
+                for (int j = room.j; j < room.j + room.d; j++)
+                    for (int i = room.i; i < room.i + room.w; i++) shut(a, at(i, j));
+            room.what = GONE;
+            roomsGone++;
+            return true;
+        }
+        if (k == 0 && c == start) return false;
+        shut(k, c);
+        return true;
+    }
+
+    /** A cell made rock: its joins, the ramp it ends and the holes into and out of it gone. */
+    private void shut(int k, int c) {
+        for (int di = 0; di < 4; di++) {
+            int i = c % n + DIRS[di][0], j = c / n + DIRS[di][1];
+            if (inside(i, j) && joined(k, c, di)) unjoin(k, c, at(i, j));
+        }
+        int p = rampAt[k][c];
+        if (p >= 0 && cell[k][c] != RAMP) {
+            Ramp q = ramps.get(p);
+            if (q.k == k && q.head == c || q.k + 1 == k && q.foot == c) {
+                q.open = false;
+                if (q.run.length > 0) dropRamp(q);
+            }
+        }
+        for (int a : new int[] {k, k - 1}) {
+            if (a < 0 || !holeAt[a][c]) continue;
+            holeAt[a][c] = false;
+            for (int h = holes.size() - 1; h >= 0; h--) if (holes.get(h)[0] == a && holes.get(h)[1] == c) holes.remove(h);
+        }
+        cell[k][c] = ROCK;
+        roomAt[k][c] = -1;
+        cutOff++;
+    }
+
+    /** Whether a cell of a layer can be joined to a neighbour: a passage, or a room's place to come in by. */
+    private boolean joinable(int k, int c) {
+        return cell[k][c] == PASS && rampAt[k][c] < 0 || cell[k][c] == ROOM && rooms.get(roomAt[k][c]).entered(k, c % n, c / n);
+    }
+
+    /** Every place from which the start is got to: the walk of distances, every way turned round. */
+    boolean[] returns() {
+        int total = layers * nn;
+        int[] from = new int[total * 4], to = new int[total * 4];
+        int edges = 0;
+        int[] out = new int[6];
+        for (int v = 0; v < total; v++) {
+            int k = v / nn, c = v % nn;
+            if (cell[k][c] != PASS && cell[k][c] != ROOM) continue;
+            int count = links(v, out);
+            int room = roomAt[k][c];
+            int[] more = room < 0 ? new int[0] : entries(room);
+            int below = room < 0 ? -1 : wellBelow(room);
+            int[] drops = below < 0 ? new int[0] : entries(below);
+            int need = edges + count + more.length + drops.length;
+            if (need > from.length) {
+                from = Arrays.copyOf(from, need * 2);
+                to = Arrays.copyOf(to, need * 2);
+            }
+            for (int e = 0; e < count; e++) {
+                from[edges] = v;
+                to[edges++] = out[e];
+            }
+            for (int e : more) {
+                from[edges] = v;
+                to[edges++] = e;
+            }
+            for (int e : drops) {
+                if (e / nn != rooms.get(below).bottom) continue;
+                from[edges] = v;
+                to[edges++] = e;
+            }
+        }
+        // Turned round: for each place, the places with a way into it.
+        int[] start0 = new int[total + 1];
+        for (int e = 0; e < edges; e++) start0[to[e] + 1]++;
+        for (int v = 0; v < total; v++) start0[v + 1] += start0[v];
+        int[] into = new int[edges], fill = Arrays.copyOf(start0, total);
+        for (int e = 0; e < edges; e++) into[fill[to[e]]++] = from[e];
+        boolean[] back = new boolean[total];
+        int[] queue = new int[total];
+        int head = 0, tail = 0;
+        // The start is inside its room, where no way leads but to the room's places to come in by: those count as it.
+        back[start] = true;
+        queue[tail++] = start;
+        if (roomAt[0][start] >= 0) {
+            for (int e : entries(roomAt[0][start])) {
+                if (back[e]) continue;
+                back[e] = true;
+                queue[tail++] = e;
+            }
+        }
+        while (head < tail) {
+            int v = queue[head++];
+            for (int e = start0[v]; e < start0[v + 1]; e++) {
+                int u = into[e];
+                if (back[u]) continue;
+                back[u] = true;
+                queue[tail++] = u;
+            }
+        }
+        return back;
     }
 
     /** Whether a room can go there: every cell on every layer it spans, and a cell round it on its floor's layer, rock. */
@@ -343,12 +600,25 @@ final class MazeLayers {
     }
 
     /** A gallery on layer k along one or two of a room's walls. */
+    /**
+     * A gallery on layer k (a layer above the room's floor) along one of a room's walls, with a stair down inside the room
+     * from its end to the floor (built by MazeLayersBuild: RUN cells along the next column or row in, so the room must be
+     * RUN + 1 cells deep across that wall). None in a room too small either way.
+     */
     private void gallery(Room q, int k, Random r) {
-        if (k < q.top() || k >= q.bottom) return;
+        if (k < q.top() || k >= q.bottom || k != q.bottom - 1) return;
+        List<Integer> can = new ArrayList<Integer>();
+        if (q.d >= RUN + 1 && q.w >= 3) {
+            can.add(N);
+            can.add(S);
+        }
+        if (q.w >= RUN + 1 && q.d >= 3) {
+            can.add(E);
+            can.add(W);
+        }
+        if (can.isEmpty()) return;
         q.gallery = k;
-        int[] sides = {N, E, S, W};
-        q.sides = sides[r.nextInt(4)];
-        if (r.nextBoolean()) q.sides |= sides[r.nextInt(4)];
+        q.sides = can.get(r.nextInt(can.size()));
     }
 
     private void layWell(Random r) {
@@ -387,6 +657,8 @@ final class MazeLayers {
             int i = hi + dir[0] * (s + 1), j = hj + dir[1] * (s + 1);
             run[s] = at(i, j);
             if (cell[k][run[s]] != ROCK || cell[k + 1][run[s]] != ROCK) return false;
+            // Nor over another ramp's head or foot, rock until that ramp is opened.
+            if (rampAt[k][run[s]] >= 0 || rampAt[k + 1][run[s]] >= 0) return false;
         }
         // Spread out: no two of a pair within a third of the layer, measured at their middles.
         int mi = hi + dir[0] * 2, mj = hj + dir[1] * 2;
@@ -957,6 +1229,10 @@ final class MazeLayers {
             List<Integer> can = new ArrayList<Integer>();
             for (int c = 0; c < nn; c++) {
                 if (cell[k][c] != PASS || cell[k + 1][c] != PASS || rampAt[k][c] >= 0 || rampAt[k + 1][c] >= 0) continue;
+                // Only at a dead end, so nothing walks across it: a passage that ends in a drop.
+                int ways = 0;
+                for (int di = 0; di < 4; di++) if (joined(k, c, di)) ways++;
+                if (ways != 1) continue;
                 if (k == 0 && c == start) continue;
                 can.add(c);
             }
@@ -1137,6 +1413,56 @@ final class MazeLayers {
     }
 
     /** Figures for the tests. */
+    /**
+     * Where things are, in local squares (a cell's middle is square(c) + 1), for a test to stand at: the start, the orb,
+     * every open ramp (its upper layer, head and foot, and which way it runs), every well (its rooms' layers, top first,
+     * and its middle), every gallery (its layer, the room's floor's layer, the room's corners, its walls) and every hole.
+     */
+    String places() {
+        StringBuilder b = new StringBuilder("{");
+        b.append("\"start\":[").append(square(start % n) + 1).append(',').append(square(start / n) + 1).append(']');
+        Room orb = rooms.get(orbRoom);
+        b.append(",\"orb\":[").append(orb.bottom).append(',').append(square(orb.i + orb.w / 2)).append(',').append(square(orb.j + orb.d / 2)).append(']');
+        b.append(",\"ramps\":[");
+        boolean first = true;
+        for (Ramp p : ramps) {
+            if (!p.open) continue;
+            b.append(first ? "" : ",").append('[').append(p.k).append(',').append(square(p.head % n) + 1).append(',').append(square(p.head / n) + 1)
+                    .append(',').append(square(p.foot % n) + 1).append(',').append(square(p.foot / n) + 1).append(',').append(DIRS[p.dir][0]).append(',').append(DIRS[p.dir][1]).append(']');
+            first = false;
+        }
+        b.append("],\"wells\":[");
+        first = true;
+        for (int r = 0; r < rooms.size(); r++) {
+            Room q = rooms.get(r);
+            if (q.what != WELL || wellBelow(r) < 0) continue;
+            boolean topmost = true;
+            for (int a = 0; a < rooms.size(); a++) if (wellBelow(a) == r) topmost = false;
+            if (!topmost) continue;
+            StringBuilder ks = new StringBuilder().append(q.bottom);
+            for (int x = wellBelow(r); x >= 0; x = wellBelow(x)) ks.append(',').append(rooms.get(x).bottom);
+            b.append(first ? "" : ",").append("{\"layers\":[").append(ks).append("],\"middle\":[")
+                    .append((square(q.i) + square(q.i + q.w - 1) + 1) / 2).append(',').append((square(q.j) + square(q.j + q.d - 1) + 1) / 2).append("]}");
+            first = false;
+        }
+        b.append("],\"galleries\":[");
+        first = true;
+        for (Room q : rooms) {
+            if (q.what == GONE || q.gallery < 0) continue;
+            b.append(first ? "" : ",").append("{\"layer\":").append(q.gallery).append(",\"floor\":").append(q.bottom).append(",\"box\":[")
+                    .append(square(q.i)).append(',').append(square(q.j)).append(',').append(square(q.i + q.w - 1) + 1).append(',').append(square(q.j + q.d - 1) + 1)
+                    .append("],\"sides\":").append(q.sides).append(",\"bridge\":").append(q.bridge).append('}');
+            first = false;
+        }
+        b.append("],\"holes\":[");
+        first = true;
+        for (int[] h : holes) {
+            b.append(first ? "" : ",").append('[').append(h[0]).append(',').append(square(h[1] % n) + 1).append(',').append(square(h[1] / n) + 1).append(']');
+            first = false;
+        }
+        return b.append("]}").toString();
+    }
+
     String describe() {
         StringBuilder out = new StringBuilder();
         int[] left = unreached();
@@ -1152,8 +1478,8 @@ final class MazeLayers {
         }
         int open = 0;
         for (Ramp p : ramps) if (p.open) open++;
-        out.append(String.format(Locale.ROOT, ",\"rooms\":{\"plain\":%d,\"low\":%d,\"wells\":%d,\"pieces\":%d,\"caverns\":%d,\"galleries\":%d,\"bridges\":%d,\"gone\":%d},\"ramps\":%d,\"rampsDropped\":%d,\"holes\":%d,\"deadEnds\":%d,\"opened\":%d,\"filled\":%d,\"blocked\":%d,\"unreachedCells\":%d,\"unreachedRooms\":%d,\"shortcutsRefused\":%d,\"spine\":\"%s\",\"passages\":[",
-                kinds[PLAIN], kinds[LOW], kinds[WELL], kinds[PIECE], kinds[CAVERN], galleries, bridges, roomsGone, open, rampsDropped, holes.size(), deadEnds, opened, filled, blocked, left[0], left[1], shortcuts, profile));
+        out.append(String.format(Locale.ROOT, ",\"rooms\":{\"plain\":%d,\"low\":%d,\"wells\":%d,\"pieces\":%d,\"caverns\":%d,\"galleries\":%d,\"bridges\":%d,\"gone\":%d},\"ramps\":%d,\"rampsDropped\":%d,\"holes\":%d,\"deadEnds\":%d,\"opened\":%d,\"filled\":%d,\"blocked\":%d,\"unreachedCells\":%d,\"unreachedRooms\":%d,\"shortcutsRefused\":%d,\"backOuts\":%d,\"cutOff\":%d,\"spine\":\"%s\",\"passages\":[",
+                kinds[PLAIN], kinds[LOW], kinds[WELL], kinds[PIECE], kinds[CAVERN], galleries, bridges, roomsGone, open, rampsDropped, holes.size(), deadEnds, opened, filled, blocked, left[0], left[1], shortcuts, backOuts, cutOff, profile));
         for (int k = 0; k < layers; k++) {
             int pass = 0, room = 0;
             for (int c = 0; c < nn; c++) {

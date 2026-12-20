@@ -458,9 +458,11 @@ public final class Main implements Runnable {
             }
         }
         Maze maze = null;
+        MazeLayersBuild layered = null;
         if (Settings.MAZE.equals(settings.style)) {
             try {
-                maze = Maze.build(settings);
+                if (settings.maze >= 6) layered = MazeLayersBuild.build(settings);   // laid in thin layers, on trial
+                else maze = Maze.build(settings);
             } catch (Throwable failed) {
                 log("the maze could not be made, so the tower is used: " + failed);
                 Main.trace(failed);
@@ -475,9 +477,9 @@ public final class Main implements Runnable {
                 Main.trace(failed);
             }
         }
-        boolean goal = dungeon != null || pit != null || maze != null;
-        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : outdoors != null ? outdoors.level : Weave.ON ? Weave.build() : Layers.ON ? Layers.build() : Tower.build();
-        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : outdoors != null ? outdoors.layout : Weave.ON ? Weave.layout() : Layers.ON ? Layers.layout() : Tower.layout();
+        boolean goal = dungeon != null || pit != null || maze != null || layered != null;
+        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : layered != null ? layered.level : outdoors != null ? outdoors.level : Weave.ON ? Weave.build() : Layers.ON ? Layers.build() : Tower.build();
+        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : layered != null ? layered.layout : outdoors != null ? outdoors.layout : Weave.ON ? Weave.layout() : Layers.ON ? Layers.layout() : Tower.layout();
         long built = System.nanoTime();
         ownTower = !goal && outdoors == null && !Weave.ON && !Layers.ON;
         if (behind != null) level.needsSaving = true;   // the game saves it under its travel path as the player leaves
@@ -577,13 +579,14 @@ public final class Main implements Runnable {
         if (dungeon != null) place(player, 0, dungeon.startX, dungeon.startY, Float.NaN, dungeon.startBearing, 0f, false);
         else if (pit != null) place(player, 0, pit.startX, pit.startY, Float.NaN, pit.startBearing, 0f, false);
         else if (maze != null) place(player, maze.partOf(0), maze.startPlaceX(), maze.startPlaceY(), Float.NaN, 0f, 0f, false);
+        else if (layered != null) place(player, 0, layered.startX, layered.startY, Float.NaN, 0f, 0f, false);
         else if (outdoors != null) place(player, 0, outdoors.startX, outdoors.startY, Float.NaN, 270f, 0f, false);   // in the town's south street, facing the elder
         else if (Weave.ON) place(player, Weave.FLOOR, Weave.START_X, Weave.START_Y, Float.NaN, 90f, 0f, false);
         else if (Layers.ON) place(player, 0, Layers.START_X, Layers.START_Y, Float.NaN, 0f, 0f, false);
         else place(player, 0, 5.5f, 8.0f, Float.NaN, 90f, 0f, false);
         if (PLAY) holdLook = false;   // placed looking the right way, then the view is the player's
         if (dungeon != null) log("the dungeon's level was set going (things, light, paths) in " + initMillis + " ms");
-        if (maze != null) log("the maze's level was set going (things, light, paths) in " + initMillis + " ms");
+        if (maze != null || layered != null) log("the maze's level was set going (things, light, paths) in " + initMillis + " ms");
         if (pit != null) log("the pit's level was set going (things, light, paths) in " + initMillis + " ms");
         level.rendererDirty = true;
         GameScreen.resetDelta = true;

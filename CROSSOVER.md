@@ -635,6 +635,70 @@ coming in (`^^^`), a well's holes, the orb's room on the bottom layer.
 Still to judge in the built maze: whether rooms a third of a layer are too many, and whether a way about 30 cells a
 layer is long enough.
 
+### Step 2 done: built, no monsters (2026-12-20)
+
+`Settings.maze` 6 (on trial, not in the menu) builds the plan (`MazeLayersBuild`): a part a layer, placed as the maze's
+floors are, no links and no storeys, every two neighbours crossing anywhere, at 0.8 above the lower walk (`SPLIT_OVER`
+went from 1.75 to 1.8: a ramp's step stood exactly at the cut). The squares are columns of open spaces, as in the
+layers test, each part taking the one space that reaches its band: passages and the walls between joined cells, rooms
+from their floor to a passage's height over their top layer, a gallery's ledge and a bridge cut across a room a layer
+up, ramps of 8 steps of a quarter, wells holed into the room below (each hole two squares narrower than the one
+above, so all are seen from the top), the plan's holes 2 by 2 into the passage below. A square's looks come from its
+space alone (floor in the look of the layer it is on, roof in the look of the layer it is under, a theme to each two
+layers), so a square two parts share is the same in both. Our caverns' and the game's rooms' slots are plain tall rooms
+for now. Lights are the game's torches, put in by its own markers (ramps' ends and middles, rooms' corners, galleries'
+ends, passages 7.5 apart); a torch whose reach takes in squares another part shares is copied into that part, and
+neither casts shadows, so those squares are lit alike from both. The orb, its boss and the door are put in as in the maze.
+
+What changed in the plan, each found by the built maze or `/goal`:
+
+- **A gallery runs along one wall**, in a room at least 4 cells across it and 3 along it, with a stair inside the room
+  from its end down to the floor (2 squares wide, a step a square along the next column in); a bridge, where there is one,
+  meets it. The plan had a gallery's layer reached from the room's floor with no way up.
+- **Holes are only at dead ends**, so nothing walks across one.
+- **A ramp is never laid over another's head or foot.** A ramp's ends stay rock until the ramp is opened, so a later
+  ramp's run went through one, and the first ramp then led into the second's steps with no way on.
+- **Every place got to leads back to the start.** A well's lower rooms are taken with its top, and a passage grown from
+  its bottom room joined the rest only by the fall (seed 9: a room and 24 squares off it, got to, never left). Now, where
+  a place has no way back, a wall to a neighbour that has one is opened, or a passage dug through rock to the nearest,
+  if the way to the orb keeps its climbs; otherwise the place is cut off (its rooms rock again, the ramps and holes into
+  it shut), and a plan whose orb that cuts off is not kept. 45 of 100 plans needed it at 8 floors (1 to 3 walls or
+  passages), 66 cut something off (up to 378 cells, a well's lower rooms with what grew from them).
+
+The plan's figures after (seeds 1 to 100 at 8 floors, 1 to 30 otherwise): 100 of 100 at 8 floors, climbs 4 to 7 (mean
+5.1), the way 366 to 544 cells, 84 ms a plan; 32 layers at size 4, 30 of 30, climbs 6 to 12 (mean 8.7), 193 ms; at size 3,
+3 to 8; every setting of tangle, chambers and wells tried plans on all seeds.
+
+Proved by `tools\test-maze-layers.ps1` (for a game started with `run-test.ps1 -Level maze -Settings 'maze=6'`), which
+finds its places in the plan (`/mazelayers?places=1`):
+
+| | 16 layers (seed 9) | 32 layers (seed 9) |
+|---|---|---|
+| Planned, built, set going | 192, 117, 70 ms | 242, 183, 119 ms |
+| The level, memory | 272 by 272 squares, 133 MB | 272 by 544 squares, 144 MB |
+| Torches, shared with another part | 531, 356 | 1,063, 737 |
+| `/goal` | every check | every check |
+| Crossings standing still: ramps up and down, galleries, a well | 13, worst 0.217 | 19, worst 0.235 |
+| Walks down and up ramps and galleries' stairs, one crossing each | 16 of 16 | 24 of 24 |
+| Falls down wells and holes, landing on the layer below | 5 of 5 | 7 of 7 |
+| Frames a second, every layer drawn | 940 to 1,050 (2,300 over a gallery's room) | 720 to 1,300 |
+| Frames a second, the player's layer only | 2,470 to 2,820 | 1,600 to 1,860 |
+
+- **Standing still**, a crossing changes the picture by at most 0.09 but in the orb's room, where 0.217 and 0.235 are
+  the orb's glow on the floor: a light that moves lights only the player's own layer's squares (as in the tower).
+- **Walking and falling**, the picture changes across the crossing frame as much as across the frame before (a ramp
+  down 7.9 to 13.2 and 7.9 to 13.8; stepping up a little more, as every step up does), and as much as the same walk with
+  crossing off.
+- **`/goal`** on seeds 1, 3 and 9 at 16 layers and 9 at 32: the orb and the door walked to and back, every square walked
+  both ways but a well's lower rooms (96 and 112 squares, fallen into and left by falling on), nothing got to without a
+  way out, the squares two layers share (9,734 to 21,136) the same in both. A square is shared where both parts have it
+  open and their spaces meet; a passage over another is not.
+- **Saved and started again** (seed 3): the same orb, door and walk.
+
+Not done: monsters and loot (step 5), the chasers (`Ways` has no answer for a maze in layers yet, step 3), the map
+(a page a layer, nothing more, step 4), our caverns and the game's rooms, the menu. Seen in the pictures: the wall over a
+passage's mouth into a tall room is in the passage's stone, and the wells, lit only at their rooms' corners, are dark.
+
 ## A way to build it
 
 1. **Prove it on the tower** (hand-built, like the first proof): done, above.
