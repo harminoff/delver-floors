@@ -188,11 +188,15 @@ final class Escape {
         return true;
     }
 
-    /** Whether something solid other than m stands in a square, at a body's height over its floor. */
+    /**
+     * Whether something solid other than m stands in the middle of a square, at a body's height over its floor. A body
+     * only at its edge leaves room to pass: a skeleton mage resting beside a room's door, reaching 0.2 into the square
+     * before it, once kept every chaser in the room.
+     */
     static boolean standsIn(Level level, Monster m, int x, int y) {
         Tile t = level.getTileOrNull(x, y);
         if (t == null) return false;
-        return level.checkEntityCollision(x + 0.5f, y + 0.5f, t.getFloorHeight(x + 0.5f, y + 0.5f) + 0.5f, 0.35f, 0.35f, 1.5f, m) != null;
+        return level.checkEntityCollision(x + 0.5f, y + 0.5f, t.getFloorHeight(x + 0.5f, y + 0.5f) + 0.5f, 0.2f, 0.2f, 1.5f, m) != null;
     }
 
     /**
