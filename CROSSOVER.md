@@ -473,6 +473,121 @@ Not done: rooms, a planner that lays a maze in layers, the escape's chasers and 
 drawing cheap, but every layer's walls in the well are built in each part, so the well's cost grows with the square of
 its depth.
 
+## A maze in thin layers: the plan (2026-12-20)
+
+What the layers test proved, made into the maze: `Settings.maze` 6, a new way of laying it, the old ways kept for
+games saved with them. Not begun.
+
+### What it gives
+
+Mazes 4 and 5 are floors of two parts: a floor's passages, and decks over them, a stair a storey tall between floors.
+A maze in layers has no floors. Every layer is a maze of its own, a passage high, under the next with only a slab
+between, and a way goes up or down a layer wherever a ramp is. So the way to the orb can go down two layers, run on,
+climb one, cross over the passage it came along, and drop three; passages lie over passages over passages; and a tall
+room is seen into from a gallery two layers up long before it is reached. Depth is the layer the player stands on.
+
+### Sizes
+
+| | |
+|---|---|
+| Layer pitch | 2.0: a passage 1.5 high (the maze's passages now) and a slab 0.5 |
+| Split, crossing | 1.75 over the lower layer's walk (in the slab); a body crosses at 1.125 over it, halfway down a ramp |
+| Ramp | 8 steps of 0.25, a run of 3 cells (8 squares); a skeleton walks it, as it does the test's steps of 0.243 |
+| Rooms | low (one layer, 1.5), tall (two, 3.5: the maze's rooms now are 2.5), great (three or four, 5.5 or 7.5) |
+| Layers | twice `Settings.floors` (a floor of 4 is two layers), so a level is as deep as the player chose: 16 by default |
+| A layer | the maze's part now (`17 * size` squares a side, n cells across); every layer a part of `Layout` |
+
+Every layer has the whole of its part, so a level of 16 layers has twice the cells of 8 floors. To keep the walking
+the same, a layer is about half maze and half rock (the rock is where tall rooms, caverns and shafts go), and the
+monsters and loot a layer gets are half a floor's.
+
+### How things take cells
+
+The plan is a grid of cells on every layer, as now (a cell two squares wide, a square of wall between). What each thing
+takes, worked out from the heights above:
+
+- **A passage** takes its cells on its own layer only. Any cell of any layer may have a passage over or under it: the
+  slab between is 0.5 everywhere.
+- **A ramp** from layer n down to n + 1 takes its 3 cells on both. Its ceiling stays under layer n - 1's slab all the
+  way, but under all but its first step there is no room for a passage of layer n + 1 (it would need its roof 0.25 or
+  more under the step). Its head is a cell of layer n before the run, its foot a cell of n + 1 after it.
+- **A tall room** takes its cells on every layer it spans. It is entered at its floor, from its bottom layer's
+  passages, and may be entered higher up by a **gallery**: a ledge a cell wide along one or more walls, on an inner
+  layer, joined to that layer's passages (the test's galleries, and maze 5's). A great room may have a **bridge**
+  across it on an inner layer.
+- **A shaft** is a hole through one or more layers' floors, into a tall room or a passage below: a way down that
+  can't be climbed, and a way to see down. Nested shafts, each a ring bigger than the one below, as the wells now.
+- **Our caverns** (`PitCaverns`: a rift, a sinkhole, a vault) and **the game's own rooms** (`MazePieces`, 17 squares
+  a side) are tall rooms: two or three layers, their heights clamped into that span as the maze clamps them to a
+  floor's band now.
+
+### The plan, in order
+
+All of it from the settings alone (rule 1 of the maze: `Ways`, `/mazemap`, `/goal` and a loaded save make it again).
+
+1. **The start** on the top layer at the west edge, a tall room down into layer 1. **The orb's room** a great room
+   on the bottom three layers, as far from the start across the map as fits, with a gallery round it on the middle
+   one, so it is seen from above before its floor is reached.
+2. **Shafts**: one or two nests of shafts down through three or four layers, each into a tall room.
+3. **Tall rooms, caverns and the game's rooms**, by area and `Settings.chambers`, spread over the layers; the
+   furnished rooms (`MazeSets`) are tall, with a gallery on half of them.
+4. **Ramps**: between each two layers so many, by area (2 to 4 at size 4), spread out, none of a pair near another of
+   the same pair, each run in rock on both layers with its head and foot free.
+5. **The maze**: one growing tree over the cells of all layers at once, from the start, a ramp counting as a passage
+   joining its head and foot and a tall room as one place joining every layer it is entered from; going on from the
+   newest or from any, as `Settings.tangle` says.
+6. **Dead ends**, as maze 3: some opened onto a neighbour a long walk away (now also on another layer, by a ramp the
+   tree didn't take), many filled in, the rest closets.
+7. **Holes**: a few cells' floors dropped into the passage below, where that is a long walk round: one-way shortcuts.
+8. **Judge it**: the way from the start to the orb, by walking distance. It must reach the bottom, climb at least a
+   few times (a layer or more each), and be neither too short nor too long for the depth. Of a few plans tried, keep the
+   one that judges best, as the stairs' heads are chosen now. This is where "down two, along, up one, down three" is
+   made sure of, rather than hoped for.
+9. **The squares**, layer by layer (`MazeShape` as now, each layer a `Floor`).
+
+### Building it
+
+- **Columns of open spaces, cut into parts**, as `Weave` and `Layers` are built (and that code shared, not copied): a
+  passage is a space on its layer, a ramp a space reaching two bands, a tall room one space reaching its layers'.
+  Each part takes, square by square, the one space reaching its band. `Layout` has a part a layer, no links, every two
+  neighbours crossing anywhere, as the tower; there are no storeys.
+- **The look**: a theme to every three or four layers (the game's themes, `Settings.templates`), so going down still
+  changes the look, and a ramp between two themes painted half and half.
+- **Light**: a lamp goes in its own layer's part, casting shadows as now. Only where its space reaches another part (a
+  tall room, a ramp, a shaft) does a copy go in that part, casting none. The test put a lamp in every part within 1.25
+  of its band, so a gallery's lamps also lit, faintly, the layers above and below through the slab: the maze must not.
+
+### What else changes
+
+- **The chasers.** `Escape` and `Ways` take the way from a chaser's floor to the player's as running through the
+  floors between, in order, one way between each two. In layers the way can climb and then drop. `Ways` will answer
+  instead "from this layer and place, which way on (a ramp, a tall room's gallery) is next towards the player, and
+  where its end is", from a route over the plan's cells; maze 3 to 5, the pit and the dungeon answer it as now. Chasers
+  are put in and led by walking distance along that route, not by how many floors apart.
+- **The goal**: the orb on the bottom layer, the door by the start, `/goal` walking the route (`Goal` counts layers as
+  it counts storeys now).
+- **The map**: a page a layer, the player's own first. On it the layer above and the one below are drawn faint under
+  its own, so passages over and under show; ramps are marked with an arrow and the layer they lead to, shafts and holes
+  as now; a gauge down the side shows the layers and which have been seen. The corner map is the player's layer.
+- **Sound**: a monster a layer up is 2 off, so it is heard as close as it is. Whether that is too loud across a slab
+  is for playing to say.
+- **Cost**: the drawing is cheap (64 layers, 830 frames a second); what to measure is the turns of every layer's
+  monsters near the player, all within 17 squares along the map. Tall spaces' walls are built in every part they
+  reach.
+
+### Steps, and how each is proved
+
+1. **The plan** alone (`MazeLayers`, beside `Maze`): `/mazemap` draws every layer with its ramps, rooms and shafts, and
+   checks every cell meant to be reached is, on many seeds; nothing built yet.
+2. **Built, no monsters**: every kind of ramp, gallery, bridge and shaft crossed standing still and walked, against
+   the same walks with crossing off (`test-crossover.ps1` taught the new kinds); the route walked start to orb to exit
+   (`/goal`); start-up time and frame rate at 16 and 32 layers.
+3. **The goal and the chasers**: the `Ways` change, proved first on mazes 3 to 5, the pit and the dungeon as they are
+   (`test-escape.ps1`, `test-styles.ps1`), then on layers: chasers along a route that climbs and drops.
+4. **The map**: pages, the faint layers, the marks.
+5. **Monsters and loot**, lit and furnished: `test-styles.ps1 -Settings 'maze=6'` whole, saved and started again.
+6. **Played**: on trial in the Custom Game, not yet the default.
+
 ## A way to build it
 
 1. **Prove it on the tower** (hand-built, like the first proof): done, above.
@@ -484,4 +599,4 @@ its depth.
 5. **Play it**: loops across heights, drops that are shortcuts, the orb's room seen from a bridge long before it is
    reached.
 6. **Thin layers** in place of floors of two parts (above): the test level is proved to 64 layers, with monsters. Next,
-   a maze planned in layers.
+   a maze in layers, `Settings.maze` 6: planned above, not begun.
