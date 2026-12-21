@@ -47,6 +47,15 @@
   - **Safe Return**: you wake at the last fire you rested by with everything you had, and what you killed stays dead.
   - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves. An Adventure begun before
     this stays One Life.
+- **The Adventure's story begins.** A new Adventure starts on a quiet evening: no beasts in the land, the cave mouths by the
+  town shut with fallen rock and the notice board empty. Then the ground splits. It shakes, the sky turns, the four mouths
+  burst open together, the beasts come up, and looters run into the town. See them off, and the elder tells what must be
+  done.
+  - A place whose two quests are both done is **laid to rest**: what you have slain there stays down for good.
+  - The quest log has a fourth page, **Story**: what has happened, and which places are laid to rest.
+  - Waking in the town while the looters are about, you have a moment before they are on you again, and what had followed you
+    there from its lair has gone home.
+  - The castle the elder speaks of is not in the land yet. An Adventure begun before this goes on as it was.
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
   again, or another kind of game if the player had died below.
 - **An Adventure's mazes are Layered Mazes**: each maze entrance not yet gone into. One already gone into stays as it was.

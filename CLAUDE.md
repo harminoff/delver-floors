@@ -115,8 +115,13 @@ was proved with what figures, how to build and run, and what is not done. Read i
   armour, a health potion and bread there, for a player the game made bare too); fliers outdoors keep within 0.9 of the
   ground (`OverworldCreatures.keepLow`); the elder's first lairs are never fliers and are at level 1; and a new land carries
   the story's record (`Settings.story` 1, `OverworldStory`), which an Adventure saved before has not, and is left as it was.
-  The woodlot, the castle outdoors and the story's hooks are empty yet, for the next three branches. `test-overworld.ps1`
+  The woodlot and the castle outdoors are empty yet, for their own branches. `test-overworld.ps1`
   runs in parts (`-Parts`). Proved with it whole on seeds 9 and 1 and with `test-death.ps1 -Parts own`.
+  Its third branch, **the event** (`feat/adventure-event`, 2026-12-21; `OVERWORLD.md`, fourteenth step): a new Adventure begins on a
+  quiet evening (no beasts, the four near mouths shut, the board shut), until the ground splits (`OverworldStory.event`): shaking,
+  a flash, the sky and fog turned, the mouths open, the lairs filled, three looters in the town. Then the elder tells what must
+  be done, and a place whose quests are both paid is laid to rest (its monsters stay dead). Proved with `test-overworld.ps1`
+  whole on seeds 9 and 1, with the story and without, and `test-death.ps1 -Parts own,floors` on both. Nobody has played it.
 - **Custom Game**, one of the kinds of new game on the game's main menu (`play.ps1` with nothing given), chooses the kind of
   level and its settings: the pit, a downward maze (`Maze`), a castle (`Castle`) or the stacked dungeon. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -180,14 +185,14 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Overworld.java` | The trial's outdoor level: the entrances (the game's warps), what is behind each (`behind`), coming back out; `/overworld`, `/enter`, `/leave`, `/land`, `/landcheck` (water above its banks, heights and things near a place). `Main.install` puts a level of floors in behind an entrance. |
 | `OverworldLand.java`, `OverworldTown.java` | The outdoor level made from its seed: heights, the town's site, entrances by rings of walking distance and the sealed ones far out, ruins and places of interest with their caches, the kinds of land, roads, trees and props; and the town: streets, houses, the elder and the traders. |
 | `OverworldRegions.java` | The land's regions: a jittered site in each cell of a grid, every square in the region of the nearest (measured from a place moved by noise, so borders wave), each region's kind (the town's meadow, highland under the mountains, the rest shared out by climate) and its own seed for trees, pines and stones. |
-| `OverworldOpenings.java` | The sealed entrances opened as quests are done (rocks taken away, the game's warp put in, the board and the elder's chain told), a finished place fallen in to lead somewhere new, the elder's news; its record in a hidden trigger; `/openings`. |
-| `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the elder's first three lairs chosen here (the nearest that don't fly, at level 1); fliers kept within a blade's reach of the ground (`keepLow`); the game's spawner off; `/fliers`. |
-| `OverworldStory.java` | The Adventure's story (`STORY.md`): its record in a hidden trigger (`story 1|act|rested|stage`) and on the player, `act()`, and the hooks the later branches fill (`choresDone`, `event`, `rested`, `ending`), empty yet; `/story`. |
+| `OverworldOpenings.java` | The sealed entrances opened as quests are done (rocks taken away, the game's warp put in, the board and the elder's chain told), a finished place fallen in to lead somewhere new, the elder's news; its record in a hidden trigger; `/openings`. In a land with the story the four near the town are shut the same way until the event (`shut`, `openNear`), and the count for the far ones begins there. |
+| `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the elder's first three lairs chosen here (the nearest that don't fly, at level 1); fliers kept within a blade's reach of the ground (`keepLow`); the game's spawner off; `/fliers`. In a land with the story the lairs are chosen with it and filled at the event (`Plan`, `wake`), those near the town held back until the elder has told of it (`hold`). |
+| `OverworldStory.java` | The Adventure's story (`STORY.md`): its record in a hidden trigger (`story 1|act|rested|stage`) and on the player, `act()`; the day the ground splits (`choresDone`, `event`, `split`, `raid`: shaking, sky, fog, looters), a step at a time and kept in the record; places laid to rest (`rested`); the looters (`watchLooters`, `calm` on a waking); the sky cleared (`ending`, called by nothing but a request yet); `/story` (`event=1` or `2`, `looters=kill`, `rest=K`, `end=1`). |
 | `OverworldKit.java` | What a new Adventure is begun with, seen to in code: the game's random wand swapped for a lesser missile wand, and a dagger, armour, a health potion and bread there, for a player the game made bare too. |
 | `OverworldWood.java`, `OverworldCastle.java` | Empty yet: the woodlot and the castle outdoors, each called from `OverworldLand.make()` at its place, and `OverworldCastle.stage`. For the story's later branches. |
 | `OverworldBoard.java`, `OverworldBoardWindow.java` | The town's notice board: three notices at a time, a new one for each paid (clear, kill, deep, gather, rescue, deliver), each with its poster, reason and item; shut until the elder opens it; its record in a hidden trigger; the hermit's camp, the gathering grounds, the lost townsfolk; and its window in play; `/board`, `/boardtake`, `/boardwindow`, `/hermit`, `/questgather`, `/questfind`. |
 | `OverworldRewards.java` | What quests pay besides gold: one of the game's items, picked for the player as they are (a step better than their best of the kind, by the reward level of the player and the place), the townsfolk who pay in each kind; `/rewards` (with `sweep=1`, a made-up run through levels 1 to 12 checked). |
-| `OverworldLog.java` | The quest log, opened with J, in three pages (Current, Done, Deeds): the tasks in hand in full and how far they have gone, the quests done, the player's deeds and the game's own figures; kept on the player beside the tasks; `/questlog`. |
+| `OverworldLog.java` | The quest log, opened with J, in three pages (Current, Done, Deeds), and a fourth, Story, in an Adventure with one: the tasks in hand in full and how far they have gone, the quests done, the player's deeds and the game's own figures; kept on the player beside the tasks; `/questlog`. |
 | `OverworldTrack.java` | The tasks in hand on screen while playing, at the top left, in the game's own screen stage (`Game.ui`); `/questtrack`. |
 | `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his story, starter gifts and items, his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill, the elder's task and the board's notice watched at once; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
 | `OverworldDeath.java` | What a death is in an Adventure: the three rules, the fires rested by, what is left where the player fell and taking it back, waking, a place's monsters written down and brought back; `/death`, `/die`, `/rest`, `/lost`. |
@@ -201,7 +206,7 @@ Elsewhere in the repository:
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
 | `MAZE-LAYERS.md` | The maze in thin layers (`Settings.maze` 6): what it is, how to run it, the code, what is proved, what is weak and what is left. Start there before touching `MazeLayers*`. |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
-| `STORY.md` | The plan for the Adventure's story (2026-12-21): the acts, what the rules of death change, what keeps old games safe, and its five branches, each with the files it owns. Its first, the base, is done (`OVERWORLD.md`, thirteenth step). |
+| `STORY.md` | The plan for the Adventure's story (2026-12-21): the acts, what the rules of death change, what keeps old games safe, and its five branches, each with the files it owns. The base and the event are done (`OVERWORLD.md`, thirteenth and fourteenth steps). |
 | `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
 | `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-death.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
@@ -270,7 +275,7 @@ somewhere else.
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
 .\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
-.\tools\test-overworld.ps1 -Seed S [-Parts land,chain,board,save,openings] [-Settings 'story=0'] [-Player bare]  # the outdoor level, its town, quests and entrances (8 minutes whole): starts and stops its own games
+.\tools\test-overworld.ps1 -Seed S [-Parts land,event,chain,board,save,openings] [-Settings 'story=0'] [-Player bare]  # the outdoor level, its town, quests and entrances (8 minutes whole): starts and stops its own games
 .\tools\test-death.ps1 -Seed S [-Parts own,floors,dying,safe,one] # an Adventure's rules of death (a minute or two a part): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
@@ -293,7 +298,7 @@ somewhere else.
   | The map (`FloorsMap`, `FloorsMapPage`) | `-Parts map` of `test-styles` (a maze, a pit, a dungeon), `test-crossover` and `test-maze-layers` |
   | Water, lava, particles | `test-water.ps1` |
   | Saving (`ThingsSave`) | `test-things.ps1 -Parts save` |
-  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `chain`, `board`, `save`, `openings`) |
+  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `event`, `chain`, `board`, `save`, `openings`) |
   | What a death is (`OverworldDeath`) | `test-death.ps1` |
   | The menu, the pause menu, a player's copy | `/menu`, and a player's copy as in the lessons |
 
@@ -691,6 +696,19 @@ Levels:
   corners: judged under its middle, a bat over a crag's edge was pressed down against the rock and hung 1.27 up.
 - A record a later branch will read must be asked for before anything is done with it (`OverworldStory.act` is 0 with no
   record): an Adventure saved before has no such trigger, and its land is never made again.
+- The fog (`GlRenderer.fogColor`, `fogStart`, `fogEnd`) and the sky (`GlRenderer.skybox`) are the drawing's own copies of the
+  level's, taken only when a level is set to be drawn or marked dirty: set them each frame and they turn smoothly, free. The
+  light of the sky on the ground is worked into the pieces of the map and needs them built again. The sky's picture is dimmed
+  by a `DrawableMesh` of our own whose `draw` hands on a colour in place of white (`OverworldStory.Dimmed`).
+- `hostile` false on one of the game's monsters makes it wander and leave the player be, and it is saved; the game makes it true
+  when it is struck. A blow begun before still lands, and `/things` or the lairs' figures don't show it: to learn who strikes
+  a player, start the game with the debugger open (`JAVA_TOOL_OPTIONS`, `jdwp`) and have `jdb` stop in `DamageAction.doAction`.
+- What killed the player gathers where they wake if that is near: woken inside a thief, or beside a spider that had come 20
+  squares from its lair, they were killed over and over at the town's fire (`OverworldStory.calm`, `OverworldCreatures.sendHome`).
+- In a test, `/walk` waits while the player is in one of the game's own levels, and goes on once outdoors again. `/overworld` gives
+  the town's place (`town`) only in the run that made the land, not after a load.
+- A test's window started again can come up held to 60 frames a second by the PC: `/limit?fps=0` before measuring.
+- Several threads' scripts share `$env:TEMP`: one overwrote another's. Keep a thread's own in a folder of its own.
 
 ## Open questions (do not act on these unasked)
 

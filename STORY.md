@@ -179,6 +179,25 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
   `OverworldCastle.stage`; the far entrances' count begun at the event.
 - Owns: `OverworldStory`, `OverworldOpenings`, `OverworldCreatures`, the flow of `OverworldQuests.talk`, the log's new
   page. Test parts: `event`, and `chain` made over for the new order.
+- **Agreed with the other two** (2026-12-21), as the three were built side by side:
+  - The chores thread calls `OverworldStory.choresDone(game)` when the last of act 1's five jobs is paid, at the elder and
+    in the town. Until it does, the first talk with the elder begins the event. Tests begin it with `/story?event=1`
+    too (`event=2`: at once, with none of the shaking).
+  - The castle is behind `OverworldCastle.stage(game, n)`: `stage(game, 0)` once, in the event, when it should rise, and
+    `stage(game, n)` as the places laid to rest become n (1 to 4, the fourth opening its own gate). Called only
+    outdoors. The elder's last task (the castle's lord) is the finale's: at 4 he says only that the gate is open.
+  - The pond's lair is the chores thread's and filled from the start: any lair whose id begins `dfo-lair-pond` is left
+    filled, out of the record of lairs that wait.
+  - The looters must not end a One Life game unfairly: three, at level 1, no enemies until struck or come near to, and
+    not before the elder has said to arm.
+- **Done** (2026-12-21; `OVERWORLD.md`, fourteenth step). What the finale builds on:
+  - `OverworldStory.ending(game)` clears the sky and marks the story ended (the record's last field, on the player too:
+    `OverworldStory.ended`). Nothing calls it but `/story?end=1`: when, and what else comes of it, is the finale's.
+  - The record is `story 1|act|rested|stage`, and from the event on `|step` (1 the ground shakes, 2 it has split, 3 the
+    looters are about, 4 over), then `|ended`. The act goes to 2 at the event, to 3 when the elder has told what must be
+    done, to 4 at the fourth place laid to rest.
+  - The far entrances' count of quests begins at the event (`OverworldOpenings`' record, `from`): the chores before it do
+    not count.
 
 ### 4. `feat/adventure-finale` (after 1 to 3 are merged)
 
