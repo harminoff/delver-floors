@@ -56,6 +56,10 @@
 - **Bats, vampire bats and floating eyes outdoors keep near the ground**, within reach of a blade, where they flew as high as
   the sky. In an Adventure already begun too.
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
+- **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
+  hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay a loaf, an iron
+  sword, health potions, a shortbow with arrows, and gold, before he sends you to the lairs. A woodlot by the town has trees
+  that any blade will fell. An Adventure already begun is as it was.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
   the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.

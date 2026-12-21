@@ -161,6 +161,32 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
 - The chain of a story-1 land: the five jobs, then today's chain (`OverworldQuests.begin`), with what each pays.
 - Owns: `OverworldWood`, `OverworldQuestWatch`, the kinds' words in `OverworldQuests` (`begin`, `ask`, `reason`,
   `progress`, `thanks`, `offer`), `OverworldBoard.hermit`, `OverworldLog.progress`. Test part: `chores`.
+- **Agreed with the castle and event threads**, who could not see this branch (done so, all of it):
+  - When the fifth job is paid, `OverworldStory.choresDone(game)` is called, once, and nothing else is done for the
+    event. It is called from `OverworldQuests.told`, itself one line in `talk`, **after** the payment is made and the
+    next quest (the first lair) is given: what the elder says next is the event thread's to change.
+  - The fifth job's place is a hidden `Trigger` with the id `dfo-castle-site`, which the castle thread puts where the
+    player should stand on the hill. With none in the level it is the nearest place of interest 30 squares' walk or more
+    from the town. It is looked for once each time the land is come into, so it must be put in as the land is made, not
+    later in play. Within 5 squares of it counts.
+  - The pond's lair is filled from the start; every other lair the event thread leaves empty until the event. The pond's
+    is told by its id, `pond` in place of the lair's number: `dfo-lair-pond-at-X-Y-PLACE`.
+  - The log's name (`OverworldWood.LOG`) is in the list of gathered things (`OverworldBoard.LYING`), which
+    `OverworldDeath.quest` reads, so it is not lost for good by a death.
+  - In `OverworldCreatures` one condition was added (`apart`: no lair within 24 squares of the woodlot), and in the flow of
+    `OverworldQuests.talk` one line.
+- **Done** (2026-12-21; `OVERWORLD.md`, fourteenth step, has what was found and what is weak). What the other threads
+  should know:
+  - The elder's chain is 16 quests in a story-1 land: the five jobs (`OverworldWood.chore(q)` is true of them), then the
+    eleven as before. In a story-0 land it is the eleven.
+  - The three starter gifts and "the board opens after his lairs" still go by the first three lairs, the pond left out.
+  - **The jobs count as quests done**, so the first far entrance opens five quests sooner (`OverworldOpenings`: after 10
+    done). The event thread's "far entrances' count begun at the event" puts that right.
+  - Until the event branch is merged the lairs are filled and the near ways open while the jobs are done.
+  - `test-overworld.ps1`: `chain` does the jobs first, in short, when `chores` was not run (`Do-Chores $false`). After it
+    the first lair is asked for. `$chain` there is the eleven, `$choreKeys` the five. `Make-Room` keeps the pack from
+    filling up (the test's player uses nothing). Put monsters back (`/monsters?on=1`) before the elder gives a clear: held
+    out of the level, a lair counts as cleared at once.
 
 ### 2. `feat/adventure-castle` (the castle outdoors)
 
