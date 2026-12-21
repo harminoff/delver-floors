@@ -60,6 +60,7 @@ final class FloorsMap {
             seen.addAll(level.dirtyMapTiles);
             level.dirtyMapTiles = seen;
         }
+        FloorsWalked.everyFrame(level, layout, game.player);
         Overlay up = OverlayManager.instance == null ? null : OverlayManager.instance.current();
         if (up != null && up.getClass() == MapOverlay.class && renderer.mapTextureRegion != null) OverlayManager.instance.replaceCurrent(new FloorsMapPage(layout, game));
         if (!noCorner && renderer.mapTextureRegion != null) {
@@ -106,20 +107,12 @@ final class FloorsMap {
          * same local place: seen on one, it is seen on each (the same floor and ceiling there), as the player sees it whole.
          */
         private void shareSeen(Layout layout, Vector2 at) {
-            int k = layout.floorAt(at.x, at.y);
-            if (k < 0) return;
-            Tile here = of.getTileOrNull((int) at.x, (int) at.y);
-            if (!open(here)) return;
-            for (int by = -1; by <= 1; by += 2) {
-                for (int q = k + by; q >= 0 && q < layout.floors; q += by) {
-                    float x = at.x + layout.shiftX(k, q), y = at.y + layout.shiftY(k, q);
-                    Tile t = of.getTileOrNull((int) x, (int) y);
-                    if (!open(t) || t.floorHeight != here.floorHeight || t.ceilHeight != here.ceilHeight) break;
-                    if (t.seen) continue;
-                    t.seen = true;
-                    shared++;
-                    super.add(new Vector2((int) x, (int) y));
-                }
+            for (int[] q : shares(of, layout, (int) at.x, (int) at.y)) {
+                Tile t = of.getTileOrNull(q[0], q[1]);
+                if (t.seen) continue;
+                t.seen = true;
+                shared++;
+                super.add(new Vector2(q[0], q[1]));
             }
         }
 
@@ -128,6 +121,23 @@ final class FloorsMap {
             super.clear();
             drawn = true;
         }
+    }
+
+    /** In thin layers, the squares of other layers' parts that are the same open space as one of the level's: x, y each. */
+    static List<int[]> shares(Level level, Layout layout, int x, int y) {
+        List<int[]> out = new ArrayList<int[]>(2);
+        int k = layout.floorAt(x, y);
+        Tile here = level.getTileOrNull(x, y);
+        if (k < 0 || !open(here)) return out;
+        for (int by = -1; by <= 1; by += 2) {
+            for (int q = k + by; q >= 0 && q < layout.floors; q += by) {
+                int qx = (int) (x + layout.shiftX(k, q)), qy = (int) (y + layout.shiftY(k, q));
+                Tile t = level.getTileOrNull(qx, qy);
+                if (!open(t) || t.floorHeight != here.floorHeight || t.ceilHeight != here.ceilHeight) break;
+                out.add(new int[] {qx, qy});
+            }
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------------------------------------- the corner map
@@ -221,15 +231,22 @@ final class FloorsMap {
     static final class Mark {
         final int kind;
         final float x, y;
+        /** The storey it leads to, where the page says so (thin layers' ramps and stairs); -1 for none. */
+        final int to;
 
         Mark(int kind, float x, float y) {
+            this(kind, x, y, -1);
+        }
+
+        Mark(int kind, float x, float y, int to) {
             this.kind = kind;
             this.x = x;
             this.y = y;
+            this.to = to;
         }
     }
 
-    private static boolean open(Tile t) {
+    static boolean open(Tile t) {
         return t != null && t != Tile.solidWall && !t.IsSolid() && !t.floorAndCeilingAreSameHeight();
     }
 
@@ -332,7 +349,7 @@ final class FloorsMap {
         }
         // Thin layers: the ramps' and galleries' ends (down at the top, up at the foot), the holes and the wells.
         if (layout.thin() && ways != null)
-            for (float[] m : ways.layerMarks(k)) if (seen(level, layout, k, (int) m[1], (int) m[2], 1, 1)) out.add(new Mark((int) m[0], m[1], m[2]));
+            for (float[] m : ways.layerMarks(k)) if (seen(level, layout, k, (int) m[1], (int) m[2], 1, 1)) out.add(new Mark((int) m[0], m[1], m[2], (int) m[3]));
         Goal goal = Goal.now();
         if (goal != null) {
             if (layout.storeyOf(goal.exitFloor) == k && goal.exitX >= 0 && seen(level, layout, k, goal.standX, goal.standY, 1, 1)) out.add(new Mark(EXIT, goal.exitX + 0.5f, goal.exitY + 0.5f));
@@ -358,7 +375,7 @@ final class FloorsMap {
         // Squares that are one and the same on two floors would be seen on both.
         Map<Tile, Integer> owner = new java.util.IdentityHashMap<Tile, Integer>();
         int shared = 0;
-        int[] squares = new int[layout.floors];
+        int[] squares = new int[layout.floors], walked = new int[layout.floors];
         for (int k = 0; k < layout.floors; k++) {
             for (int y = 0; y < layout.depth[k]; y++) {
                 for (int x = 0; x < layout.width[k]; x++) {
@@ -367,6 +384,7 @@ final class FloorsMap {
                     Integer other = owner.put(t, k);
                     if (other != null && other != k) shared++;
                     if (open(t) && t.seen) squares[k]++;
+                    if (open(t) && FloorsWalked.at(game.level, layout.originX[k] + x, layout.originY[k] + y)) walked[k]++;
                 }
             }
         }
@@ -374,10 +392,10 @@ final class FloorsMap {
                 + ",\"own\":" + layout.storeyOf(layout.floorAt(game.player.x, game.player.y)) + ",\"corner\":" + (corner == null ? -1 : corner.floor) + ",\"cornerUsed\":" + (GameManager.renderer.miniMap == corner)
                 + ",\"shared\":" + shared + ",\"turnedAway\":" + (game.level.dirtyMapTiles instanceof Seen ? ((Seen) game.level.dirtyMapTiles).turnedAway : -1)
                 + ",\"seenShared\":" + (game.level.dirtyMapTiles instanceof Seen ? ((Seen) game.level.dirtyMapTiles).shared : -1)
-                + String.format(Locale.ROOT, ",\"openMs\":%.1f", FloorsMapPage.openMs) + ",\"seen\":" + java.util.Arrays.toString(squares) + ",\"marks\":[");
+                + String.format(Locale.ROOT, ",\"openMs\":%.1f", FloorsMapPage.openMs) + ",\"seen\":" + java.util.Arrays.toString(squares) + ",\"walked\":" + java.util.Arrays.toString(walked) + ",\"marks\":[");
         for (int k = 0; k < layout.storeys(); k++) {
             StringBuilder row = new StringBuilder();
-            for (Mark m : marks(game.level, layout, game.player, k)) row.append(String.format(Locale.ROOT, "%s%s %.1f,%.1f", row.length() > 0 ? "; " : "", FloorsMapPage.NAMES[m.kind], m.x, m.y));
+            for (Mark m : marks(game.level, layout, game.player, k)) row.append(String.format(Locale.ROOT, "%s%s %.1f,%.1f%s", row.length() > 0 ? "; " : "", FloorsMapPage.NAMES[m.kind], m.x, m.y, m.to < 0 ? "" : " to " + (m.to + 1)));
             out.append(k > 0 ? "," : "").append(DevServer.quote(row.toString()));
         }
         return out.append("]}").toString();

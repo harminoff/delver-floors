@@ -139,7 +139,7 @@ abstract class Ways {
 
     /**
      * For the map, in a level of thin layers: the places to mark on layer k, each {kind (FloorsMap.DOWN, UP or HOLE), local
-     * x, local y}, whether seen or not. As it comes, none (the ways' ends and the links are marked by FloorsMap).
+     * x, local y, the layer it leads to (-1 where that isn't said)}, whether seen or not. As it comes, none (the ways' ends and the links are marked by FloorsMap).
      */
     List<float[]> layerMarks(int k) {
         return java.util.Collections.emptyList();
@@ -586,27 +586,27 @@ abstract class Ways {
             for (int p = 0; p < m.ramps.size(); p++) {
                 MazeLayers.Ramp q = m.ramps.get(p);
                 if (!q.open || q.run.length == 0 || q.k != k && q.k + 1 != k) continue;
-                end(p, q.k == k, out);
+                end(p, q.k == k, k, out);
             }
             for (int r = 0; r < m.rooms.size(); r++) {
                 MazeLayers.Room q = m.rooms.get(r);
                 if (q.what == MazeLayers.GONE || q.gallery < 0 || q.gallery != k && q.bottom != k) continue;
-                end(STAIR + r, q.gallery == k, out);
+                end(STAIR + r, q.gallery == k, k, out);
             }
-            for (int[] h : m.holes) if (h[0] == k) out.add(new float[] {FloorsMap.HOLE, MazeLayers.square(h[1] % n) + 1f, MazeLayers.square(h[1] / n) + 1f});
+            for (int[] h : m.holes) if (h[0] == k) out.add(new float[] {FloorsMap.HOLE, MazeLayers.square(h[1] % n) + 1f, MazeLayers.square(h[1] / n) + 1f, -1f});
             for (int r = 0; r < m.rooms.size(); r++) {
                 MazeLayers.Room q = m.rooms.get(r);
                 if (q.what == MazeLayers.GONE || q.bottom != k || m.wellBelow(r) < 0) continue;
-                out.add(new float[] {FloorsMap.HOLE, (MazeLayers.square(q.i) + MazeLayers.square(q.i + q.w - 1) + 2) / 2f, (MazeLayers.square(q.j) + MazeLayers.square(q.j + q.d - 1) + 2) / 2f});
+                out.add(new float[] {FloorsMap.HOLE, (MazeLayers.square(q.i) + MazeLayers.square(q.i + q.w - 1) + 2) / 2f, (MazeLayers.square(q.j) + MazeLayers.square(q.j + q.d - 1) + 2) / 2f, -1f});
             }
             return out;
         }
 
-        /** A way's top (on its upper layer, marked down) or its foot (on the lower, marked up), between its two squares across. */
-        private void end(int which, boolean top, List<float[]> out) {
+        /** A way's top (on its upper layer, marked down) or its foot (on the lower, marked up), as layer k has it, between its two squares across. */
+        private void end(int which, boolean top, int k, List<float[]> out) {
             float[][] p = profile(which);
             int a = top ? 0 : p[0].length / 2 - 1;
-            out.add(new float[] {top ? FloorsMap.DOWN : FloorsMap.UP, (p[0][a * 2] + p[0][a * 2 + 1]) * 0.5f + 0.5f, (p[1][a * 2] + p[1][a * 2 + 1]) * 0.5f + 0.5f});
+            out.add(new float[] {top ? FloorsMap.DOWN : FloorsMap.UP, (p[0][a * 2] + p[0][a * 2 + 1]) * 0.5f + 0.5f, (p[1][a * 2] + p[1][a * 2 + 1]) * 0.5f + 0.5f, top ? k + 1 : k - 1});
         }
 
         int[] dropSquares(int k) {

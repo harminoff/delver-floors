@@ -34,7 +34,9 @@ import java.util.List;
 /**
  * The map key's page in a level of floors: one floor, as big as the game's page has room for, with the places that
  * matter marked once seen; and at the side a bar for each floor, darker for those been to. The wheel, the arrow keys, a
- * controller's pad or a click on a bar turn to another floor that has been seen.
+ * controller's pad or a click on a bar turn to another floor that has been seen. In thin layers the squares the player has
+ * walked are washed in a colour of their own (FloorsWalked), and a ramp's or stair's mark has the number of the layer it
+ * leads to beside it.
  *
  * It is laid out in the squares of the game's own page picture (352 by 240), from its top left.
  */
@@ -49,7 +51,7 @@ final class FloorsMapPage extends Overlay {
     private static final Color INK = new Color(0.298f, 0.122f, 0.122f, 1f), PANEL = new Color(0.875f, 0.596f, 0.451f, 1f), PAPER = new Color(0.961f, 0.839f, 0.698f, 1f);
     private static final Color BEEN = new Color(0.55f, 0.3f, 0.3f, 1f), NOT_BEEN = new Color(0.8f, 0.52f, 0.39f, 1f);
     /** The map's colours on the paper, as the game tints it. */
-    private static final Color MAP = new Color(1f, 0.6f, 0.6f, 0.6f);
+    private static final Color MAP = new Color(1f, 0.6f, 0.6f, 0.6f), WALKED = new Color(0.8f, 0.2f, 0.08f, 0.7f);
 
     static final String[] NAMES = {"Stairs down", "Stairs up", "Hole", "Way out", "The orb"};
     /** The marks, drawn here: # ink, o paper, . nothing. */
@@ -81,6 +83,10 @@ final class FloorsMapPage extends Overlay {
     private TextureRegion[] map;
     /** In thin layers, the layers under and over the one shown (null where there is none), drawn faint beneath it. */
     private TextureRegion[] faint = new TextureRegion[2];
+    /** In thin layers, the squares walked on the layer shown, a dot a square; and the numbers by its marks. */
+    private Texture walked;
+    private final List<Label> numbers = new ArrayList<Label>();
+    private float keyY = KEY_Y, keyStep = KEY_STEP;
     /** How strongly the layers under and over are drawn, against the layer shown's MAP.a. */
     static final float FAINT = 0.16f;
     /** Whether the orb has been seen and not taken. */
@@ -124,10 +130,15 @@ final class FloorsMapPage extends Overlay {
         String style = Settings.PIT.equals(layout.kind) ? "The Pit" : Settings.MAZE.equals(layout.kind) ? "The Maze" : Settings.DUNGEON.equals(layout.kind) ? "The Dungeon" : Overworld.STYLE.equals(layout.kind) ? "The Wilds" : "The Tower";
         write(style, 0.8f, 289f, 38.5f, true, INK);
         floorName = write("", 0.65f, 289f, 50.5f, true, INK);
-        for (int i = 0; i < kinds.size(); i++) write(name(kinds.get(i)), 0.55f, 269f, KEY_Y + i * KEY_STEP, false, INK);
+        if (layout.thin()) {   // one more to fit in: the squares walked
+            keyY = 148f;
+            keyStep = 11.6f;
+            write("Walked", 0.55f, 269f, keyY + kinds.size() * keyStep, false, INK);
+        }
+        for (int i = 0; i < kinds.size(); i++) write(name(kinds.get(i)), 0.55f, 269f, keyY + i * keyStep, false, INK);
         int floorsBeen = 0;
         for (boolean b : been) if (b) floorsBeen++;
-        if (layout.thin()) write((floorsBeen > 1 ? "Mouse wheel or arrow keys: other layers.  " : "") + "Faint: the layers above and below", 0.6f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
+        if (layout.thin()) write((floorsBeen > 1 ? "Wheel, arrows: other layers.  " : "") + "Faint: above and below.  Number: the layer a way leads to", 0.55f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
         else if (floorsBeen > 1) write("Mouse wheel or arrow keys: other floors", 0.6f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
         ui.addActor(root);
         turnTo(own);
@@ -142,6 +153,8 @@ final class FloorsMapPage extends Overlay {
     public void onHide() {
         if (ui != null) ui.dispose();
         ui = null;
+        if (walked != null) walked.dispose();
+        walked = null;
     }
 
     private String name(int kind) {
@@ -200,7 +213,41 @@ final class FloorsMapPage extends Overlay {
             faint[i] = layout.thin() && k >= 0 && k < layout.floors
                     ? new TextureRegion(renderer.mapTextureRegion.getTexture(), (layout.originX[k] + part[0]) * 4, (layout.originY[k] + part[1]) * 4, part[2] * 4, part[3] * 4) : null;
         }
+        if (layout.thin()) {
+            if (walked != null) walked.dispose();
+            walked = walked(floor);
+            for (Label l : numbers) l.remove();
+            numbers.clear();
+            Vector2 at = new Vector2();
+            for (FloorsMap.Mark m : marks) {
+                if (m.to < 0) continue;
+                onPage(m.x, m.y, at);
+                numbers.add(write(String.valueOf(m.to + 1), 0.45f, numberX(m, at.x) + numberWide(m) / 2f, at.y, true, INK));
+            }
+        }
         floorName.setText((layout.thin() ? "Layer " : "Floor ") + (floor + 1) + " of " + layout.storeys());
+    }
+
+    /** Layer k's walked squares as a picture of the part shown, a white dot a square. */
+    private Texture walked(int k) {
+        Pixmap p = new Pixmap(part[2], part[3], Pixmap.Format.RGBA8888);
+        for (int y = 0; y < part[3]; y++) {
+            for (int x = 0; x < part[2]; x++) {
+                if (FloorsWalked.at(level, layout.originX[k] + part[0] + x, layout.originY[k] + part[1] + y)) p.drawPixel(x, y, 0xffffffff);
+            }
+        }
+        Texture t = new Texture(p);
+        p.dispose();
+        return t;
+    }
+
+    /** The box a mark's number stands in: how wide, and where it begins, beside the mark (on its left at the map's right edge). */
+    private static float numberWide(FloorsMap.Mark m) {
+        return m.to + 1 < 10 ? 5.5f : 8.5f;
+    }
+
+    private static float numberX(FloorsMap.Mark m, float x) {
+        return x + 4.5f + numberWide(m) > MAP_X + MAP_W + 4f ? x - 4f - numberWide(m) : x + 4f;
     }
 
     /** Turns to the next floor down (1) or up (-1) that has been seen, if there is one. */
@@ -301,6 +348,11 @@ final class FloorsMapPage extends Overlay {
             }
             colour(MAP, MAP.a);
             for (TextureRegion m : map) batch.draw(m, at.x, PAGE_H - at.y - part[3] * s, part[2] * s, part[3] * s);
+            if (walked != null) {
+                onPage(part[0], part[1], at);
+                colour(WALKED, WALKED.a);
+                batch.draw(walked, at.x, PAGE_H - at.y - part[3] * s, part[2] * s, part[3] * s);
+            }
             colour(INK, 0.45f);
             for (int i = 0; i < drops.length; i += 2) {
                 onPage(drops[i], drops[i + 1], at);
@@ -308,6 +360,11 @@ final class FloorsMapPage extends Overlay {
             }
             for (FloorsMap.Mark m : marks) {
                 onPage(m.x, m.y, at);
+                if (m.to >= 0) {
+                    float x = numberX(m, at.x), w = numberWide(m);
+                    box(INK, x - 0.7f, at.y - 4f, w + 1.4f, 8f);
+                    box(PAPER, x, at.y - 3.3f, w, 6.6f);
+                }
                 icon(m.kind, at.x, at.y, 9f);
             }
             if (shown == own) {
@@ -332,7 +389,16 @@ final class FloorsMapPage extends Overlay {
                 }
                 if (orbKnown && layout.storeyOf(goal.orbFloor) == k) icon(FloorsMap.ORB, BAR_X + BAR_W + 8f, y + thick / 2f, 8f);
             }
-            for (int i = 0; i < kinds.size(); i++) icon(kinds.get(i), 259f, KEY_Y + i * KEY_STEP, 10f);
+            for (int i = 0; i < kinds.size(); i++) icon(kinds.get(i), 259f, keyY + i * keyStep, 10f);
+            if (walked != null) {
+                float y = keyY + kinds.size() * keyStep;
+                box(INK, 254f, y - 4.5f, 10f, 9f);
+                box(PAPER, 255f, y - 3.5f, 8f, 7f);
+                colour(MAP, MAP.a);
+                batch.draw(dot, 255f, PAGE_H - y - 3.5f, 8f, 7f);
+                colour(WALKED, WALKED.a);
+                batch.draw(dot, 255f, PAGE_H - y - 3.5f, 8f, 7f);
+            }
             batch.setColor(Color.WHITE);
         }
 
