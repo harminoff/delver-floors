@@ -224,6 +224,9 @@ Read from T3 Code's docs (t3.codes/docs: threads, `t3.json`, subagents, source c
 - **Threads run at Full access** (T3 Code's default for new threads). The work is building, starting the game and
   asking it things, over and over; any other mode stops for each command. A thread delegating to a subagent can give it
   no more than it has itself.
+- **Threads run on Claude Opus 5.6 at high effort** (`claude-opus-5-6`; asked for by the user, 2026-12-21). Its own
+  effort is medium unless set, so it is set when the thread is made. A thread begun on Fable 5.2 keeps what it has
+  read when it is moved to this one. Nothing in `CLAUDE.md` was written round an older model, and none of it changed.
 - **A port a thread.** T3 Code hands out none, and two games on one port answer each other's tests (CLAUDE.md, "Several
   tests at once"). 47830 is the tests' own in the main checkout, 47831 the user's play copy, 47811 and 47842 Delver HD's:
 
@@ -254,7 +257,12 @@ Read from T3 Code's docs (t3.codes/docs: threads, `t3.json`, subagents, source c
 "Read `STORY.md` and `CLAUDE.md`. You are the *N* thread: do the branch `feat/adventure-N` as the plan sets it out,
 with port *P* for every game you start. Keep to the files the plan says are yours; where you must change another's,
 make it one line. Prove it with your part of `test-overworld.ps1` on seeds 9 and 1, look at every picture, and say
-plainly what was not tried. Commit as CLAUDE.md says, open a pull request, and ask before merging."
+plainly what was not tried. You are asked to commit on your branch as you go, push that branch and open a pull
+request: that is the asking CLAUDE.md's rule 6 wants, for your branch alone. Never merge, push `master` or upload to
+Steam; those are asked of the user. Work through to the pull request without stopping to ask."
+
+The paragraph says outright what a thread may do by itself. Told only to "commit as CLAUDE.md says", a thread reading
+rule 6 to the letter stops before its first push.
 
 ## Decided (2026-12-21)
 
