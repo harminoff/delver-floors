@@ -25,6 +25,8 @@ import java.util.Locale;
  * out from the player's level it is given, more the further out), on ground a body can walk to from the town, away from
  * the roads, the town, the entrances and each other. Every creature of a lair carries its lair's name as its id
  * ("dfo-lair-N-at-X-Y-PLACE"), saved with it by the game, which the elder's first quests count by: clear the nearest lairs.
+ * Those first lairs (first) are never of fliers, and their creatures are at level 1 however far out they lie. A flier
+ * is kept within a blade's reach of the ground (keepLow): outdoors its roof is the sky.
  *
  * The game's own spawner (Level.spawnMonsters: the level's theme, which outdoors is DUNGEON, so thieves and mages) is off.
  */
@@ -45,9 +47,11 @@ final class OverworldCreatures {
     private static final int[] WANTED = {SPIDER, SLIME, BAT, WORM, EYE, SPIDER, BAT, SLIME, VAMPIRE};
 
     static final class Lair {
-        int x, y, kind, ring, count;
+        int x, y, kind, ring, count, wanted;
         float walk;
         String place = "", id = "";
+        /** One of those the elder asks to be cleared first (first()); and whether its creatures have been put. */
+        boolean first, filled;
     }
 
     private final OverworldLand l;
@@ -94,13 +98,53 @@ final class OverworldCreatures {
             lair.ring = share < 0.4f ? 0 : share < 0.6f ? 1 : share < 0.8f ? 2 : 3;
             lair.place = placeWord(kind, bx, by);
             lair.id = LAIR + lairs.size() + "-at-" + bx + "-" + by + "-" + lair.place.replace(' ', '_');
-            int wanted = (kind == EYE || kind == VAMPIRE ? 2 : 3) + lair.ring + (l.roll(bx, by, 320) < 0.4f ? 1 : 0);
-            lair.count = fill(lair, wanted);
-            if (lair.count == 0) continue;
+            lair.wanted = (kind == EYE || kind == VAMPIRE ? 2 : 3) + lair.ring + (l.roll(bx, by, 320) < 0.4f ? 1 : 0);
             lairs.add(lair);
-            Main.log(String.format(Locale.ROOT, "  a lair of %d %s in %s at (%d, %d), ring %d, %.0f squares' walk from the town", lair.count, KINDS[kind][1], lair.place, bx, by, lair.ring, lair.walk));
         }
+        // The elder's first lairs are settled as they are filled: the nearest that are not fliers, of different kinds where
+        // there are (then of any), their creatures at level 1 however far out they lie. Then the rest, by their ring.
+        List<Lair> near = new ArrayList<Lair>(lairs);
+        near.sort((a, b) -> Float.compare(a.walk, b.walk));
+        int chosen = 0;
+        for (int pass = 0; pass < 2; pass++) for (Lair lair : near) {
+            if (chosen >= FIRST || lair.filled || flies(lair.kind)) continue;
+            boolean sameKind = false;
+            for (Lair c : lairs) sameKind |= c.first && c.kind == lair.kind;
+            if (pass == 0 && sameKind) continue;
+            lair.count = fill(lair, lair.wanted, 1);
+            lair.filled = true;
+            if (lair.count == 0) continue;
+            lair.first = true;
+            chosen++;
+        }
+        for (Lair lair : lairs) if (!lair.filled) {
+            // The game works a monster's level out from the player's it is given: 1 near the town, up to about 4 far out.
+            lair.count = fill(lair, lair.wanted, 1 + 4 * lair.ring);
+            lair.filled = true;
+        }
+        for (int i = lairs.size() - 1; i >= 0; i--) if (lairs.get(i).count == 0) lairs.remove(i);
+        for (Lair lair : lairs) Main.log(String.format(Locale.ROOT, "  a lair of %d %s in %s at (%d, %d), ring %d, %.0f squares' walk from the town%s", lair.count, KINDS[lair.kind][1], lair.place, lair.x, lair.y, lair.ring, lair.walk,
+                lair.first ? ", one of the elder's first" : ""));
         l.level.spawnMonsters = false;
+    }
+
+    /** How many lairs the elder asks to be cleared first. */
+    static final int FIRST = 3;
+
+    /**
+     * Whether a kind flies. A flier never chases and is knocked away by every blow, a poor first fight for a player with
+     * a dagger: none is among the elder's first lairs.
+     */
+    static boolean flies(int kind) {
+        return kind == BAT || kind == EYE || kind == VAMPIRE;
+    }
+
+    /** The lairs the elder asks to be cleared first, nearest first: up to FIRST, fewer where the land has few that walk. */
+    List<Lair> first() {
+        List<Lair> out = new ArrayList<Lair>();
+        for (Lair lair : lairs) if (lair.first) out.add(lair);
+        out.sort((a, b) -> Float.compare(a.walk, b.walk));
+        return out;
     }
 
     /** Whether the land at a square is where this kind lives. */
@@ -184,8 +228,11 @@ final class OverworldCreatures {
         }
     }
 
-    /** Puts up to n creatures of the lair's kind round its centre, and the signs of them; returns how many were put. */
-    private int fill(Lair lair, int n) {
+    /**
+     * Puts up to n creatures of the lair's kind round its centre, and the signs of them; returns how many were put. The
+     * game works a monster's level out from the player's level it is given (Monster.Init): 1 makes level 1.
+     */
+    private int fill(Lair lair, int n, int playerLevel) {
         MonsterManager mm = Game.GetMonsterManager();
         if (mm == null) return 0;
         String theme = KINDS[lair.kind][0], name = KINDS[lair.kind][1];
@@ -205,8 +252,7 @@ final class OverworldCreatures {
             m.x = s[0] + 0.5f;
             m.y = s[1] + 0.5f;
             m.z = l.level.tiles[l.sq(s[0], s[1])].getFloorHeight(m.x, m.y) + 0.5f;
-            // The game works a monster's level out from the player's it is given: 1 near the town, up to about 4 far out.
-            m.Init(l.level, 1 + 4 * lair.ring);
+            m.Init(l.level, playerLevel);
             if (!m.isActive) continue;
             m.id = lair.id;
             l.level.SpawnEntity(m);
@@ -234,6 +280,71 @@ final class OverworldCreatures {
     }
 
     // ---- in the level
+
+    /** How high over the ground under it a flier's middle may be outdoors, and how fast one found higher is brought down. */
+    static final float FLY = 0.9f, SINK = 2f;
+    /** Whether fliers are kept low (a test lets them go, for the figure to compare with), and the highest any has been since asked. */
+    static boolean low = true;
+    static float highest;
+
+    /**
+     * Outdoors a square's roof is the sky, 14 over the lowest ground, and a flier with nothing to chase chooses its height
+     * anywhere under its roof (Monster.tick): a bat, which never chases and is knocked away by every blow, spent its time
+     * far over the player's head, out of a blade's reach (the dagger's is 0.45). Kept within what a room gives it: its
+     * middle at most FLY over the ground under it, which a blow struck looking level reaches. Once a frame for each
+     * (Things.keepLow), in a land saved before this as well.
+     */
+    static void keepLow(Monster m) {
+        Level level = Game.instance == null ? null : Game.instance.level;
+        float ground = level == null ? Float.NaN : ground(level, m);
+        if (Float.isNaN(ground)) return;
+        float top = ground + FLY;
+        highest = Math.max(highest, m.z - ground);
+        if (!low) return;
+        if (m.targetz > top) {
+            // Spread under the cap as the game spreads them under a roof, by the height it chose: the same until it chooses again.
+            float share = m.targetz * 3.7f;
+            m.targetz = ground + FLY * (0.5f + 0.5f * (share - (float) Math.floor(share)));
+        }
+        if (m.z > top) {
+            m.z = Math.max(top, m.z - SINK * Math.min(0.1f, com.badlogic.gdx.Gdx.graphics.getDeltaTime()));
+            if (m.za > 0f) m.za = 0f;
+        }
+    }
+
+    /**
+     * The ground under a flier: the highest under its middle and the corners of its body, as it rests on the higher of the
+     * squares it is over (at a crag's edge, the crag). NaN over no open square.
+     */
+    private static float ground(Level level, Monster m) {
+        float ground = Float.NaN;
+        for (int i = 0; i < 5; i++) {
+            float x = m.x + (i == 0 ? 0f : (i % 2 == 0 ? -1 : 1) * m.collision.x), y = m.y + (i == 0 ? 0f : (i < 3 ? -1 : 1) * m.collision.y);
+            com.interrupt.dungeoneer.tiles.Tile t = level.getTileOrNull((int) Math.floor(x), (int) Math.floor(y));
+            if (t == null || t.renderSolid || t.blockMotion) continue;
+            float h = t.getFloorHeight(x, y);
+            if (Float.isNaN(ground) || h > ground) ground = h;
+        }
+        return ground;
+    }
+
+    /** /fliers[?low=0|1]: the fliers outdoors, each one's height over its ground, and the highest any has been since last asked. */
+    static String fliers(Level level, int set) {
+        if (set >= 0) low = set > 0;
+        StringBuilder out = new StringBuilder("{\"low\":").append(low).append(String.format(Locale.ROOT, ",\"most\":%.2f,\"highestSince\":%.2f,\"fliers\":[", FLY, highest));
+        highest = 0f;
+        int n = 0;
+        for (int ei = 0; level != null && ei < level.entities.size; ei++) {
+            Entity e = level.entities.get(ei);
+            if (!(e instanceof Monster) || !((Monster) e).floating || !e.isActive) continue;
+            Monster m = (Monster) e;
+            float ground = ground(level, m);
+            if (Float.isNaN(ground)) ground = m.z;
+            out.append(n++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"name\":%s,\"lair\":%s,\"at\":[%.1f,%.1f],\"over\":%.2f,\"aim\":%.2f,\"level\":%d,\"hp\":%d}",
+                    DevServer.quote(String.valueOf(m.name)), DevServer.quote(String.valueOf(m.id)), m.x, m.y, m.z - ground, m.targetz - ground, m.level, m.hp));
+        }
+        return out.append("]}").toString();
+    }
 
     /** The lair's centre and place from its id ("dfo-lair-N-at-X-Y-PLACE"), or null. */
     static Object[] where(String id) {
@@ -271,8 +382,11 @@ final class OverworldCreatures {
                     continue;
                 }
                 int[] c = byId.get(m.id);
-                if (c == null) byId.put(m.id, c = new int[2]);
+                if (c == null) byId.put(m.id, c = new int[] {0, 0, Integer.MAX_VALUE, 0});
                 c[0]++;
+                // (The game keeps a monster's level one under what it was made at: Actor.initLevel.)
+                c[2] = Math.min(c[2], m.level + 1);
+                c[3] = Math.max(c[3], m.level + 1);
                 if (m.isActive && m.hp > 0) {
                     c[1]++;
                     if (!first.containsKey(m.id)) first.put(m.id, new float[] {m.x, m.y, m.z - 0.5f});
@@ -284,8 +398,8 @@ final class OverworldCreatures {
         int n = 0;
         for (java.util.Map.Entry<String, int[]> e : byId.entrySet()) {
             Object[] w = where(e.getKey());
-            out.append(n++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"id\":%s,\"kind\":%s,\"place\":%s,\"at\":[%d,%d],\"inLevel\":%d,\"alive\":%d,\"one\":%s}", DevServer.quote(e.getKey()),
-                    DevServer.quote(kindOf.get(e.getKey())), DevServer.quote(w == null ? "" : (String) w[2]), w == null ? 0 : (Integer) w[0], w == null ? 0 : (Integer) w[1], e.getValue()[0], e.getValue()[1],
+            out.append(n++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"id\":%s,\"kind\":%s,\"place\":%s,\"at\":[%d,%d],\"inLevel\":%d,\"alive\":%d,\"levels\":[%d,%d],\"one\":%s}", DevServer.quote(e.getKey()),
+                    DevServer.quote(kindOf.get(e.getKey())), DevServer.quote(w == null ? "" : (String) w[2]), w == null ? 0 : (Integer) w[0], w == null ? 0 : (Integer) w[1], e.getValue()[0], e.getValue()[1], e.getValue()[2], e.getValue()[3],
                     first.containsKey(e.getKey()) ? String.format(Locale.ROOT, "[%.1f,%.1f,%.2f]", first.get(e.getKey())[0], first.get(e.getKey())[1], first.get(e.getKey())[2]) : "null"));
         }
         out.append("],\"otherMonsters\":").append(others).append(",\"otherNames\":[");

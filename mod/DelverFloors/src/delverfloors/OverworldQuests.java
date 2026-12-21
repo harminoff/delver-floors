@@ -32,8 +32,8 @@ import java.util.Random;
  *   slay   slay the guardian at the bottom of a named level of floors (the orb's boss, one of the game's BOSS kind)
  *   fetch  bring back the thing carried off into a named place (the first quests of this trial, kept as the biggest)
  *
- * The chain begins outdoors: the three lairs of creatures nearest the town on foot (of different kinds where it can), to
- * be cleared, nearest first. Then every entrance has one small task (the nearest always a kill; the other three a kill, a deep and a slay in an order from
+ * The chain begins outdoors: the three lairs of creatures nearest the town on foot (of different kinds where it can, and
+ * never of fliers, which a dagger can't fight: OverworldCreatures.first), to be cleared, nearest first. Then every entrance has one small task (the nearest always a kill; the other three a kill, a deep and a slay in an order from
  * the seed) and its fetch. They are given in order of ring, a fetch counted a ring and a half further out than its small
  * task, so each place is first gone into for something small and the fetches come after: the nearest's kill, the next's
  * small task, the nearest's fetch, the third's small task, the second's fetch, the fourth's small task, the third's fetch,
@@ -153,19 +153,10 @@ final class OverworldQuests {
         java.util.Collections.shuffle(small, new Random(Dungeon.mix(o.seed, 75, 0)));
         List<Quest> all = new ArrayList<Quest>();
         List<Float> order = new ArrayList<Float>();
-        // First the lairs nearest the town, cleared outdoors: three, of different kinds where there are.
+        // First the lairs nearest the town, cleared outdoors: three, of different kinds where there are, and none of
+        // fliers (OverworldCreatures.first, which put their creatures in at level 1).
         if (o.creatures != null) {
-            List<OverworldCreatures.Lair> near = new ArrayList<OverworldCreatures.Lair>(o.creatures.lairs);
-            near.sort((a, b) -> Float.compare(a.walk, b.walk));
-            List<OverworldCreatures.Lair> chosen = new ArrayList<OverworldCreatures.Lair>();
-            for (int pass = 0; pass < 2; pass++) for (OverworldCreatures.Lair lair : near) {
-                if (chosen.size() >= 3 || chosen.contains(lair)) continue;
-                boolean sameKind = false;
-                for (OverworldCreatures.Lair c : chosen) sameKind |= c.kind == lair.kind;
-                if (pass == 0 && sameKind) continue;
-                chosen.add(lair);
-            }
-            chosen.sort((a, b) -> Float.compare(a.walk, b.walk));
+            List<OverworldCreatures.Lair> chosen = o.creatures.first();
             for (int k = 0; k < chosen.size(); k++) {
                 OverworldCreatures.Lair lair = chosen.get(k);
                 Quest clear = new Quest();
