@@ -180,11 +180,16 @@ final class OverworldQuestWatch {
         look(g, tasks);
     }
 
-    /** A deep: the floor the player stands on, in a level of floors. */
+    /**
+     * A deep: the floor the player stands on, in a level of floors. In a maze laid in thin layers, two layers to a floor, the
+     * floor its layer is in; in one of two parts a floor, its storey.
+     */
     private static void deeper(Main main, Game g, Task t) {
         Layout l = Layout.now;
         if (main.tower != g.level || l == null) return;
-        int floor = l.floorAt(g.player.x, g.player.y) + 1;
+        int k = l.floorAt(g.player.x, g.player.y);
+        if (k < 0) return;
+        int floor = (l.thin() && l.settings != null && l.settings.floors > 0 ? k * l.settings.floors / l.floors : l.storeyOf(k)) + 1;
         if (floor <= t.count) return;
         t.count = Math.min(t.need, floor);
         keep(g.player, t);

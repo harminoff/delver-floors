@@ -58,9 +58,16 @@ final class Settings {
      * 3 now, with our caverns (PitCaverns) reaching through the floors above and below; 4, on trial, with passages over
      * and under each other (CROSSOVER.md: each floor two parts, its decks over its own); 5, on trial, with bridges across
      * rooms and galleries along their walls as well; 6, on trial, laid in thin layers, two a floor (MazeLayers,
-     * MazeLayersBuild; MAZE-LAYERS.md), not yet in the menu.
+     * MazeLayersBuild; MAZE-LAYERS.md): the Custom Game window's Layered Maze, and the Adventure's mazes.
      */
     int maze = 3;
+    /** The way a Layered Maze is laid (Settings.maze): in thin layers. */
+    static final int LAYERED = 6;
+
+    /** Whether this is a maze laid in thin layers. */
+    boolean layered() {
+        return MAZE.equals(style) && maze >= LAYERED;
+    }
     /** The dungeon: whether the game's room maker is used beside its hand-made pieces. */
     boolean rooms = true;
 
@@ -207,7 +214,7 @@ final class Settings {
     String describe() {
         if (NORMAL.equals(style)) return "normal game";
         if (Overworld.STYLE.equals(style)) return ADVENTURE;
-        return styleName(style) + ", " + floors + (floors == 1 ? " floor" : " floors");
+        return (layered() ? "Layered Maze" : styleName(style)) + ", " + floors + (floors == 1 ? " floor" : " floors");
     }
 
     static String styleName(String style) {

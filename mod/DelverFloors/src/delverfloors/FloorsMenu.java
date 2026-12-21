@@ -330,7 +330,9 @@ final class FloorsMenu {
     private static final Color HINT = new Color(0.82f, 0.82f, 0.82f, 1f), DIM = new Color(0.6f, 0.6f, 0.6f, 1f);
 
     /** A choice of a few things, each with its name. */
-    private static final String[][] STYLES = {{Settings.PIT, "The Pit"}, {Settings.MAZE, "Downward Maze"}, {Settings.DUNGEON, "Stacked Dungeon"}};
+    /** The style choice of a maze laid in thin layers: the maze style, with Settings.maze at Settings.LAYERED. */
+    private static final String LAYERED = "layered";
+    private static final String[][] STYLES = {{Settings.PIT, "The Pit"}, {Settings.MAZE, "Downward Maze"}, {LAYERED, "Layered Maze"}, {Settings.DUNGEON, "Stacked Dungeon"}};
     private static final String[][] THEMES = {{"all", "All, by depth"}, {"dungeon", "Dungeon"}, {"cave", "Caves"}, {"sewer", "Sewers"}, {"ruins", "Ruins"}};
     private static final String[][] MONSTERS = {{"0.0", "None"}, {"0.5", "Few"}, {"1.0", "Normal"}, {"1.75", "Many"}, {"2.5", "Swarming"}};
     private static final String[][] LOOT = {{"0.5", "Scarce"}, {"1.0", "Normal"}, {"2.0", "Plenty"}};
@@ -527,12 +529,13 @@ final class FloorsMenu {
             content.add(label("Custom Game", Color.WHITE)).align(Align.left).padBottom(2f);
             content.row();
             Table lines = new Table();
-            choose(lines, "Style", STYLES, s.style, new Taken() {
+            choose(lines, "Style", STYLES, s.layered() ? LAYERED : s.style, new Taken() {
                 public void take(String v) {
-                    s.style = v;
+                    s.style = LAYERED.equals(v) ? Settings.MAZE : v;
+                    if (Settings.MAZE.equals(s.style)) s.maze = LAYERED.equals(v) ? Settings.LAYERED : new Settings().maze;
                     again = true;
                 }
-            }, "What the level is: an open pit, a maze going down, or the game's own floors stacked up.");
+            }, "What the level is: an open pit, a maze going down, a maze of passages over and under each other, or the game's own floors stacked up.");
             if (!Settings.NORMAL.equals(s.style)) {
                 final Label count = label("" + s.floors, Color.WHITE);
                 count.setAlignment(Align.right);
@@ -679,6 +682,7 @@ final class FloorsMenu {
     /** What the style chosen is, for the hint when nothing is pointed at. */
     private static String about(Settings s) {
         if (Settings.PIT.equals(s.style)) return "A huge open shaft with rooms and caves off every floor. Get down it, take the orb at the bottom, and climb back out.";
+        if (s.layered()) return "Passages over and under each other, two layers to a floor, joined by ramps and wells. Find the way down to the orb, and back up and out.";
         if (Settings.MAZE.equals(s.style)) return "A maze on every floor. Find the stairs down, take the orb at the bottom, and find your way back up and out.";
         if (Settings.DUNGEON.equals(s.style)) return "The game's own floors, one above another, joined by holes. No way back up: the way out is at the bottom.";
         return "";

@@ -94,6 +94,9 @@ final class Overworld {
         s.seed = Settings.seedOf(p[3]);
         s.seedFixed = true;
         s.chase = 0;   // the orb is something to bring back, not the end of the game
+        // A maze is laid in thin layers. Only a new one: a maze already gone into is loaded with the way it was laid
+        // (ThingsSave), as are those of an Adventure begun before.
+        if (Settings.MAZE.equals(s.style)) s.maze = Settings.LAYERED;
         s.tidy();
         return s;
     }
