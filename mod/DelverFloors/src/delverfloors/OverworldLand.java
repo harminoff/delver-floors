@@ -231,8 +231,6 @@ final class OverworldLand {
         // Where a death is not the end, fires to rest by (OverworldDeath); the land without them is as it always was.
         OverworldDeath.build(this, o.death);
         decorate();
-        // Where the story is (OverworldStory): its record, in a land made with it.
-        OverworldStory.build(this);
 
         level.skybox = new DrawableMesh("meshes/sky.obj", "sky.png");
         level.skyLightColor = new Color(0.62f, 0.66f, 0.85f, 1f);
@@ -244,6 +242,8 @@ final class OverworldLand {
         level.spawnMonsters = false;   // the game's spawner would bring the level's theme (people) out of nowhere
         level.needsSaving = true;
         level.makeStairsDown = false;
+        // Where the story is (OverworldStory): its record, the quiet of its first act and its sky, in a land made with it.
+        OverworldStory.build(this);
         for (int i = 0; i < biome.length; i++) if (level.tiles[i] != null && !level.tiles[i].renderSolid) biomeCount[biome[i]]++;
     }
 
@@ -1008,7 +1008,7 @@ final class OverworldLand {
      * rocks (a rock made here without one is not drawn), so the things it makes carry no mark of ours: the opening takes
      * away every rock in the box sealed() says (OverworldOpenings), and the blocker carries the mark.
      */
-    private void seal(Overworld.Entrance e) {
+    void seal(Overworld.Entrance e) {
         float g = e.ground;
         float[][] at = {{-0.55f, 2.35f, 10f}, {0.5f, 2.55f, 75f}, {1.55f, 2.3f, 150f}, {0.0f, 2.95f, 220f}, {1.05f, 3.05f, 300f},
                 {-0.4f, 3.45f, 40f}, {1.4f, 3.5f, 120f}, {0.5f, 1.6f, 200f}, {0.5f, 3.6f, 340f}};
