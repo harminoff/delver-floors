@@ -73,6 +73,8 @@ final class Settings {
     boolean layered() {
         return MAZE.equals(style) && maze >= LAYERED;
     }
+    /** An Adventure: what a death is (OverworldDeath: one, found, safe). In the menu's settings, the rule last chosen. */
+    String death = OverworldDeath.ONE;
     /** The dungeon: whether the game's room maker is used beside its hand-made pieces. */
     boolean rooms = true;
 
@@ -138,11 +140,12 @@ final class Settings {
         boolean known = false;
         for (String t : THEMES) known |= t.equals(theme);
         if (!known) theme = "all";
+        if (!OverworldDeath.known(death)) death = OverworldDeath.ONE;
     }
 
     String write() {
         return "style=" + style + "\nfloors=" + floors + "\nseed=" + seed + "\nseedFixed=" + seedFixed + "\ntheme=" + theme + "\nmonsters=" + monsters
-                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\n";
+                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\ndeath=" + death + "\n";
     }
 
     /** Takes in what write wrote; a line that makes no sense is left out. */
@@ -171,6 +174,7 @@ final class Settings {
                 else if (key.equals("maze")) maze = Integer.parseInt(value);
                 else if (key.equals("castle")) castle = Integer.parseInt(value);
                 else if (key.equals("rooms")) rooms = Boolean.parseBoolean(value);
+                else if (key.equals("death")) death = value;
             } catch (NumberFormatException wrong) {
                 Main.log("settings: left out " + line);
             }
@@ -225,7 +229,7 @@ final class Settings {
     /** One line saying what a new game will be. */
     String describe() {
         if (NORMAL.equals(style)) return "normal game";
-        if (Overworld.STYLE.equals(style)) return ADVENTURE;
+        if (Overworld.STYLE.equals(style)) return ADVENTURE + ", " + OverworldDeath.title(death);
         return (layered() ? "Layered Maze" : styleName(style)) + ", " + floors + (floors == 1 ? " floor" : " floors");
     }
 

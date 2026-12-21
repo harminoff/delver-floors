@@ -226,6 +226,8 @@ final class OverworldLand {
         OverworldBoard.build(this, walk);
         // The sealed entrances, opened one by one as the player does quests (OverworldOpenings).
         OverworldOpenings.build(this);
+        // Where a death is not the end, fires to rest by (OverworldDeath); the land without them is as it always was.
+        OverworldDeath.build(this, o.death);
         decorate();
 
         level.skybox = new DrawableMesh("meshes/sky.obj", "sky.png");

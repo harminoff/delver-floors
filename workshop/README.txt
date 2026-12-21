@@ -30,7 +30,9 @@ PLAYING
 Choose an empty save slot on the main menu and press Play. A window asks what the new game is:
 
 - Delver: the game as it comes.
-- Adventure: begins at once, in the town. The elder has your first work; J (or the pause menu) opens the quest log.
+- Adventure: asks what a death is to be, then begins in the town. The elder has your first work; J (or the pause menu)
+  opens the quest log. One Life ends with the first death. Lost and Found wakes you at the last fire you rested by, with
+  your pack and gold left where you fell to be fetched. Safe Return wakes you there with everything.
 - Custom Game: choose the style and the rest, then press Start. Point at a setting to see what it does.
 
 What you began last is chosen first next time. A slot with a game in it goes on as it was.

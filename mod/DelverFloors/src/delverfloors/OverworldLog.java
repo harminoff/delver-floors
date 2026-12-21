@@ -140,7 +140,7 @@ final class OverworldLog {
         return out;
     }
 
-    private static void write(Player p, Map<String, Integer> c) {
+    static void write(Player p, Map<String, Integer> c) {
         StringBuilder out = new StringBuilder();
         for (Map.Entry<String, Integer> e : c.entrySet()) out.append(out.length() > 0 ? ";" : "").append(e.getKey()).append('=').append(e.getValue());
         p.seenMessages.put(COUNTS, out.toString());
@@ -278,18 +278,18 @@ final class OverworldLog {
         if (brief) {
             if (OverworldQuests.FETCH.equals(t.type)) {
                 int thing = OverworldQuests.thingOf(t.key);
-                return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "Found. " + back : "Not found yet.";
+                return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "Found. " + back : thing >= 0 && OverworldDeath.holdsThing(p, OverworldQuests.THINGS[thing][0]) ? "Found, and left where you fell." : "Not found yet.";
             }
-            if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "Take it to the hermit." : "Lost on the way.";
+            if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "Take it to the hermit." : OverworldDeath.holdsThing(p, t.what) ? "Left where you fell." : "Lost on the way.";
             if (OverworldBoard.GATHER.equals(t.type)) return t.count + " of " + t.need + (t.done() ? ". " + back : " gathered.");
             if (t.done()) return (OverworldBoard.RESCUE.equals(t.type) ? "Found. " : "Done. ") + back;
             if (OverworldQuests.DEEP.equals(t.type)) return t.count <= 1 ? "Floor 1 of " + t.need + "." : "Floor " + t.count + " of " + t.need + ".";
         }
         if (OverworldQuests.FETCH.equals(t.type)) {
             int thing = OverworldQuests.thingOf(t.key);
-            return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "You have it. Take it back to the elder." : "Not found yet. It lies at the far end.";
+            return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "You have it. Take it back to the elder." : thing >= 0 && OverworldDeath.holdsThing(p, OverworldQuests.THINGS[thing][0]) ? "You found it. It lies where you fell." : "Not found yet. It lies at the far end.";
         }
-        if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "You carry it. The hermit's camp is out in the land." : "You have lost it.";
+        if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "You carry it. The hermit's camp is out in the land." : OverworldDeath.holdsThing(p, t.what) ? "It lies where you fell." : "You have lost it.";
         if (OverworldBoard.GATHER.equals(t.type)) return t.count + " of " + t.need + " in your pack." + (t.done() ? " " + back : "");
         if (t.done()) return (OverworldBoard.RESCUE.equals(t.type) ? "Found, and gone home ahead of you. " : "Done. ") + back;
         if (OverworldQuests.KILL.equals(t.type) || OverworldQuests.CLEAR.equals(t.type)) return "Killed " + t.count + " of " + t.need + ".";
@@ -344,6 +344,7 @@ final class OverworldLog {
         int places = places(p).size(), entrances = c.getOrDefault("entrances", 0);
         out.add(new String[]{"Places explored", places + (entrances > 0 ? " of " + entrances : "")});
         out.add(new String[]{"Deepest floor", c.containsKey("deepest") ? String.valueOf(c.get("deepest")) : "-"});
+        if (OverworldDeath.wakes(p)) out.add(new String[]{"Times fallen", String.valueOf(c.getOrDefault("falls", 0))});
         out.add(new String[]{"Monsters killed", String.valueOf(p.history == null ? 0 : p.history.monstersKilled)});
         out.add(new String[]{"Secrets found", String.valueOf(p.history == null ? 0 : p.history.secretsFound)});
         out.add(new String[]{"Level", String.valueOf(p.level)});
@@ -436,6 +437,15 @@ final class OverworldLog {
             page.top().left();
             task(skin, page, "The Elder", inHand(p, OverworldQuestWatch.HELD), none(p, false));
             task(skin, page, "The Notice", inHand(p, OverworldQuestWatch.JOB), none(p, true));
+            OverworldDeath.Lost lost = OverworldDeath.lost(p);
+            if (lost != null) {
+                // Left where the player last fell (OverworldDeath): shown as a task, which it is.
+                Shown s = new Shown();
+                s.title = lost.summary();
+                s.full = lost.names();
+                s.progress = "Left where you fell, in " + lost.place + ". Fall again first, and it is gone.";
+                task(skin, page, "What You Lost", s, "");
+            }
             return page;
         }
 
@@ -542,6 +552,8 @@ final class OverworldLog {
             else out.append("{\"title\":").append(DevServer.quote(s.title)).append(",\"reward\":").append(s.reward).append(",\"full\":").append(DevServer.quote(s.full)).append(",\"item\":").append(DevServer.quote(s.item))
                     .append(",\"progress\":").append(DevServer.quote(s.progress)).append(",\"done\":").append(s.done).append('}');
         }
+        OverworldDeath.Lost lost = OverworldDeath.lost(p);
+        out.append(",\"lost\":").append(DevServer.quote(lost == null ? "" : lost.summary() + ", in " + lost.place));
         out.append(",\"done\":[");
         List<String[]> done = doneShown(p);
         for (int i = 0; i < done.size(); i++) out.append(i > 0 ? "," : "").append("{\"gold\":").append(done.get(i)[0]).append(",\"title\":").append(DevServer.quote(done.get(i)[1])).append(",\"from\":").append(DevServer.quote(done.get(i)[2])).append('}');

@@ -132,6 +132,8 @@ public final class Main implements Runnable {
         public void run() {
             try {
                 everyFrame();
+                // A blow from another floor (Things) lands after the first look, and the game's turn comes next.
+                OverworldDeath.struck(Main.this, playing());
             } catch (Throwable problem) {
                 if (!failedOnce) {
                     failedOnce = true;
@@ -190,6 +192,8 @@ public final class Main implements Runnable {
         }
         Game game = playing();
         Escape.watchLeaving(this, game);
+        // A death in an Adventure that is not to end it: seen before the game's own turn, which would end it (OverworldDeath).
+        OverworldDeath.everyFrame(this, game);
         // The elder's task in hand, watched in the place it names, ours or the game's own (OverworldQuestWatch).
         OverworldQuestWatch.everyFrame(this, game);
         // The quest log's key, and the places and floors reached (OverworldLog).
@@ -382,7 +386,8 @@ public final class Main implements Runnable {
         if (ThingsSave.adopt(this, game)) {
             ours();
             FloorsMenu.next = null;
-            FloorsMenu.played = Layout.now.settings;
+            // Begun again after a death: an Adventure in a new land, from inside a place behind an entrance too.
+            FloorsMenu.played = Overworld.inside(game) || Overworld.STYLE.equals(Layout.now.kind) ? OverworldDeath.again(game) : Layout.now.settings;
             // The lights for things that move are not saved with the level: a loaded tower's are worked out again.
             ownTower = Tower.remade(game.level, Layout.now);
             installedAt = System.nanoTime();
@@ -411,6 +416,8 @@ public final class Main implements Runnable {
         Settings behind = Overworld.behind(game);
         if (Overworld.inside(game) && behind == null) {
             gamesOwn = game.level;
+            FloorsMenu.next = null;
+            FloorsMenu.played = OverworldDeath.again(game);
             if (TEST) Options.instance.hideUI = !PLAY;
             log("behind an entrance: the game's own level " + game.level.levelName + " (" + game.level.width + " by " + game.level.height + "), left as it is");
             OverworldQuests.arrived(game, game.level);   // but for the quest's thing, put in once
@@ -583,6 +590,7 @@ public final class Main implements Runnable {
                 log("could not take the player off the game's warp: " + odd);
             }
             if (warps > 0) log("the player taken off the game's opening warp (" + warps + "), so this is the first level and its door leads out");
+            if (outdoors != null) OverworldDeath.begin(player, settings);
             // The game puts in more monsters as it sets the level going: none of them may wait at a way's end either.
             for (int k = 0; pit != null && k < Layout.now.floors; k++) pit.clearEnds(level, k, Layout.now.originX[k], Layout.now.originY[k]);
         }

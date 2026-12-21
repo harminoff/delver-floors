@@ -21,7 +21,8 @@ import java.util.List;
 
 /**
  * The tasks in hand on screen while playing: at the top left, the elder's task and the board's notice, each its short line
- * and how far it has gone (green once done), as the quest log has them (OverworldLog). Put in the game's own screen stage
+ * and how far it has gone (green once done), as the quest log has them (OverworldLog), and what was left where the player
+ * last fell (OverworldDeath). Put in the game's own screen stage
  * (Game.ui, drawn with the rest of the game's display, and not at all when the player hides it), and put back when the
  * game makes that stage anew. Hidden while a window or the inventory is open, after death, and with no task in hand.
  */
@@ -60,6 +61,8 @@ final class OverworldTrack {
             String brief = OverworldLog.progress(p, OverworldQuestWatch.held(p, slot), board, true);
             rows.add(new String[]{board ? "Notice" : "Elder", s.title, brief, String.valueOf(s.done)});
         }
+        OverworldDeath.Lost lost = OverworldDeath.lost(p);
+        if (lost != null) rows.add(new String[]{"Lost", lost.summary(), "In " + lost.place + ".", "false"});
         lines.clear();
         for (String[] r : rows) {
             lines.add(r[0] + ": " + r[1]);

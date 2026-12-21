@@ -38,6 +38,17 @@
 - **The Layered Maze's map** washes the ground you have walked in red, apart from what you have only seen, and numbers
   each ramp and stair with the layer it leads to.
 - While the orb is carried, a shut door no longer holds the undead back: they open it.
+- **A choice of what a death is in an Adventure**, asked when one is begun:
+  - **One Life**: as before, the Adventure ends there and its save with it.
+  - **Lost and Found**: you wake at the last fire you rested by. You keep what you wear, the weapon in your hand with its
+    arrows, keys and quest things. The rest of the pack, your gold and the experience since your last level lie where you
+    fell, under a blue light and marked on the map: walk over them to have them back. Fall again first and they are gone,
+    all but quest things. After a rest or a death the monsters below are back, but never a guardian.
+  - **Safe Return**: you wake at the last fire you rested by with everything you had, and what you killed stays dead.
+  - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves. An Adventure begun before
+    this stays One Life.
+- An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
+  again, or another kind of game if the player had died below.
 - **An Adventure's mazes are Layered Mazes**: each maze entrance not yet gone into. One already gone into stays as it was.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into

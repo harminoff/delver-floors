@@ -232,6 +232,7 @@ final class OverworldOpenings {
             if (b != null) for (OverworldQuests.Quest q : b.notices) busy |= q != null && key.equals(q.key);
             busy |= held != null && key.equals(held.key) || job != null && key.equals(job.key);
             busy |= key.equals(g.player.getCurrentTravelKey());
+            busy |= OverworldDeath.holds(g.player, key);   // what the player lost lies there
             if (!asked || busy) continue;
             int ring = b == null ? 0 : b.ringOf(key);
             if (ring < pickRing) {
