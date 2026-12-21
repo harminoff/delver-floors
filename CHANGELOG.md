@@ -19,6 +19,12 @@
 - While the orb is carried, the undead coming up from below no longer stop at a ramp too steep for them, a ladder in
   the way or another monster: they go round. A monster pressed by one no longer ends up stuck in place for good.
 - A monster right under the floor the player stands on no longer notices them through it.
+- **The Layered Maze**, a new Style in the Custom Game window: no floors, but a stack of layers a passage high, two to a
+  floor, any two crossing anywhere. A way climbs or drops a layer at a ramp, so passages run over and under each other,
+  tall rooms are looked down into from galleries two layers up, and wells drop through several layers. Rooms of every
+  kind, the game's own among them, and our caverns; alcoves, clutter and hanging chains along the passages; more
+  monsters and loot the deeper it goes.
+- **An Adventure's mazes are Layered Mazes**: each maze entrance not yet gone into. One already gone into stays as it was.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
   the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.

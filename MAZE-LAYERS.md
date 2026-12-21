@@ -8,8 +8,8 @@ layers"); this file doesn't repeat those figures.
 **Where it is: steps 1 to 5 of the plan are done and proved** (planned, built, chased, mapped, with monsters, loot, the
 game's rooms, our caverns and furnished rooms). **Step 6, played, has begun**: the user found it sparse, mostly walking
 through bare passages, so its passages were dressed and it was given two to four times the monsters and more loot, more
-the deeper (2026-12-20). It is on trial, reached only through a test's settings, not in the Custom Game window, and not
-merged into `master`.
+the deeper (2026-12-20). It is merged into `master` and is what a player gets (once released) as the Custom Game window's
+**Layered Maze** and behind every maze entrance of an Adventure begun or gone into from now on (2026-12-20).
 
 ## What it is
 
@@ -153,19 +153,25 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
 
 ### Before a player sees it (step 6)
 
-1. **Merge `feat/thin-layers` into `master`.** Every commit since the weave's bridges and galleries is on the branch only.
-2. **A place in the Custom Game window.** `FloorsMenu` has no setting for how a maze is laid, so only a test's settings
-   reach maze 6 (`play.ps1 -Settings 'maze=6'`). Add one, marked as on trial, with a line saying what it is; prove it with
-   `/menu`.
+1. **Merged into `master`** (2026-12-20). Done.
+2. **In the Custom Game window and the Adventure** (2026-12-20). Done: the window's Style has **Layered Maze** beside the
+   Downward Maze (`FloorsMenu.LAYERED`: the maze style with `Settings.maze` at `Settings.LAYERED`, 6; the Downward Maze puts
+   it back to 3), and a new maze behind an Adventure's entrance is laid in layers (`Overworld.behind`); one already gone
+   into keeps the way it was laid, from its save. The Adventure's "go to the bottom" quest counts floors of two layers
+   (`OverworldQuestWatch.deeper`). Proved with `/menu` (the styles in turn, a 2-floor Layered Maze started from the
+   window and saved with `maze=6`), 200 plans each at the Adventure's sizes (6, 8, 10 and 12 layers, size 4: none failed)
+   and `test-overworld.ps1`, which found one fault: come back out of the maze by `/leave` or `/useexit` (dev jobs, run
+   at the start of the frame's step), the player was crossed by the maze's layout that same frame and stood 68 squares
+   from the entrance. The step now stops when a job has changed the level (`Main`).
 3. **Played by a person.** What only playing can say: whether rooms a third of a layer are too many; whether a way of
    about 30 cells a layer is long enough; whether 16 layers is too deep for the default; whether a monster a layer up,
    2 off and heard as close as it is, is too loud through a slab; whether the climbs feel like climbs.
-4. **A player's copy** (no `DELVERFLOORS_TEST`, as in CLAUDE.md's lessons): a maze in layers chosen from the menu, saved,
+4. **A player's copy** (no `DELVERFLOORS_TEST`, as in CLAUDE.md's lessons): a Layered Maze chosen from the menu, saved,
    loaded from its slot, the drawing and path finding left alone in normal Delver.
 5. **Freeze the plan once released.** Any change to how `MazeLayers` lays a maze changes saved mazes under the player:
    while it is on trial that is allowed; after a release, a change needs `Settings.maze` 7 and 6 kept.
-6. **`CHANGELOG.md` and `README.md`.** The changelog's "Not released yet" doesn't mention it, and the README describes the
-   layers test but not the maze.
+6. **`CHANGELOG.md` and `README.md`.** Done: both name the Layered Maze; the README's own section on how it is made
+   points here.
 
 ### Weak
 

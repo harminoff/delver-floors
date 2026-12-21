@@ -59,12 +59,13 @@ was proved with what figures, how to build and run, and what is not done. Read i
   under each other, one stack of layers each a passage high, any two neighbours crossing anywhere, ramps between them.
   The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers, 1.7 apart) is proved at 6, 16 and 64
   (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`).
-- **A maze in thin layers**, `Settings.maze` 6 (on trial, not in the menu): **`MAZE-LAYERS.md` is its doc**: what it is,
+- **A maze in thin layers**, `Settings.maze` 6, the Custom Game window's **Layered Maze** and the maze behind an Adventure's
+  entrances (2026-12-20; one gone into before keeps its way): **`MAZE-LAYERS.md` is its doc**: what it is,
   how to run it, the code, what is proved, and the list of what is left. Steps 1 to 5 of its plan are done (planned by
   `MazeLayers`, built by `MazeLayersBuild`, chased by `Ways.OfLayers`, mapped a page a layer, with monsters, loot, the
   game's rooms, our caverns and furnished rooms), proved at 16 and 32 layers (`test-maze-layers.ps1`,
-  `test-styles.ps1 -Settings 'maze=6'`). Step 6, played, is next: merge, a place in the Custom Game window, a person
-  playing it. Weakest: fliers coming down in the chase. Its passages are dressed and it has two to four times the monsters (2026-12-20).
+  `test-styles.ps1 -Settings 'maze=6'`). Step 6, played, has begun: merged, in the menu and the Adventure, played by the
+  user; a player's copy and a release are next. Weakest: fliers coming down in the chase. Its passages are dressed and it has two to four times the monsters (2026-12-20).
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -537,6 +538,9 @@ Levels:
   player. Walk first, then let them come.
 - The game sees an unseen player within 0.75 along the map, as if bumping into them (`Monster.tick`), so a monster on
   another floor right under the player would see them through the slab. `Things.UNSEEN_OFF` stands them 0.8 off.
+- A dev job runs at the start of the frame's step, so one that leaves the level (`/leave`, `/useexit`) does it before the
+  step's crossing and things: the step stops when the level has changed. Without that, a player come back out of a maze
+  in layers was crossed by the maze's layout, a layer's width over, outdoors (thin layers cross anywhere; stairs don't).
 - The view test lets nearly every thin layer through the slabs (it doesn't know what hides what), so in thin layers other
   layers' small things and their pieces' props are drawn only within 4.5 of the eye's height and 22 squares along the map
   (`ThingsSeen.FAR_HEIGHT_THIN`, `REACH_THIN`; `/seen?farThin=&reach=`). With them all drawn, a filled maze in layers ran at

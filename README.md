@@ -569,7 +569,7 @@ game's own listener on its Play button is kept, behind ours.
 
 | Setting | Choices |
 |---|---|
-| Style | Pit, Downward Maze, Stacked Dungeon |
+| Style | Pit, Downward Maze, Layered Maze (`MAZE-LAYERS.md`), Stacked Dungeon |
 | Floors | 1 to 16 |
 | Floor size, Passages, Rooms, Open wells | For the maze only: how big, how winding or looped, how many rooms, how many holes through the floors |
 | Looks | All by depth, or one of the game's themes for every floor |
@@ -772,6 +772,9 @@ for every layer, a fall down the well crossed every layer (63 at 64) and landed 
 cost about a millisecond a frame at 64 (830 to 1,030 frames a second, against 1,900 to 2,100 for the player's own
 layer alone). Monsters and items, on 6 layers: seen from other layers, crossing, falling the whole well, chasing down
 and up ramps, seeing up the well but not through a floor or a bridge, and blows across the line on a ramp.
+
+The **Layered Maze** (`Settings.maze` 6), in the Custom Game window and behind an Adventure's maze entrances, is a maze
+laid in such layers: `MAZE-LAYERS.md` is its doc.
 
 ## Build and run
 
