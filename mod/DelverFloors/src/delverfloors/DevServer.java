@@ -183,6 +183,11 @@ import java.util.concurrent.TimeUnit;
  *                                            land's record, the line on the player, what the land was made with), and
  *                                            the kit this run's new Adventure was given (OverworldKit); act=N sets the
  *                                            act (1 to 4) first, outdoors; answered anywhere
+ *   /keep[?stage=N][&stepped=0|1][&now=1]    the story's castle outdoors (OverworldCastle): its record, whether it stands as
+ *                                            that says, its wards, gate, warp and fire, the walk there from the town, where
+ *                                            to look at it from, and the last rise's figures; stage=N asks for a stage (0:
+ *                                            it rises; 1 to 4: so many wards broken); stepped=0 raises it at once; now=1
+ *                                            ends a rise at once
  *   /fliers[?low=0|1]                        the flying beasts outdoors: each one's height over its ground now, and the
  *                                            highest any has been since last asked; low=0 lets them fly as the game has
  *                                            them, for the figure to compare with
@@ -1068,6 +1073,14 @@ final class DevServer {
             };
             job.anywhere = true;
             return job;
+        }
+        if (path.equals("/keep")) {
+            return new Job(ask) {
+                boolean step(Game game) {
+                    body = OverworldCastle.info(game, (int) f("stage", -1f), (int) f("stepped", -1f), f("now", 0f) > 0f);
+                    return true;
+                }
+            };
         }
         if (path.equals("/boardwindow")) {
             Job job = new Job(ask) {

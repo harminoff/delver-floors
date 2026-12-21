@@ -91,7 +91,7 @@ final class Overworld {
     static Settings behind(Game g) {
         if (!inside(g)) return null;
         String[] p = g.player.getCurrentTravelKey().split("-");
-        if (p.length < 4 || !(Settings.MAZE.equals(p[1]) || Settings.PIT.equals(p[1]) || Settings.DUNGEON.equals(p[1]))) return null;
+        if (p.length < 4 || !(Settings.MAZE.equals(p[1]) || Settings.PIT.equals(p[1]) || Settings.DUNGEON.equals(p[1]) || Settings.CASTLE.equals(p[1]))) return null;
         Settings s = new Settings();
         s.style = p[1];
         s.floors = Main.number(p[2], 3);
@@ -171,6 +171,7 @@ final class Overworld {
         OverworldBoard.everyFrame(g);
         OverworldOpenings.everyFrame(g);
         OverworldStory.everyFrame(g);
+        OverworldCastle.everyFrame(g);
         // Near an entrance, its name is shown (unless the game is saying something else).
         if ((Game.message.size == 0 || saidName) && Main.PLAY) {
             saidName = false;

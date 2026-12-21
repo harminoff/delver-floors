@@ -217,6 +217,7 @@ final class OverworldLand {
         for (int[] r : ruins) ruin(r);
         for (int[] p : places) landmark(p);
         roads();
+        OverworldCastle.build(this);   // the story's castle: its hill kept clear, the old stones and a track to them
         OverworldWood.plant(this);   // the story's woodlot by the town: its trees, before any other is put
         plants();
         o.creatures = new OverworldCreatures(this);
@@ -423,7 +424,7 @@ final class OverworldLand {
         for (Overworld.Entrance e : o.entrances) if (Math.hypot(x - e.x, y - e.y) < apart) return false;
         for (int[] r : ruins) if (Math.hypot(x - r[0], y - r[1]) < apart) return false;
         for (int[] p : places) if (Math.hypot(x - p[0], y - p[1]) < apart) return false;
-        return true;
+        return OverworldCastle.clearOf(this, x, y, apart);   // nor on the hill kept for the story's castle
     }
 
     /** 3. One entrance in each ring of walking distance from the town, on raised ground. */
@@ -786,7 +787,7 @@ final class OverworldLand {
     }
 
     /** Where a way crosses water: the game's wooden bridge pieces, each a square long, rising evenly from one bank to the other. */
-    private void bridge(List<Integer> path) {
+    void bridge(List<Integer> path) {
         for (int k = 1; k < path.size() - 1; k++) {
             int i = path.get(k);
             if (!wet(i % N, i / N)) continue;
@@ -1284,7 +1285,7 @@ final class OverworldLand {
     }
 
     /** The easiest way from one square to another: slope squared, water and woods dearer, roads (if taken) cheap. */
-    private List<Integer> route(int x0, int y0, int x1, int y1, boolean takeRoads) {
+    List<Integer> route(int x0, int y0, int x1, int y1, boolean takeRoads) {
         float[] cost = new float[N * N];
         int[] from = new int[N * N];
         Arrays.fill(cost, Float.MAX_VALUE);
