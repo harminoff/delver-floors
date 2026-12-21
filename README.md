@@ -569,9 +569,10 @@ game's own listener on its Play button is kept, behind ours.
 
 | Setting | Choices |
 |---|---|
-| Style | Pit, Downward Maze, Layered Maze (`MAZE-LAYERS.md`), Stacked Dungeon |
+| Style | Pit, Downward Maze, Layered Maze (`MAZE-LAYERS.md`), The Castle (`CASTLE.md`), Stacked Dungeon |
 | Floors | 1 to 16 |
 | Floor size, Passages, Rooms, Open wells | For the maze only: how big, how winding or looped, how many rooms, how many holes through the floors |
+| Floor size, Great rooms, Doors, Tall halls | For the castle: how big, how many of the game's own hand-made rooms, how many ways round there are between its rooms, how many halls two floors high |
 | Looks | All by depth, or one of the game's themes for every floor |
 | Monsters, Treasure, Light | None or little up to a lot |
 | Escape chase | How hard the dead come once the orb is taken, or not at all |
@@ -778,6 +779,9 @@ The **Layered Maze** (`Settings.maze` 6), in the Custom Game window and behind a
 laid in such layers: `MAZE-LAYERS.md` is its doc. Its rooms have doorways and doors, and its map tells the ground walked
 from the ground only seen and numbers each ramp with the layer it leads to.
 
+**The Castle** (`Settings.CASTLE`) is packed with rooms that share their walls and open straight into each other, with no
+passages: `CASTLE.md` is its doc.
+
 ## Build and run
 
 PowerShell, from the repository's folder. Delver is looked for in
@@ -852,7 +856,7 @@ starts and stops its own games (in save slot 3, emptied first) and writes `test\
 followed the player up, and the ending, and the game's output for each pit. It exits 1 on any failure.
 
 ```powershell
-.\tools\test-styles.ps1 -Level maze|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d' -PlanOnly]
+.\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d' -PlanOnly]
 ```
 Any style with any settings: the map, the goal, the stairs, the chase, a save and the win. It starts and stops its own
 games (save slot 6, emptied first) and writes `test\shots\<name>-results.txt`. `-PlanOnly` checks only the map.
@@ -923,6 +927,7 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `.../Settings.java`, `FloorsMenu.java` | What the player can choose, kept and read back; the New game window on Play, and the Custom Game window. |
 | `.../PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons. |
 | `.../Maze.java` | Plans and builds the downward maze. |
+| `.../Castle.java`, `CastlePlan.java`, `CastleRooms.java`, `CastleSets.java`, `CastleSight.java` | The castle: built, planned (from the settings alone), the game's hand-made rooms put in it, its own rooms furnished, and which rooms can be seen. |
 | `.../MazeShape.java` | A maze floor square by square: rooms' shapes, kinds of passage, niches, slits. |
 | `.../MazeSets.java` | What the maze's rooms and passages are furnished as. |
 | `.../MazePieces.java` | The game's own hand-made rooms in the maze. |

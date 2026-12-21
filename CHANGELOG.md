@@ -24,6 +24,15 @@
   tall rooms are looked down into from galleries two layers up, and wells drop through several layers. Rooms of every
   kind, the game's own among them, and our caverns; alcoves, clutter and hanging chains along the passages; more
   monsters and loot the deeper it goes. Rooms are come into by doorways, many with a door to open.
+- **The Castle**, a new Style in the Custom Game window: a keep sunk in the ground, every floor packed with rooms that
+  share their walls and open straight into each other, with no passages. Each floor is a storey with a use, from the
+  gatehouse and the great hall down past the lord's chambers, garrison, cellars, cisterns and dungeons to the crypts,
+  and its rooms belong there: a kitchen with its pantry, a bedchamber with its wardrobe, a guardroom with its cells.
+  Stairs wind down the corner towers, halls two floors high are looked down into from galleries, and some closets are
+  behind hidden doors. About three quarters of each floor is the game's own hand-made rooms. The map names each storey. Choose its
+  size, how many of the game's rooms, how many doors join its rooms, and its tall halls.
+- Levels with many burning or smoking things on other floors run a little faster, and castles draw only the rooms that can
+  be seen from where you stand, castles already saved too.
 - **The Layered Maze's map** washes the ground you have walked in red, apart from what you have only seen, and numbers
   each ramp and stair with the layer it leads to.
 - While the orb is carried, a shut door no longer holds the undead back: they open it.
