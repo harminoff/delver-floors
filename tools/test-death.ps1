@@ -1,0 +1,234 @@
+# What a death is in an Adventure (OverworldDeath.java, OVERWORLD.md): starts its own games from test\game and stops them.
+#
+#   own      Lost and Found in one of the game's own dungeons: a fire rested by, monsters killed, a death; woken by that
+#            fire whole, the pack, gold and experience lying where the player fell and nothing else gone, the save still
+#            there; in again, the monsters killed are back; saved there, the game started again, and all of it taken back.
+#   floors   Lost and Found in a maze, a pit and a stacked dungeon of ours, on a floor below the first, with the elder's
+#            thing in the pack; then a second death outdoors before it is fetched: the thing goes with the player's new
+#            things, the rest is gone.
+#   dying    the game saved and closed while the player lies dying: started again, they wake by the fire, nothing taken twice.
+#   safe     Safe Return: woken by the town's fire (none rested at) with everything, and what was killed still dead.
+#   one      One Life: no fires, and a death ends the game and deletes its save, as before there was a choice.
+#
+# Figures go to test\shots\death-<seed>.json, pictures beside it (death<seed>-*.png). A passing run is the figures, no
+# exceptions in test\game.log (of every game started), and the pictures looked at.
+#
+#   .\tools\test-death.ps1 -Seed 9 [-Parts own,safe]
+param(
+    [string]$Seed = '9',
+    [int]$Port = 47830,
+    [int]$Slot = 6,
+    [string]$Parts = 'own,floors,dying,safe,one'
+)
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$log = Join-Path $root 'test\game.log'
+$u = "http://127.0.0.1:$Port"
+$slotDir = Join-Path $root "test\game\save\$Slot"
+$want = $Parts -split ','
+$r = [ordered]@{ seed = $Seed }
+$fail = @()
+$script:exceptions = 0
+$script:games = 0
+$env:DELVERFLOORS_HOLDOPENINGS = '1'
+# The log of each game is kept beside the figures, as the next one writes it anew.
+function Ask($path) { (Invoke-WebRequest -UseBasicParsing "$u$path" -TimeoutSec 300).Content | ConvertFrom-Json }
+# (The game's own screen after a death asks for a sound with no name, and logs an exception for it: not counted.)
+function Count-Exceptions {
+    if (Test-Path $log) { $script:exceptions += @(Select-String -Path $log -Pattern 'Exception|a frame failed|rules of death failed' -Context 1, 0 | Where-Object { $_.Context.PreContext -notmatch 'DelverAudio\] Error loading' }).Count }
+}
+function Start-Game($rule, [switch]$Fresh) {
+    if ($script:games++ -gt 0) { Count-Exceptions; Copy-Item $log (Join-Path $root "test\shots\death-$Seed-game$($script:games - 1).log") }
+    if ($Fresh -and (Test-Path $slotDir)) { Remove-Item -Recurse -Force $slotDir }   # the test copy's own save, never the real game's
+    # A first ever game in a slot starts empty-handed, as the game's tutorial does: said to be seen, for the usual pack.
+    $progress = Join-Path $root "test\game\save\game_$Slot.dat"
+    if (-not (Test-Path $progress)) { New-Item -ItemType Directory -Force (Split-Path $progress) | Out-Null; [IO.File]::WriteAllText($progress, "{`n`"sawTutorial`": true`n}") }
+    & (Join-Path $PSScriptRoot 'run-test.ps1') -Level overworld -Seed $Seed -Port $Port -Slot $Slot -Settings "death=$rule" | Out-Null
+    for ($i = 0; $i -lt 90; $i++) {
+        Start-Sleep 1
+        try { $d = Ask '/death'; if ($d.rule -and ($w = Ask '/overworld') -and ($w.levelOfFloors -or $w.travelKey -like 'dfo-*')) { Start-Sleep 1; return } } catch { }
+    }
+    throw 'the game did not come up'
+}
+function Stop-Game { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
+function Go-In($n) {
+    Ask "/enter?n=$n" | Out-Null
+    for ($i = 0; $i -lt 120; $i++) {
+        Start-Sleep -Milliseconds 500
+        # The game pauses itself when its window is left, and a level gained opens a window: either holds the warp.
+        try { Ask '/overlays?clear=1' | Out-Null; $w = Ask '/overworld'; if ($w.level -and -not $w.outdoors -and $w.travelKey -like 'dfo-*') { Start-Sleep 2; return (Ask '/overworld') } } catch { }
+    }
+    throw "entrance $n was not gone into: asked $($asked | ConvertTo-Json -Compress), window '$((Ask '/overlays').shown)', $(Ask '/overworld' | Select-Object outdoors, travelKey, player | ConvertTo-Json -Compress)"
+}
+# Dies here, and waits until the player is awake again.
+function Fall($gold, $exp) {
+    Ask '/overlays?clear=1' | Out-Null
+    Ask "/die?gold=$gold&exp=$exp" | Out-Null
+    for ($i = 0; $i -lt 60; $i++) {
+        Start-Sleep -Milliseconds 500
+        try { Ask '/overlays?clear=1' | Out-Null; $d = Ask '/death'; if ($d.falls -and -not $d.fallen) { Start-Sleep 1; return (Ask '/death') } } catch { }
+    }
+    throw 'the player never woke'
+}
+function Check($ok, $said) { if (-not $ok) { $script:fail += $said; Write-Host "FAIL: $said" } }
+function Same($a, $b) { ((@($a) | Sort-Object) -join ';') -eq ((@($b) | Sort-Object) -join ';') }
+# Woken by a fire: where they stand, whole, the game not over and its save there.
+function Check-Woken($d, $fire, $what) {
+    $w = Ask '/overworld'
+    $f = $d.fires | Where-Object { $_.id -eq $fire }
+    $off = [Math]::Sqrt([Math]::Pow($w.player[0] - $f.stand[0], 2) + [Math]::Pow($w.player[1] - $f.stand[1], 2))
+    Check ($w.outdoors -and $off -lt 0.6) "${what}: not woken by the fire ($off off, outdoors $($w.outdoors))"
+    Check ($d.hp -eq $d.maxHp -and -not $d.dead -and -not $d.gameOver) "${what}: not whole and alive"
+    Check (Test-Path (Join-Path $slotDir 'player.dat')) "${what}: the save is gone"
+}
+
+try {
+    if ('own' -in $want) {
+        Start-Game 'found' -Fresh
+        $b = Ask '/rest?n=1'
+        Start-Sleep 1
+        $b = Ask '/death'
+        Check ($b.rested -eq 'dfo-fire-1' -and $b.turn -eq 1 -and $b.fires.Count -ge 5) 'the fire was not rested by'
+        Ask "/shot?name=death$Seed-rest&frames=60" | Out-Null
+        $in = Go-In 0
+        $d0 = Ask '/death'
+        $k = Ask '/questkill?n=4&kind=any'
+        Start-Sleep 1
+        $after = (Ask '/overworld').monsters
+        Ask '/lost?far=1' | Out-Null   # not at the door, where it would be walked into on coming back
+        Start-Sleep 1
+        $before = Ask '/death'
+        $d = Fall 123 5
+        Check-Woken $d 'dfo-fire-1' 'own'
+        Ask "/shot?name=death$Seed-woken&frames=60" | Out-Null
+        Check ($d.lost.key -eq $in.travelKey -and $d.lost.gold -eq 123 -and $d.gold -eq 0) 'own: the gold is not where the player fell'
+        Check ($before.pack.Count -ge 3 -and $d.lost.things.Count -eq $before.pack.Count - 1 -and $d.pack.Count -eq 1 -and $d.held -eq $before.held -and (Same $d.worn $before.worn)) 'own: not the pack left, and the weapon and what is worn kept'
+        $in2 = Go-In 0
+        $d2 = Ask '/death'
+        Check ($d2.shownHere -eq 3) "own: what was lost is not shown ($($d2.shownHere))"
+        Check ($d2.monsters -match '^(\d+) brought back of (\d+) missing' -and [int]$Matches[2] -ge 4 -and [int]$Matches[1] -ge [int]$Matches[2] - 1) "own: the monsters are not back: $($d2.monsters)"
+        Ask '/lost?off=2' | Out-Null
+        Ask "/shot?name=death$Seed-lost&frames=120" | Out-Null
+        Ask '/questsave' | Out-Null
+        Stop-Game
+        Start-Game 'found'
+        Start-Sleep 1
+        $d3 = Ask '/death'
+        Check ($d3.lost.gold -eq 123 -and $d3.shownHere -eq 3) 'own: what was lost is not there after a save and a start again'
+        Ask '/lost?off=0' | Out-Null
+        Start-Sleep 1
+        $d4 = Ask '/death'
+        Check (-not $d4.lost -and $d4.shownHere -eq 0 -and $d4.gold -eq 123 -and $d4.exp -ge $before.exp + 5 -and (Same $d4.pack $before.pack)) 'own: not everything was taken back as it was'
+        $r.own = [ordered]@{ place = $d.lost.place; monsters = $in.monsters; written = $d0.monsters; afterKills = $after; back = $d2.monsters; monstersAgain = $in2.monsters; lost = $d.lost; packBefore = $before.pack; packAfter = $d4.pack; expBefore = $before.exp; expAfter = $d4.exp }
+        Stop-Game
+    }
+    if ('floors' -in $want) {
+        Start-Game 'found' -Fresh
+        Ask '/rest?n=0' | Out-Null
+        $r.floors = @()
+        foreach ($n in 1, 2, 3) {
+            $in = Go-In $n
+            Ask '/questdeep' | Out-Null
+            Start-Sleep 1
+            Ask '/freeze?on=1' | Out-Null
+            Ask '/takething' | Out-Null
+            Start-Sleep 1
+            $before = Ask '/death'
+            $low = (Ask '/overworld').player
+            $d = Fall (50 + $n) 0
+            Ask '/freeze?on=0' | Out-Null
+            Check-Woken $d 'dfo-fire-0' $in.kind
+            Check ($d.lost.key -eq $in.travelKey -and $d.lost.gold -eq 50 + $n -and $d.lost.things.Count -eq $before.pack.Count - 1) "$($in.kind): not everything left where the player fell"
+            Go-In $n | Out-Null
+            $there = Ask '/death'
+            Check ($there.shownHere -eq 3) "$($in.kind): what was lost is not shown"
+            Ask '/lost?off=2' | Out-Null
+            Ask "/shot?name=death$Seed-$($in.kind)&frames=120" | Out-Null
+            Ask '/lost?off=0' | Out-Null
+            Start-Sleep 1
+            $got = Ask '/death'
+            Check (-not $got.lost -and $got.gold -eq 50 + $n -and (Same $got.pack $before.pack)) "$($in.kind): not everything was taken back"
+            $r.floors += [ordered]@{ kind = $in.kind; floors = $in.floors; at = $low; lost = $d.lost.things; back = $there.monsters; pack = $got.pack }
+            Ask '/overlays?clear=1' | Out-Null
+            Ask '/leave' | Out-Null
+            Start-Sleep 3
+        }
+        # The elder's thing from the last place is in the pack: left out in the land, then a second death before it is fetched.
+        Ask '/place?floor=0&x=120.5&y=40.5' | Out-Null
+        Start-Sleep 1
+        $one = Fall 77 0
+        Ask "/floorsmap?open=1&reveal=1" | Out-Null
+        Ask "/shot?name=death$Seed-map&frames=60" | Out-Null
+        Ask '/floorsmap?shut=1' | Out-Null
+        Ask '/questlog?open=1&tab=current' | Out-Null
+        Ask "/shot?name=death$Seed-log&frames=60" | Out-Null
+        Ask '/questlog?shut=1' | Out-Null
+        Ask '/place?floor=0&x=99.5&y=92.5' | Out-Null
+        Start-Sleep 1
+        $two = Fall 5 0
+        $keepsakes = 'Elder''s Lantern', 'Silver Candlestick', 'Faded Map', 'Sealed Letter'
+        $had = @($one.lost.things)
+        Check ($two.lost.gold -eq 5 -and $one.lost.gold -eq 77) 'a second death did not leave the new gold alone'
+        Check ($two.lost.things.Count -ge 1 -and $two.lost.things.Count -lt $had.Count) 'a second death did not leave only what a quest asks for'
+        $r.second = [ordered]@{ first = $one.lost; second = $two.lost; message = $two.message; track = (Ask '/questtrack').lines }
+        Stop-Game
+    }
+    if ('dying' -in $want) {
+        Start-Game 'found' -Fresh
+        Ask '/rest?n=3' | Out-Null
+        Ask '/place?floor=0&x=120.5&y=40.5' | Out-Null
+        Start-Sleep 1
+        $before = Ask '/death'
+        Ask '/die?gold=60' | Out-Null
+        Start-Sleep 1
+        $mid = Ask '/death'
+        Ask '/questsave' | Out-Null
+        Stop-Game
+        Start-Game 'found'
+        for ($i = 0; $i -lt 20; $i++) { $d = Ask '/death'; if (-not $d.fallen) { break }; Start-Sleep -Milliseconds 500 }
+        Start-Sleep 1
+        $d = Ask '/death'
+        Check ($mid.dead -and $mid.fallen) 'the game was not saved while the player lay dying'
+        Check-Woken $d 'dfo-fire-3' 'dying'
+        Check ($d.lost.gold -eq 60 -and $d.lost.things.Count -eq $before.pack.Count - 1 -and $d.falls -eq 1) 'dying: what was lost is not as it was'
+        $r.dying = [ordered]@{ mid = $mid.fallen; lost = $d.lost; falls = $d.falls }
+        Stop-Game
+    }
+    if ('safe' -in $want) {
+        Start-Game 'safe' -Fresh
+        $in = Go-In 1
+        Ask '/questkill?n=4&kind=any' | Out-Null
+        Start-Sleep 1
+        Ask '/overlays?clear=1' | Out-Null
+        $before = Ask '/death'
+        $left = (Ask '/overworld').monsters
+        $d = Fall 90 0
+        Check-Woken $d 'dfo-fire-0' 'safe'
+        Check (-not $d.lost -and $d.gold -eq 90 -and (Same $d.pack $before.pack) -and $d.held -eq $before.held -and $d.exp -eq $before.exp) 'safe: something was lost'
+        $again = Go-In 1
+        Check ($again.monsters -le $left) "safe: what was killed is back ($left left, $($again.monsters) now)"
+        $r.safe = [ordered]@{ monsters = $in.monsters; left = $left; again = $again.monsters; pack = $d.pack }
+        Stop-Game
+    }
+    if ('one' -in $want) {
+        Start-Game 'one' -Fresh
+        $d = Ask '/death'
+        Check ($d.rule -eq 'one' -and $d.fires.Count -eq 0) 'one: there are fires'
+        Ask '/questsave' | Out-Null
+        Check (Test-Path (Join-Path $slotDir 'player.dat')) 'one: not saved'
+        Ask '/die' | Out-Null
+        for ($i = 0; $i -lt 30 -and (Test-Path (Join-Path $slotDir 'player.dat')); $i++) { Start-Sleep -Milliseconds 500 }
+        Check (-not (Test-Path (Join-Path $slotDir 'player.dat'))) 'one: a death did not end the game'
+        $r.one = [ordered]@{ fires = $d.fires.Count; saveDeleted = -not (Test-Path (Join-Path $slotDir 'player.dat')) }
+        Stop-Game
+    }
+} finally {
+    Stop-Game
+    Count-Exceptions
+    $r.exceptions = $script:exceptions
+    if ($script:exceptions -gt 0) { $fail += "$($script:exceptions) lines with exceptions in the logs" }
+    $r.failed = $fail
+    $r | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $root "test\shots\death-$Seed.json")
+}
+if ($fail.Count) { Write-Host "FAILED:"; $fail | ForEach-Object { Write-Host "  $_" }; exit 1 }
+Write-Host "passed: $Parts on seed $Seed"
