@@ -18,16 +18,45 @@
 # first opened is gone into, and it is all the same over a save outdoors and a start again.
 # A passing run is the figures, no exceptions in test\game.log (of every game started), and the pictures looked at.
 #
+# It is in parts, all of them run when none is named, in this order (a new part is added the same way: its name in
+# $known, and a block under "if (Want 'name')" where it belongs in the run):
+#
+#   land      the land, the new player's kit and the story's record, the lairs (the fliers' heights), the ruins and
+#             places pictured, the walks to the entrances, the sealed entrances shut
+#   chain     the elder's chain from its first word to its last (its first lairs walkers at level 1), and the rewards' sweep
+#   board     the notice board, its window, every kind of notice, and the quest log
+#   save      into the maze, saved there, the game started again and left from the loaded save
+#   openings  the sealed entrances let go, the first gone into, and all of it over a save outdoors
+#
+# A part run without those before it makes its own start where it has to, and leaves out what rests on them: the board
+# is opened by hand (the elder opens it after his lairs); a save without the chain finds the maze new, its thing lying;
+# the openings without quests done open the first by hand, and nothing has been finished to fall in. Its figures then go
+# to test\shots\overworld-<seed>-<parts>.json.
+#
 #   .\tools\test-overworld.ps1 -Seed 1
+#   .\tools\test-overworld.ps1 -Seed 9 -Parts land,board -Port 47832
+#   .\tools\test-overworld.ps1 -Seed 9 -Parts land -Settings 'story=0'     # any setting of an Adventure, as run-test.ps1 takes them
 param(
     [string]$Seed = '1',
     [int]$Port = 47830,
-    [int]$Slot = 5
+    [int]$Slot = 5,
+    [string]$Parts = '',
+    [string]$Settings = '',
+    # kit: the player the game makes with its starting kit. bare: the one it makes in a slot whose tutorial has not been
+    # seen (any slot never played in): nothing in the pack, level 2. Either is given an Adventure's kit (OverworldKit).
+    [ValidateSet('kit', 'bare')][string]$Player = 'kit'
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
+$known = 'land', 'chain', 'board', 'save', 'openings'
+# (Run with powershell -File, a list arrives as one string: split here.)
+$want = @($Parts -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
+foreach ($p in $want) { if ($p -notin $known) { throw "no such part: $p (the parts are $($known -join ', '))" } }
+$whole = $want.Count -eq 0
+if ($whole) { $want = $known }
+function Want($part) { $want -contains $part }
 $script:exceptions = 0
 $script:games = 0
 function Ask($path) { (Invoke-WebRequest -UseBasicParsing "$u$path" -TimeoutSec 300).Content | ConvertFrom-Json }
@@ -36,7 +65,7 @@ $env:DELVERFLOORS_HOLDOPENINGS = '1'
 function Start-Game {
     # Each start writes test\game.log anew: the last game's exceptions are counted first.
     if ($script:games++ -gt 0 -and (Test-Path $log)) { $script:exceptions += @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count }
-    & (Join-Path $PSScriptRoot 'run-test.ps1') -Level overworld -Seed $Seed -Port $Port -Slot $Slot | Out-Null
+    & (Join-Path $PSScriptRoot 'run-test.ps1') -Level overworld -Seed $Seed -Port $Port -Slot $Slot -Settings $Settings | Out-Null
     for ($i = 0; $i -lt 60; $i++) {
         Start-Sleep 2
         try { $w = Ask '/overworld'; if ($w.level) { return } } catch { }
@@ -63,16 +92,90 @@ function Wait-Level($outdoors) {
 }
 $slotDir = Join-Path $root "test\game\save\$Slot"
 if (Test-Path $slotDir) { Remove-Item -Recurse -Force $slotDir }   # the test copy's own save, never the real game's
-$r = [ordered]@{ seed = $Seed; enterDidNothing = @() }
+# Whether the slot's tutorial has been seen is kept beside the slots (save\game_<slot>.dat), and says which player the
+# game makes: written or taken away here, so a run is the same whatever was run in the slot before.
+$progress = Join-Path $root "test\game\save\game_$Slot.dat"
+if (Test-Path $progress) { Remove-Item -Force $progress }
+if ($Player -eq 'kit') { New-Item -ItemType Directory -Force (Split-Path $progress) | Out-Null; [IO.File]::WriteAllText($progress, "{`n`"sawTutorial`": true`n}") }
+$r = [ordered]@{ seed = $Seed; parts = $want; settings = $Settings; player = $Player; enterDidNothing = @() }
 $fail = @()
+$chain = @()
+$taken = @{}
+$boardPaid = 0
+$boardBefore = $null
+$qlog = $null
+
+# The sealed entrances let go (OverworldOpenings): run in the game the save was loaded in, or the first if no save is made.
+$Openings = {
+    # The ground splits (OverworldOpenings): let go, one sealed entrance opens for 10 quests done and one for every 5
+    # more, its rocks gone and the game's warp in; the elder has a task there, and a place whose quests are done falls in
+    # and leads somewhere new; the elder tells of it; it can be gone into; it stays open over a save.
+    $op1 = Ask '/openings'
+    $wanted = @(0..3 | Where-Object { 10 + 5 * $_ -le $op1.done }).Count
+    $warpsBefore = @((Ask '/overworld').entrances | ForEach-Object { $_.key })
+    Ask '/openings?hold=0' | Out-Null
+    Start-Sleep 4
+    # Too few quests done in this run (the chain and the board were not run): the first is opened by hand, and no place
+    # has had its quests done, so none falls in.
+    $byHand = $wanted -lt 1
+    if ($byHand -and (Want 'chain') -and (Want 'board')) { $fail += "no sealed entrance was due to open for $($op1.done) quests done" }
+    if ($byHand) { Ask '/openings?open=1' | Out-Null; $wanted = 1 }
+    $op = Ask '/openings'
+    $r.openings = [ordered]@{ done = $op.done; opened = $op.opened; wanted = $wanted; byHand = $byHand; reformed = $op.reformed; news = $op.news; sites = @($op.sites | ForEach-Object { "$($_.name) open $($_.open), $($_.rocks) rocks, warp $($_.warp)" }); warps = $op.warps }
+    if ($op.opened -ne $wanted) { $fail += "$($op.opened) sealed entrances opened for $($op.done) quests done, not $wanted" }
+    for ($i = 0; $i -lt @($op.sites).Count; $i++) {
+        $st = $op.sites[$i]
+        if ($i -lt $op.opened -and ($st.rocks -ne 0 -or -not $st.warp)) { $fail += "$($st.name) opened with $($st.rocks) rocks left, warp $($st.warp)" }
+        if ($i -ge $op.opened -and ($st.rocks -lt 9 -or $st.warp)) { $fail += "$($st.name) was opened before its time" }
+    }
+    $qo = Ask '/quests'
+    $first = $op.sites[0]
+    if (-not @($qo.quests | Where-Object { $_.key -eq $first.key }).Count) { $fail += "the elder has no task in $($first.name)" }
+    $warpsAfter = @((Ask '/overworld').entrances | ForEach-Object { $_.key })
+    $fell = @($warpsBefore | Where-Object { $warpsAfter -notcontains $_ })
+    $r.openings.fellIn = $fell
+    if (-not $byHand -and ($op.reformed -lt 1 -or $fell.Count -ne $op.reformed)) { $fail += "no place fell in when the ground split ($($op.reformed), $($fell.Count) keys changed)" }
+    $talk = Ask '/talk'
+    $r.openings.elderSaid = $talk.said
+    if ("$($talk.said)" -notmatch 'split') { $fail += 'the elder said nothing of the ground splitting' }
+    Ask "/monsters?on=0" | Out-Null
+    Ask "/place?floor=A&x=$($first.at[0] + 0.5)&y=$($first.at[1] + 8.5)&bearing=270&pitch=-4" | Out-Null
+    Ask "/shot?name=ow$Seed-opened&frames=90" | Out-Null
+    Ask "/monsters?on=1" | Out-Null
+    $n = [array]::IndexOf($warpsAfter, $first.key)
+    Clear-Screens
+    Ask "/enter?n=$n" | Out-Null
+    $inNew = Wait-Level $false
+    $r.openings.inside = $inNew | Select-Object level, kind, floors, travelKey, monsters
+    if ($inNew.travelKey -ne $first.key) { $fail += "the opened entrance led to $($inNew.travelKey), not $($first.key)" }
+    Ask "/shot?name=ow$Seed-opened-in&frames=120" | Out-Null
+    Ask '/leave' | Out-Null
+    Wait-Level $true | Out-Null
+    Ask '/save' | Out-Null
+}
+
 Start-Game
 try {
     do { Start-Sleep 2; $l = Ask '/layout' } while ($l.fade -gt 0)
     $w = Ask '/overworld'
+    $keys = @($w.entrances | ForEach-Object { $_.key })
+    # The sealed entrances are held shut while the quests and the board are done, so the places they go to stay as they were.
+    Ask '/openings?hold=1' | Out-Null
+    # ------------------------------------------------------------------------------------------------------ land
+    if (Want 'land') {
     $r.land = $w | Select-Object size, kind, things, trees, decorated, builtMs, open, water, sloped, steepest, land, town, houses, roads, tracks, rocks, bushes, props, ruins, shops
     $r.startedMs = [int]((Select-String -Path $log -Pattern 'loading: (\d+) ms' | Select-Object -Last 1).Matches[0].Groups[1].Value)
     $r.paths = Ask '/paths'
     $r.fps = (Ask '/fps?seconds=3').fps
+    # A new Adventure's kit (OverworldKit): one lesser missile wand and no other, a blade in hand, armour worn, a health
+    # potion known for one, bread. And the story's record (OverworldStory), written with the land and on the player.
+    $st = Ask '/story'
+    $r.story = $st | Select-Object story, act, record, player, madeWith, stage
+    $r.kit = [ordered]@{ seenTo = $st.kit; has = $st.has; pack = (Ask '/death').pack }
+    $h = $st.has
+    if ($h.missileWands -ne 1 -or $h.otherWands -ne 0 -or -not $h.blade -or $h.held -ne $h.blade -or -not $h.body -or -not $h.legs -or $h.healthPotions -lt 1 -or -not $h.healthKnown -or $h.bread -lt 1) { $fail += "the new player's kit is not all there: $($h | ConvertTo-Json -Compress)" }
+    $storyWanted = if ($Settings -match '(^|;)\s*story=0') { 0 } else { 1 }
+    if ($st.madeWith -ne $storyWanted -or $st.story -ne $storyWanted -or $st.act -ne $storyWanted -or [bool]$st.record -ne [bool]$storyWanted -or ($storyWanted -and $st.record -ne 'story 1|1||0')) { $fail += "the story's record is not as a new land's should be: $($st | Select-Object story, act, record, player, madeWith | ConvertTo-Json -Compress)" }
     if (-not $w.outdoors -or $w.entrances.Count -ne 4) { $fail += 'not outdoors with four entrances' }
     if ($w.houses -lt 6 -or $w.ruins.Count -ne 3 -or $w.shops.Count -ne 4 -or -not $w.elder) { $fail += 'the town or the ruins are not all there' }
     if ($r.paths.differing -ne 0 -or $r.paths.gridDiffering -ne 0) { $fail += 'the quick path finding differs from the game''s' }
@@ -102,6 +205,25 @@ try {
         Ask "/place?floor=A&x=$($o[0])&y=$($o[1] + 3)&bearing=270&pitch=-6" | Out-Null
         Ask "/shot?name=ow$Seed-lair-$($lair.kind -replace ' ', '')-$($lair.at[0])&frames=60" | Out-Null
     }
+    # The fliers (bats, floating eyes) keep within a blade's reach of the ground outdoors, where the roof is the sky
+    # (OverworldCreatures.keepLow): stood by the first lair of them, their heights over the ground read for 20 seconds.
+    $fl = @($beasts.lairs | Where-Object { $_.kind -in 'BAT', 'EYE', 'VAMPIRE BAT' } | Select-Object -First 1)
+    if ($fl.Count) {
+        Ask "/place?floor=A&x=$($fl[0].one[0])&y=$($fl[0].one[1] + 5)&bearing=270&pitch=4" | Out-Null
+        $most = (Ask '/fliers').most
+        $over = @()
+        for ($i = 0; $i -lt 10; $i++) { Start-Sleep 2; $over += @((Ask '/fliers').fliers | Where-Object { $_.lair -eq $fl[0].id } | ForEach-Object { $_.over }) }
+        $m = $over | Measure-Object -Average -Maximum
+        $r.fliers = [ordered]@{ lair = $fl[0].id; mayBe = $most; samples = $over.Count; mean = [Math]::Round($m.Average, 2); highest = [Math]::Round($m.Maximum, 2) }
+        # Pictured from a little further off, once the red of their blows has gone from the screen (a monster's
+        # blow reddens it even when the player can't be hurt).
+        Ask "/place?floor=A&x=$($fl[0].one[0])&y=$($fl[0].one[1] + 8)&bearing=270&pitch=2" | Out-Null
+        $tries = 0
+        do { Start-Sleep 1; $l = Ask '/layout'; $tries++ } while ($l.fade -gt 0 -and $tries -lt 20)
+        Ask "/shot?name=ow$Seed-fliers&frames=30" | Out-Null
+        # (One flown off a crag is over the low ground for a moment as it comes down: the mean is judged, the highest only kept.)
+        if ($over.Count -lt 10 -or $m.Average -gt $most + 0.05) { $fail += "the fliers of $($fl[0].id) were $([Math]::Round($m.Average, 2)) over the ground on average, $([Math]::Round($m.Maximum, 2)) at most" }
+    } else { $r.fliers = 'no lair of fliers in this land' }
     Ask "/monsters?on=0" | Out-Null
     Ask "/place?floor=A&x=$($w.town[0] + 0.5)&y=$($w.town[1] + 6.5)&bearing=270&pitch=0" | Out-Null
     # On foot to every entrance, over the slopes and through the water.
@@ -125,7 +247,6 @@ try {
     }
     # The sealed entrances (OverworldOpenings): four, far out, filled with rock, no way in; held shut while the elder's
     # quests and the board are done, so the places they go to stay as they were, and opened at the end.
-    Ask '/openings?hold=1' | Out-Null
     $op0 = Ask '/openings'
     $r.sealedAtStart = @($op0.sites | ForEach-Object { "$($_.name) ($($_.key)) ring $($_.ring) at $($_.at -join ','), $($_.rocks) rocks" })
     if (@($op0.sites).Count -ne 4 -or @($op0.sites | Where-Object { $_.open -or $_.warp -or $_.rocks -lt 9 }).Count) { $fail += 'the sealed entrances were not four, shut, with their rocks' }
@@ -140,6 +261,9 @@ try {
     Ask "/monsters?on=1" | Out-Null
     Ask '/enter?n=0&look=1' | Out-Null
     Ask "/shot?name=ow$Seed-entrance&frames=90" | Out-Null
+    }   # land
+    # ------------------------------------------------------------------------------------------------------ chain
+    if (Want 'chain') {
     # The elder's chain (OverworldQuests): small tasks first, then the fetches; every entrance a small task and a fetch.
     $goldBefore = (Ask '/overworld').gold
     # The board is shut until the elder sends the player to it, after his lairs (OverworldBoard.opens).
@@ -154,9 +278,15 @@ try {
     $r.firstWord = $first.said
     $chain = @((Ask '/quests').quests)
     $r.chainAsBegun = $chain | Select-Object type, key, ring, need, reward
-    $keys = @($w.entrances | ForEach-Object { $_.key })
     $clears = @($chain | Where-Object { $_.type -eq 'clear' }).Count
     if ($chain.Count -ne 8 + $clears -or $clears -ne 3) { $fail += "the chain has $($chain.Count) quests, $clears of them lairs, not 3 and 8" }
+    # The elder's first lairs are never of fliers, which a dagger can't fight, and their creatures are at level 1.
+    $r.firstLairs = @()
+    foreach ($c in @($chain | Where-Object { $_.type -eq 'clear' })) {
+        $lair = $w.beasts.lairs | Where-Object { $_.id -eq $c.key }
+        $r.firstLairs += "$($lair.kind) in $($lair.place), levels $($lair.levels -join ' to ')"
+        if ($lair.kind -in 'BAT', 'EYE', 'VAMPIRE BAT' -or $lair.levels[1] -ne 1) { $fail += "the elder's first lairs have $($lair.kind) of level $($lair.levels[1]) at $($lair.id)" }
+    }
     if (@($chain[0..2] | Where-Object { $_.type -ne 'clear' }).Count -or $first.held.type -ne 'clear') { $fail += 'the chain does not begin with the lairs to clear' }
     if ($chain[$clears].type -ne 'kill' -or $chain[$clears].key -ne $keys[0]) { $fail += 'the first quest past the lairs is not a kill in the nearest entrance' }
     foreach ($t in 'clear', 'kill', 'deep', 'slay', 'fetch') { if (-not @($chain | Where-Object { $_.type -eq $t }).Count) { $fail += "no $t in the chain" } }
@@ -335,9 +465,14 @@ try {
         if (@($end.lairs | Where-Object { $_.id -eq $c.key -and $_.alive -gt 0 }).Count) { $fail += "the lair $($c.key) has creatures alive again" }
     }
     Ask "/shot?name=ow$Seed-back-out&frames=90" | Out-Null
+    }   # chain
+    # ------------------------------------------------------------------------------------------------------ board
+    if (Want 'board') {
     # The town's notice board (OverworldBoard). The beasts stay in the level while it is used: a lair held out by
     # /monsters?on=0 looks empty, and a notice put up for it then fills it again.
     Ask '/monsters?on=1' | Out-Null
+    # Without the chain run, the board is shut still: opened by hand, as the elder opens it after his lairs.
+    if (-not (Want 'chain')) { $r.boardOpenedByHand = (Ask '/board?open=1').open }
     Clear-Screens
     $b = Ask '/board'
     $r.boardAtStart = [ordered]@{ notices = @($b.notices | Select-Object type, key, need, reward, brief); grounds = $b.grounds; hermit = $b.hermit; papers = $b.papersShown }
@@ -468,9 +603,14 @@ try {
     $boardBefore = $b
     # The quest log (OverworldLog): every quest paid is in it, and its figures tally with the elder's and the board's.
     $qlog = Ask '/questlog'
-    $elderGold = ((Ask '/quests').quests | Measure-Object reward -Sum).Sum
+    # (After the chain every quest of the elder's is done; without it, none, and the log says "0", or "0 of" his chain
+    # once it has been read.)
+    $eldersAll = @((Ask '/quests').quests)
+    $eldersDone = @($eldersAll | Where-Object { $_.state -eq 2 })
+    $elderGold = [int]($eldersDone | Measure-Object reward -Sum).Sum
+    $eldersSaid = if ($eldersDone.Count) { "$($eldersDone.Count) of $($eldersAll.Count)" } else { '0' }
     $r.questLog = [ordered]@{ done = @($qlog.done).Count; figures = $qlog.figures; elder = $qlog.elder; notice = $qlog.notice; newest = @($qlog.done | Select-Object -First 3) }
-    if (@($qlog.done).Count -ne $chain.Count + $b.paid -or $qlog.figures."Elder's quests" -ne "$($chain.Count) of $($chain.Count)" -or [int]$qlog.figures.'Notices done' -ne $b.paid -or [int]$qlog.figures.'Gold from quests' -ne $elderGold + $boardPaid -or [int]$qlog.figures.'Townsfolk rescued' -ne $b.townsfolk) { $fail += 'the quest log does not tally with the quests paid' }
+    if (@($qlog.done).Count -ne $eldersDone.Count + $b.paid -or $qlog.figures."Elder's quests" -notin $eldersSaid, "0 of $($eldersAll.Count)" -or [int]$qlog.figures.'Notices done' -ne $b.paid -or [int]$qlog.figures.'Gold from quests' -ne $elderGold + $boardPaid -or [int]$qlog.figures.'Townsfolk rescued' -ne $b.townsfolk) { $fail += 'the quest log does not tally with the quests paid' }
     # Its three pages, each pictured; the window turned to each by the page's name.
     Ask '/questlog?open=1&tab=current' | Out-Null
     foreach ($page in 'current', 'done', 'deeds') {
@@ -480,27 +620,47 @@ try {
     }
     Ask '/questlog?shut=1&tab=current' | Out-Null
     Start-Sleep 1
-    # Into the maze again: the saved one, its thing not put in again; saved there, the game started again, left from the loaded save.
+    }   # board
+    # ------------------------------------------------------------------------------------------------------ save
+    if (Want 'save') {
+    # Into the maze (again, after the chain: the saved one, its thing not put in again; without the chain a new one, its
+    # thing lying there); saved there, the game started again, left from the loaded save.
+    if (-not $boardBefore) { $boardBefore = Ask '/board' }
+    $r.gold = (Ask '/overworld').gold
+    $questsBefore = @((Ask '/quests').quests | ForEach-Object { "$($_.type) $($_.key) $($_.state)" }) -join '; '
+    $storyBefore = Ask '/story'
     Clear-Screens
     Ask '/enter?n=1' | Out-Null
     $again = Wait-Level $false
     $qa = Ask '/quests'
     $r.mazeAgain = [ordered]@{ level = $again.level; kind = $again.kind; monsters = $again.monsters; orbsLying = $again.orbsLying; thingsLying = $qa.lying; marked = $qa.marked }
-    if ($again.orbsLying -ne 0 -or $qa.lying -ne 0 -or $qa.marked -ne 1) { $fail += 'the maze was made anew, or its thing put in again' }
+    $lying = if ($taken.ContainsKey($keys[1])) { 0 } else { 1 }
+    if ($again.orbsLying -ne 0 -or $qa.lying -ne $lying -or $qa.marked -ne 1) { $fail += 'the maze was made anew, or its thing put in again' }
+    # The quest log as it is saved: read here, inside, as going in can be the first time this place is seen.
+    $qlog = Ask '/questlog'
     Ask '/save' | Out-Null
+    }   # save, as far as the save
+    elseif (Want 'openings') { . $Openings }
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
+if (Want 'save') {
 Start-Game
 try {
     $loaded = Ask '/overworld'
     $r.loaded = $loaded | Select-Object level, kind, floors, travelKey, gold, player
     if ($loaded.kind -ne 'maze' -or $loaded.gold -ne $r.gold) { $fail += 'the save made inside the maze did not load as it was' }
+    # The story's act is known inside a place by the line on the player, and outdoors by the land's record.
+    $storyIn = Ask '/story'
     Ask '/openings?hold=1' | Out-Null
     Ask '/leave' | Out-Null
     $out = Wait-Level $true
     $r.outAfterLoad = $out | Select-Object level, kind, player, things
+    $storyOut = Ask '/story'
+    $r.storyAfterLoad = [ordered]@{ inside = $storyIn | Select-Object outdoors, act, player; outdoors = $storyOut | Select-Object outdoors, story, act, record, player, madeWith }
+    if ($storyIn.act -ne $storyBefore.act -or $storyOut.act -ne $storyBefore.act -or $storyOut.record -ne $storyBefore.record -or $storyOut.madeWith -ne $storyBefore.madeWith -or $storyOut.player -ne $storyBefore.player) { $fail += "the story's record was not as it was over the save: $($r.storyAfterLoad | ConvertTo-Json -Compress -Depth 4)" }
     $ql = Ask '/quests'
     $r.questsAfterLoad = $ql.quests
-    if (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count) { $fail += 'the elder forgot the quests over the save' }
+    if ((@($ql.quests | ForEach-Object { "$($_.type) $($_.key) $($_.state)" }) -join '; ') -ne $questsBefore) { $fail += 'the elder forgot the quests over the save' }
+    if ((Want 'chain') -and (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count)) { $fail += 'the elder forgot the quests over the save' }
     $qa = Ask '/questlog'
     $r.questLogAfterLoad = [ordered]@{ done = @($qa.done).Count; figures = $qa.figures }
     foreach ($f in "Elder's quests", 'Notices done', 'Gold from quests', 'Townsfolk rescued', 'Places explored') { if ($qa.figures.$f -ne $qlog.figures.$f) { $fail += "the quest log's $f was not as it was over the save" } }
@@ -509,47 +669,10 @@ try {
     $r.boardAfterLoad = [ordered]@{ posted = $bl.posted; paid = $bl.paid; townsfolk = $bl.townsfolk; papers = $bl.papersShown; notices = @($bl.notices | ForEach-Object { $_.brief }) }
     if ($bl.posted -ne $boardBefore.posted -or $bl.paid -ne $boardBefore.paid -or $bl.townsfolk -ne $boardBefore.townsfolk -or (@($bl.notices | ForEach-Object { $_.key }) -join ',') -ne (@($boardBefore.notices | ForEach-Object { $_.key }) -join ',')) { $fail += 'the board was not as it was over the save' }
     Ask "/shot?name=ow$Seed-out-after-load&frames=90" | Out-Null
-    # The ground splits (OverworldOpenings): let go, one sealed entrance opens for 10 quests done and one for every 5
-    # more, its rocks gone and the game's warp in; the elder has a task there, and a place whose quests are done falls in
-    # and leads somewhere new; the elder tells of it; it can be gone into; it stays open over a save.
-    $op1 = Ask '/openings'
-    $want = @(0..3 | Where-Object { 10 + 5 * $_ -le $op1.done }).Count
-    $warpsBefore = @((Ask '/overworld').entrances | ForEach-Object { $_.key })
-    Ask '/openings?hold=0' | Out-Null
-    Start-Sleep 4
-    $op = Ask '/openings'
-    $r.openings = [ordered]@{ done = $op.done; opened = $op.opened; wanted = $want; reformed = $op.reformed; news = $op.news; sites = @($op.sites | ForEach-Object { "$($_.name) open $($_.open), $($_.rocks) rocks, warp $($_.warp)" }); warps = $op.warps }
-    if ($op.opened -ne $want -or $want -lt 1) { $fail += "$($op.opened) sealed entrances opened for $($op.done) quests done, not $want" }
-    for ($i = 0; $i -lt @($op.sites).Count; $i++) {
-        $st = $op.sites[$i]
-        if ($i -lt $op.opened -and ($st.rocks -ne 0 -or -not $st.warp)) { $fail += "$($st.name) opened with $($st.rocks) rocks left, warp $($st.warp)" }
-        if ($i -ge $op.opened -and ($st.rocks -lt 9 -or $st.warp)) { $fail += "$($st.name) was opened before its time" }
-    }
-    $qo = Ask '/quests'
-    $first = $op.sites[0]
-    if (-not @($qo.quests | Where-Object { $_.key -eq $first.key }).Count) { $fail += "the elder has no task in $($first.name)" }
-    $warpsAfter = @((Ask '/overworld').entrances | ForEach-Object { $_.key })
-    $fell = @($warpsBefore | Where-Object { $warpsAfter -notcontains $_ })
-    $r.openings.fellIn = $fell
-    if ($op.reformed -lt 1 -or $fell.Count -ne $op.reformed) { $fail += "no place fell in when the ground split ($($op.reformed), $($fell.Count) keys changed)" }
-    $talk = Ask '/talk'
-    $r.openings.elderSaid = $talk.said
-    if ("$($talk.said)" -notmatch 'split') { $fail += 'the elder said nothing of the ground splitting' }
-    Ask "/monsters?on=0" | Out-Null
-    Ask "/place?floor=A&x=$($first.at[0] + 0.5)&y=$($first.at[1] + 8.5)&bearing=270&pitch=-4" | Out-Null
-    Ask "/shot?name=ow$Seed-opened&frames=90" | Out-Null
-    Ask "/monsters?on=1" | Out-Null
-    $n = [array]::IndexOf($warpsAfter, $first.key)
-    Clear-Screens
-    Ask "/enter?n=$n" | Out-Null
-    $inNew = Wait-Level $false
-    $r.openings.inside = $inNew | Select-Object level, kind, floors, travelKey, monsters
-    if ($inNew.travelKey -ne $first.key) { $fail += "the opened entrance led to $($inNew.travelKey), not $($first.key)" }
-    Ask "/shot?name=ow$Seed-opened-in&frames=120" | Out-Null
-    Ask '/leave' | Out-Null
-    Wait-Level $true | Out-Null
-    Ask '/save' | Out-Null
+    if (Want 'openings') { . $Openings }
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
+}   # save, from the loaded save
+if (Want 'openings') {
 Start-Game
 try {
     $os = Ask '/openings'
@@ -558,11 +681,12 @@ try {
     $warpsLoaded = @((Ask '/overworld').entrances | ForEach-Object { $_.key })
     if (($warpsLoaded -join ',') -ne ($warpsAfter -join ',')) { $fail += "the ways down were not as they were over the save: $($warpsLoaded -join ', ')" }
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
+}   # openings, over a save
 $r.screensCleared = $script:screensCleared
 $r.exceptions = $script:exceptions + @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count
 if ($r.exceptions -gt 0) { $fail += 'exceptions in test\game.log' }
 $r.failed = $fail
-$file = Join-Path $root "test\shots\overworld-$Seed.json"
+$file = Join-Path $root "test\shots\overworld-$Seed$(if ($whole) { '' } else { '-' + ($want -join '-') }).json"
 $r | ConvertTo-Json -Depth 6 | Set-Content $file
 Write-Host "Figures in $file"
 if ($fail.Count) { Write-Host "FAILED: $($fail -join '; ')"; exit 1 } else { Write-Host 'Passed (now look at the pictures).' }
