@@ -27,6 +27,9 @@
 #   board     the notice board, its window, every kind of notice, and the quest log
 #   save      into the maze, saved there, the game started again and left from the loaded save
 #   openings  the sealed entrances let go, the first gone into, and all of it over a save outdoors
+#   castle    the story's castle, in games of its own from a new save: the hill walked to, the castle risen (saved
+#             part-way up), its wards broken one by one, each stage asked for twice, saved, loaded and pictured with
+#             everything drawn beside it; in by its gate, a fall and a waking by its fire, and out
 #
 # A part run without those before it makes its own start where it has to, and leaves out what rests on them: the board
 # is opened by hand (the elder opens it after his lairs); a save without the chain finds the maze new, its thing lying;
@@ -50,7 +53,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
-$known = 'land', 'chain', 'board', 'save', 'openings'
+$known = 'land', 'chain', 'board', 'save', 'openings', 'castle'
 # (Run with powershell -File, a list arrives as one string: split here.)
 $want = @($Parts -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
 foreach ($p in $want) { if ($p -notin $known) { throw "no such part: $p (the parts are $($known -join ', '))" } }
@@ -682,6 +685,204 @@ try {
     if (($warpsLoaded -join ',') -ne ($warpsAfter -join ',')) { $fail += "the ways down were not as they were over the save: $($warpsLoaded -join ', ')" }
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
 }   # openings, over a save
+if (Want 'castle') {
+# The story's castle outdoors (OverworldCastle), in games of its own from a new save, with fires to rest by.
+$given = $Settings
+$Settings = (@($given, 'death=found') | Where-Object { $_ }) -join ';'
+if (Test-Path $slotDir) { Remove-Item -Recurse -Force $slotDir }
+$c = [ordered]@{ pictures = @(); stages = @() }
+$r.castle = $c
+function Keep($path = '') { Ask "/keep$path" }
+function Next-Game { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null; Start-Game; do { Start-Sleep 2; $l = Ask '/layout' } while ($l.fade -gt 0); Ask '/monsters?on=0' | Out-Null }
+# A view of the castle, dx and dy squares from its middle and h over its ground (0: standing on the ground).
+$views = [ordered]@{ air = 16, 24, 9, 235, -12; front = 0, 21, 3, 270, 2; gate = 0, 'r+4.5', 0, 270, 0; court = 0, 3, 0, 90, 5; keep = 0, 2, 0, 270, 8; back = '-r-6', '-r-6', 8, 45, -10 }
+function Stand-To($k, $v) {
+    $at = @(foreach ($d in $v[0], $v[1]) { if ("$d" -match '^(-?)r([+-][\d.]+)$') { [double]"$($Matches[1])$($k.half)" + [double]$Matches[2] } else { [double]$d } })
+    $h = if ($v[2]) { "&feet=$($k.ground + $v[2])&hold=1" } else { '' }
+    Ask "/place?floor=A&x=$($k.at[0] + 0.5 + $at[0])&y=$($k.at[1] + 0.5 + $at[1])&bearing=$($v[3])&pitch=$($v[4])$h" | Out-Null
+}
+# Each view pictured with only what can be seen drawn (the picture kept) and with everything drawn: they must be the same.
+function Picture-Castle($tag, $only) {
+    $k = Keep
+    Ask '/clock?scale=0' | Out-Null
+    foreach ($n in $views.Keys) {
+        if ($only -and $n -notin $only) { continue }
+        Stand-To $k $views[$n]
+        Start-Sleep -Milliseconds 1200   # come to rest on the ground, and what was said gone or still
+        Same-Drawn "$tag-$n" 10 -Again
+    }
+    Ask '/clock?scale=1' | Out-Null
+}
+# The picture just taken against the same with everything drawn (Again: taken here, and up to three times: the player may still be moving).
+function Same-Drawn($name, $frames, [switch]$Again) {
+    for ($try = 0; $try -lt $(if ($Again) { 3 } else { 1 }); $try++) {
+        if ($Again) { Ask "/shot?name=ow$Seed-castle-$name&frames=60" | Out-Null }
+        Ask '/cut?on=0' | Out-Null
+        Ask "/shot?name=ow$Seed-castle-all&frames=$frames" | Out-Null
+        Ask '/cut?on=1' | Out-Null
+        $d = Ask "/diff?a=ow$Seed-castle-$name&b=ow$Seed-castle-all"
+        $by = [double]($d.pixelsDiffering -replace '%', '')
+        if ($by -le 0.05) { break }
+    }
+    $c.pictures += "${name}: $($d.pixelsDiffering) differ with everything drawn$(if ($try) { ", taken $($try + 1) times" })"
+    if ($by -gt 0.05) { $script:fail += "castle: $name is not the same with everything drawn ($($d.pixelsDiffering))" }
+}
+function Note($ok, $said) { if (-not $ok) { $script:fail += "castle: $said" } }
+# What stands at a stage: the squares as planned, the wards' fires, the gate's rock or its warp, the ways in on foot.
+function Check-Stage($k, $n, $when) {
+    $c.stages += "${when}: stage $($k.stage), stands $($k.stands), $($k.wardsAlight) wards alight with $($k.wardFires) fires, $($k.gateRocks) rocks in the gate, blocked $($k.gateBlocked), warp $($k.warp), $($k.torches) torches, $($k.otherRocks) fallen stones, walk to site $($k.walkToSite), court $($k.walkToCourt), door $($k.walkToDoor)"
+    Note ($k.stage -eq $n -and $k.stands -and -not $k.rising) "${when}: not standing at stage $n ($($k.record))"
+    if ($n -lt 0) { Note (-not $k.wardsAlight -and -not $k.gateBlocked -and -not $k.warp) "${when}: something of the castle is there before its day"; return }
+    Note ($k.wardsAlight -eq 4 - $n -and $k.wardFires -eq 4 - $n) "${when}: $($k.wardsAlight) wards alight"
+    $open = $n -eq 4
+    Note ($k.gateBlocked -ne $open -and ($k.gateRocks -eq 0) -eq $open -and $k.warp -eq $open -and ($k.torches -eq 4) -eq $open) "${when}: the gate is not as it should be"
+    Note ($k.walkToSite -gt 0 -and ($k.walkToCourt -gt 0) -eq $open -and ($k.walkToDoor -gt 0) -eq $open) "${when}: the ways in on foot are wrong ($($k.walkToSite), $($k.walkToCourt), $($k.walkToDoor))"
+    Note ($k.thingsInStone -eq 0) "${when}: $($k.thingsInStone) things in its stone"
+}
+# Asked for a stage twice: the second time nothing changes.
+function Twice($n) {
+    Keep "?stage=$n&now=1" | Out-Null
+    $a = Keep; Start-Sleep 1
+    $b = Keep "?stage=$n"
+    Start-Sleep 1
+    $b = Keep
+    $same = { param($k) "$($k.record) $($k.wardsAlight) $($k.wardFires) $($k.gateRocks) $($k.otherRocks) $($k.torches) $($k.warp) $($k.rising)" }
+    Note ((& $same $a) -eq (& $same $b)) "stage $n asked for twice: $(& $same $a), then $(& $same $b)"
+    $b
+}
+function Fall-Here {
+    Ask '/overlays?clear=1' | Out-Null
+    Ask '/die?gold=77' | Out-Null
+    for ($i = 0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; try { Ask '/overlays?clear=1' | Out-Null; $d = Ask '/death'; if ($d.falls -and -not $d.fallen) { Start-Sleep 1; return (Ask '/death') } } catch { } }
+    throw 'the player never woke'
+}
+# A walk straight at a square, from outside: where it ended.
+function Walk-At($x, $y, $dx, $dy) {
+    Ask "/place?floor=A&x=$x&y=$y&bearing=0&pitch=0" | Out-Null
+    $w = Ask "/walk?dx=$dx&dy=$dy&speed=0.05&seconds=3"
+    , @([double]($w.end -replace '^\(([^,]+), ([^,]+),.*$', '$1'), [double]($w.end -replace '^\(([^,]+), ([^,]+),.*$', '$2'))
+}
+try {
+    Next-Game
+    $k = Keep
+    if ($given -match '(^|;)\s*story=0') {
+        $c.none = -not $k.castle
+        Note (-not $k.castle) 'a land without the story has a castle'
+    } else {
+    $x = $k.at[0]; $y = $k.at[1]; $half = $k.half
+    $c.site = $k | Select-Object at, half, kind, ground, walkAtSite, walkToSite, key, site, fire
+    Note ($k.castle -and $k.site -and $k.fire) 'no hill, no place to stand or no fire'
+    Check-Stage $k (-1) 'before'
+    # On foot from the town to where the stones are looked at.
+    Ask "/place?floor=A&x=$($w.town[0] + 0.5)&y=$($w.town[1] + 6.5)&bearing=270&pitch=0" | Out-Null
+    $g = Ask "/goto?x=$([Math]::Floor($k.site[0]))&y=$([Math]::Floor($k.site[1]))&speed=0.08&seconds=150"
+    $c.walkedToSite = $g.arrived
+    Note $g.arrived 'the stones could not be walked to from the town'
+    Picture-Castle 'before' @('air', 'front', 'gate', 'back')
+    # Rested by the fire at the stones, then fallen where the castle's east wall will be: what is lost lies on ground that changes.
+    $fires = @((Ask '/death').fires)
+    $mine = [array]::IndexOf(@($fires | ForEach-Object { $_.id }), 'dfo-fire-castle')
+    Ask "/rest?n=$mine" | Out-Null
+    Start-Sleep 1
+    Ask "/place?floor=A&x=$($x + $half - 0.5)&y=$($y + 0.5)&bearing=0&pitch=0" | Out-Null
+    Start-Sleep 1
+    $d = Fall-Here
+    $c.fellBefore = [ordered]@{ lost = $d.lost.at; wokeBy = ($d.fires | Where-Object { $_.id -eq $d.rested }).place }
+    Note ($d.lost.gold -eq 77 -and [Math]::Abs($d.lost.at[0] - $x - $half + 0.5) -lt 1 -and $c.fellBefore.wokeBy -eq 'the old stones') "the fall on the hill: lost at $($d.lost.at), woke by $($c.fellBefore.wokeBy)"
+    # The day: it rises. Pictured as it comes, saved part-way (the save the next game starts from), and left to stand.
+    Start-Sleep 9   # what is said on waking is gone, or it goes between two pictures
+    Stand-To $k $views.air
+    Ask "/shot?name=ow$Seed-castle-rise-0&frames=60" | Out-Null
+    Keep '?stage=0' | Out-Null
+    $c.risen = @()
+    for ($i = 1; $i -le 4; $i++) {
+        Start-Sleep -Milliseconds 700
+        $m = Keep
+        $c.risen += $m.risen
+        Ask "/shot?name=ow$Seed-castle-rise-$i&frames=3" | Out-Null
+        if ($i -eq 3) { Note ($m.rising -and $m.risen -gt 0.1 -and $m.risen -lt 1) "not part-way up when saved ($($m.risen))"; Ask '/save' | Out-Null }
+    }
+    for ($i = 0; $i -lt 20 -and (Keep).rising; $i++) { Start-Sleep -Milliseconds 500 }
+    Ask '/clock?scale=0' | Out-Null
+    Ask "/shot?name=ow$Seed-castle-stood&frames=4" | Out-Null
+    Same-Drawn 'stood' 4
+    Ask '/clock?scale=1' | Out-Null
+    $k = Keep
+    $c.rise = $k.lastRise
+    Check-Stage $k 0 'risen'
+    $d = Ask '/death'
+    $c.lostMovedTo = $d.lost.at
+    Note ([Math]::Max([Math]::Abs($d.lost.at[0] - $x - 0.5), [Math]::Abs($d.lost.at[1] - $y - 0.5)) -gt $half + 0.5 -and $d.shownHere -eq 3) "what was lost is still in the stone, or not shown ($($d.lost.at), $($d.shownHere))"
+    # The save made part-way: the castle stands when it is loaded, with everything on it.
+    Next-Game
+    Check-Stage (Keep) 0 'saved as it rose, loaded'
+    Check-Stage (Twice 0) 0 'asked twice'
+    Picture-Castle 'risen'
+    $before = Ask '/death'
+    Ask '/lost?off=0' | Out-Null
+    Start-Sleep 1
+    $d = Ask '/death'
+    Note (-not $d.lost -and $d.gold -ge 77) 'what was lost could not be taken back from beside the castle'
+    # The wards, one a game: the first picture is taken a few frames after the wall fell, before the slow reading of the whole land comes round.
+    foreach ($n in 1..4) {
+        if ($n -eq 4) {
+            Ask "/rest?n=$mine" | Out-Null
+            Start-Sleep 1
+            $k = Keep
+            # Through the gate's rock or over the rubble there is no way in.
+            $c.triedTheWalls = @()
+            foreach ($off in 0, -1, 1) { $e = Walk-At ($x + 0.5 + $off) ($y + $half + 3.5) 0 -1; $c.triedTheWalls += "gate $($e -join ', ')"; Note ($e[1] -gt $y + $half + 0.2) "walked into the shut gate to $($e -join ', ')" }
+            foreach ($off in 4..($half - 3)) { $e = Walk-At ($x + 0.5 - $off) ($y + $half + 2.5) 0 -1; $c.triedTheWalls += "front $($e -join ', ')"; Note ($e[1] -gt $y + $half - 0.2) "walked over the fallen front wall to $($e -join ', ')" }
+            foreach ($off in ($half - 3), ($half - 4), ($half - 5)) { $e = Walk-At ($x - $half - 1.5) ($y + 0.5 + $off) 1 0; $c.triedTheWalls += "side $($e -join ', ')"; Note ($e[0] -lt $x - $half + 1.2) "walked over the fallen side wall to $($e -join ', ')" }
+        }
+        Stand-To (Keep) $views.air
+        Ask '/clock?scale=0' | Out-Null
+        Ask "/shot?name=ow$Seed-castle-all&frames=30" | Out-Null
+        Keep "?stage=$n" | Out-Null
+        Ask "/shot?name=ow$Seed-castle-broke$n&frames=6" | Out-Null
+        Same-Drawn "broke$n" 6
+        Ask '/clock?scale=1' | Out-Null
+        Check-Stage (Twice $n) $n "ward $n broken"
+        Picture-Castle "stage$n"
+        Ask '/save' | Out-Null
+        Next-Game
+        Check-Stage (Keep) $n "stage $n loaded"
+        if ($n -in 1, 4) { Picture-Castle "loaded$n" @('air', 'court') }
+    }
+    # In by the gate and the keep's door, on foot from the fire.
+    Ask "/rest?n=$mine&look=1" | Out-Null
+    $g = Ask "/goto?x=$x&y=$($y - 1)&speed=0.05&seconds=60"
+    $c.walkedToDoor = $g.arrived
+    Note $g.arrived 'could not walk through the open gate to the keep''s door'
+    Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=1' | Out-Null
+    $in = Wait-Level $false
+    $lord = Ask '/boss'
+    $c.inside = [ordered]@{ level = $in.level; kind = $in.kind; floors = $in.floors; key = $in.travelKey; monsters = $in.monsters; lord = @($lord.bosses | ForEach-Object { "$($_.name) of level $($_.level) on floor $($_.floor)" }); loadingMs = [int]((Select-String -Path $log -Pattern 'loading: (\d+) ms' | Select-Object -Last 1).Matches[0].Groups[1].Value) }
+    Note ($in.kind -eq 'castle' -and $in.floors -eq 6 -and $in.travelKey -eq $k.key -and @($lord.bosses).Count -eq 1) "behind the gate: $($c.inside | ConvertTo-Json -Compress)"
+    Ask "/shot?name=ow$Seed-castle-inside&frames=90" | Out-Null
+    # Saved inside, the game started again; fallen there: awake by the gate's fire, the pack left below; in again and out.
+    Ask '/save' | Out-Null
+    Next-Game
+    $in = Ask '/overworld'
+    Note ($in.kind -eq 'castle' -and $in.travelKey -eq $k.key) "the save made inside the castle did not load as it was ($($in.kind))"
+    $d = Fall-Here
+    $by = $d.fires | Where-Object { $_.id -eq 'dfo-fire-castle' }
+    $o = Ask '/overworld'
+    $c.fellInside = [ordered]@{ lost = $d.lost.place; wokeBy = $by.place; at = $o.player; stand = $by.stand }
+    Note ($o.outdoors -and $by.place -eq 'the castle gate' -and [Math]::Abs($o.player[0] - $by.stand[0]) + [Math]::Abs($o.player[1] - $by.stand[1]) -lt 0.8 -and $d.lost.place -eq 'The Risen Castle') "fallen in the castle: $($c.fellInside | ConvertTo-Json -Compress)"
+    Ask "/shot?name=ow$Seed-castle-woken&frames=60" | Out-Null
+    Ask "/enter?n=$((Keep).entrance)" | Out-Null
+    $in = Wait-Level $false
+    Note ((Ask '/death').shownHere -eq 3) 'what was lost in the castle is not shown there'
+    Ask '/leave' | Out-Null
+    $o = Wait-Level $true
+    $c.cameOut = $o.player
+    Note ([Math]::Abs($o.player[0] - $x - 0.5) -lt 0.6 -and $o.player[1] -gt $y - 1 -and $o.player[1] -lt $y + 3) "came out at $($o.player), not before the keep's door"
+    Check-Stage (Keep) 4 'come back out'
+    Ask "/shot?name=ow$Seed-castle-out&frames=90" | Out-Null
+    }
+} finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null; $Settings = $given }
+}   # castle
 $r.screensCleared = $script:screensCleared
 $r.exceptions = $script:exceptions + @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count
 if ($r.exceptions -gt 0) { $fail += 'exceptions in test\game.log' }
