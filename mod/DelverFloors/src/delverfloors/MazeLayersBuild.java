@@ -37,8 +37,9 @@ import java.util.Random;
  * prefabs and decoration, its markers turned into torches, monsters (of the layer's theme), loot, a secret at the
  * furthest dead end, piles and traps, half a floor's each. Nothing is kept on a square of another layer's floor (above a
  * tall room, the room's floor seen from its upper layers), on a ramp, a gallery's stair or by a hole; nothing solid by a
- * passage or on a gallery's ledge, where it could close the way; no trap where two parts share the square. Not yet: the
- * game's rooms, our caverns (their slots are plain tall rooms), furnished rooms, doors. A light near squares another part
+ * passage or on a gallery's ledge, where it could close the way; no trap where two parts share the square. The game's
+ * rooms go in their slots (piece), our caverns in theirs (cavern), and plain rooms are furnished (Sets, for MazeSets). Not
+ * yet: doorways and doors (MAZE-LAYERS.md has what else is left). A light near squares another part
  * shares is put in that part too, casting no shadows in either, so a crossing sees the same light on both sides.
  */
 final class MazeLayersBuild {
@@ -63,7 +64,9 @@ final class MazeLayersBuild {
     private List<Array<EditorMarker>> pieceMarks;
     private final java.util.Set<String> piecesUsed = new java.util.HashSet<String>();
     private final Map<String, List<Object[]>> pieceLists = new java.util.HashMap<String, List<Object[]>>();
-    int pieces, caverns, piecesRefused, furnished;
+    int pieces, caverns, piecesRefused, furnished, niches;
+    /** Each layer's niches (local x, y, the way to the rock behind) and the places where three passages or more meet. */
+    private List<List<int[]>> nicheList, meets;
     /** What each room is furnished as (MazeSets), by its number; null for nothing in particular. */
     private String[] sets;
     /** How many rooms of each set, for the log. */
@@ -109,9 +112,17 @@ final class MazeLayersBuild {
         long planned = System.nanoTime();
         MazeLayersBuild b = new MazeLayersBuild(m, settings);
         b.make();
-        Main.log(String.format(Locale.ROOT, "the maze in layers: %s; %d torches, %d lights shared with other parts (%d copies); %d of the game's rooms (%d tried and not joined on foot), %d caverns, %d props of the rooms' sets, %d monsters, %d items, %d props, %d traps, %d things taken off; the level %d by %d squares; planned in %d ms, built in %d ms",
-                m.describe(), b.torches, b.lightsShared, b.lightsCopied, b.pieces, b.piecesRefused, b.caverns, b.furnished, b.monsters, b.items, b.props, b.traps, b.thingsOff, b.level.width, b.level.height, (planned - began) / 1000000L, (System.nanoTime() - planned) / 1000000L));
+        Main.log(String.format(Locale.ROOT, "the maze in layers: %s; %d torches, %d lights shared with other parts (%d copies); %d of the game's rooms (%d tried and not joined on foot), %d caverns, %d props of the rooms' sets and passages, %d niches, %d monsters, %d items, %d props, %d traps, %d things taken off; the level %d by %d squares; planned in %d ms, built in %d ms",
+                m.describe(), b.torches, b.lightsShared, b.lightsCopied, b.pieces, b.piecesRefused, b.caverns, b.furnished, b.niches, b.monsters, b.items, b.props, b.traps, b.thingsOff, b.level.width, b.level.height, (planned - began) / 1000000L, (System.nanoTime() - planned) / 1000000L));
         Main.log(b.layout.goal.toString());
+        if (Main.TEST) {
+            StringBuilder some = new StringBuilder();
+            for (int k = 0; k < b.layers; k++) for (int i = 0; i < Math.min(3, b.nicheList.get(k).size()); i++) {
+                int[] q = b.nicheList.get(k).get(i);
+                some.append(' ').append((char) ('A' + k)).append(' ').append(q[0]).append(',').append(q[1]).append(',').append(q[2]).append(',').append(q[3]);
+            }
+            Main.log("niches (layer, local x, y, the way to the rock behind), the first of each layer:" + some);
+        }
         if (Main.TEST) Main.log("things taken off: " + b.offKinds + "; the game's rooms and caverns: " + b.pieceNames + "; the rooms' sets: " + b.setCounts + " at " + b.setPlaces);
         return b;
     }
@@ -266,6 +277,57 @@ final class MazeLayersBuild {
             int i = h[1] % n, j = h[1] / n;
             open(square(i), square(i) + 1, square(j), square(j) + 1, walk(h[0] + 1), walk(h[0]) + pass, false);
             mark(noThings, h[0], h[0] + 1, square(i), square(i) + 1, square(j), square(j) + 1);
+        }
+        cutNiches();
+    }
+
+    /**
+     * Niches cut into the rock beside plain passages, one square deep and lower than the passage, about one for every 30 of
+     * a layer's passage squares, none within 5 of another: something to see on the way (MazeSets.dress fills them). Only
+     * where the square and the three round it but the passage are rock in the layer's band and in none of the game's rooms,
+     * so a niche opens onto nothing else and is in no other part. Also the places where three passages or more meet.
+     */
+    private void cutNiches() {
+        nicheList = new ArrayList<List<int[]>>();
+        meets = new ArrayList<List<int[]>>();
+        for (int k = 0; k < layers; k++) {
+            List<int[]> got = new ArrayList<int[]>(), meet = new ArrayList<int[]>();
+            nicheList.add(got);
+            meets.add(meet);
+            for (int c = 0; c < m.nn; c++) {
+                if (m.cell[k][c] != MazeLayers.PASS) continue;
+                int i = c % n, ways = (m.east[k][c] ? 1 : 0) + (i > 0 && m.east[k][c - 1] ? 1 : 0) + (m.south[k][c] ? 1 : 0) + (c >= n && m.south[k][c - n] ? 1 : 0);
+                if (ways >= 3) meet.add(new int[] {square(i), square(c / n)});
+            }
+            float g = walk(k), low = layout.bandLow(k), high = layout.bandHigh(k);
+            List<int[]> maybe = new ArrayList<int[]>();
+            int passages = 0;
+            for (int y = MazeLayers.EDGE; y < part - 2; y++) {
+                for (int x = MazeLayers.EDGE; x < part - 2; x++) {
+                    Space s = slice(x, y, low, high);
+                    if (s == null || s.room || Math.abs(s.floor - g) > 0.01f || Math.abs(s.ceiling - g - MazeLayers.PASSAGE) > 0.01f || noThings[k][x + y * part] || inPiece(k, x, y)) continue;
+                    passages++;
+                    for (int[] d : MazeLayers.DIRS) maybe.add(new int[] {x + d[0], y + d[1], d[0], d[1]});
+                }
+            }
+            Collections.shuffle(maybe, new Random(Dungeon.mix(m.seed, 680, k)));
+            int want = Math.max(2, passages / 30);
+            for (int[] q : maybe) {
+                if (got.size() >= want) break;
+                int x = q[0], y = q[1];
+                if (x < MazeLayers.EDGE || y < MazeLayers.EDGE || x > part - 3 || y > part - 3 || slice(x, y, low, high) != null || inPiece(k, x, y)) continue;
+                boolean ok = true;
+                for (int[] d : MazeLayers.DIRS) {
+                    int bx = x + d[0], by = y + d[1];
+                    if (bx == x - q[2] && by == y - q[3]) continue;   // the passage it opens onto
+                    ok &= slice(bx, by, low, high) == null && !inPiece(k, bx, by);
+                }
+                for (int[] o : got) ok &= Math.abs(o[0] - x) + Math.abs(o[1] - y) >= 5;
+                if (!ok) continue;
+                open(x, x, y, y, g, g + 1.1f, false);
+                got.add(new int[] {x, y, q[2], q[3]});
+                niches++;
+            }
         }
     }
 
@@ -889,10 +951,11 @@ final class MazeLayersBuild {
 
     /**
      * Each layer's markers, at local places: torches along its passages (none nearer another than 7.5), at a room's
-     * corners and its gallery's ends, at both ends and the middle of each ramp, in each well; the orb's boss; and half a
-     * floor's things to find and fight, as the maze has them: a secret at the furthest dead end and loot at the next, then
-     * monsters (in rooms, or half the time in a passage), loot in rooms and piles, none near the start, a ramp's end or the
-     * orb.
+     * corners and its gallery's ends, at both ends and the middle of each ramp, in each well; the orb's boss; and things to
+     * find and fight, more the deeper the layer: a secret at the furthest dead end and loot at the next, piles at most of
+     * the rest, then monsters (in rooms, often two together, or half the time in a passage), loot in rooms and piles, none
+     * near the start, a ramp's end or the orb. A layer has a classic maze floor's monsters at the top, nearly twice them at
+     * the bottom.
      */
     private List<Array<EditorMarker>> markers(Goal goal) {
         Random r = new Random(Dungeon.mix(m.seed, 610, 0));
@@ -962,11 +1025,19 @@ final class MazeLayersBuild {
             for (int c = 0; c < m.nn; c++) if (far[k * m.nn + c] >= 5 && !m.holeAt[k][c] && m.deadEnd(k * m.nn + c)) ends.add(c);
             final int layer = k;
             Collections.sort(ends, (a, b) -> far[layer * m.nn + b] - far[layer * m.nn + a]);
-            int loot = Math.max(2, m.nn / 110);
-            for (int e = 0; e < ends.size() && loot > 0; e++, loot--) {
+            // More the deeper: the bottom layer has half as much again to find as the top, and three quarters again to fight.
+            float deep = layers > 1 ? k / (float) (layers - 1) : 1f;
+            int loot = Math.max(3, Math.round(m.nn / 70f * (1f + 0.5f * deep)));
+            int ended = 0;
+            for (int e = 0; e < ends.size(); e++) {
                 int c = ends.get(e);
+                int x = square(c % n) + dice.nextInt(2), y = square(c / n) + dice.nextInt(2);
                 used[c] = true;
-                to.add(new EditorMarker(e == 0 ? GenInfo.Markers.secret : GenInfo.Markers.loot, square(c % n) + dice.nextInt(2), square(c / n) + dice.nextInt(2)));
+                if (loot > 0 && ended < Math.max(2, loot / 2)) {   // the furthest dead ends: the secret, then loot
+                    to.add(new EditorMarker(e == 0 ? GenInfo.Markers.secret : GenInfo.Markers.loot, x, y));
+                    loot--;
+                    ended++;
+                } else if (dice.nextFloat() < 0.6f) to.add(new EditorMarker(GenInfo.Markers.decorPile, x, y));   // and the rest seldom bare
             }
             List<Integer> places = new ArrayList<Integer>();
             for (int c = 0; c < m.nn; c++) {
@@ -978,13 +1049,18 @@ final class MazeLayersBuild {
                 }
             }
             Collections.shuffle(places, dice);
-            int fighters = Math.max(2, m.nn / 84), piles = fighters;
+            int fighters = Math.max(4, Math.round(m.nn / 36f * (1f + 0.75f * deep))), piles = Math.max(3, m.nn / 60);
             for (int c : places) {
                 boolean room = m.cell[k][c] == MazeLayers.ROOM;
-                int x = square(c % n) + dice.nextInt(2), y = square(c / n) + dice.nextInt(2);
+                int sx = dice.nextInt(2), sy = dice.nextInt(2), x = square(c % n) + sx, y = square(c / n) + sy;
                 if (fighters > 0 && (room || dice.nextFloat() < 0.5f)) {
                     to.add(new EditorMarker(GenInfo.Markers.monster, x, y));
                     fighters--;
+                    // In a room, often two together, on the cell's square across.
+                    if (room && fighters > 0 && dice.nextFloat() < 0.45f) {
+                        to.add(new EditorMarker(GenInfo.Markers.monster, square(c % n) + 1 - sx, square(c / n) + 1 - sy));
+                        fighters--;
+                    }
                 } else if (loot > 0 && room) {
                     to.add(new EditorMarker(GenInfo.Markers.loot, x, y));
                     loot--;
@@ -1028,6 +1104,7 @@ final class MazeLayersBuild {
             for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) f.keep(x + a, y + b);
         }
         for (int q = 0; q < m.rooms.size(); q++) if (m.rooms.get(q).bottom == k && f.box(q) != null) f.room(q);
+        f.dress(nicheList.get(k), meets.get(k), 12);
         furnished += f.props;
     }
 

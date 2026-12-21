@@ -856,6 +856,58 @@ class MazeSets {
         }
     }
 
+    /**
+     * For a maze laid otherwise (MazeLayersBuild), through the hooks: what its niches hold (x, y and the way to the rock
+     * behind; a fifth of them loot, lit), clutter along its passages' walls (one square in every so many), and something
+     * hung where passages meet (the first square of the cell). The downward maze's own are furnish's, unchanged.
+     */
+    void dress(List<int[]> nicheList, List<int[]> meets, int every) {
+        String[][] inNiche = cave() ? new String[][] {{"Cave Sets", "Crystal"}, {"Breakables", "Spider_Egg"}, {"Clutter", "Skeleton"}}
+                : sewer() ? new String[][] {{"Generator", "Short Pipe"}, {"Breakables", "Barrel"}, {"Clutter", "Bones_1"}}
+                : ruins() ? new String[][] {{"Generator", "Temple Small Head"}, {"Misc Meshes", "Obelisk"}, {"Breakables", "Pot"}}
+                : new String[][] {{"Breakables", "Barrel"}, {"Dungeon Sets", "Bookcase"}, {"Clutter", "Skeleton"}, {"Dungeon Sets", "Shelf Filled"}};
+        for (int[] q : nicheList) {
+            if (taken[at(q[0], q[1])] || off(q[0], q[1])) continue;
+            if (r.nextFloat() < 0.2f) {
+                mark(GenInfo.Markers.loot, q[0], q[1]);
+                lamp(q[0] + 0.5f, q[1] + 0.5f, walkZ() + 0.9f, 0.8f, 0.7f, 0.4f, 2.2f);
+                continue;
+            }
+            String[] one = inNiche[r.nextInt(inNiche.length)];
+            boolean solid = one[1].equals("Short Pipe") || one[1].equals("Temple Small Head");
+            float off = one[1].equals("Bookcase") || one[1].equals("Shelf Filled") ? 0.36f : 0.1f;
+            put(one[0], one[1], q[0], q[1], q[2] * off, q[3] * off, 0f, turnTo(q[2], q[3]), solid);
+        }
+        List<int[]> all = new ArrayList<int[]>();
+        for (int y = 3; y < part - 3; y++) {
+            for (int x = 3; x < part - 3; x++) if (kindAt(x, y) == MazeShape.PASSAGE && !holeAt(x, y) && !off(x, y) && lookAt(x, y) != MazeShape.WATER) all.add(new int[] {x, y});
+        }
+        java.util.Collections.shuffle(all, r);
+        String[][] of = cave() ? new String[][] {{"Clutter", "Bones_1"}, {"Breakables", "Spider_Egg"}, {"Cave Sets", "Crystal"}, {"Misc Meshes", "Log"}}
+                : sewer() ? new String[][] {{"Clutter", "Bones_2"}, {"Breakables", "Barrel"}, {"Dungeon Sets", "Dirt Pile"}, {"Clutter", "Skull"}}
+                : ruins() ? new String[][] {{"Breakables", "Pot"}, {"Clutter", "Bones_1"}, {"Misc Meshes", "Temple Rock Debris"}, {"Clutter", "Skeleton"}}
+                : new String[][] {{"Breakables", "Crate"}, {"Breakables", "Barrel"}, {"Clutter", "Bones_1"}, {"Furniture", "Painting_0"}, {"Furniture", "Painting_1"}, {"Dungeon Sets", "Pilaster"}, {"Dungeon Sets", "Dirt Pile"}, {"Clutter", "Skeleton"}, {"Dungeon Sets", "Book Stacks"}};
+        int want = all.size() / Math.max(1, every);
+        for (int[] q : all) {
+            if (want <= 0) break;
+            if (byDoor(q[0], q[1]) || !mayBlock(q[0], q[1])) continue;
+            for (int[] d : Maze.DIRS) {
+                if (kindAt(q[0] + d[0], q[1] + d[1]) != MazeShape.ROCK) continue;
+                String[] one = of[r.nextInt(of.length)];
+                float off = one[1].startsWith("Painting") ? 0.485f : one[1].equals("Pilaster") ? 0.37f : 0.22f;
+                if (put(one[0], one[1], q[0], q[1], d[0] * off, d[1] * off, 0f, turnTo(d[0], d[1]), false)) want--;
+                break;
+            }
+        }
+        for (int[] q : meets) {
+            if (r.nextFloat() < 0.4f) continue;
+            int x = q[0] + r.nextInt(2), y = q[1] + r.nextInt(2);
+            if (off(x, y) || kindAt(x, y) != MazeShape.PASSAGE) continue;
+            if (cave()) hang("Cave Sets", "Hanging_Crystal", x, y, 0f);
+            else if (!ruins()) hang("Decorations", "Hanging_Chain_" + (1 + r.nextInt(4)), x, y, 0f);
+        }
+    }
+
     /** Monsters and things to find, on the ground left free; none where the player comes onto the floor. */
     private void lives() {
         int[] near = steps();
