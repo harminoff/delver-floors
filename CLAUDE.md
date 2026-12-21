@@ -71,7 +71,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
   a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 3;
   1, without them, and 2, a third, are kept for castles saved so). **`CASTLE.md` is its doc.**
   Proved with `test-styles.ps1 -Level castle`.
-- **Only what can be seen is drawn** in any level of floors (`SightLines`, 2026-12-21, branch `perf/sight-lines`): lines from the eye
+- **Only what can be seen is drawn** in any level of floors (`SightLines`, 2026-12-21, not on Steam yet): lines from the eye
   through the map's squares, stopped by rock, slabs and shut doors. The Layered Maze went from 291 frames a second to 663, the
   Downward Maze 286 to 834, the stacked dungeon 631 to 925, the pit 403 to 610 (README, "Drawing only what can be seen").
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
