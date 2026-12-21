@@ -285,6 +285,10 @@ final class OverworldDeath {
             }
             fires.add(f);
         }
+        for (int i = 0; i < fires.size(); i++) if (OverworldCastle.FIRE.equals(fires.get(i).trigger.id)) {
+            fires.add(fires.remove(i));   // last, though it was put in first: the others keep the numbers they had
+            break;
+        }
         return fires;
     }
 
