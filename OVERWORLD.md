@@ -860,3 +860,78 @@ with them), the monsters in a hidden trigger in their level. The save is made on
 - Not tried with a controller or with Delver HD. Co-op has no Adventure.
 - There are no fires below: a death at the bottom of a deep place is the whole way down again.
 - One early picture of the town, as a new game faded in, came out plain red. It was not seen again and the cause was not found.
+
+## The story's base: the kit, the fliers and the first lairs (2026-12-21, thirteenth step)
+
+`STORY.md` plans a story for the Adventure, in five branches. This is the first, `feat/adventure-base`. It mends what a
+first play met (the elder's first quest was to kill bats, and the only wand in the pack was a greater fire wand), and it
+cuts the seams the next three branches fill side by side. A land made now is the land it was, but for one record.
+
+### What it is
+
+- **The kit** (`OverworldKit`, called from `Main.install` beside `OverworldDeath.begin`). A new Adventure is begun with an
+  iron dagger in hand, leather armour and trousers worn, a lesser missile wand (20 charges), a health potion already known
+  for one, and bread. The game's kit (`player.dat`) has a wand, a potion and a food by its dice: the wand is taken, whatever
+  it is, and the potion and the food are left. A player the game made bare (a slot whose tutorial was never seen: nothing
+  carried) is given all of it. Only what is missing is given, and no game file is changed.
+- **Fliers within reach** (`OverworldCreatures.keepLow`, called by `Things.keepLow`). A bat, a floating eye or a vampire bat
+  outdoors flies no more than 0.9 above the ground under it. The game has a wandering flier aim at a height anywhere
+  between the floor and the roof, and outdoors the roof is the sky: an aim over 0.9 is changed for one between 0.45 and
+  0.9, and a flier that is higher sinks at 2 a second. The ground is the highest under the corners of its body, so one
+  over a crag's edge is not pressed against the rock. In an Adventure saved before, too.
+- **The elder's first lairs** are chosen where the lairs are made (`OverworldCreatures.place`, `first()`), no longer by the
+  elder (`OverworldQuests.begin`): the three nearest the town by walking that don't fly, of three kinds where there are
+  three. Their creatures are at level 1 whatever ring they lie in. Each lair's place is chosen first and the lair filled
+  once, at its level, as a monster can't be given a level twice.
+- **`Settings.story`**, made as `Settings.death` was: 0 for an Adventure saved before (its settings have no such line), 1
+  for a new one, written with the land's settings.
+- **The story's record** (`OverworldStory`): a hidden trigger `dfo-story` under the town, `story 1|act|rested|stage` (the
+  act, the places laid to rest, how many of the castle's wards are broken), and the act on the player as well
+  (`seenMessages`), to be asked inside a place. `act()` is 0 where there is no record, so an old Adventure is left as it
+  was. The hooks are there and empty (`choresDone`, `event`, `rested(key)`, `ending`), with a call each frame.
+- **Two empty files for the branches to come**: `OverworldWood.plant` (called before the plants are put in) and
+  `OverworldCastle.site` (right after the town's site is chosen) with `OverworldCastle.stage`. Each is one line in
+  `OverworldLand.make()`, and does nothing in a land without the story.
+- **Requests**: `/story` (the record, the line on the player, what the land was made with, the kit given and what the
+  player has of it; `act=N` sets the act), `/fliers` (each flier outdoors and how high it is over the ground; `low=0`
+  lets them fly as the game has them, to compare). `/overworld` gives each lair's levels.
+- **`test-overworld.ps1` in parts**: `-Parts land,chain,board,save,openings` (all of them with none named), `-Settings`
+  for an Adventure's settings (`story=0`), `-Player bare` for the player of a slot never played in. A part run alone
+  sees to what it needs: the board opened by request, a sealed way opened by request, and its figures say so. A part's
+  figures go to `overworld-<seed>-<parts>.json`. A new part is a name in `$known` and a block under `if (Want 'name')`.
+
+### What was found
+
+One PC, no frame cap, without Delver HD. Every picture was looked at.
+
+| | What was seen |
+|---|---|
+| The whole test, seeds 9 and 1 | Passed, no exceptions: 18 and 17 quests done, two sealed ways opened on each, 454 and 427 frames a second standing |
+| The kit, the game's kit player | Over the starts a Missile wand, a Storm wand or a Greater ice wand was taken and a lesser missile wand given, with a health potion and bread where the dice had dealt neither; once nothing was taken (the dice had dealt a lesser missile wand and a health potion) and only bread given. Always one lesser missile wand and no other, the dagger in hand, the armour worn, a health potion known for one, bread. Level 1, 8 health |
+| The kit, a bare player | Seed 9: nothing taken, all six given, the dagger in hand and the armour worn. Level 2 and 12 health, as the game makes them. The elder's chain run with one on seed 1: all eleven quests done |
+| The first lairs | Spiders in the woods, slimes in the marsh, worms in the burnt land, on both seeds, all at level 1. On seed 9 the nearest lair of all is bats in the crags, 43 squares' walk from the town, which is where the first play was sent; the three are 46, 52 and 77 |
+| A bat's height, seed 9, the crags' lair, four bats read every 2 s for a minute | As the game has them (`/fliers?low=0`): 4.1 over the ground on average, 1.05 to 8.52, never within a blade's reach in 120 readings; one hung at 4.7 the whole minute. Kept low: 0.84 on average, 0.5 to 0.90, all 120 within. In the whole test (stood by the lair from a new game, 30 to 40 readings) 0.70 and 0.69 on average, 0.90 and 0.92 at most. The two pictures: bats against the sky over a rock 3 high, then at its foot |
+| The story's record | `story 1|1||0` in a new land, `1|1` on the player, act 1; the same after a save inside the maze and a load, asked inside and back outdoors |
+| A land made without the story (`story=0`) | No record, act 0, and every figure of the land the same as with it: 11,278 things, 554 trees, the nine lairs, the places, the walks to every entrance. Its pictures are the same |
+| `test-death.ps1 -Parts own`, seed 9 | Passed: the kit's wand, potion and bread left where the player fell and taken back |
+| Parts alone | `land` (seed 9), `chain`, `board` and `save,openings` (seed 1) each passed by itself |
+| An Adventure begun from the game's menu (`play.ps1`, `/menu`: Play on an empty slot, Adventure, Lost and Found) | Story 1 and its record, a Greater ice wand taken and a lesser missile wand and bread given, 8 of 8 health, the town's fire burning. Once |
+
+### What is not done, and what is weak
+
+- **Nobody has played it.** Whether a lesser missile wand and a dagger are enough for three lairs at level 1 is for a
+  person to say, and so is whether bats at head height are fair: they reach the player now as the player reaches them.
+- **A bare player keeps the game's level 2 and 12 health**, a kit player has level 1 and 8. Left as the game makes them.
+- **The game's own potion and food are kept** beside the health potion and the bread, so one kit has four things and
+  another six. Every wand but a lesser missile wand is taken, another mod's among them.
+- **Fliers can't climb.** Held to 0.9 over the ground under them, a bat meets a crag's side as a wall and goes round or
+  stays. The highest seen was 0.91; one coming off a crag is over the low ground for a moment as it sinks.
+- **An Adventure begun between this and the story's last branch** has a record at act 1 and none of the story's land (the
+  woodlot, the castle's site, the sealed near entrances). The later branches must not be tried on such a save.
+- **The hooks are empty** and nothing calls `OverworldCastle.stage` yet. `/story?act=N` sets the act and nothing follows.
+- **Not tried**: a player's copy (no `DELVERFLOORS_TEST`; the menu's Adventure was begun once in a test game), Delver HD,
+  a controller, co-op (which has no Adventure), and an Adventure saved before this loaded again: the code asks for the
+  record first, and a land made with `story=0` stands in for one in the test, but no old save was to hand in this copy.
+- Several of the test's pictures are red or of a wall close up: a monster's blow reddens the screen even when the player
+  can't be hurt (the first lair's picture is taken among its spiders), and a place is come into facing a wall. The
+  plain red picture the twelfth step could not explain may have been the same.

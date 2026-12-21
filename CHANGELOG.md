@@ -50,6 +50,12 @@
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
   again, or another kind of game if the player had died below.
 - **An Adventure's mazes are Layered Mazes**: each maze entrance not yet gone into. One already gone into stays as it was.
+- **A new Adventure begins with the same kit every time**: a dagger, leather armour, a lesser missile wand with 20 charges in
+  place of whatever wand the game dealt, a health potion you know for one, and bread. A player who never saw the game's
+  tutorial, who began with nothing, has it too.
+- **Bats, vampire bats and floating eyes outdoors keep near the ground**, within reach of a blade, where they flew as high as
+  the sky. In an Adventure already begun too.
+- **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
   the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.

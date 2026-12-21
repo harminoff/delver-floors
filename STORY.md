@@ -139,6 +139,20 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
   castle's site right after the town's, the wood before the plants), and `OverworldCastle.stage(n)`, doing nothing yet.
 - `test-overworld.ps1` given `-Parts` (land, chain, board, save, openings), so a branch runs its own part.
 - Proved: `test-overworld.ps1` on seeds 9 and 1 as before; a new game's pack read back; a bat's height outdoors.
+- **Done** (2026-12-21; `OVERWORLD.md`, thirteenth step, has what was found and what is weak). What the next threads
+  build on:
+  - `OverworldLand.make()` calls `OverworldCastle.site(this, walk)` (the walking distances from the town, as the
+    entrances are placed by), `OverworldWood.plant(this)` and `OverworldStory.build(this)`. Each begins by leaving a land
+    without the story alone (`l.o.story < 1`); keep that line.
+  - `OverworldStory.act(game)` is 0 with no story, outdoors by the record and inside a place by the line on the player.
+    A changed record is written with `OverworldStory.write(game, record)`, which keeps the player's line in step.
+    `OverworldCastle.stage(game, n)` is for `OverworldStory.rested` to call.
+  - The kit is `OverworldKit` (a file of its own, not in `OverworldDeath.begin`). The elder's first lairs are
+    the land's `creatures.first()`, each filled at level 1; `OverworldCreatures.flies(kind)` says which kinds fly.
+  - `test-overworld.ps1 -Parts`: a new part is its name in `$known` and a block under `if (Want 'name')`; `-Settings
+    'story=0'` makes a land without the story, to prove it is left alone.
+  - A land made with `story=1` on this branch has the record and nothing else of the story. Each thread's land changes
+    from here, so its tests start new games; don't load one saved on an earlier build.
 
 ### 1. `feat/adventure-chores` (act 1)
 
