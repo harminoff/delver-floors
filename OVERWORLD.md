@@ -149,7 +149,8 @@ Four things went wrong on the way and are mended:
   theme is always the dungeon's.
 - **A game stopped without saving after leaving a dungeon loads inside it again**: the game writes the player's file
   as it leaves, before it takes the travel path off. Quitting by the menu saves again. Seen once, by killing the game.
-- **Dying behind an entrance** was not tried. The game's death deletes the whole save.
+- **Dying behind an entrance** was not tried. The game's death deletes the whole save. (Tried since, and no longer the only
+  rule: "What a death is", at the end.)
 - **The look**: always dusk; the rock at the edge shows as a dark wall against the sky (still so: drawing the outdoor
   squares as the game's own sky, `Tile.drawWalls` off, did not take it away).
 - **With Delver HD, in co-op, and from the menu**: not tried. (It is on the menu now, as its own Adventure button: see
@@ -807,3 +808,55 @@ user's leave, from their Workshop folder into the test copy's `mods` folder, and
   gave for a lair in that trial) stays in the pack without its pictures; what the game does with it when held was not
   tried. `/overworld` now counts the monsters and items of the level by name (`monsterKinds`, `itemKinds`), and
   `/things` gives each monster's name.
+
+## What a death is (2026-12-21, twelfth step)
+
+An Adventure ended with the first death: the game deletes the save when its game-over screen goes. Now the player chooses
+when one is begun (`FloorsMenu.DeathWindow`), and the game's death is stepped in front of (`OverworldDeath`).
+
+| Rule | `Settings.death` | A death |
+|---|---|---|
+| One Life | `one` | The game's own: the Adventure and its save are gone. Also what every Adventure begun before this is |
+| Lost and Found | `found` | Wake at the last fire rested by. What was carried lies where the player fell |
+| Safe Return | `safe` | Wake at the last fire rested by with everything. What was killed stays dead |
+
+- **Fires** burn in the town, by every way down (the sealed ones too), in the hermit's camp and the woodsmen's. Used, one heals,
+  saves and is where the player wakes next. Until one is used it is the town's. One Life's land has none, and is as it was.
+- **Lost and Found keeps** what is worn, the weapon in hand (the best in the pack if none is), its arrows, keys and quest
+  things. **It leaves** the rest of the pack, all the gold and the experience since the last level (never a level).
+  They lie under a blue light with drifting motes, marked "Your pack" on the map, told in the quest log and on screen,
+  and are taken back by walking over them. A second death loses them, all but quest things, which move to the new place.
+- **Where they lie is always got to**: the last safe ground stood on, not the bottom of a chasm or the middle of a fall. A
+  place that holds them does not fall in when its quests are done.
+- **Monsters come back** with Lost and Found: those of a place are written down on the first arrival, and on an arrival after a
+  rest or a death the missing are put back where they first stood. Never a guardian, and none within 4 squares of the way in.
+  Safe Return leaves them dead, and the beasts outdoors stay dead with either.
+
+### How it works
+
+`everyFrame` looks at the player's health before the game does, and `struck` once more at the end of the frame, for a blow
+struck in between (from another floor's monster); a player the game has already set dying is caught too, while the game-over
+screen isn't up. The rule, the last fire, the count of rests and what was lost are kept on the player (`seenMessages`, saved
+with them), the monsters in a hidden trigger in their level. The save is made on waking, so quitting doesn't undo a death.
+
+### What was found
+
+`test-death.ps1` (parts `own`, `floors`, `dying`, `safe`, `one`; each starts its own games) passed whole on seeds 1 and 9, and
+`own` on 3 and 5 too:
+
+- In the game's own dungeon and in a maze (6 layers), a pit (4 floors) and a stacked dungeon (3): the player fell at the bottom, woke by
+  the fire whole, and took back every thing, the gold and the experience, over a save and a start again as well. Dying a second
+  time first lost it all but the quest things.
+- Saved while dying and loaded, the player woke. One Life still ended, with the save gone.
+- The four monsters killed in the game's dungeon were all back on each of 4 seeds, and 9 of 9 in the maze. None came back without a rest.
+- Killed by the spiders of a lair, not by a request: woke at the town's fire, 77 gold and three things left among them.
+- A rest or a waking saves in 43 to 96 ms.
+- `test-overworld.ps1` on seed 9 passed with it (One Life), before the last change to how monsters are paired.
+
+### What is not done, and what is weak
+
+- Nobody has played it. How hard Lost and Found is, how far a fire is from the bottom, and whether the monsters coming back is a
+  chore are for a person to say.
+- Not tried with a controller or with Delver HD. Co-op has no Adventure.
+- There are no fires below: a death at the bottom of a deep place is the whole way down again.
+- One early picture of the town, as a new game faded in, came out plain red. It was not seen again and the cause was not found.

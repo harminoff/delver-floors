@@ -595,7 +595,8 @@ and the door are walked to from the start and back.
 `tools\play.ps1` with nothing given opens the game at its own main menu. Choosing an empty save slot and pressing Play
 opens a window that asks what the new game is (`FloorsMenu.NewGameWindow`): **Delver** as it comes, an **Adventure** (a new
 outdoor run, `OVERWORLD.md`) or a **Custom Game**, whose button says what is chosen ("Custom Game: Pit, 8 floors"). Delver
-and an Adventure begin at once; Custom Game opens a window of settings, whose Start begins it. The settings, and which
+begins at once; an Adventure first asks what a death is to be in it (`FloorsMenu.DeathWindow`; One Life, Lost and Found or Safe
+Return, `OVERWORLD.md`, "What a death is"); Custom Game opens a window of settings, whose Start begins it. The settings, and which
 kind was begun last (chosen first next time, for a controller too), are kept in `save\delverfloors-menu.txt`.
 (`FloorsMenu.java` is the windows, `Settings.java` the settings.) A slot with a game in it goes on as the game does: the
 game's own listener on its Play button is kept, behind ours.
