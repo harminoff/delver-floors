@@ -68,6 +68,13 @@ the chasers' ways, the map, `/goal` and a loaded save each make it again, and it
 - **Our caverns** (`cavern`, `PitCaverns.make`), three layers high: a sinkhole entered at its rim, or a vault entered on
   its floor. No chasms: a body falls through thin layers.
 - **Rooms furnished** as the maze's (`MazeSets`, through the hooks `MazeLayersBuild.Sets` gives).
+- **Doorways and doors** (`cutDoorways`, `hang`): a passage comes into a room of our own by a doorway, on its floor's
+  layer and its gallery's alike: seven in ten a square wide and 1.1 high (the downward maze's), three in ten both squares
+  wide and 1.3 high. About half the narrow ones have one of the game's doors, of the layer's theme or, where the theme
+  lists none (the sewer, the ruins, the cold), the dungeon's; none in a cave, none locked or stuck, and none of the
+  sliding stone ones, which look like the wall round them, as a room can be the only way on. The game's rooms and our
+  caverns keep their own ways in. A doorway is a square of one layer alone, so its door is never shared by two. Decided
+  by the seed as the level is built; the plan is unchanged, so saved mazes are too.
 - **Passages dressed** (`cutNiches`, `MazeSets.dress`): niches cut into the rock beside plain passages (about one in
   every 30 passage squares, lower than the passage, only where nothing else is in the rock), each with a prop of the
   layer's theme or, one in five, loot and a small lamp; clutter along the passages' walls (one square in 12); chains or
@@ -85,9 +92,14 @@ the chasers' ways, the map, `/goal` and a loaded save each make it again, and it
   (`Escape.toPlayer`, `Ways.leadsOnFloor`); one more than six layers off is taken out (`Ways.lead`).
 - **Other layers' small things drawn only near** (`ThingsSeen.FAR_HEIGHT_THIN`, `REACH_THIN`): see "Weak", 8.
 - **Fliers kept low** (`Things.keepLow`): the game's skull flies past a thin layer's crossing height, so in thin layers a
-  flier is kept under it, but rises with the ground over a ramp's upper steps.
+  flier is kept under it, but rises with the ground over a ramp's upper steps. It ducks under a doorway (`Things.duck`).
+- **Doors and the chase** (`Escape.openDoor`): a shut door no longer counts as something standing in the way, and a led
+  chaser near one opens it, whatever it is; the game's skulls and bats can't open doors themselves. In every style.
 - **The map**: a page a layer, the layers above and below faint (`FloorsMapPage.faint`), the ways' ends marked
-  (`Ways.layerMarks`, `dropSquares`), a tall space seen on every layer it reaches (`FloorsMap.Seen.shareSeen`).
+  (`Ways.layerMarks`, `dropSquares`), a ramp's or stair's with the number of the layer it leads to, a tall space seen on
+  every layer it reaches (`FloorsMap.shares`). The squares the player has walked are washed red (`FloorsWalked`): the
+  square stood on and the open ones round it, kept in the level in a hidden trigger, so saved with it. The corner map
+  shows only what is seen, as the game's does.
 - **Saving**: as any level of floors (`ThingsSave`); the plan is made again from the saved settings.
 
 ## Where the code is
@@ -98,8 +110,9 @@ the chasers' ways, the map, `/goal` and a loaded save each make it again, and it
 | `MazeLayersBuild.java` | The level built from the plan, each layer finished, the game's rooms, our caverns, `Sets` for `MazeSets` |
 | `Ways.java` (`OfLayers`) | The chasers' ways, the map's marks |
 | `Escape.java` | The chase; `toPlayer` for a chaser far off on the player's layer |
-| `Things.java` (`keepLow`) | Fliers under the crossing height |
-| `FloorsMap.java`, `FloorsMapPage.java` | The map's faint layers and shared squares |
+| `Things.java` (`keepLow`, `duck`) | Fliers under the crossing height, and under a doorway |
+| `FloorsMap.java`, `FloorsMapPage.java` | The map's faint layers, shared squares and numbered marks |
+| `FloorsWalked.java` | The squares walked, for the map |
 | `GoalTests.java` | `/goal` for a maze in layers (wells' lower rooms left out of the walk both ways) |
 | `Layout.java` (`thin`) | Which levels are of thin layers |
 | `Main.java` | `settings.maze >= 6` builds this instead of `Maze` |
@@ -109,7 +122,7 @@ the chasers' ways, the map, `/goal` and a loaded save each make it again, and it
 
 ```
 .\tools\run-test.ps1 -Level maze -Settings 'maze=6' [-Seed S -Floors F]   # F floors are 2F layers
-.\tools\test-maze-layers.ps1 [-Parts goal,pictures,still,walks,falls,map,chase,fps] [-Most N]
+.\tools\test-maze-layers.ps1 [-Parts goal,pictures,still,walks,falls,map,doors,chase,fps] [-Most N]
 .\tools\test-styles.ps1 -Level maze -Seed 9 -Floors 8 -Settings 'maze=6'  # starts its own game: goal, map, escape, save, win
 .\tools\play.ps1 -Level maze -Settings 'maze=6' [-Seed S]                  # for a person to play
 ```
@@ -122,7 +135,7 @@ java -cp "mod\DelverFloors\java;<delver.jar.original>" delverfloors.MazeLayers m
 ```
 
 Dev requests: `/mazelayers` (`places=1`: where the ramps, galleries and wells are, as the test finds them; `layer=K`: a
-layer in letters), `/goal`, `/chase?put=H&near=N`, `/chase?wayat=F,x,y`, `/floorsmap`.
+layer in letters), `/goal`, `/chase?put=H&near=N`, `/chase?wayat=F,x,y`, `/floorsmap` (what is seen and walked a layer, the marks), `/doors?list=1` (`shut=1` shuts them).
 
 Times: `test-maze-layers.ps1` whole at 16 layers about 20 minutes, its chase alone 10 to 13; `-Parts goal` a minute or
 two. The chase needs `/limit?fps=60` (the script sets it) and the level-up window shut (`/overlays?clear=1`).
@@ -138,7 +151,8 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
   the same walk with crossing off.
 - **`/goal`**: orb and door walked to and back, every square walked both ways but a well's lower rooms and the game's
   rooms' odd corners, nothing got to without a way out, every item in reach, squares two layers share the same in both.
-- **The chase**: a layer below 6 of 6, two below 4 of 5 to 5 of 5, a layer above 4 or 5 of 6; the escape's undead come.
+- **The chase**: seed 9, all ten of its test's ramps, with every door shut first (2026-12-20): a layer below 8 of 10, a layer
+  above 10 of 10, two layers below 7 of 8; the escape's undead come.
 - **The whole game round it** (`test-styles.ps1 -Settings 'maze=6'`, seed 9 at 8 floors): every layer walked, the map,
   the boss, the door refusing without the orb, the orb, the undead, a save mid-escape and the game started again with the
   chase going on, and the win.
@@ -148,6 +162,15 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
   rest. `/goal` passed (every square walked both ways, every item in reach), and every walk and fall crossed as it
   should. Pictures of niches (a bookcase, a cobweb over an arrow, bones) and passages (crystals hung where they meet,
   spider eggs, barrels, a pot) looked at.
+- **Doorways and doors** (2026-12-20, 16 layers): seed 9 has 138 doorways (37 of them wide) and 44 doors, seed 1 has 128
+  (45) and 32. `/goal` passed on seeds 1, 3 and 9 with them in. The `doors` part, on seeds 9 and 1: every door is set in a
+  wall, a shut one stops the player and an open one lets them through (3 of 3), and a monster opens one to come at the
+  player (3 of 3 and 2 of 3). A skeleton put behind ten doors from both sides, twice over, came through 36 times of 40;
+  the other four it never set out, the player being out of its sight. Pictures of doors, shut and open, and of doorways
+  from inside tall rooms looked at: the game's sliding stone doors read as a dead end in the dark, and were left out.
+- **The map** (2026-12-20): walked squares told apart from seen ones, a number on every ramp's mark, and the squares
+  walked the same after a save and a load. Pages looked at, little seen and all of it.
+- **At 32 layers with doorways and the map's marks** (2026-12-20, seed 9): `goal`, `map` and `doors` pass.
 
 ## What is left
 
@@ -175,12 +198,12 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
 
 ### Weak
 
-7. **The chase.** The weakest part: skulls coming down to the player stop short (4 to 12 squares off), a skeleton mage
-   stands off to cast, and a chaser two layers down often doesn't arrive. On seed 9 at 16 layers, before and after the
-   maze was filled, the same parts: a layer below 5 of 6 both times; a layer above 4 of 6 both times (the test wants 5);
-   two layers below 3 of 5 before and 1 of 5 after. The chasers differ from run to run (the test puts what kind it gets
-   where there is ground), so 1 against 3 is not yet shown to come from the busier passages, but more monsters standing
-   in a passage two squares wide is a likely reason: the guide steps a chaser only to a square nothing stands in.
+7. **The chase.** Still the weakest part, though better since led chasers open doors and fliers duck (2026-12-20): on seed
+   9 at 16 layers, the same six ramps before and after, a layer below 5 of 6 both times, a layer above 4 of 6 and then 6
+   of 6, two layers below 2 of 5 and then 4 of 5. The chasers differ from run to run (the test puts what kind it gets
+   where there is ground), so one run each says only roughly how much. Those that fail are held by others standing in
+   a narrow way: the guide steps a chaser only to a square nothing stands in, and a doorway is one square wide. A bat
+   resting behind a door held one so.
 8. **The frame rate.** Filling the maze took a third off it; drawing other layers' small things only near the eye won it
    back (`ThingsSeen.FAR_HEIGHT_THIN`, `REACH_THIN`: in thin layers, items, little pictures and the props built into the
    map's pieces only within 4.5 above or below the eye, two layers, and other layers' pieces' things only within 22
@@ -191,21 +214,22 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
    galleries are the same with the cut and without (at most 0.42, the braziers' flames); the layers test's monsters
    (`test-layers-things.ps1`) and the tower's (`test-things.ps1`) pass. Other levels keep 17.5 and no reach. Still to
    do if a slower PC needs it: other layers' torches and glowing things are drawn at every height.
+   Doorways and doors cost nothing that shows: the build before and the one after, one after the other with nothing else
+   running, gave 236 and 233 to 243 down a well, 567 to 574 and 551 to 615 over a gallery's room, 313 to 314 and 315 to
+   328 down a ramp.
 9. **Light.** The wells, lit only at their rooms' corners, are dark. A light that moves (the orb's glow) lights only the
    player's own layer's squares, so standing in the orb's room a crossing changes the picture by 0.2.
-10. **The wall over a passage's mouth into a tall room** is in the passage's stone, not the room's.
+10. **The wall over a passage's mouth into a tall room** was in the passage's stone. Done with the doorways: it is the room's.
 11. **The game's rooms**: 49 to 82 squares a maze that `/goal` doesn't walk to are counted apart and not looked into; two
    or three rooms a maze are refused for ways in that don't join on foot.
 
 ### Not done
 
-12. **The map**: seen from afar is not told apart from walked; a ramp's mark doesn't say which layer it leads to (it is
-    always the next, so this matters little).
+12. **The map**: walked told apart from seen, and a ramp's mark numbered. Done (2026-12-20); see "What else knows about
+    it". A maze saved before it begins with nothing walked.
 13. **Delver HD** with a maze in layers: untried. With HD's look on a crossing is not invisible (CLAUDE.md), and a maze in
     layers crosses at every ramp.
 14. **Co-op** with Delver Multiplayer: untried. Its `Floors.java` shares any level of floors, but nothing has checked the
     layers, the fliers kept low or the chase led by `Ways.OfLayers` with two players.
-15. **Doorways and doors.** The other mazes come into a room by a doorway a square wide and 1.1 high, with a door in
-    under half of them (`Maze.markers`, the game's door marker). A maze in layers has neither: a passage opens into a
-    room at its full width and height, and the exit door is its only door. A door is a thing, kept by one layer
-    (`owns`), so one on a square two layers share needs thought.
+15. **Doorways and doors.** Done (2026-12-20); see "How it is built". Not yet: what the older mazes' doors still have, a
+    few stuck ones, and in themes with no doors of their own a plain one narrower than its doorway.

@@ -144,12 +144,13 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
 | `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); from 5, bridges and galleries in rooms (`layRoomCrossings`, `layBridge`, `layGallery`); `/crossovers`. |
 | `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`, `Settings.maze` 6): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb, every place got to leading back; from the settings alone, swept outside the game by its `main`; `/mazelayers` (with `places=1`, where things are). |
-| `MazeLayersBuild.java` | The maze in thin layers built from its plan: columns of open spaces cut into a part a layer, the game's torches by its markers (copied into a part that shares their squares), the orb and door; each layer finished as the maze's floors are (monsters, loot, decoration, traps), the game's rooms (`piece`, two layers high, tried until their ways in join on foot) and our caverns (`cavern`) in their slots, and the rooms furnished by `MazeSets` (`Sets`, the layer's squares as it asks for them). |
+| `MazeLayersBuild.java` | The maze in thin layers built from its plan: columns of open spaces cut into a part a layer, the game's torches by its markers (copied into a part that shares their squares), the orb and door; each layer finished as the maze's floors are (monsters, loot, decoration, traps), the game's rooms (`piece`, two layers high, tried until their ways in join on foot) and our caverns (`cavern`) in their slots, doorways and doors (`cutDoorways`, `hang`), and the rooms furnished by `MazeSets` (`Sets`, the layer's squares as it asks for them). |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms (reaching its grid through hooks a subclass gives for the maze in layers), and the game's own rooms put in it. |
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along (in a maze in layers, by a walk over its plan: `Ways.OfLayers`), and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
 | `FloorsWater.java`, `ThingsEmitters.java`, `ThingsTileSounds.java`, `WaterTest.java` | Other floors' water and lava, particles and their sounds, and the test's own. |
-| `FloorsMap.java`, `FloorsMapPage.java` | The player's map: the game's page swapped for one of a floor at a time, the marks on it, the corner map; in thin layers the layers above and below faint, and a tall space seen on every layer it reaches; `/floorsmap`. |
+| `FloorsMap.java`, `FloorsMapPage.java` | The player's map: the game's page swapped for one of a floor at a time, the marks on it, the corner map; in thin layers the layers above and below faint, and a tall space seen on every layer it reaches, ramps' marks numbered with the layer they lead to; `/floorsmap`. |
+| `FloorsWalked.java` | In thin layers, which squares the player has walked, washed red on the map; kept in a hidden trigger, so saved with the level. |
 | `ThingsDeaths.java` | Which monsters died and which gave experience. |
 | `FloorsProgram.java`, `FloorsHook.java` | The cut at the slabs in whatever world shader is in place, and two empty pieces of the map in the game's list that hide the other floors' real copies and draw them moved. |
 | `Things.java` | Other floors' monsters, items, things in flight and sounds: crossing, their turns with the player moved to the stacked spot, sight across floors. |
@@ -597,6 +598,11 @@ Levels:
   and sample the game's thread ("LWJGL Application") with `jstack`.
 - A script's `tail -f` (a monitor) on a results file kept PowerShell's `Add-Content` from writing to it, and the test
   stopped: write results with a retry, as `test-styles.ps1` does.
+- The game's skulls and vampire bats can't open doors, and one door in ten of the dungeon's is stuck for every monster:
+  the guide opens them (`Escape.openDoor`). Only the Dungeon theme lists doors (`doors` in its `info.dat`); the game's door
+  marker in another theme makes a plain one with a body only a quarter of a square wide.
+- A monster's id is its name until it is given one, so many share it: name one with `/exp?tag=ID&name=SKELETON` before
+  asking for it by id.
 - A way shared by two parts only at its middle (the weave's stair) is where sight across parts goes wrong first: the
   line leaves one part a square after the last place both hold it (`Things.sight`).
 

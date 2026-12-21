@@ -665,7 +665,8 @@ sixteenth of the page, and the level's long name pushed the map under the page's
   it uncovered them all.
 
 The squares are still drawn by the game: the page and the corner map are cut from the picture it makes (`FloorsMap`,
-`FloorsMapPage`). Nothing more is saved: which squares were seen is in the game's own save.
+`FloorsMapPage`). Nothing more is saved: which squares were seen is in the game's own save (in the
+Layered Maze the squares walked are kept too, in the level itself: `FloorsWalked`).
 
 Tried on 2026-12-17 in a 16-floor maze, an 8-floor pit and a 4-floor dungeon: the map key and Escape, the wheel, keys and
 clicks, the spell, a fall through a hole, a save and load, and windows of 800 by 600, 1280 by 720 and 1920 by 1080, with
@@ -774,7 +775,8 @@ layer alone). Monsters and items, on 6 layers: seen from other layers, crossing,
 and up ramps, seeing up the well but not through a floor or a bridge, and blows across the line on a ramp.
 
 The **Layered Maze** (`Settings.maze` 6), in the Custom Game window and behind an Adventure's maze entrances, is a maze
-laid in such layers: `MAZE-LAYERS.md` is its doc.
+laid in such layers: `MAZE-LAYERS.md` is its doc. Its rooms have doorways and doors, and its map tells the ground walked
+from the ground only seen and numbers each ramp with the layer it leads to.
 
 ## Build and run
 
