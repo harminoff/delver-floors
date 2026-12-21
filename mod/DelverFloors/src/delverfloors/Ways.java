@@ -639,9 +639,7 @@ abstract class Ways {
             for (int r = 0; r < m.rooms.size(); r++) {
                 if (m.rooms.get(r).what == MazeLayers.GONE || m.wellBelow(r) < 0) continue;
                 MazeLayers.Room q = m.rooms.get(r);
-                int below = 0;
-                for (int b = m.wellBelow(r); b >= 0; b = m.wellBelow(b)) below++;
-                int half = Math.max(3, Math.min(7, 1 + 2 * below)) / 2;
+                int half = m.wellHalf(r);
                 int cx = (MazeLayers.square(q.i) + MazeLayers.square(q.i + q.w - 1) + 1) / 2, cy = (MazeLayers.square(q.j) + MazeLayers.square(q.j + q.d - 1) + 1) / 2;
                 for (int y = cy - half - 1; y <= cy + half + 1; y++) for (int x = cx - half - 1; x <= cx + half + 1; x++) out[q.bottom][x + y * part] = 2;
             }

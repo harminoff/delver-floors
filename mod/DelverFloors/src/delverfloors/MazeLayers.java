@@ -1230,6 +1230,17 @@ final class MazeLayers {
         return above >= 0 && wellBelow(above) == room;
     }
 
+    /**
+     * How far a well's hole through a room's floor reaches from its middle: 9, 7, 5 or 3 squares across, each smaller than the
+     * one above, or the room under two holes the same size is got to by nothing, not even a fall. The well's rooms are 11
+     * squares across, so the top of a well 4 deep has a rim of 1.
+     */
+    int wellHalf(int room) {
+        int below = 0;
+        for (int b = wellBelow(room); b >= 0; b = wellBelow(b)) below++;
+        return Math.max(3, Math.min(9, 1 + 2 * below)) / 2;
+    }
+
     /** The well's room under a well's room, or -1. */
     int wellBelow(int room) {
         Room q = rooms.get(room);
