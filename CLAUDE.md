@@ -117,6 +117,11 @@ was proved with what figures, how to build and run, and what is not done. Read i
   the story's record (`Settings.story` 1, `OverworldStory`), which an Adventure saved before has not, and is left as it was.
   The woodlot, the castle outdoors and the story's hooks are empty yet, for the next three branches. `test-overworld.ps1`
   runs in parts (`-Parts`). Proved with it whole on seeds 9 and 1 and with `test-death.ps1 -Parts own`.
+- **The story's first jobs** (2026-12-21, `feat/adventure-chores`, not on Steam yet; `OVERWORLD.md`, fourteenth step): in a
+  story-1 land the elder begins with five jobs (apples, logs, a parcel to the hermit, three slimes at the town's pond, a walk
+  up to the hill), paying bread, a sword, potions, a bow and gold, then his eleven quests as before. One woodlot by the
+  town has trees that any blade fells for a log (`OverworldWood`). Proved with `test-overworld.ps1` whole, with and without
+  the story, and `test-death.ps1 -Parts own`, on seeds 9 and 1. The castle and the event are the next two branches.
 - **Custom Game**, one of the kinds of new game on the game's main menu (`play.ps1` with nothing given), chooses the kind of
   level and its settings: the pit, a downward maze (`Maze`), a castle (`Castle`) or the stacked dungeon. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -184,7 +189,8 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the elder's first three lairs chosen here (the nearest that don't fly, at level 1); fliers kept within a blade's reach of the ground (`keepLow`); the game's spawner off; `/fliers`. |
 | `OverworldStory.java` | The Adventure's story (`STORY.md`): its record in a hidden trigger (`story 1|act|rested|stage`) and on the player, `act()`, and the hooks the later branches fill (`choresDone`, `event`, `rested`, `ending`), empty yet; `/story`. |
 | `OverworldKit.java` | What a new Adventure is begun with, seen to in code: the game's random wand swapped for a lesser missile wand, and a dagger, armour, a health potion and bread there, for a player the game made bare too. |
-| `OverworldWood.java`, `OverworldCastle.java` | Empty yet: the woodlot and the castle outdoors, each called from `OverworldLand.make()` at its place, and `OverworldCastle.stage`. For the story's later branches. |
+| `OverworldWood.java` | The story's first jobs in the land: the woodlot (the game's `Breakable` as trees that leave a log), the pond and its slimes (`dfo-lair-pond-at-...`), the five jobs put before the elder's chain (`chores`, `chore(q)`), the place to go and look at (`site`: `dfo-castle-site`, or the nearest place of interest 30 squares' walk off); `/chores`. |
+| `OverworldCastle.java` | Empty yet: the castle outdoors, called from `OverworldLand.make()`, and `OverworldCastle.stage`. For the story's next branch. |
 | `OverworldBoard.java`, `OverworldBoardWindow.java` | The town's notice board: three notices at a time, a new one for each paid (clear, kill, deep, gather, rescue, deliver), each with its poster, reason and item; shut until the elder opens it; its record in a hidden trigger; the hermit's camp, the gathering grounds, the lost townsfolk; and its window in play; `/board`, `/boardtake`, `/boardwindow`, `/hermit`, `/questgather`, `/questfind`. |
 | `OverworldRewards.java` | What quests pay besides gold: one of the game's items, picked for the player as they are (a step better than their best of the kind, by the reward level of the player and the place), the townsfolk who pay in each kind; `/rewards` (with `sweep=1`, a made-up run through levels 1 to 12 checked). |
 | `OverworldLog.java` | The quest log, opened with J, in three pages (Current, Done, Deeds): the tasks in hand in full and how far they have gone, the quests done, the player's deeds and the game's own figures; kept on the player beside the tasks; `/questlog`. |
@@ -270,7 +276,7 @@ somewhere else.
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
 .\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
-.\tools\test-overworld.ps1 -Seed S [-Parts land,chain,board,save,openings] [-Settings 'story=0'] [-Player bare]  # the outdoor level, its town, quests and entrances (8 minutes whole): starts and stops its own games
+.\tools\test-overworld.ps1 -Seed S [-Parts land,chores,chain,board,save,openings] [-Settings 'story=0'] [-Player bare]  # the outdoor level, its town, quests and entrances (10 minutes whole): starts and stops its own games
 .\tools\test-death.ps1 -Seed S [-Parts own,floors,dying,safe,one] # an Adventure's rules of death (a minute or two a part): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
@@ -281,7 +287,7 @@ somewhere else.
   part; a whole script is for a change to what it all rests on. The big sizes (64 layers, 256 floors: half an hour or
   more) only when size or speed is what changed. Full runs take: the tower at 3 floors 3 minutes, at 64 44; the layers
   test at 6 layers 5, at 16 11, at 64 37; a maze in layers at 16 20 (its chase alone 10 to 13); the crossings of maze 5 4 to 24; monsters in the
-  weave 4, in the layers 3; the pit's escape 3 to 8 a pit; the pit 25 a seed; the outdoor level 8.
+  weave 4, in the layers 3; the pit's escape 3 to 8 a pit; the pit 25 a seed; the outdoor level 10.
 
   | What changed | Run |
   |---|---|
@@ -293,7 +299,7 @@ somewhere else.
   | The map (`FloorsMap`, `FloorsMapPage`) | `-Parts map` of `test-styles` (a maze, a pit, a dungeon), `test-crossover` and `test-maze-layers` |
   | Water, lava, particles | `test-water.ps1` |
   | Saving (`ThingsSave`) | `test-things.ps1 -Parts save` |
-  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `chain`, `board`, `save`, `openings`) |
+  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `chores`, `chain`, `board`, `save`, `openings`) |
   | What a death is (`OverworldDeath`) | `test-death.ps1` |
   | The menu, the pause menu, a player's copy | `/menu`, and a player's copy as in the lessons |
 
@@ -691,6 +697,17 @@ Levels:
   corners: judged under its middle, a bat over a crag's edge was pressed down against the rock and hung 1.27 up.
 - A record a later branch will read must be asked for before anything is done with it (`OverworldStory.act` is 0 with no
   record): an Adventure saved before has no such trigger, and its land is never made again.
+- Monsters held out of the level (`/monsters?on=0`) are not saved with it, and the elder counts a lair's living as he asks for
+  it: held out then, the lair is cleared and paid for at once. Put them back before a save and before he gives a clear.
+- The game's `Breakable` leaves one of its `spawns` when it breaks, splinters that lie for `gibLifetime` (thousands of ticks
+  unless told), and chips of the blade's colour, white for a plain one. A blade's blow reaches 0.45: stand 0.6 from a trunk.
+- The pack's 23 places fill in a test whose player uses nothing: `/quests` gives `packFree`, `/chores?room=N` makes room.
+- A level gained by a test's last kill stands as a window over whatever is opened next: `Clear-Screens` before opening one.
+- `run-test.ps1` goes on with whatever is saved in its slot, whatever `-Seed` and `-Settings` say: to compare two lands, empty
+  `test\game\save\<slot>` each time and read back which land it is (`/overworld`'s `things`). Three runs of one saved land once
+  passed for a comparison. And a frame rate of 60 exactly is a cap from outside the game: measure again.
+- To prove an old land is left alone, build `master`'s `mod` (from `git archive`) into the test copy, run both, and compare
+  `/overworld`, `/quests`, `/talk`, `/board` and the picture `/land` makes.
 
 ## Open questions (do not act on these unasked)
 

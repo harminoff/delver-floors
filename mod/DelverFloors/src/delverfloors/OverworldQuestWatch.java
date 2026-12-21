@@ -40,6 +40,10 @@ import java.util.Random;
  * each under its own name in the record, both watched. A notice may also ask to gather things (counted in the pack, the
  * beasts of a lair leaving them where they die while it is in hand) or to find someone lost (put at the far end of the place
  * on arriving, found by coming within reach of them).
+ *
+ * The elder gives a gather and a delivery too, in the story's first jobs (OverworldWood), and a visit: to come within reach
+ * of a place outdoors, which is all it asks. A delivery of his is counted when the hermit takes the parcel
+ * (OverworldBoard.hermit), and paid by the elder. What such a job needs in the land is seen to each time he speaks (seeTo).
  */
 final class OverworldQuestWatch {
     /** The name of the task in hand in the player's record. */
@@ -95,6 +99,7 @@ final class OverworldQuestWatch {
     }
 
     static Task hold(Player p, OverworldQuests.Quest q, String slot) {
+        if (HELD.equals(slot)) fresh = true;
         Task t = new Task();
         t.type = q.type;
         t.key = q.key;
@@ -103,6 +108,42 @@ final class OverworldQuestWatch {
         t.slot = slot;
         p.seenMessages.put(slot, t.write());
         return t;
+    }
+
+    /** Whether the elder's task in hand was given in the talk now going on. */
+    private static boolean fresh;
+
+    /**
+     * What one of the elder's first jobs needs, seen to each time he speaks with it in hand: apples lying in their wood (more
+     * put there if those lying and carried are too few), logs to be had (some put in the woodlot if its trees are gone), the
+     * parcel in the pack. Returns what he says if a parcel lost on the way is given again, or null.
+     */
+    static String seeTo(Game g, Task t) {
+        boolean first = fresh;
+        fresh = false;
+        Player p = g.player;
+        if (OverworldBoard.GATHER.equals(t.type)) {
+            int carried = OverworldBoard.count(p, t.what), there = OverworldWood.lying(g.level, t.what) + (OverworldWood.LOG.equals(t.what) ? OverworldWood.standing(g.level).size() : 0);
+            if (carried + there < t.need) OverworldBoard.scatter(g.level, t.key, t.what, t.need + 2 - carried - there, Dungeon.mix(OverworldBoard.seedOf(g), 93, carried + there));
+            keep(p, t, Math.min(t.need, carried));
+            return null;
+        }
+        if (!OverworldBoard.DELIVER.equals(t.type) || t.done()) return null;
+        OverworldBoard.Record r = OverworldBoard.record(g.level);
+        if (r == null || r.hermit == null) {   // a land with nowhere for the hermit's camp: nothing to ask of the player
+            keep(p, t, t.need);
+            Main.log("the elder's parcel: no hermit in this land, so it is as good as delivered");
+            return "\"But no: the hermit has moved on, the shepherds say. Leave it with me.\"";
+        }
+        if (OverworldBoard.count(p, t.what) > 0) return null;
+        if (OverworldDeath.holdsThing(p, t.what)) return "\"It lies where you fell. Fetch it, and take it on.\"";
+        com.interrupt.dungeoneer.entities.Item parcel = OverworldBoard.make(t.what, p.x, p.y, p.z);
+        boolean room = p.addToInventory(parcel, false);
+        if (!room) g.level.SpawnEntity(parcel);
+        Main.log("the elder's parcel: " + t.what + (first ? " given" : " given again") + (room ? "" : ", at the player's feet: the pack is full"));
+        Game.RefreshUI();
+        return (first ? "" : "\"You have lost it? Here is another. Mind it better.\"") + (room ? first ? "You take the " + t.what.toLowerCase(Locale.ROOT) + "." : ""
+                : (first ? "" : " ") + "Your pack is full: the " + t.what.toLowerCase(Locale.ROOT) + " is at your feet.");
     }
 
     static Task drop(Player p) {
@@ -148,7 +189,7 @@ final class OverworldQuestWatch {
             if (t == null || OverworldQuests.FETCH.equals(t.type) || OverworldBoard.DELIVER.equals(t.type)) continue;
             boolean gather = OverworldBoard.GATHER.equals(t.type);
             if (t.done() && !gather) continue;
-            boolean here = OverworldQuests.CLEAR.equals(t.type) ? outdoors : gather || key != null && key.startsWith(Overworld.KEY) && key.equals(t.key);
+            boolean here = OverworldQuests.CLEAR.equals(t.type) || OverworldQuests.VISIT.equals(t.type) ? outdoors : gather || key != null && key.startsWith(Overworld.KEY) && key.equals(t.key);
             if (here) tasks.add(t);
         }
         if (tasks.isEmpty()) {
@@ -176,6 +217,7 @@ final class OverworldQuestWatch {
             if (OverworldBoard.GATHER.equals(t.type)) gathered(g, t);
             else if (OverworldBoard.RESCUE.equals(t.type)) found(g, t);
             else if (OverworldQuests.DEEP.equals(t.type)) deeper(main, g, t);
+            else if (OverworldQuests.VISIT.equals(t.type)) reached(g, t);
         }
         look(g, tasks);
     }
@@ -196,6 +238,18 @@ final class OverworldQuestWatch {
         if (floor > 1) news(g, t.done() ? "The bottom of this place. " + back(t) : "Floor " + floor + " of " + t.need + ".");
     }
 
+    /** A visit: the player come within reach of the place, the castle's site if the land has one (OverworldWood.visitAt). */
+    private static void reached(Game g, Task t) {
+        if (t.done()) return;
+        float[] at = OverworldWood.visitAt(g.level, t.key);
+        if (at == null || Math.hypot(at[0] - g.player.x, at[1] - g.player.y) > OverworldWood.REACH) return;
+        t.count = t.need;
+        keep(g.player, t);
+        String name = OverworldWood.visitName(g.level, t.key);
+        news(g, capital(name) + ".\nThe ground hums under your feet.\n" + back(t));
+        Main.log(String.format(Locale.ROOT, "the elder's visit: %s looked at from (%.1f, %.1f)", name, g.player.x, g.player.y));
+    }
+
     /** A gather: how many of the things the pack holds. */
     private static void gathered(Game g, Task t) {
         int n = Math.min(t.need, OverworldBoard.count(g.player, t.what));
@@ -204,7 +258,7 @@ final class OverworldQuestWatch {
         t.count = n;
         keep(g.player, t);
         if (more) news(g, t.done() ? "That is " + t.need + " " + OverworldBoard.plural(t.what, t.need) + ". " + back(t)
-                : capital(OverworldBoard.plural(t.what, 2)) + " for the notice: " + n + " of " + t.need + ".");
+                : capital(OverworldBoard.plural(t.what, 2)) + " for the " + (HELD.equals(t.slot) ? "elder" : "notice") + ": " + n + " of " + t.need + ".");
     }
 
     /** A rescue: the lost one is found by coming within reach of them, and goes out ahead of the player. */
@@ -261,7 +315,7 @@ final class OverworldQuestWatch {
             deathsSeen++;
             String what = "";
             for (Task t : tasks) {
-                if (t.done() || OverworldQuests.DEEP.equals(t.type) || OverworldBoard.RESCUE.equals(t.type)) continue;
+                if (t.done() || OverworldQuests.DEEP.equals(t.type) || OverworldBoard.RESCUE.equals(t.type) || OverworldQuests.VISIT.equals(t.type)) continue;
                 boolean slay = OverworldQuests.SLAY.equals(t.type);
                 if (!(slay ? bosses.contains(m.name) : matches(t, m))) continue;
                 what += ", and counts for the " + (HELD.equals(t.slot) ? "elder's " : "notice's ") + t.type;
@@ -283,6 +337,7 @@ final class OverworldQuestWatch {
 
     /** Whether a monster is of the kind a kill asks for: the same plain name (a THIEF2 is a thief too). */
     private static boolean matches(Task t, Monster m) {
+        if (OverworldQuests.VISIT.equals(t.type) || OverworldBoard.DELIVER.equals(t.type)) return false;   // no monster is asked for
         if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type)) return t.key.equals(m.id);
         String name = t.what.substring(t.what.indexOf(':') + 1);
         return name.isEmpty() || OverworldQuests.gone(t.what) || OverworldQuests.plain(name).equals(OverworldQuests.plain(m.name));
@@ -323,7 +378,7 @@ final class OverworldQuestWatch {
             Main.log("the notice's rescue: " + put);
             return;
         }
-        if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type)) return;
+        if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type) || OverworldQuests.VISIT.equals(t.type)) return;
         String name = OverworldQuests.gone(t.what) ? "" : t.what.substring(t.what.indexOf(':') + 1), theme = t.what.indexOf(':') > 0 ? t.what.substring(0, t.what.indexOf(':')) : OverworldQuests.THEME;
         int living = 0;
         for (int i = 0; i < level.entities.size; i++) {

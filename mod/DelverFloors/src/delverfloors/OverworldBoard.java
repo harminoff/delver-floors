@@ -64,6 +64,8 @@ final class OverworldBoard {
     static final String[][] LYING = {
         {"Wild Apple", "65", "woods", "Small and sour, from trees nobody planted."},
         {"Old Skull", "56", "ruin", "Someone's, once. The priest would see it buried."},
+        // What a felled tree of the story's woodlot leaves (OverworldWood), for the elder; no notice asks for it.
+        {OverworldWood.LOG, "75", "woodlot", "Green wood, and heavier than it looks."},
     };
     /** What each kind of beast (OverworldCreatures.KINDS) leaves where it dies while a notice for it is in hand, or null. */
     static final String[][] TROPHY = {
@@ -701,6 +703,10 @@ final class OverworldBoard {
         if (GATHER.equals(q.type)) return "Bring " + q.need + " " + plural(q.what, q.need) + " from " + place + ": " + q.reward + " gold";
         if (DELIVER.equals(q.type)) return "Take a " + q.what.toLowerCase(Locale.ROOT) + " to the hermit: " + q.reward + " gold";
         // The elder's, for the quest log (OverworldLog).
+        if (OverworldQuests.VISIT.equals(q.type)) {
+            Level out = named != null ? named : Overworld.game == null ? null : Overworld.game.level;
+            return "Go up to " + OverworldWood.visitName(out, q.key) + " and look: " + q.reward + " gold";
+        }
         if (OverworldQuests.SLAY.equals(q.type)) return "Slay the guardian of " + place + ": " + q.reward + " gold";
         if (OverworldQuests.FETCH.equals(q.type)) {
             int thing = OverworldQuests.thingOf(q.key);
@@ -812,6 +818,14 @@ final class OverworldBoard {
         s.x = x;
         s.y = y;
         s.z = z;
+        if (OverworldWood.LOG.equals(name)) {
+            // The game's items have no picture of a log, so one lying is the game's own model of it, a little smaller (a
+            // stack's picture is drawn lower than its place, which would bury a model: not so here).
+            s.meshFile = "meshes/log.obj";
+            s.textureFile = "meshes.png";
+            s.scale = 0.8f;
+            s.yOffset = 0f;
+        }
         return s;
     }
 
@@ -1160,11 +1174,33 @@ final class OverworldBoard {
         return "";
     }
 
-    /** The hermit: takes the parcel the notice in hand is for, and pays; otherwise a word. */
+    /**
+     * The hermit: takes the parcel the elder sent (the story's first jobs: he pays for it himself, in the town), or the one
+     * the notice in hand is for, and pays for that; otherwise a word.
+     */
     static List<String> hermit(Game g) {
         List<String> said = new ArrayList<String>();
         Record r = record(g.level);
         Player p = g.player;
+        OverworldQuestWatch.Task sent = OverworldQuestWatch.held(p);
+        if (sent != null && DELIVER.equals(sent.type) && !sent.done()) {
+            List<Item> from = carried(p, sent.what);
+            if (!from.isEmpty()) {
+                p.removeFromInventory(from.get(0));
+                OverworldQuestWatch.keep(p, sent, sent.need);
+                delivered++;
+                Game.RefreshUI();
+                said.add("\"A " + sent.what.toLowerCase(Locale.ROOT) + ", and from the elder. So the old man still counts me among his own.\"");
+                said.add("\"You came by the road? Mind the hills. The ground has been talking in its sleep.\"");
+                said.add("Go back to the elder.");
+                Main.log("the hermit: the elder's " + sent.what + " delivered; the elder pays for it");
+                return finish(g, r, said, "The Hermit");
+            }
+            if (OverworldQuestWatch.held(p, OverworldQuestWatch.JOB) == null) {
+                said.add("\"The elder sent you with something. Where is it?\"");
+                return finish(g, r, said, "The Hermit");
+            }
+        }
         OverworldQuestWatch.Task held = OverworldQuestWatch.held(p, OverworldQuestWatch.JOB);
         int k = -1;
         if (r != null && held != null && DELIVER.equals(held.type)) for (int j = 0; j < SLOTS; j++) if (r.notices[j] != null && r.notices[j].state == 1 && r.notices[j].same(held)) k = j;
