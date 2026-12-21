@@ -1,5 +1,5 @@
 # Starts the game with Delver Floors to be played by a person, at the game's own main menu: pick an empty save slot and
-# Play, and a window asks what the new game is (Delver, an Adventure, or a Custom Game: a pit, a maze, a stacked dungeon,
+# Play, and a window asks what the new game is (Delver, an Adventure, or a Custom Game: a pit, a maze, a castle, a stacked dungeon,
 # how many floors, and more). With -Seed, -Level or -Floors it starts that level at once instead. Either way the mouse turns the view, the game's UI and
 # sound are on, and monsters can hurt and kill you. tools\run-test.ps1 is for the tests: it holds the view still, lets
 # the mouse go, hides the UI and mutes the sound, so it can't be played.
@@ -11,6 +11,7 @@
 #   .\tools\play.ps1                     # the main menu, to choose and play; games saved there stay there
 #   .\tools\play.ps1 -Seed 9             # straight into pit 9, in the first save slot (a game there is wiped)
 #   .\tools\play.ps1 -Level maze         # straight into a maze
+#   .\tools\play.ps1 -Level castle       # straight into a castle packed with rooms (CASTLE.md)
 #   .\tools\play.ps1 -Level weave        # straight into the weave test: passages over and under each other (CROSSOVER.md),
 #                                        # -Floors storeys of it joined by stairs and holes (8 when not given)
 #   .\tools\play.ps1 -Level layers       # straight into the layers test: a way through thin layers (CROSSOVER.md), -Floors of them
@@ -18,7 +19,7 @@
 #   .\tools\play.ps1 -Continue           # straight into the game saved in the first slot
 param(
     [string]$Seed = '1',
-    [ValidateSet('pit', 'maze', 'dungeon', 'tower', 'overworld', 'weave', 'layers')][string]$Level = 'pit',
+    [ValidateSet('pit', 'maze', 'castle', 'dungeon', 'tower', 'overworld', 'weave', 'layers')][string]$Level = 'pit',
     [int]$Floors = 0,
     # Settings for the level, as the tests give them ('a=b;c=d', Settings.java).
     [string]$Settings = '',

@@ -1,20 +1,22 @@
-# Proves the levels with a goal whatever their style, the maze above all (-Level maze, pit or dungeon): every floor is
+# Proves the levels with a goal whatever their style, the maze above all (-Level maze, castle, pit or dungeon): every floor is
 # walked to and back, the orb and the way out with them, the squares two floors share agree; the maze's stairs are
 # walked down and up, and a crossing on them is not seen; the orb is taken, the undead chase and climb the stairs, the
 # game is saved and started again mid-escape, and the way out wins; the map opens on the player's floor with a page a
 # floor, the way out marked, and turns. Pictures and results go to test\shots.
 #
-# Parts: goal (the walks of /goal, the exit and orb), stairs (the maze's, down and up, a crossing on them not seen), map,
+# Parts: goal (the walks of /goal, the exit and orb), stairs (the maze's or the castle's, down and up, a crossing on them
+# not seen; the castle's also a fall and a crossing in each hall two floors high), map,
 # escape (the boss, the door, the orb, the chase, a save mid-escape, the win). All when left out; the level is always
 # started and /goal always asked, as the others need it.
 #
 #   .\tools\test-styles.ps1 -Level maze -Seed 1 -Floors 8
 #   .\tools\test-styles.ps1 -Level pit -Seed 1 -Parts map               # only the map: a minute
 #   .\tools\test-styles.ps1 -Level maze -Seed 3 -Floors 4 -Settings 'size=3;tangle=2;wells=2;theme=cave'
+#   .\tools\test-styles.ps1 -Level castle -Seed 9
 #   .\tools\test-styles.ps1 -Level dungeon -Seed 1 -Floors 3
 #   .\tools\test-styles.ps1 -Level maze -Seed 3 -Floors 16 -PlanOnly     # only the walks and the start-up time (-Parts goal)
 param(
-    [ValidateSet('maze', 'pit', 'dungeon')][string]$Level = 'maze',
+    [ValidateSet('maze', 'castle', 'pit', 'dungeon')][string]$Level = 'maze',
     [string]$Seed = '1',
     [int]$Floors = 8,
     [string]$Settings = '',
@@ -107,7 +109,7 @@ Check ($g.exitIsDoor -and $g.exitWalkedBothWays) 'the way out is the game''s exi
 $own = @(for ($k = 0; $k -lt $pages; $k++) { @($g.gotToFromPlayer)[(Part $k)] })   # a floor's upper part holds only its decks
 if ($Level -ne 'dungeon') { Check (@($own | Where-Object { $_ -lt 50 }).Count -eq 0) "every floor is got to from the start ($($g.gotToFromPlayer -join ', ') squares)" }
 if ($halves) { Check ($g.storeyDiffer -eq 0) "both parts of each floor are the same where they share ($($g.storeySquares) squares; $(@($g.sharedDifferAt) -join '; '))" }
-if ($Level -eq 'maze') {
+if ($Level -in 'maze', 'castle') {
     Check (@($g.notWalkedAt).Count -eq 0) "every open square is walked to and back ($(@($g.notWalkedAt) -join '; '))"
     Check (($g.stuck | Measure-Object -Sum).Sum -eq 0) 'nowhere got to is without a way out'
     Check ($g.sharedDiffer -eq 0 -and ($g.sharedSquares -gt 0 -or $Floors -eq 1)) "stairs and wells are the same from both floors ($($g.sharedSquares) squares)"
@@ -154,6 +156,51 @@ Shot 'orb'
         }
         Get-Dev '/monsters?on=1' | Out-Null
     }
+
+# The same eye pictured before and after a crossing, standing still where place says (with its feet, in the air).
+# In a hall two floors high a candle's flicker or the orb's glow lights the props near it only from their own floor (README,
+# as in every style), which no eye sees: up to 0.9 there, where a wall lit otherwise changes the whole picture.
+function Test-Still([string]$place, [string]$name, [string]$what, [double]$most = 0.2) {   # 0.175 was single pixels along the edges of cave rock, far from the map's corner
+    Get-Dev '/freeze?on=1' | Out-Null
+    Get-Dev '/auto?on=0' | Out-Null
+    Get-Dev "/place?$place&hold=1" | Out-Null
+    Shot "$name-a"; Shot "$name-n" 20
+    Get-Dev '/cross?dir=down' | Out-Null
+    Shot "$name-b"
+    $noise = Get-Dev "/diff?a=$tag-$name-a&b=$tag-$name-n"; $d = Get-Dev "/diff?a=$tag-$name-a&b=$tag-$name-b"
+    Get-Dev '/auto?on=1' | Out-Null
+    Get-Dev '/freeze?on=0' | Out-Null
+    Check ($null -ne $d.meanDifference -and [double]$d.meanDifference -le [double]$noise.meanDifference + $most) "the crossing $what is not seen (mean change $($d.meanDifference), $($noise.meanDifference) with nothing done)"
+}
+if ($Level -eq 'castle' -and $Parts -contains 'stairs') {
+    Get-Dev '/monsters?on=0' | Out-Null
+    $c = Get-Dev '/castle'
+    foreach ($s in $c.stairs) {
+        $k = $s.upper; $way = @($s.way | ForEach-Object { "$(F $_[0]),$(F $_[1])" })
+        Clear-Screens
+        Get-Dev "/place?floor=$(Letter $k)&x=$(F $s.way[0][0])&y=$(F $s.way[0][1])&bearing=0" | Out-Null
+        Get-Dev "/walk?route=$($way -join ';')&speed=0.06&seconds=25&name=$tag-down$k" | Out-Null
+        $a = Get-Dev '/status'
+        Clear-Screens
+        $back = @($way); [array]::Reverse($back)
+        Get-Dev "/walk?route=$($back -join ';')&speed=0.06&seconds=25&name=$tag-up$k" | Out-Null
+        $b = Get-Dev '/status'
+        Check ($a.floor -eq (Letter ($k + 1)) -and $b.floor -eq (Letter $k)) "floor $(Letter $k)'s stairs are walked down and back up (down to $($a.floor) $($a.local -join ','), up to $($b.floor) $($b.local -join ','))"
+        $on = [Math]::Atan2($s.way[3][1] - $s.way[2][1], $s.way[3][0] - $s.way[2][0]) * 180 / [Math]::PI
+        Test-Still "floor=$(Letter $k)&x=$(F $s.cross[0])&y=$(F $s.cross[1])&bearing=$(F $on)&pitch=-8" "cross$k" "on floor $(Letter $k)'s stairs"
+    }
+    foreach ($h in $c.holes) {
+        $k = $h.upper; $x = $h.x + $h.w / 2; $y = $h.y + $h.d / 2
+        $over = -0.5 - 4 * $k
+        Clear-Screens
+        Get-Dev "/place?floor=$(Letter $k)&x=$(F $x)&y=$(F $y)&feet=$(F $over)&bearing=45" | Out-Null
+        Get-Dev "/walk?dx=1&dy=0&speed=0&seconds=4&name=$tag-fall$k" | Out-Null
+        $a = Get-Dev '/status'
+        Check ($a.floor -eq (Letter ($k + 1))) "a fall from floor $(Letter $k)'s gallery lands in the $($h.hall) below (on $($a.floor) $($a.local -join ','))"
+        Test-Still "floor=$(Letter $k)&x=$(F $x)&y=$(F $y)&feet=$(F ($over - 2.3))&bearing=45&pitch=-10" "hall$k" "in the air over the $($h.hall) under floor $(Letter $k)" 1.8   # a candle's or lantern's light falls only on its own floor's props: up to 1.57 where a lit table stands before the eye, looked at and hardly seen
+    }
+    Get-Dev '/monsters?on=1' | Out-Null
+}
 
 if ($Parts -contains 'map') {
     # By the way out (the start), the map revealed round it: our page, the player's floor, a page a floor, the door
@@ -203,11 +250,16 @@ if ($Parts -contains 'escape') {
         $k = $Floors - 2
         $rows = @((Get-Dev "/mazemap?floor=$k").map -split '\s+' | Where-Object { $_ })
         $top = Find-Tread $rows 'a'; $two = Find-Tread $rows 'b'
+        if ($top) { $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]; $head = @(($top[0] - 2 * $dx), ($top[1] - 2 * $dy)) }
     }
-    if ($Level -eq 'maze' -and $Floors -ge 2 -and $top) {
-        $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]
+    if ($Level -eq 'castle' -and $Floors -ge 2) {
+        $k = $Floors - 2
+        $way = @((Get-Dev '/castle').stairs)[$k].way
+        $top = $way[0]; $head = @($top[0], $top[1]); $dx = $way[1][0] - $top[0]; $dy = $way[1][1] - $top[1]
+    }
+    if ($Level -in 'maze', 'castle' -and $Floors -ge 2 -and $top) {
         Get-Dev '/chase?on=0&clear=1' | Out-Null
-        Get-Dev "/place?floor=$(Part $k)&x=$(F ($top[0] - 2 * $dx))&y=$(F ($top[1] - 2 * $dy))&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-20&hold=1" | Out-Null
+        Get-Dev "/place?floor=$(Part $k)&x=$(F $head[0])&y=$(F $head[1])&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-20&hold=1" | Out-Null
         $climbed = 0
         for ($r = 1; $r -le 4; $r++) {
             Get-Dev '/chase?clear=1' | Out-Null
