@@ -235,6 +235,9 @@ public final class Main implements Runnable {
         }
         // The dev server's jobs first: what is on screen now is the last frame, drawn before anything below moves.
         if (dev != null) dev.everyFrame();
+        // A job that left the level (/leave, /useexit) has put the player in another: nothing below is for that one. Crossing
+        // by this level's layout once moved a player come back out of a maze in layers a layer's width over, outdoors.
+        if (game.level != tower) return;
         Player player = game.player;
         if (holdLook) {
             player.rot = heldRot;
