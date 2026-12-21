@@ -797,7 +797,9 @@ try {
     $eldersSaid = if ($eldersDone.Count) { "$($eldersDone.Count) of $($eldersAll.Count)" } else { '0' }
     $r.questLog = [ordered]@{ done = @($qlog.done).Count; figures = $qlog.figures; elder = $qlog.elder; notice = $qlog.notice; newest = @($qlog.done | Select-Object -First 3) }
     if (@($qlog.done).Count -ne $eldersDone.Count + $b.paid -or $qlog.figures."Elder's quests" -notin $eldersSaid, "0 of $($eldersAll.Count)" -or [int]$qlog.figures.'Notices done' -ne $b.paid -or [int]$qlog.figures.'Gold from quests' -ne $elderGold + $boardPaid -or [int]$qlog.figures.'Townsfolk rescued' -ne $b.townsfolk) { $fail += 'the quest log does not tally with the quests paid' }
-    # Its three pages, each pictured; the window turned to each by the page's name.
+    # Its three pages, each pictured; the window turned to each by the page's name. (The last notice's kill can gain a
+    # level, and the game's window for that keeps the log from opening.)
+    Clear-Screens
     Ask '/questlog?open=1&tab=current' | Out-Null
     foreach ($page in 'current', 'done', 'deeds') {
         $shown = Ask "/questlog?tab=$page"
@@ -846,7 +848,7 @@ try {
     $ql = Ask '/quests'
     $r.questsAfterLoad = $ql.quests
     if ((@($ql.quests | ForEach-Object { "$($_.type) $($_.key) $($_.state)" }) -join '; ') -ne $questsBefore) { $fail += 'the elder forgot the quests over the save' }
-    if ((Want 'chain') -and (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count)) { $fail += 'the elder forgot the quests over the save' }
+    if ((Want 'chain') -and (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count + $choreKeys.Count)) { $fail += 'the elder forgot the quests over the save' }
     $qa = Ask '/questlog'
     $r.questLogAfterLoad = [ordered]@{ done = @($qa.done).Count; figures = $qa.figures }
     foreach ($f in "Elder's quests", 'Notices done', 'Gold from quests', 'Townsfolk rescued', 'Places explored') { if ($qa.figures.$f -ne $qlog.figures.$f) { $fail += "the quest log's $f was not as it was over the save" } }
