@@ -185,7 +185,8 @@ final class ThingsDev {
      *   kill=N     hurts N monsters to death with nobody's blow, as a trap or a fall does: half of them the nearest to
      *              the player on their own floor (the game's own turn runs those), the rest on other floors near the
      *              stacked spot (their turns are taken here). They are given the ids exp-1, exp-2...;
-     *   tag=ID     gives the nearest live monster to the player's local place, on any floor, that id (for /thing);
+     *   tag=ID     gives the nearest live monster to the player's local place, on any floor, that id (for /thing); with name=N, the
+     *              nearest of those the game calls N;
      *   hp=N&id=ID sets a monster's health;
      *   swing=1    the held weapon swung at full strength on the player's next turn, as on letting go of the button.
      */
@@ -231,6 +232,7 @@ final class ThingsDev {
             for (int i = 0; i < level.entities.size; i++) {
                 Entity e = level.entities.get(i);
                 if (!(e instanceof Monster) || !e.isActive || ((Monster) e).hp <= 0 || (e.id != null && e.id.startsWith("exp-"))) continue;
+                if (has(ask, "name") && !ask.get("name").equals(((Monster) e).name)) continue;
                 int k = layout.floorAt(e.x, e.y);
                 double d = Math.hypot(e.x - layout.originX[k] - lx, e.y - layout.originY[k] - ly) + 1000 * Math.abs(k - own);
                 if (d < bestD) {

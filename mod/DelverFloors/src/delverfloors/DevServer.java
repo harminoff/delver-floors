@@ -181,7 +181,8 @@ import java.util.concurrent.TimeUnit;
  *                                            walks the player across their floor to that local place by a path
  *                                            round walls and solid things (finding it again when stuck)
  *   /monsters?on=0|1                         takes the monsters out of the level, or puts them back (for pictures)
- *   /doors                                   opens every door
+ *   /doors[?list=1&shut=1]                   opens every door; with list=1 or shut=1, lists them (floor, local place, state,
+ *                                            the way through, whether set in a wall), shut=1 shutting them first
  *   /light                                   the light where the player is
  *   /squares?floor=B&x=60&y=20&r=5&all=0     the floor's squares round a local place: heights, # walls, ~ water,
  *                                            / slopes, * solid things (all=1: and the things listed, solid or not;
@@ -1044,7 +1045,7 @@ final class DevServer {
         };
         if (path.equals("/doors")) return new Job(ask) {
             boolean step(Game game) {
-                body = DungeonTests.openDoors(game.level);
+                body = "1".equals(s("list", "0")) || "1".equals(s("shut", "0")) ? DungeonTests.doors(Layout.now, game.level, "1".equals(s("shut", "0"))) : DungeonTests.openDoors(game.level);
                 return true;
             }
         };

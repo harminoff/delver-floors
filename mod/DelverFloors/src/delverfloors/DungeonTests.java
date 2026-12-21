@@ -523,6 +523,32 @@ final class DungeonTests {
         return "{\"doorsOpened\":" + n + "}";
     }
 
+    /**
+     * Every door: its floor, local place, whether it is shut, the way through it (x or y), and whether rock stands on both
+     * sides of it and open floor before and behind. shut: shuts them all first.
+     */
+    static String doors(Layout layout, Level level, boolean shut) {
+        StringBuilder out = new StringBuilder("{\"doors\":[");
+        int n = 0;
+        for (Array<Entity> list : Dungeon.lists(level)) {
+            for (int i = 0; i < list.size; i++) {
+                if (!(list.get(i) instanceof Door)) continue;
+                Door d = (Door) list.get(i);
+                if (shut && (d.doorState == Door.DoorState.OPEN || d.doorState == Door.DoorState.OPENING)) d.doClose(false);
+                float x = d.startLoc == null ? d.x : d.startLoc.x, y = d.startLoc == null ? d.y : d.startLoc.y;
+                int k = layout.floorAt(x, y), tx = (int) Math.floor(x), ty = (int) Math.floor(y);
+                if (k < 0) continue;
+                boolean alongX = d.doorDirection == Door.DoorDirection.NORTH || d.doorDirection == Door.DoorDirection.SOUTH;
+                int ax = alongX ? 1 : 0, ay = alongX ? 0 : 1;
+                boolean set = FloorsMap.open(level.getTileOrNull(tx + ax, ty + ay)) && FloorsMap.open(level.getTileOrNull(tx - ax, ty - ay))
+                        && !FloorsMap.open(level.getTileOrNull(tx + ay, ty + ax)) && !FloorsMap.open(level.getTileOrNull(tx - ay, ty - ax));
+                out.append(n++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"floor\":%d,\"x\":%.1f,\"y\":%.1f,\"state\":\"%s\",\"through\":\"%s\",\"set\":%b,\"solid\":%b,\"mesh\":%s}",
+                        k, x - layout.originX[k], y - layout.originY[k], d.doorState, alongX ? "x" : "y", set, d.isSolid, DevServer.quote(d.doorMesh)));
+            }
+        }
+        return out.append("]}").toString();
+    }
+
     /** The light where the player is, as the game works it out for the things there (the item held, sprites). */
     static String light(Level level, Player player) {
         Color c = level.getLightColorAt(player.x, player.y, player.z, null, new Color());

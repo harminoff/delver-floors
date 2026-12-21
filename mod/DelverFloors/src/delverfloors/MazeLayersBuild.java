@@ -38,9 +38,9 @@ import java.util.Random;
  * furthest dead end, piles and traps, half a floor's each. Nothing is kept on a square of another layer's floor (above a
  * tall room, the room's floor seen from its upper layers), on a ramp, a gallery's stair or by a hole; nothing solid by a
  * passage or on a gallery's ledge, where it could close the way; no trap where two parts share the square. The game's
- * rooms go in their slots (piece), our caverns in theirs (cavern), and plain rooms are furnished (Sets, for MazeSets). Not
- * yet: doorways and doors (MAZE-LAYERS.md has what else is left). A light near squares another part
- * shares is put in that part too, casting no shadows in either, so a crossing sees the same light on both sides.
+ * rooms go in their slots (piece), our caverns in theirs (cavern), and plain rooms are furnished (Sets, for MazeSets). A
+ * room of our own is come into through doorways, some with the game's doors (cutDoorways); MAZE-LAYERS.md has what is
+ * left. A light near squares another part shares is put in that part too, casting no shadows in either, so a crossing sees the same light on both sides.
  */
 final class MazeLayersBuild {
     final MazeLayers m;
@@ -67,6 +67,11 @@ final class MazeLayersBuild {
     int pieces, caverns, piecesRefused, furnished, niches;
     /** Each layer's niches (local x, y, the way to the rock behind) and the places where three passages or more meet. */
     private List<List<int[]>> nicheList, meets;
+    /** A room's doorways (cutDoorways): the room whose stone each square is walled in, by its number plus 1 (0 for none), and each layer's doors (local x, y). */
+    private int[][] doorwayOf;
+    private List<List<int[]>> doorList;
+    int doorways, doors, doorwaysWide;
+    static final float DOORWAY = Maze.DOORWAY, DOORWAY_WIDE = 1.3f;
     /** What each room is furnished as (MazeSets), by its number; null for nothing in particular. */
     private String[] sets;
     /** How many rooms of each set, for the log. */
@@ -112,8 +117,8 @@ final class MazeLayersBuild {
         long planned = System.nanoTime();
         MazeLayersBuild b = new MazeLayersBuild(m, settings);
         b.make();
-        Main.log(String.format(Locale.ROOT, "the maze in layers: %s; %d torches, %d lights shared with other parts (%d copies); %d of the game's rooms (%d tried and not joined on foot), %d caverns, %d props of the rooms' sets and passages, %d niches, %d monsters, %d items, %d props, %d traps, %d things taken off; the level %d by %d squares; planned in %d ms, built in %d ms",
-                m.describe(), b.torches, b.lightsShared, b.lightsCopied, b.pieces, b.piecesRefused, b.caverns, b.furnished, b.niches, b.monsters, b.items, b.props, b.traps, b.thingsOff, b.level.width, b.level.height, (planned - began) / 1000000L, (System.nanoTime() - planned) / 1000000L));
+        Main.log(String.format(Locale.ROOT, "the maze in layers: %s; %d torches, %d lights shared with other parts (%d copies); %d of the game's rooms (%d tried and not joined on foot), %d caverns, %d props of the rooms' sets and passages, %d niches, %d doorways (%d wide), %d doors, %d monsters, %d items, %d props, %d traps, %d things taken off; the level %d by %d squares; planned in %d ms, built in %d ms",
+                m.describe(), b.torches, b.lightsShared, b.lightsCopied, b.pieces, b.piecesRefused, b.caverns, b.furnished, b.niches, b.doorways, b.doorwaysWide, b.doors, b.monsters, b.items, b.props, b.traps, b.thingsOff, b.level.width, b.level.height, (planned - began) / 1000000L, (System.nanoTime() - planned) / 1000000L));
         Main.log(b.layout.goal.toString());
         if (Main.TEST) {
             StringBuilder some = new StringBuilder();
@@ -122,6 +127,9 @@ final class MazeLayersBuild {
                 some.append(' ').append((char) ('A' + k)).append(' ').append(q[0]).append(',').append(q[1]).append(',').append(q[2]).append(',').append(q[3]);
             }
             Main.log("niches (layer, local x, y, the way to the rock behind), the first of each layer:" + some);
+            some.setLength(0);
+            for (int k = 0; k < b.layers; k++) for (int[] q : b.doorList.get(k)) some.append(' ').append((char) ('A' + k)).append(' ').append(q[0]).append(',').append(q[1]).append(',').append(q[2]).append(',').append(q[3]);
+            Main.log("doors (layer, local x, y, the way into the room):" + some);
         }
         if (Main.TEST) Main.log("things taken off: " + b.offKinds + "; the game's rooms and caverns: " + b.pieceNames + "; the rooms' sets: " + b.setCounts + " at " + b.setPlaces);
         return b;
@@ -231,6 +239,9 @@ final class MazeLayersBuild {
             pieceThings.add(new ArrayList<Entity>());
             pieceMarks.add(new Array<EditorMarker>());
         }
+        doorwayOf = new int[layers][part * part];
+        doorList = new ArrayList<List<int[]>>();
+        for (int k = 0; k < layers; k++) doorList.add(new ArrayList<int[]>());
         float pass = MazeLayers.PASSAGE;
         // Passages, and the walls between cells joined on a layer.
         for (int k = 0; k < layers; k++) {
@@ -238,8 +249,8 @@ final class MazeLayersBuild {
             for (int c = 0; c < n * n; c++) {
                 int i = c % n, j = c / n;
                 if (m.cell[k][c] == MazeLayers.PASS) open(square(i), square(i) + 1, square(j), square(j) + 1, g, g + pass, false);
-                if (m.east[k][c] && !inOnePiece(k, c, c + 1)) open(square(i) + 2, square(i) + 2, square(j), square(j) + 1, g, g + pass, false);
-                if (m.south[k][c] && !inOnePiece(k, c, c + n)) open(square(i), square(i) + 1, square(j) + 2, square(j) + 2, g, g + pass, false);
+                if (m.east[k][c] && !inOnePiece(k, c, c + 1) && !intoRoom(k, c, c + 1)) open(square(i) + 2, square(i) + 2, square(j), square(j) + 1, g, g + pass, false);
+                if (m.south[k][c] && !inOnePiece(k, c, c + n) && !intoRoom(k, c, c + n)) open(square(i), square(i) + 1, square(j) + 2, square(j) + 2, g, g + pass, false);
             }
         }
         for (int r = 0; r < m.rooms.size(); r++) {
@@ -258,16 +269,13 @@ final class MazeLayersBuild {
             }
             room(q);
         }
+        cutDoorways();
         for (MazeLayers.Ramp p : m.ramps) if (p.open && p.run.length > 0) ramp(p);
         // Wells: each room's floor holed into the room below, the holes smaller going down so all are seen from the top.
         for (int r = 0; r < m.rooms.size(); r++) {
             MazeLayers.Room q = m.rooms.get(r);
             if (q.what == MazeLayers.GONE || m.wellBelow(r) < 0) continue;
-            int below = 0;
-            for (int b = m.wellBelow(r); b >= 0; b = m.wellBelow(b)) below++;
-            // 9, 7, 5, 3 squares: each smaller than the one above, or the room under two holes the same size is got to by
-            // nothing, not even a fall. The well's rooms are 11 squares across, so the top of a well 4 deep has a rim of 1.
-            int size = Math.max(3, Math.min(9, 1 + 2 * below)), half = size / 2;
+            int half = m.wellHalf(r);
             int cx = (square(q.i) + square(q.i + q.w - 1) + 1) / 2, cy = (square(q.j) + square(q.j + q.d - 1) + 1) / 2;
             open(cx - half, cx + half, cy - half, cy + half, walk(q.bottom + 1), walk(q.bottom) + pass, true);
             mark(noThings, q.bottom, q.bottom + 1, cx - half - 1, cx + half + 1, cy - half - 1, cy + half + 1);
@@ -279,6 +287,94 @@ final class MazeLayersBuild {
             mark(noThings, h[0], h[0] + 1, square(i), square(i) + 1, square(j), square(j) + 1);
         }
         cutNiches();
+    }
+
+    /** Whether a join of two cells of layer k is a way into a room (from a passage, or from another room). */
+    private boolean intoRoom(int k, int a, int b) {
+        return m.roomAt[k][a] != m.roomAt[k][b];
+    }
+
+    /**
+     * The ways into rooms: through the wall between a room's cell and the next, two squares wide in the plan. One of the
+     * game's rooms or our caverns has its own ways in, and is left open to the passage as before. Any other room has a
+     * doorway, on its floor's layer and its gallery's alike: most a square wide and 1.1 high, as the downward maze's, on
+     * either of the two squares, and half of those with a door (hang); three in ten both squares wide and 1.3 high, never
+     * with a door. From the seed alone, and nothing of the plan's: which cells are joined is as it was.
+     */
+    private void cutDoorways() {
+        for (int k = 0; k < layers; k++) {
+            float g = walk(k);
+            for (int c = 0; c < m.nn; c++) {
+                for (int way = 0; way < 2; way++) {
+                    boolean east = way == 0;
+                    int to = east ? c + 1 : c + n;
+                    if (!(east ? m.east[k][c] : m.south[k][c]) || !intoRoom(k, c, to) || inOnePiece(k, c, to)) continue;
+                    int x = square(c % n) + (east ? 2 : 0), y = square(c / n) + (east ? 0 : 2), ax = east ? 0 : 1, ay = east ? 1 : 0;
+                    int a = m.roomAt[k][c], b = m.roomAt[k][to], room = b >= 0 && !ours(a) ? b : a;
+                    if (a >= 0 && pieceMade[a] || b >= 0 && pieceMade[b] || !ours(room)) {
+                        open(x, x + ax, y, y + ay, g, g + MazeLayers.PASSAGE, false);
+                        continue;
+                    }
+                    long dice = Dungeon.mix(m.seed, 690, (k * m.nn + c) * 2 + way);
+                    boolean wide = (dice >>> 20) % 10 < 3, door = (dice >>> 30 & 1) != 0;
+                    int one = wide ? 0 : (int) (dice >>> 40 & 1);
+                    if (!wide) {
+                        x += ax * one;
+                        y += ay * one;
+                        ax = ay = 0;
+                    }
+                    open(x, x + ax, y, y + ay, g, g + (wide ? DOORWAY_WIDE : DOORWAY), false);
+                    doorwayOf[k][x + y * part] = doorwayOf[k][x + ax + (y + ay) * part] = room + 1;
+                    doorways++;
+                    if (wide) doorwaysWide++;
+                    else if (door && !cave(k)) doorList.get(k).add(new int[] {x, y, east ? (room == b ? 1 : -1) : 0, east ? 0 : (room == b ? 1 : -1)});
+                }
+            }
+        }
+    }
+
+    /** Whether a room is one of our own, with walls for a doorway: not a passage (-1) nor one cut off. */
+    private boolean ours(int room) {
+        return room >= 0 && !pieceMade[room] && m.rooms.get(room).what != MazeLayers.GONE;
+    }
+
+    private boolean cave(int k) {
+        String t = template[k].theme;
+        return t != null && t.toUpperCase(Locale.ROOT).contains("CAVE");
+    }
+
+    /**
+     * Layer k's doors, put in made: the game's own, one of its theme's, or of the dungeon's where a theme lists none (the
+     * sewer, the ruins, the cold), turned to stand between the walls either side. None in a cave. A door of the game's may
+     * be stuck, and its sliding ones are stone that looks like the wall round it; none of these are either, as a room can be
+     * the only way on.
+     */
+    private void hang(int k, Level made) {
+        if (doorList.get(k).isEmpty()) return;
+        GenTheme theme = DungeonGenerator.GetGenData(template[k].theme);
+        if (theme == null || theme.doors == null || theme.doors.size == 0) theme = DungeonGenerator.GetGenData("DUNGEON");
+        if (theme == null || theme.doors == null || theme.doors.size == 0) return;
+        List<com.interrupt.dungeoneer.entities.Door> kinds = new ArrayList<com.interrupt.dungeoneer.entities.Door>();
+        for (int i = 0; i < theme.doors.size; i++) {
+            if (theme.doors.get(i).doorOpenType != com.interrupt.dungeoneer.entities.Door.DoorOpenType.SLIDE) kinds.add(theme.doors.get(i));
+        }
+        if (kinds.isEmpty()) return;
+        Random r = new Random(Dungeon.mix(m.seed, 691, k));
+        for (int[] q : doorList.get(k)) {
+            com.interrupt.dungeoneer.entities.Door d = new com.interrupt.dungeoneer.entities.Door(kinds.get(r.nextInt(kinds.size())));
+            d.doorState = com.interrupt.dungeoneer.entities.Door.DoorState.CLOSED;
+            d.isLocked = false;
+            d.x = q[0] + 0.5f;
+            d.y = q[1] + 0.5f;
+            d.z = walk(k) + 0.5f;
+            if (r.nextBoolean()) {   // hung on the other side
+                d.rotate90();
+                d.rotate90();
+            }
+            d.placeFromPrefab(made);
+            made.entities.add(d);
+            doors++;
+        }
     }
 
     /**
@@ -877,10 +973,13 @@ final class MazeLayersBuild {
         int lf = layerOf(s.floor), lc = layerOf(s.ceiling - MazeLayers.PASSAGE);
         paint(t, band[lf], lc, x, y, s.room);
         // A furnished room's own floor and walls (MazeSets), as the maze has them.
-        String set = s.room ? setAt(lf, x, y) : null;
+        // A doorway is walled in its room's stone, so the wall over it is the room's, however tall the room.
+        int way = doorwayOf[lf][i];
+        if (way > 0) t.wallTex = t.wallBottomTex = band[lf].wall2;
+        String set = s.room ? setAt(lf, x, y) : way > 0 && sets != null ? sets[way - 1] : null;
         if (set != null) {
             int pick = (int) ((Dungeon.mix(m.seed, 70, x + y * part) >> 5) & 0x7fffffff);
-            String floorSkin = MazeSets.floorOfSet(set, ruins(lf)), wallSkin = MazeSets.wallOfSet(set);
+            String floorSkin = way > 0 ? null : MazeSets.floorOfSet(set, ruins(lf)), wallSkin = MazeSets.wallOfSet(set);
             if (floorSkin != null) {
                 t.floorTex = MazeSets.one(floorSkin, pick);
                 t.floorTexAtlas = MazeSets.atlas(floorSkin);
@@ -1143,7 +1242,7 @@ final class MazeLayersBuild {
                     if (layerOf(s.floor) != k) {   // a well's hole, a tall room seen from above it: open, not walked on
                         kind[i] = MazeShape.PASSAGE;
                         hole[i] = true;
-                    } else if (noThings[k][i] || ledge[k][i] || inPiece(k, x, y)) kind[i] = MazeShape.DOOR;   // kept clear
+                    } else if (noThings[k][i] || ledge[k][i] || doorwayOf[k][i] > 0 || inPiece(k, x, y)) kind[i] = MazeShape.DOOR;   // kept clear
                     else {
                         int q = cellRoom(x, y);
                         if (s.room && q >= 0) {
@@ -1300,6 +1399,7 @@ final class MazeLayersBuild {
         made.editorMarkers.addAll(pieceMarks.get(k));
         for (Entity e : pieceThings.get(k)) made.entities.add(e);
         furnish(k, made, marks);
+        hang(k, made);
         Level w = template[k];
         Finishing.paste(w, made, bigW, bigH, ox, oy, DungeonGenerator.GetGenData(w.theme));
         Dungeon.seedAll(Dungeon.mix(m.seed, 7, k));
@@ -1313,7 +1413,7 @@ final class MazeLayersBuild {
             if (p.k == k) steps.keepClear.add(new Vector2(ox + square(p.head % n), oy + square(p.head / n)));
             if (p.k + 1 == k) steps.keepClear.add(new Vector2(ox + square(p.foot % n), oy + square(p.foot / n)));
         }
-        traps += Finishing.traps(w, ox, oy, part, part, steps, (x, y) -> !alone(k, x - ox, y - oy), dice);
+        traps += Finishing.traps(w, ox, oy, part, part, steps, (x, y) -> !alone(k, x - ox, y - oy) || doorway(k, x - ox, y - oy), dice);
         for (Array<Entity> list : Dungeon.lists(w)) {
             for (int i = list.size - 1; i >= 0; i--) {
                 Entity e = list.get(i);
@@ -1323,7 +1423,8 @@ final class MazeLayersBuild {
                         || e instanceof com.interrupt.dungeoneer.entities.Breakable || e instanceof com.interrupt.dungeoneer.entities.Door;
                 // What one of the game's rooms brought, or the game put in one, is its own to place, as in the maze.
                 // In one of the game's rooms, which is two layers high, a thing is on the layer whose band it stands in.
-                boolean out = inPiece(k, x, y) ? pieceLayer(k, x, y, e.z) != k : !owns(k, x, y) || e.isSolid && !loose && !roomy(k, x, y);
+                boolean out = inPiece(k, x, y) ? pieceLayer(k, x, y, e.z) != k : !owns(k, x, y) || e.isSolid && !loose && !roomy(k, x, y)
+                        || doorway(k, x, y) && !(e instanceof com.interrupt.dungeoneer.entities.Door);   // nothing in a doorway but its door
                 if (out) {
                     list.removeIndex(i);
                     thingsOff++;
@@ -1348,6 +1449,10 @@ final class MazeLayersBuild {
         level.non_collidable_entities.addAll(w.non_collidable_entities);
         level.static_entities.addAll(w.static_entities);
         w.editorMarkers.clear();
+    }
+
+    private boolean doorway(int k, int x, int y) {
+        return x >= 0 && y >= 0 && x < part && y < part && doorwayOf[k][x + y * part] > 0;
     }
 
     /** Whether a thing may stand on layer k's local square: open, its floor on layer k, and not a ramp's, a stair's or by a hole. */

@@ -223,12 +223,15 @@ final class Things {
     /**
      * In a level of thin layers (the layers test, a maze in layers: a passage high, crossing 1.125 over the floor), a flying
      * monster is kept a quarter below its layer's crossing height. The game's animated skull flies 1.1 over the floor and
-     * crossed up into the layer above, standing still, and was led away from there.
+     * crossed up into the layer above, standing still, and was led away from there. And it ducks: a doorway is lower than
+     * it flies (duck).
      */
     private static void keepLow(Layout layout, Entity e) {
         if (!(e instanceof Monster) || !((Monster) e).floating) return;
         int k = layout.floorAt(e.x, e.y);
-        if (k <= 0 || !layout.thin()) return;   // (not the weave's storeys)
+        if (k < 0 || !layout.thin()) return;   // (not the weave's storeys)
+        duck(layout, k, (Monster) e);
+        if (k == 0) return;
         float top = layout.cross[k - 1] + 0.5f - 0.25f;   // its z: its feet are 0.5 under it, as crossing has them
         // Over a ramp's upper steps it rises with the ground, its feet a little over it, and so crosses up as a walker
         // does: kept under the crossing height everywhere, a flier never climbed to the layer above.
@@ -238,6 +241,35 @@ final class Things {
         Monster m = (Monster) e;
         if (m.z > top) m.z = top;
         if (m.targetz > top) m.targetz = top;
+    }
+
+    /**
+     * Brings a flying monster down to pass under a low roof (a room's doorway, 1.1 over the floor) where it is or a little
+     * ahead of it, towards its aim: its head a little under it, a few frames' sinking, and never lower than a walker.
+     */
+    private static void duck(Layout layout, int k, Monster m) {
+        Level level = Game.instance == null ? null : Game.instance.level;
+        if (level == null) return;
+        Tile under = level.getTileOrNull((int) Math.floor(m.x), (int) Math.floor(m.y));
+        if (under == null || under.IsSolid()) return;
+        float dx = m.targetx - m.x, dy = m.targety - m.y, far = (float) Math.hypot(dx, dy);
+        if (far > 0.01f) {
+            dx /= far;
+            dy /= far;
+        }
+        float roof = Float.MAX_VALUE;
+        for (int i = 0; i < 6; i++) {
+            float ahead = i == 4 ? 0.7f : i == 5 ? 1.2f : 0f;
+            float x = m.x + dx * ahead + (i < 4 ? (i % 2 == 0 ? -1 : 1) * m.collision.x : 0f), y = m.y + dy * ahead + (i < 4 ? (i < 2 ? -1 : 1) * m.collision.y : 0f);
+            if (layout.floorAt(x, y) != k) continue;
+            Tile t = level.getTileOrNull((int) Math.floor(x), (int) Math.floor(y));
+            if (t == null || t.IsSolid() || Math.abs(t.floorHeight - under.floorHeight) > 0.6f) continue;
+            roof = Math.min(roof, t.getCeilHeight(x, y));
+        }
+        if (roof == Float.MAX_VALUE) return;
+        float most = Math.max(roof + 0.5f - m.collision.z - 0.05f, under.getFloorHeight(m.x, m.y) + 0.5f);
+        if (m.z > most) m.z = Math.max(most, m.z - 2f * Math.min(0.1f, Gdx.graphics.getDeltaTime()));
+        if (m.targetz > most) m.targetz = most;
     }
 
     /**
