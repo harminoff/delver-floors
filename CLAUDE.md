@@ -6,7 +6,7 @@ through a hole to the floor below with no loading, and sees one floor from anoth
 the code mod loader. This file is the orientation for a new session. The depth is in `README.md`: the idea, what
 was proved with what figures, how to build and run, and what is not done. Read it before changing anything.
 
-## Where it stands (2026-12-19)
+## Where it stands (2026-12-20)
 
 - **Released privately: 0.3.1 as Delver: Expeditions** (2026-12-18; 0.3.0 the same day), after 0.2.0 as Custom Game (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
   `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
@@ -55,16 +55,16 @@ was proved with what figures, how to build and run, and what is not done. Read i
   proved with `test-crossover.ps1` and `test-styles.ps1 -Settings 'maze=4'`. `Settings.maze` 5 (on trial): bridges across
   rooms and galleries along their walls, out through the end wall or ending at it with a cache (`Crossover.kind`,
   `layRoomCrossings`); proved the same way on seeds 1, 3 and 9. Windows across heights are next.
-- **Thin layers** (2026-12-20, branch `feat/thin-layers`, `CROSSOVER.md`): another way to passages over and under each
-  other, one stack of layers each a passage high (1.7 apart), any two neighbours crossing anywhere, ramps of 7 small
-  steps between them. The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers) is proved at 6, 16 and 64
-  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`). A maze in layers, `Settings.maze` 6 (on trial, not in the menu): planned (`MazeLayers`) and built (`MazeLayersBuild`);
-  the escape's chasers led along a way that climbs and drops (`Ways.OfLayers`), a map of a page a layer with
-  the layers above and below faint and the ways' ends marked; monsters, loot, the game's rooms, our caverns and rooms
-  furnished as the maze's (`MazeSets`) (steps 2 to 5 of `CROSSOVER.md`'s plan); proved at 16 and 32 layers (`test-maze-layers.ps1`): crossings standing still, walking and
-  falling, `/goal` on seeds 1, 3 and 9, a save and load mid-escape and the win (`test-styles.ps1 -Settings 'maze=6'`), chasers a
-  layer below, a layer above and two below reaching the player (fliers coming down the weakest); 0.8 to 1 s to make, 275 to
-  560 frames a second with every layer drawn and its monsters.
+- **Thin layers** (2026-12-20, branch `feat/thin-layers`, not merged; `CROSSOVER.md`): another way to passages over and
+  under each other, one stack of layers each a passage high, any two neighbours crossing anywhere, ramps between them.
+  The layers test (`Layers`, `DELVERFLOORS_LEVEL=layers`, 1 to 64 layers, 1.7 apart) is proved at 6, 16 and 64
+  (`test-layers.ps1`), monsters and items on 6 (`test-layers-things.ps1`).
+- **A maze in thin layers**, `Settings.maze` 6 (on trial, not in the menu): **`MAZE-LAYERS.md` is its doc**: what it is,
+  how to run it, the code, what is proved, and the list of what is left. Steps 1 to 5 of its plan are done (planned by
+  `MazeLayers`, built by `MazeLayersBuild`, chased by `Ways.OfLayers`, mapped a page a layer, with monsters, loot, the
+  game's rooms, our caverns and furnished rooms), proved at 16 and 32 layers (`test-maze-layers.ps1`,
+  `test-styles.ps1 -Settings 'maze=6'`). Step 6, played, is next: merge, a place in the Custom Game window, a person
+  playing it. Weakest: fliers coming down in the chase. Its passages are dressed and it has two to four times the monsters (2026-12-20).
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -173,6 +173,7 @@ Elsewhere in the repository:
 | Path | What |
 |------|------|
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
+| `MAZE-LAYERS.md` | The maze in thin layers (`Settings.maze` 6): what it is, how to run it, the code, what is proved, what is weak and what is left. Start there before touching `MazeLayers*`. |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
 | `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
@@ -536,6 +537,10 @@ Levels:
   player. Walk first, then let them come.
 - The game sees an unseen player within 0.75 along the map, as if bumping into them (`Monster.tick`), so a monster on
   another floor right under the player would see them through the slab. `Things.UNSEEN_OFF` stands them 0.8 off.
+- The view test lets nearly every thin layer through the slabs (it doesn't know what hides what), so in thin layers other
+  layers' small things and their pieces' props are drawn only within 4.5 of the eye's height and 22 squares along the map
+  (`ThingsSeen.FAR_HEIGHT_THIN`, `REACH_THIN`; `/seen?farThin=&reach=`). With them all drawn, a filled maze in layers ran at
+  134 frames a second where it now runs at 242. Monsters and glowing things are always drawn.
 - A test's walk (0.05 a frame) is three times a skeleton's pace, and across floors a monster follows by sight only: a
   chase in a test walks ahead with the monster held, then waits where it can see the player (`test-weave-things.ps1`).
 - A monster on the step of a ramp where the crossing height lies stands on the higher of the squares under its body, so it

@@ -476,7 +476,8 @@ its depth.
 ## A maze in thin layers: the plan (2026-12-20)
 
 What the layers test proved, made into the maze: `Settings.maze` 6, a new way of laying it, the old ways kept for
-games saved with them. Not begun.
+games saved with them. This section is the plan and the record of each step; `MAZE-LAYERS.md` is the maze as it stands
+now and what is left.
 
 ### What it gives
 
@@ -838,6 +839,31 @@ other layers' things are the most of it; still far above 60.
 Weak: fliers coming down to the player; the frame rate with every layer drawn, which the other layers' things more than
 halved. Not done: the squares of the game's rooms that `/goal` doesn't walk to (49 to 82 a maze) are counted
 apart and not looked into; seen from afar against walked on the map; played (step 6).
+
+### More to see and fight (2026-12-20)
+
+Played, the maze was sparse: mostly walking through bare passages. Each layer had half a classic floor's monsters and
+loot (5 monsters at size 4), the passages none of the classic maze's clutter, niches or hung things, as `MazeShape` and
+`MazeSets.furnish` make them only for a maze of floors. Now (`MazeLayersBuild.cutNiches`, `markers`; `MazeSets.dress`,
+which mazes 3 to 5 never call):
+
+- **Monsters** from `nn / 36` a layer at the top to three quarters again at the bottom (12 to 21 at size 4), often two
+  together in a room; **loot** from `nn / 70` to half as much again; the furthest dead ends the secret and loot, most of
+  the rest a pile.
+- **Niches** cut into the rock beside plain passages, about one in 30 passage squares, none within 5 of another, only
+  where the square and the three round it but the passage are rock in the layer's band (so a niche is in no other part)
+  and in none of the game's rooms; each with a prop of the theme or, one in five, loot and a small lamp.
+- **Clutter** along the passages' walls, one square in 12, and chains or crystals hung where three passages meet.
+
+The plan is not changed, so the way, the chasers' ways and a saved maze's plan are as they were. Seed 9 at 16 layers:
+294 monsters (115), 1,382 items (501), 365 niches, built in 1.2 s. `/goal`, the walks and the falls pass. The chase and
+the frame rate, each against the code before on the same seed and PC, are in `MAZE-LAYERS.md` ("Weak"): the frame rate a
+third lower, the chase two layers down 1 of 5 against 3 of 5.
+
+The frame rate was won back by drawing other layers' small things only near the eye in a level of thin layers
+(`ThingsSeen.FAR_HEIGHT_THIN` 4.5 and `REACH_THIN` 22 squares; props built into the map's pieces too): with every layer
+drawn, 242 to 244 frames a second at the start against 134 without it and 208 to 210 before the maze was filled, the
+same pictures at the openings, and the layers test's and the tower's monster proofs passing.
 
 ## A way to build it
 
