@@ -56,6 +56,8 @@
 - **Bats, vampire bats and floating eyes outdoors keep near the ground**, within reach of a blade, where they flew as high as
   the sky. In an Adventure already begun too.
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
+- **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
+  they are is for the story to tell (not in yet: nothing in play raises the castle under them).
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
   the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.
