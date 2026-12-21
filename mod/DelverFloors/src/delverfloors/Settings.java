@@ -75,6 +75,13 @@ final class Settings {
     }
     /** An Adventure: what a death is (OverworldDeath: one, found, safe). In the menu's settings, the rule last chosen. */
     String death = OverworldDeath.ONE;
+    /**
+     * An Adventure: whether it has the story (OverworldStory; STORY.md). 0 for one saved before there was one (no such
+     * line in its settings): it goes on as it was. STORY for a new one.
+     */
+    int story;
+    /** The story a new Adventure is given. */
+    static final int STORY = 1;
     /** The dungeon: whether the game's room maker is used beside its hand-made pieces. */
     boolean rooms = true;
 
@@ -97,6 +104,7 @@ final class Settings {
         s.style = PIT.equalsIgnoreCase(level) ? PIT : MAZE.equalsIgnoreCase(level) ? MAZE : CASTLE.equalsIgnoreCase(level) ? CASTLE : DUNGEON.equalsIgnoreCase(level) ? DUNGEON : Overworld.STYLE.equalsIgnoreCase(level) ? Overworld.STYLE : TOWER;
         s.floors = Main.number(System.getenv("DELVERFLOORS_FLOORS"), 8);
         s.rooms = !"0".equals(System.getenv("DELVERFLOORS_ROOMS"));
+        if (Overworld.STYLE.equals(s.style)) s.story = STORY;   // a test's Adventure is a new one (DELVERFLOORS_SETTINGS="story=0": as before)
         String text = System.getenv("DELVERFLOORS_SEED");
         if (text != null && !text.trim().isEmpty()) {
             s.seedFixed = true;
@@ -141,11 +149,12 @@ final class Settings {
         for (String t : THEMES) known |= t.equals(theme);
         if (!known) theme = "all";
         if (!OverworldDeath.known(death)) death = OverworldDeath.ONE;
+        story = Overworld.STYLE.equals(style) ? Math.max(0, Math.min(STORY, story)) : 0;
     }
 
     String write() {
         return "style=" + style + "\nfloors=" + floors + "\nseed=" + seed + "\nseedFixed=" + seedFixed + "\ntheme=" + theme + "\nmonsters=" + monsters
-                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\ndeath=" + death + "\n";
+                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\ndeath=" + death + "\nstory=" + story + "\n";
     }
 
     /** Takes in what write wrote; a line that makes no sense is left out. */
@@ -175,6 +184,7 @@ final class Settings {
                 else if (key.equals("castle")) castle = Integer.parseInt(value);
                 else if (key.equals("rooms")) rooms = Boolean.parseBoolean(value);
                 else if (key.equals("death")) death = value;
+                else if (key.equals("story")) story = Integer.parseInt(value);
             } catch (NumberFormatException wrong) {
                 Main.log("settings: left out " + line);
             }

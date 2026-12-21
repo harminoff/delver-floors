@@ -65,6 +65,8 @@ final class Overworld {
     float startX, startY;
     /** What a death is in it (OverworldDeath): with any but One Life, it has fires to rest by. */
     String death = OverworldDeath.ONE;
+    /** Whether it has the story (Settings.story, OverworldStory): 0 for a land made as they were before it. */
+    int story;
     final List<Entrance> entrances = new ArrayList<Entrance>();
     int trees, decorated;
     long builtMs;
@@ -110,6 +112,7 @@ final class Overworld {
         Overworld o = new Overworld();
         o.seed = settings.seed;
         o.death = settings.death;
+        o.story = settings.story;
         o.land = new OverworldLand(o);
         o.land.make();
         o.layout = new Layout(new int[] {0}, new int[] {0}, new int[] {SIZE}, new int[] {SIZE}, new float[0], new float[0]);
@@ -122,6 +125,7 @@ final class Overworld {
         s.seed = o.seed;
         s.seedFixed = true;
         s.death = o.death;
+        s.story = o.story;
         o.layout.settings = s;
         o.builtMs = (System.nanoTime() - began) / 1000000L;
         OverworldLand l = o.land;
@@ -166,6 +170,7 @@ final class Overworld {
         OverworldQuests.everyFrame(g);
         OverworldBoard.everyFrame(g);
         OverworldOpenings.everyFrame(g);
+        OverworldStory.everyFrame(g);
         // Near an entrance, its name is shown (unless the game is saying something else).
         if ((Game.message.size == 0 || saidName) && Main.PLAY) {
             saidName = false;

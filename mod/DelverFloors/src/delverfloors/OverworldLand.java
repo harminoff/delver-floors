@@ -192,6 +192,7 @@ final class OverworldLand {
         pickTown();
         ease();
         float[] walk = walkFrom(townX, townY);
+        OverworldCastle.site(this, walk);   // the story's castle: its hill, before anything else is given a place
         pickEntrances(walk);
         pickSealed(walk);
         pickPlaces(walk);
@@ -216,6 +217,7 @@ final class OverworldLand {
         for (int[] r : ruins) ruin(r);
         for (int[] p : places) landmark(p);
         roads();
+        OverworldWood.plant(this);   // the story's woodlot by the town: its trees, before any other is put
         plants();
         o.creatures = new OverworldCreatures(this);
         o.creatures.place(walk);
@@ -229,6 +231,8 @@ final class OverworldLand {
         // Where a death is not the end, fires to rest by (OverworldDeath); the land without them is as it always was.
         OverworldDeath.build(this, o.death);
         decorate();
+        // Where the story is (OverworldStory): its record, in a land made with it.
+        OverworldStory.build(this);
 
         level.skybox = new DrawableMesh("meshes/sky.obj", "sky.png");
         level.skyLightColor = new Color(0.62f, 0.66f, 0.85f, 1f);
