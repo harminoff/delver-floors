@@ -192,6 +192,8 @@ final class OverworldCastle {
         if (sweeping) throw new Swept(c);
         cut(l, c);
         c.ground = l.flatten(c.x, c.y, r + APRON, true);
+        // Nothing else is put where the castle will stand (no tree, rock, lair or camp), and every road and track goes round it.
+        for (int v = -r - 1; v <= r + 1; v++) for (int u = -r - 1; u <= r + 1; u++) l.blocked[l.sq(c.x + u, c.y + v)] = true;
         c.key = Overworld.KEY + Settings.CASTLE + "-" + FLOORS + "-" + Math.abs(Dungeon.mix(l.seed, 800, 0) % 1000000L) + "-99";
         sited = c;
     }
@@ -312,8 +314,6 @@ final class OverworldCastle {
         c.sky = l.lowest + Overworld.SKY;
         Level level = l.level;
         int r = c.r;
-        // Nothing else is put where the castle will stand (no tree, rock, road, lair or camp); the track goes round it.
-        for (int v = -r - 1; v <= r + 1; v++) for (int u = -r - 1; u <= r + 1; u++) l.blocked[l.sq(c.x + u, c.y + v)] = true;
         track(l, c);
         // Nor on the way up to its gate.
         for (int v = r + 2; v <= r + APRON + 1; v++) for (int u = -5; u <= 5; u++) l.blocked[l.sq(c.x + u, c.y + v)] = true;
@@ -487,7 +487,7 @@ final class OverworldCastle {
                     float chance = k == TOWER ? 0.5f : k == GATEHOUSE ? 0.35f : k == WALL ? 0.16f : k == KEEP && (Math.abs(u) == keepHalf(r) || v == -3 || v == -(r - 2)) ? 0.3f : 0f;
                     if (roll(c, u, v, 1) >= chance) continue;
                     p.kind[i] = STONE;
-                    p.top[i] = 0.2f + 0.75f * roll(c, u, v, 2);
+                    p.top[i] = 0.3f + 0.95f * roll(c, u, v, 2);
                     rough(c, p, u, v, 0.22f);
                     continue;
                 }
@@ -664,14 +664,15 @@ final class OverworldCastle {
         Plan from, to;
         float done, sinceStep;
         int steps;
-        long began, worst, spent;
+        long began, worst, spent, lastFrame, longest;
+        int frames;
     }
 
     private static Rise rising;
     private static Level settled;
-    /** For /keep: the last rise's steps, how long the longest and all of them took, and the work when it stood (in ms). */
-    static int lastSteps;
-    static float lastWorstMs, lastMeanMs, lastStoodMs, lastSeconds;
+    /** For /keep: the last rise's steps, how long the longest and all of them took, its frames and the longest whole one, and the work when it stood (in ms). */
+    static int lastSteps, lastFrames;
+    static float lastWorstMs, lastMeanMs, lastStoodMs, lastSeconds, lastLongestMs;
     /** How it rises: in steps (true), or at once under a white flash (/keep?stepped=0, to compare). */
     static boolean stepped = true;
 
@@ -747,11 +748,17 @@ final class OverworldCastle {
 
     private static void step(Game g) {
         Rise up = rising;
+        long now = System.nanoTime();
+        if (up.lastFrame != 0) up.longest = Math.max(up.longest, now - up.lastFrame);
+        up.lastFrame = now;
+        up.frames++;
         float dt = Math.min(Gdx.graphics.getDeltaTime(), 1f / 12f);
         up.done += dt / RISE;
         up.sinceStep += dt;
         if (up.done >= 1f) {
             lastSteps = up.steps;
+            lastFrames = up.frames;
+            lastLongestMs = up.longest / 1e6f;
             lastWorstMs = up.worst / 1e6f;
             lastMeanMs = up.steps == 0 ? 0f : up.spent / 1e6f / up.steps;
             lastSeconds = (System.nanoTime() - up.began) / 1e9f;
@@ -1144,7 +1151,7 @@ final class OverworldCastle {
         out.append(String.format(Locale.ROOT, ",\"views\":{\"front\":[%.1f,%.1f,270,6],\"far\":[%.1f,%.1f,270,4],\"southwest\":[%.1f,%.1f,315,8],\"southeast\":[%.1f,%.1f,225,8],\"northwest\":[%.1f,%.1f,45,8],\"northeast\":[%.1f,%.1f,135,8],\"west\":[%.1f,%.1f,0,8],\"east\":[%.1f,%.1f,180,8],\"gate\":[%.1f,%.1f,270,2],\"court\":[%.1f,%.1f,270,10],\"courtSouth\":[%.1f,%.1f,90,6],\"door\":[%.1f,%.1f,270,0]}",
                 gx, gy + r + 9, gx, gy + r + 16, gx - r - 8, gy + r + 8, gx + r + 8, gy + r + 8, gx - r - 8, gy - r - 8, gx + r + 8, gy - r - 8, gx - r - 10, gy, gx + r + 10, gy,
                 gx, gy + r + 3.5f, gx, gy + r - 3f, gx, gy + 1f, gx, gy + 0.5f));
-        out.append(String.format(Locale.ROOT, ",\"lastRise\":{\"stepped\":%b,\"steps\":%d,\"meanMs\":%.2f,\"worstMs\":%.2f,\"seconds\":%.2f,\"stoodMs\":%.1f}", stepped, lastSteps, lastMeanMs, lastWorstMs, lastSeconds, lastStoodMs));
+        out.append(String.format(Locale.ROOT, ",\"lastRise\":{\"stepped\":%b,\"steps\":%d,\"meanMs\":%.2f,\"worstMs\":%.2f,\"frames\":%d,\"longestFrameMs\":%.1f,\"seconds\":%.2f,\"stoodMs\":%.1f}", stepped, lastSteps, lastMeanMs, lastWorstMs, lastFrames, lastLongestMs, lastSeconds, lastStoodMs));
         return out.append('}').toString();
     }
 
