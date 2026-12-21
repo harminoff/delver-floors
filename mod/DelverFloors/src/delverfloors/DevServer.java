@@ -179,6 +179,13 @@ import java.util.concurrent.TimeUnit;
  *   /rest?n=K[&look=1]                       rests by fire K as the player's use of it does (look: only stood by it)
  *   /lost?off=N | far=1                      stands the player N squares from what they lost here (0: on it, taking it);
  *                                            far: at the farthest square walked to from where they are, to fall there
+ *   /story[?act=N]                           whether this Adventure has the story and where it is (OverworldStory: the
+ *                                            land's record, the line on the player, what the land was made with), and
+ *                                            the kit this run's new Adventure was given (OverworldKit); act=N sets the
+ *                                            act (1 to 4) first, outdoors; answered anywhere
+ *   /fliers[?low=0|1]                        the flying beasts outdoors: each one's height over its ground now, and the
+ *                                            highest any has been since last asked; low=0 lets them fly as the game has
+ *                                            them, for the figure to compare with
  *
  * For a generated dungeon (DELVERFLOORS_LEVEL=dungeon):
  *   /dungeon                                 its seed, floors (theme, place, heights, ways up and down, monsters,
@@ -1039,6 +1046,23 @@ final class DevServer {
                 boolean step(Game game) {
                     Game g = Main.playing();
                     body = g == null ? "{\"playing\":false}" : OverworldOpenings.info(g, f("open", 0f) > 0f, (int) f("hold", -1f));
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/fliers")) return new Job(ask) {
+            boolean step(Game game) {
+                body = Overworld.named(game.level) ? OverworldCreatures.fliers(game.level, (int) f("low", -1f)) : "{\"error\":\"not outdoors\"}";
+                return true;
+            }
+        };
+        if (path.equals("/story")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null || g.player == null ? "{\"playing\":false}" : OverworldStory.info(g, (int) f("act", 0f));
                     return true;
                 }
             };

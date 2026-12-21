@@ -229,6 +229,10 @@ final class Things {
      */
     private static void keepLow(Layout layout, Entity e) {
         if (!(e instanceof Monster) || !((Monster) e).floating) return;
+        if (Overworld.STYLE.equals(layout.kind)) {
+            OverworldCreatures.keepLow((Monster) e);   // outdoors the roof is the sky
+            return;
+        }
         int k = layout.floorAt(e.x, e.y);
         if (k < 0 || !layout.thin()) return;   // (not the weave's storeys)
         duck(layout, k, (Monster) e);

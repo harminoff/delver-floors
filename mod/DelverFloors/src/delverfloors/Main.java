@@ -590,7 +590,11 @@ public final class Main implements Runnable {
                 log("could not take the player off the game's warp: " + odd);
             }
             if (warps > 0) log("the player taken off the game's opening warp (" + warps + "), so this is the first level and its door leads out");
-            if (outdoors != null) OverworldDeath.begin(player, settings);
+            if (outdoors != null) {
+                OverworldDeath.begin(player, settings);
+                OverworldStory.begin(player, settings);
+                OverworldKit.begin(player);
+            }
             // The game puts in more monsters as it sets the level going: none of them may wait at a way's end either.
             for (int k = 0; pit != null && k < Layout.now.floors; k++) pit.clearEnds(level, k, Layout.now.originX[k], Layout.now.originY[k]);
         }

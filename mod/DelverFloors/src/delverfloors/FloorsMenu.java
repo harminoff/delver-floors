@@ -203,6 +203,7 @@ final class FloorsMenu {
         s.style = Overworld.STYLE;
         s.seedFixed = false;
         s.death = Settings.menu.death;
+        s.story = Settings.STORY;
         return s;
     }
 
