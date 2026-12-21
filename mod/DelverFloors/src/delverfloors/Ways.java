@@ -156,28 +156,6 @@ abstract class Ways {
         return PitTests.reach(layout, g.fromFloor, g.fromX, g.fromY, level);
     }
 
-    /**
-     * The squares of a floor (local, x + y * its width) that can be seen from another, or null where that isn't known and
-     * everything near an opening is drawn. The castle knows.
-     */
-    boolean[] seen(int from, int k) {
-        return null;
-    }
-
-    /** The same for the level being played. */
-    static boolean[] seenNow(Layout layout, int from, int k) {
-        if (!Settings.CASTLE.equals(layout.kind) || layout != Layout.now) return null;
-        boolean[] now = CastleSight.squares(layout, k);   // from where the eye is this frame, when it is known
-        if (now != null) return now;
-        Ways w = now();
-        return w == null ? null : w.seen(from, k);
-    }
-
-    /** The castle's plan, if it is one. */
-    CastlePlan castle() {
-        return null;
-    }
-
     private static Ways known;
     private static Layout triedFor;
 
@@ -299,14 +277,6 @@ abstract class Ways {
         OfCastle(Layout layout, CastlePlan plan) {
             super(layout);
             this.plan = plan;
-        }
-
-        boolean[] seen(int from, int k) {
-            return plan.seen(from, k);
-        }
-
-        CastlePlan castle() {
-            return plan;
         }
 
         boolean joined(int upper) {

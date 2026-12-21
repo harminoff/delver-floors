@@ -206,9 +206,9 @@ final class Layout {
     }
 
     /**
-     * For drawing: with this on and links set, another floor's piece is drawn only within NEAR_LINK squares of the
-     * link that leads from it towards the player's floor (the only place it can be seen from there). A setting,
-     * not part of the level.
+     * For drawing: with this on, only what can be seen from the eye is drawn (SightLines); where that isn't known, and
+     * links are set, another floor's piece only within NEAR_LINK squares of the link that leads from it towards the
+     * player's floor (the only place it can be seen from there). A setting, not part of the level.
      */
     static boolean nearLinksOnly = true;
     static final int NEAR_LINK = 12;
@@ -236,14 +236,17 @@ final class Layout {
     Goal goal;
 
     /**
-     * Whether to draw a piece of floor `floor` (the map's squares x0 to x0 + size, y0 to y0 + size) seen from floor own.
+     * Whether to draw a piece of floor `floor` (the map's squares x0 to x0 + size, y0 to y0 + size) seen from floor own:
+     * whether anything in it can be seen from the eye (SightLines). Where that isn't known, by the links:
      * The player's own storey is always drawn whole (a gallery layer holds the top of every room in it). Another is drawn
      * near the links it is seen through: those of the first pair from it towards the player's floor that crosses only in
      * links (a pair that crosses anywhere, a floor and its gallery layer, is passed over: what is seen through it is seen
      * through the next).
      */
     boolean mayShow(int floor, int own, float x0, float y0, float size) {
-        if (!nearLinksOnly || linkFloor.length == 0 || floor == own || storeyOf(floor) == storeyOf(own)) return true;
+        if (!nearLinksOnly) return true;
+        if (SightLines.known(this)) return !SightLines.hidden(this, floor, (int) x0, (int) y0);   // what can be seen from the eye; the rest is for when it is in rock
+        if (linkFloor.length == 0 || floor == own || storeyOf(floor) == storeyOf(own)) return true;
         int upper = floor > own ? floor - 1 : floor;
         while (!linked(upper)) {
             upper += floor > own ? -1 : 1;
@@ -254,13 +257,6 @@ final class Layout {
             int px = (int) Math.floor(lx / 17f), py = (int) Math.floor(ly / 17f), across = (width[floor] + 16) / 17;
             int bit = px + py * across;
             if (px >= 0 && py >= 0 && px < across && bit < 64 && (shownPieces[floor] & (1L << bit)) == 0) return false;
-        }
-        if (CastleSight.squares(this, floor) != null) return !CastleSight.hidden(this, floor, (int) x0, (int) y0);
-        boolean[] seen = Ways.seenNow(this, own, floor);
-        if (seen != null) {   // a castle: only pieces with a room in them that can be seen from there
-            for (int y = Math.max(0, (int) ly); y < Math.min(depth[floor], (int) (ly + size)); y++)
-                for (int x = Math.max(0, (int) lx); x < Math.min(width[floor], (int) (lx + size)); x++) if (seen[x + y * width[floor]]) return true;
-            return false;
         }
         for (int i = 0; i < linkFloor.length; i++) {
             if (linkFloor[i] != upper) continue;

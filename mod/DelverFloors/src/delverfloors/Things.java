@@ -84,7 +84,7 @@ final class Things {
         crossAll(layout, level.non_collidable_entities);
         int own = layout.floorAt(player.x, player.y);
         turnsLastFrame = 0;
-        CastleSight.resting = 0;
+        SightLines.resting = 0;
         if (game.gameOver || (OverlayManager.instance != null && OverlayManager.instance.shouldPauseGame())) return;
         float delta = gameDelta(game);
         beginHolding(player);
@@ -319,7 +319,7 @@ final class Things {
         for (int i = 0; i < list.size; i++) {
             Entity e = list.get(i);
             if (e == null || !e.isActive) continue;
-            if (CastleSight.rests(layout, e) || silent(layout, player, e, own)) {   // nothing would come of its turn
+            if (SightLines.rests(layout, e) || silent(layout, player, e, own)) {   // nothing would come of its turn
                 e.skipTick = true;
                 continue;
             }

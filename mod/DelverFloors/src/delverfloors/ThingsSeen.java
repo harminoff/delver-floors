@@ -124,12 +124,7 @@ final class ThingsSeen {
             // Things kept with the map's pieces (the game's static sprites and models) are drawn with their piece:
             // the game skips the other floors' pieces altogether (FloorsProgram marks them out of view), so they
             // need no mark.
-            sight = null;
-            if (Layout.nearLinksOnly && Settings.CASTLE.equals(layout.kind)) {
-                sight = new boolean[layout.floors][];
-                for (int k = 0; k < layout.floors; k++) sight[k] = k == own ? CastleSight.squares(layout, k) : Ways.seenNow(layout, own, k);
-            }
-            if (sight != null && sight[own] != null) hideOwnPieces(renderer, layout, own);
+            if (SightLines.known(layout)) hideOwnPieces(renderer, layout, own);
             sortPieces(layout, level, own, eyeX, eyeZ);
             sortThings(layout, level.entities, own);
             sortThings(layout, level.non_collidable_entities, own);
@@ -163,7 +158,7 @@ final class ThingsSeen {
                     if (list == null) continue;
                     for (int j = 0; j < list.size; j++) {
                         Entity e = list.get(j);
-                        if (far(e) && !glows(e) || !inSight(layout, floor, (int) e.x, (int) e.y)) continue;
+                        if (far(e) && !glows(e) || !SightLines.seen(layout, floor, e)) continue;
                         renderer.Render(e);
                         asked++;
                     }
@@ -174,6 +169,7 @@ final class ThingsSeen {
                 if (meshes.size > meshes0) {
                     Gdx.gl.glEnable(2884);
                     Gdx.gl.glDepthFunc(515);
+                    GlRenderer.clearBoundTexture();
                     for (int i = meshes0; i < meshes.size; i++) {
                         renderer.renderMesh(meshes.get(i), GlRenderer.modelShaderInfo);
                         models++;
@@ -209,6 +205,7 @@ final class ThingsSeen {
                 if (floorPieces.size > 0 && GlRenderer.worldShaderInfo != null && !(thin && farFloor(layout, floor))) {
                     FloorsProgram.storeyBandOf(floor);
                     GlRenderer.worldShaderInfo.begin();
+                    GlRenderer.clearBoundTexture();
                     for (int i = 0; i < floorPieces.size; i++) floorPieces.get(i).renderStaticMeshBatch(GlRenderer.worldShaderInfo);
                     GlRenderer.worldShaderInfo.end();
                 }
@@ -218,6 +215,9 @@ final class ThingsSeen {
             Main.log("drawing the other floors' things failed, so they are no longer drawn: " + problem);
             problem.printStackTrace();
         } finally {
+            // The game remembers which picture it set last for its models, but not when a wall or a sprite sets another. With ours
+            // left as the last, its own first model after this went without: chairs in the Layered Maze came out in red and yellow.
+            GlRenderer.clearBoundTexture();
             if (moved) {
                 camera.position.set(eyeX, eyeY, eyeZ);
                 camera.update();
@@ -293,15 +293,6 @@ final class ThingsSeen {
         return pieceFloor[py * piecesAcross + px];
     }
 
-    /** By floor, the squares that can be seen from the player's (Ways.seen: the castle's rooms), or null for all of them. */
-    private static boolean[][] sight;
-
-    private static boolean inSight(Layout layout, int floor, int x, int y) {
-        if (sight == null || floor < 0 || sight[floor] == null) return true;
-        int lx = x - layout.originX[floor], ly = y - layout.originY[floor], w = layout.width[floor];
-        return lx >= 0 && ly >= 0 && lx < w && ly < layout.depth[floor] && sight[floor][lx + ly * w];
-    }
-
     private static boolean shown(int x, int y) {
         int px = x / 17, py = y / 17;
         return x >= 0 && y >= 0 && px < piecesAcross && py < piecesDown && pieceShown[py * piecesAcross + px];
@@ -319,16 +310,16 @@ final class ThingsSeen {
             if (e == null || !Things.drawn(e)) continue;
             int x = (int) e.x, y = (int) e.y;
             int floor = floorOfPiece(layout, x, y);
-            if (floor == own) {   // behind a wall of a castle's
-                if (!inSight(layout, floor, x, y)) markHidden(e);
+            if (floor == own) {   // behind a wall
+                if (!SightLines.seen(layout, floor, e)) markHidden(e);
                 continue;
             }
-            if (shown(x, y) && !(far(e) && small(e)) && inSight(layout, floor, x, y)) things[floor].add(e);
+            if (shown(x, y) && !(far(e) && small(e)) && SightLines.seen(layout, floor, e)) things[floor].add(e);
             else mark(e);
         }
     }
 
-    /** The things kept with the pieces of the player's own floor (the game's sprites that never move), those in rooms that can't be seen. */
+    /** The things kept with the pieces of the player's own floor (the game's sprites that never move), those that can't be seen. */
     private static void hideOwnPieces(GlRenderer renderer, Layout layout, int own) throws Exception {
         for (int i = 0; i < renderer.chunks.size; i++) {
             WorldChunk chunk = renderer.chunks.get(i);
@@ -336,7 +327,7 @@ final class ThingsSeen {
             Array<Entity> list = (Array<Entity>) chunkEntities.get(chunk);
             for (int j = 0; list != null && j < list.size; j++) {
                 Entity e = list.get(j);
-                if (!inSight(layout, own, (int) e.x, (int) e.y)) markHidden(e);
+                if (!SightLines.seen(layout, own, e)) markHidden(e);
             }
         }
     }

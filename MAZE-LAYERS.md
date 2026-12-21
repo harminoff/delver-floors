@@ -204,7 +204,8 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
    where there is ground), so one run each says only roughly how much. Those that fail are held by others standing in
    a narrow way: the guide steps a chaser only to a square nothing stands in, and a doorway is one square wide. A bat
    resting behind a door held one so.
-8. **The frame rate.** Filling the maze took a third off it; drawing other layers' small things only near the eye won it
+8. **The frame rate.** Only what can be seen is drawn since 2026-12-21 (`SightLines`; README, "Drawing only what can be seen"): 291
+   frames a second to 663 over 64 places on seed 9. What follows is from before it. Filling the maze took a third off it; drawing other layers' small things only near the eye won it
    back (`ThingsSeen.FAR_HEIGHT_THIN`, `REACH_THIN`: in thin layers, items, little pictures and the props built into the
    map's pieces only within 4.5 above or below the eye, two layers, and other layers' pieces' things only within 22
    squares along the map; monsters and anything that glows are always drawn). Seed 9 at 16 layers, every layer drawn, on

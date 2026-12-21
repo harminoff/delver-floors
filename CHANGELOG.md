@@ -31,8 +31,10 @@
   Stairs wind down the corner towers, halls two floors high are looked down into from galleries, and some closets are
   behind hidden doors. About three quarters of each floor is the game's own hand-made rooms. The map names each storey. Choose its
   size, how many of the game's rooms, how many doors join its rooms, and its tall halls.
-- Levels with many burning or smoking things on other floors run a little faster, and castles draw only the rooms that can
-  be seen from where you stand, castles already saved too.
+- **Every custom game runs faster**: only what can be seen from where you stand is drawn, not what is behind walls, floors and
+  shut doors. Mazes run two to three times as fast, the pit and the stacked dungeon half as fast again, and games already
+  saved gain too.
+- Furniture in a maze no longer comes out red and yellow when furniture on another floor is in view.
 - **The Layered Maze's map** washes the ground you have walked in red, apart from what you have only seen, and numbers
   each ramp and stair with the layer it leads to.
 - While the orb is carried, a shut door no longer holds the undead back: they open it.

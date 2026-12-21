@@ -41,7 +41,8 @@ above the other. This lays the floors **side by side** in one ordinary level and
   the map the player is in, as ever, cut to that floor's band. The cut is two numbers added, in memory, to the
   game's shader for walls, floors and ceilings (or to Delver HD's, when that is in place). Once a frame the mod
   then draws every other floor that falls in the view, moved into place, each cut to its own band. The real
-  copies of the other floors, off to the side, are never drawn. So the floors join into one building with one
+  copies of the other floors, off to the side, are never drawn. Of all the floors, only what can be seen from the eye is
+  drawn ("Drawing only what can be seen", below). So the floors join into one building with one
   slab between each pair, and the picture is the same whichever floor's part of the map the player stands in.
 - **Crossing.** Every frame, before the game moves anything, the mod checks the height of the player's feet.
   Going down past halfway down a stairwell (or falling past that height through a hole) moves the player to the
@@ -338,6 +339,38 @@ the same fall with the monsters out crossed and landed.
 - **Monsters and items in the dungeon.** A level of 8 floors holds about 22,600 things. The game is asked to
   draw only those standing on pieces of other floors that are drawn that frame, and each thing is looked at
   once a frame. Before that was done the 8-floor dungeon ran at 253 frames a second; after, 737.
+
+### Drawing only what can be seen
+
+The game asks whether a thing is in the view and near enough, never whether a wall stands before it, so in a maze or a castle most
+of what was drawn was behind one. `SightLines` works out each frame which squares of each floor can be seen, for any level of
+floors:
+
+- Over each square stands a column with every floor's open space there, each between the heights that floor is drawn between.
+  What touches is joined, so a hole, a well or a tall room is one space however many floors it is cut into.
+- Lines go out from the eye along the map, each with the slopes at which it still sees anything. At each line between two squares only the
+  slopes open on both sides go on; a line with none left has met rock, a slab or a shut door, and stops. Where two lines side by
+  side end apart, more go between.
+- What a line comes into is seen, with the squares round it. A sloped floor or roof counts as open to its furthest corner, a
+  slanted wall's square as open: rather too much than too little. With the eye in rock (a test's, never a player's), everything
+  is drawn.
+- **A shut door is a wall** if nothing shows through or round it: the game's plain door and its hidden one, whole, with walls
+  either side. One of its doors has a barred window and is seen through, as is a gap over a door.
+- **Things lying still take no turns** where nothing could be seen of them even with every door open, and three squares past
+  that: items, barrels, torches and their flames. Monsters, anything moving, burning, falling or lit go on as ever.
+
+It takes 0.03 to 0.35 ms a frame. Mean of 64 views from 32 open places spread over the floors, seed 9, before and after, on one PC:
+
+| Level | Before | After |
+|---|---|---|
+| The Layered Maze, 16 layers | 291 frames a second | 663 |
+| The Downward Maze, 8 floors | 286 | 834 |
+| The stacked dungeon, 8 floors | 631 | 925 |
+| The pit, 8 floors | 403 | 610 |
+| The castle, 8 floors (it had a way of its own before) | 442 | 528 |
+
+`/cut?on=0` draws everything and gives everything its turn, to compare; `/cut` tells how many squares and pieces were seen,
+things resting, and how long it took. The two pictures were compared from more than 500 places in the five styles, looking every way, up and down, on several seeds, with doors shut and open, and none lacked anything a player would see; the few that differed did by a flame, the player bobbing, or a thing of the floor below that had poked up through the slab.
 
 ### The pit
 
@@ -927,7 +960,8 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `.../Settings.java`, `FloorsMenu.java` | What the player can choose, kept and read back; the New game window on Play, and the Custom Game window. |
 | `.../PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons. |
 | `.../Maze.java` | Plans and builds the downward maze. |
-| `.../Castle.java`, `CastlePlan.java`, `CastleRooms.java`, `CastleSets.java`, `CastleSight.java` | The castle: built, planned (from the settings alone), the game's hand-made rooms put in it, its own rooms furnished, and which rooms can be seen. |
+| `.../Castle.java`, `CastlePlan.java`, `CastleRooms.java`, `CastleSets.java` | The castle: built, planned (from the settings alone), the game's hand-made rooms put in it, and its own rooms furnished. |
+| `.../SightLines.java` | Which squares of each floor can be seen from the eye: the only ones drawn. |
 | `.../MazeShape.java` | A maze floor square by square: rooms' shapes, kinds of passage, niches, slits. |
 | `.../MazeSets.java` | What the maze's rooms and passages are furnished as. |
 | `.../MazePieces.java` | The game's own hand-made rooms in the maze. |
