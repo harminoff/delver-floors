@@ -225,7 +225,7 @@ final class FloorsMap {
 
     // --------------------------------------------------------------------------------------------- what is on a floor
 
-    static final int DOWN = 0, UP = 1, HOLE = 2, EXIT = 3, ORB = 4;
+    static final int DOWN = 0, UP = 1, HOLE = 2, EXIT = 3, ORB = 4, GRAVE = 5, FIRE = 6;
 
     /** A place marked on a floor's page, at a local place. */
     static final class Mark {
@@ -354,6 +354,14 @@ final class FloorsMap {
         if (goal != null) {
             if (layout.storeyOf(goal.exitFloor) == k && goal.exitX >= 0 && seen(level, layout, k, goal.standX, goal.standY, 1, 1)) out.add(new Mark(EXIT, goal.exitX + 0.5f, goal.exitY + 0.5f));
             if (layout.storeyOf(goal.orbFloor) == k && goal.orbX >= 0 && !player.isHoldingOrb && seen(level, layout, k, goal.orbX, goal.orbY, 1, 1)) out.add(new Mark(ORB, goal.orbX + 0.5f, goal.orbY + 0.5f));
+        }
+        // An Adventure's fires, and what the player left where they fell (OverworldDeath): they have been there, seen or not.
+        if (Overworld.STYLE.equals(layout.kind))
+            for (OverworldDeath.Fire f : OverworldDeath.fires(level)) if (seen(level, layout, k, (int) f.x, (int) f.y, 1, 1)) out.add(new Mark(FIRE, f.x, f.y));
+        OverworldDeath.Lost lost = OverworldDeath.lostHere(player);
+        if (lost != null) {
+            int on = layout.floorAt(lost.x, lost.y);
+            if (on >= 0 && layout.storeyOf(on) == k) out.add(new Mark(GRAVE, lost.x - layout.originX[on], lost.y - layout.originY[on]));
         }
         return out;
     }

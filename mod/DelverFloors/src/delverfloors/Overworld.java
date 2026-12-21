@@ -63,6 +63,8 @@ final class Overworld {
     Layout layout;
     long seed;
     float startX, startY;
+    /** What a death is in it (OverworldDeath): with any but One Life, it has fires to rest by. */
+    String death = OverworldDeath.ONE;
     final List<Entrance> entrances = new ArrayList<Entrance>();
     int trees, decorated;
     long builtMs;
@@ -107,6 +109,7 @@ final class Overworld {
         long began = System.nanoTime();
         Overworld o = new Overworld();
         o.seed = settings.seed;
+        o.death = settings.death;
         o.land = new OverworldLand(o);
         o.land.make();
         o.layout = new Layout(new int[] {0}, new int[] {0}, new int[] {SIZE}, new int[] {SIZE}, new float[0], new float[0]);
@@ -118,6 +121,7 @@ final class Overworld {
         s.floors = 1;
         s.seed = o.seed;
         s.seedFixed = true;
+        s.death = o.death;
         o.layout.settings = s;
         o.builtMs = (System.nanoTime() - began) / 1000000L;
         OverworldLand l = o.land;

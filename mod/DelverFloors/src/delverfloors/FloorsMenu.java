@@ -46,7 +46,8 @@ import java.util.Map;
 
 /**
  * Delver: Expeditions in the game's own main menu. The game's way to start is kept: choose a save slot, then Play. Play on
- * an empty slot opens a window that asks what the new game is to be: Delver as it comes, an Adventure (the outdoor level),
+ * an empty slot opens a window that asks what the new game is to be: Delver as it comes, an Adventure (the outdoor level,
+ * with a window of its own for what a death is in it),
  * or a Custom Game, whose window (made of the game's own menu parts) chooses the style, how many floors and the rest
  * (Settings) and starts it. A game already in a slot goes on as it was, and one begun again after a death is of the same
  * kind as the one before it.
@@ -72,7 +73,8 @@ final class FloorsMenu {
     private static Settings chosen;
     /** The game's Play button that ours stands in front of. */
     private static TextButton hooked;
-    private static NewGameWindow chooserOpen;
+    private static ChoiceWindow chooserOpen;
+    private static ChoiceWindow deathOpen;
     private static Field uiField, overlayUi, playField, savesField, selectedField, slotField;
     private static boolean failed;
     private static Window open;
@@ -195,11 +197,12 @@ final class FloorsMenu {
         Main.log("the main menu's Play button asks what a new game is to be");
     }
 
-    /** What an Adventure is made as: the outdoor level, from a new seed each time. */
+    /** What an Adventure is made as: the outdoor level, from a new seed each time, with the rule of death last chosen. */
     static Settings adventureSettings() {
         Settings s = new Settings();
         s.style = Overworld.STYLE;
         s.seedFixed = false;
+        s.death = Settings.menu.death;
         return s;
     }
 
@@ -214,14 +217,21 @@ final class FloorsMenu {
         GameApplication.SetScreen(new LoadingScreen(StringManager.get("screens.MainMenuScreen.creatingDungeon"), slot));
     }
 
-    /**
-     * Play on an empty slot: what the new game is to be. Delver and an Adventure begin at once; Custom Game opens its window,
-     * which starts it. What was begun last is chosen for a controller.
-     */
-    static final class NewGameWindow extends WindowOverlay {
-        private final int slot;
+    /** A window drawn smaller, whole, where the game's UI size or a narrow screen leaves no room for it. */
+    private static void fit(Table frame, float roomW, float roomH) {
+        float w = frame.getPrefWidth(), h = frame.getPrefHeight();
+        float scale = Math.min(1f, Math.min((roomW - 4f) / w, (roomH - 4f) / h));
+        frame.setTransform(scale < 1f);
+        frame.setOrigin(w / 2f, h / 2f);
+        frame.setScale(scale);
+    }
 
-        NewGameWindow(int slot) {
+    /** A window of a few big buttons, each with a line or two under it saying what it is. */
+    private abstract static class ChoiceWindow extends WindowOverlay {
+        final int slot;
+        private float laidOutW, laidOutH;
+
+        ChoiceWindow(int slot) {
             this.slot = slot;
             dimScreen = false;
         }
@@ -233,18 +243,11 @@ final class FloorsMenu {
                 @Override
                 public boolean keyDown(InputEvent event, int keycode) {
                     if (keycode == 131 || keycode == 4) {
-                        if (OverlayManager.instance.current() == NewGameWindow.this) OverlayManager.instance.remove(NewGameWindow.this);   // Escape, or Back
+                        if (OverlayManager.instance.current() == ChoiceWindow.this) OverlayManager.instance.remove(ChoiceWindow.this);   // Escape, or Back
                     }
                     return false;
                 }
             });
-            chooserOpen = this;
-        }
-
-        @Override
-        public void onHide() {
-            super.onHide();
-            chooserOpen = null;
         }
 
         @Override
@@ -253,7 +256,23 @@ final class FloorsMenu {
             makeLayout();   // the Custom Game button says what it is set to
         }
 
-        /** Drawn only while it is the window in front: under the Custom Game window it is out of sight. */
+        @Override
+        protected void makeLayout() {
+            super.makeLayout();
+            stageTable.validate();
+            laidOutW = ui.getWidth();
+            laidOutH = ui.getHeight();
+            Table frame = (Table) stageTable.getChildren().first();
+            fit(frame, laidOutW, laidOutH);
+        }
+
+        @Override
+        public void tick(float delta) {
+            super.tick(delta);
+            if (ui.getWidth() != laidOutW || ui.getHeight() != laidOutH) makeLayout();
+        }
+
+        /** Drawn only while it is the window in front: under another it is out of sight. */
         @Override
         protected void draw(float delta) {
             if (running) super.draw(delta);
@@ -263,7 +282,7 @@ final class FloorsMenu {
             return ui;
         }
 
-        private Label label(String text, Color colour) {
+        Label label(String text, Color colour) {
             Label.LabelStyle style = new Label.LabelStyle(UiSkin.getSkin().get(Label.LabelStyle.class));
             style.fontColor = colour;
             Label l = new Label(text, style);
@@ -271,7 +290,7 @@ final class FloorsMenu {
             return l;
         }
 
-        private void choice(Table content, String text, String about, final Runnable action, boolean last) {
+        void choice(Table content, String text, String about, final Runnable action, boolean last) {
             TextButton b = new TextButton(" " + text + " ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
             b.addListener(new ClickListener() {
                 @Override
@@ -287,13 +306,95 @@ final class FloorsMenu {
             addGamepadButtonOrder(b, null);
         }
 
-        @Override
-        public Table makeContent() {
+        /** An empty window with its title. */
+        Table titled(String title) {
             buttonOrder.clear();
             buttonLabels.clear();
             Table content = new Table();
-            content.add(label("New game in slot " + (slot + 1), Color.WHITE)).width(WIDTH).align(Align.left).padBottom(2f);
+            content.add(label(title, Color.WHITE)).width(WIDTH).align(Align.left).padBottom(2f);
             content.row();
+            return content;
+        }
+
+        void back(Table content) {
+            TextButton back = new TextButton(" Back ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
+            back.addListener(new ClickListener() {
+                @Override
+                public void clicked(InputEvent event, float x, float y) {
+                    OverlayManager.instance.remove(ChoiceWindow.this);
+                }
+            });
+            content.add(back).align(Align.right).padTop(8f);
+            addGamepadButtonOrder(back, null);
+        }
+    }
+
+    /**
+     * An Adventure chosen: what a death is to be in it (OverworldDeath), which begins it. The rule last chosen is chosen
+     * for a controller.
+     */
+    static final class DeathWindow extends ChoiceWindow {
+        DeathWindow(int slot) {
+            super(slot);
+        }
+
+        @Override
+        public void onShow() {
+            super.onShow();
+            deathOpen = this;
+        }
+
+        @Override
+        public void onHide() {
+            super.onHide();
+            deathOpen = null;
+        }
+
+        private void rule(Table content, final String rule, String about) {
+            choice(content, OverworldDeath.title(rule), about, new Runnable() {
+                public void run() {
+                    Settings.menu.death = rule;
+                    begin(slot, adventureSettings(), Settings.START_ADVENTURE);
+                }
+            }, rule.equals(Settings.menu.death));
+        }
+
+        @Override
+        public Table makeContent() {
+            Table content = titled("A new Adventure: when you fall...");
+            rule(content, OverworldDeath.ONE, "It is over. The Adventure ends there, and its save with it.");
+            rule(content, OverworldDeath.FOUND, "You wake at the last fire you rested by. Your pack, gold and experience since your last level stay where you fell: "
+                    + "fetch them before you fall again. Resting brings the monsters below back.");
+            rule(content, OverworldDeath.SAFE, "You wake at the last fire you rested by, with everything you had. What you killed stays dead.");
+            back(content);
+            return content;
+        }
+    }
+
+    /**
+     * Play on an empty slot: what the new game is to be. Delver begins at once; an Adventure asks what a death is to be,
+     * and Custom Game opens its window, each of which starts it. What was begun last is chosen for a controller.
+     */
+    static final class NewGameWindow extends ChoiceWindow {
+        NewGameWindow(int slot) {
+            super(slot);
+        }
+
+        @Override
+        public void onShow() {
+            super.onShow();
+            chooserOpen = this;
+        }
+
+        @Override
+        public void onHide() {
+            super.onHide();
+            chooserOpen = null;
+        }
+
+        @Override
+        public Table makeContent() {
+            Table content = titled("New game in slot " + (slot + 1));
             choice(content, "Delver", "The game as it comes.", new Runnable() {
                 public void run() {
                     begin(slot, normal(), Settings.START_DELVER);
@@ -302,7 +403,7 @@ final class FloorsMenu {
             choice(content, Settings.ADVENTURE, "A town under the open sky, with work from its elder and its notice board, and old ways under the hills "
                     + "that lead down into the dark.", new Runnable() {
                 public void run() {
-                    begin(slot, adventureSettings(), Settings.START_ADVENTURE);
+                    OverlayManager.instance.push(new DeathWindow(slot));
                 }
             }, Settings.START_ADVENTURE.equals(Settings.start));
             choice(content, "Custom Game: " + Settings.menu.describe(), "One level of floors to the orb and back out: a pit, a maze, a castle or the game's own floors "
@@ -311,15 +412,7 @@ final class FloorsMenu {
                     OverlayManager.instance.push(new Window(slot));
                 }
             }, Settings.START_CUSTOM.equals(Settings.start));
-            TextButton back = new TextButton(" Back ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
-            back.addListener(new ClickListener() {
-                @Override
-                public void clicked(InputEvent event, float x, float y) {
-                    OverlayManager.instance.remove(NewGameWindow.this);
-                }
-            });
-            content.add(back).align(Align.right).padTop(8f);
-            addGamepadButtonOrder(back, null);
+            back(content);
             return content;
         }
     }
@@ -406,15 +499,9 @@ final class FloorsMenu {
         protected void makeLayout() {
             super.makeLayout();
             stageTable.validate();
-            // Drawn smaller, whole, where the game's UI size or a narrow screen leaves no room for it.
             laidOutW = ui.getWidth();
             laidOutH = ui.getHeight();
-            Table frame = (Table) stageTable.getChildren().first();
-            float w = frame.getPrefWidth(), h = frame.getPrefHeight();
-            float scale = Math.min(1f, Math.min((laidOutW - 4f) / w, (laidOutH - 4f) / h));
-            frame.setTransform(scale < 1f);
-            frame.setOrigin(w / 2f, h / 2f);
-            frame.setScale(scale);
+            fit((Table) stageTable.getChildren().first(), laidOutW, laidOutH);
         }
 
         @Override
@@ -656,10 +743,11 @@ final class FloorsMenu {
             });
             TextButton usual = button("Defaults", new Runnable() {
                 public void run() {
-                    String style = s.style;
+                    String style = s.style, death = s.death;   // an Adventure's, not this window's
                     seed = null;
                     s.read(new Settings().write());
                     s.style = style;
+                    s.death = death;
                     again = true;
                 }
             });
@@ -729,7 +817,7 @@ final class FloorsMenu {
         if (overlayUi == null) {
             overlayUi = field(Overlay.class, "ui");
         }
-        Stage stage = open != null ? open.ui() : chooserOpen != null ? chooserOpen.ui() : up != null && up.visible ? (Stage) overlayUi.get(up)
+        Stage stage = open != null ? open.ui() : deathOpen != null ? deathOpen.ui() : chooserOpen != null ? chooserOpen.ui() : up != null && up.visible ? (Stage) overlayUi.get(up)
                 : screen instanceof BaseScreen && uiField != null ? (Stage) uiField.get(screen) : null;
         InputProcessor input = Gdx.input.getInputProcessor();
         if (ask.containsKey("title")) {
@@ -763,7 +851,7 @@ final class FloorsMenu {
             input.touchUp((int) at.x, (int) at.y, 0, mouse);
             did = "pressed at " + (int) at.x + "," + (int) at.y;
         }
-        return "{\"did\":" + DevServer.quote(did) + ",\"screen\":" + DevServer.quote(screen == null ? "none" : screen.getClass().getSimpleName()) + ",\"window\":" + (open != null || chooserOpen != null)
+        return "{\"did\":" + DevServer.quote(did) + ",\"screen\":" + DevServer.quote(screen == null ? "none" : screen.getClass().getSimpleName()) + ",\"window\":" + (open != null || deathOpen != null || chooserOpen != null)
                 + ",\"settings\":" + DevServer.quote(Settings.menu.write().trim().replace('\n', ' ')) + ",\"shown\":" + (stage == null ? "\"\"" : shown(stage)) + "}";
     }
 

@@ -53,14 +53,16 @@ final class FloorsMapPage extends Overlay {
     /** The map's colours on the paper, as the game tints it. */
     private static final Color MAP = new Color(1f, 0.6f, 0.6f, 0.6f), WALKED = new Color(0.8f, 0.2f, 0.08f, 0.7f);
 
-    static final String[] NAMES = {"Stairs down", "Stairs up", "Hole", "Way out", "The orb"};
+    static final String[] NAMES = {"Stairs down", "Stairs up", "Hole", "Way out", "The orb", "Your pack", "Fire"};
     /** The marks, drawn here: # ink, o paper, . nothing. */
     private static final String[][] SHAPES = {
             {"###########", "#ooooooooo#", "#ooo###ooo#", "#ooo###ooo#", "#ooo###ooo#", "#o#######o#", "#oo#####oo#", "#ooo###ooo#", "#oooo#oooo#", "#ooooooooo#", "###########"},
             {"###########", "#ooooooooo#", "#oooo#oooo#", "#ooo###ooo#", "#oo#####oo#", "#o#######o#", "#ooo###ooo#", "#ooo###ooo#", "#ooo###ooo#", "#ooooooooo#", "###########"},
             {"...#####...", ".##ooooo##.", ".#oo###oo#.", "#oo#####oo#", "#o#######o#", "#o#######o#", "#o#######o#", "#oo#####oo#", ".#oo###oo#.", ".##ooooo##.", "...#####..."},
             {"...#####...", "..#ooooo#..", ".#ooo#ooo#.", ".#ooo#ooo#.", ".#ooo#ooo#.", ".#ooo#o#o#.", ".#ooo#ooo#.", ".#ooo#ooo#.", ".#ooo#ooo#.", ".#ooo#ooo#.", "###########"},
-            {".....#.....", "....#o#....", "...#ooo#...", "..#ooooo#..", ".#oo###oo#.", "#oo#####oo#", ".#oo###oo#.", "..#ooooo#..", "...#ooo#...", "....#o#....", ".....#....."}};
+            {".....#.....", "....#o#....", "...#ooo#...", "..#ooooo#..", ".#oo###oo#.", "#oo#####oo#", ".#oo###oo#.", "..#ooooo#..", "...#ooo#...", "....#o#....", ".....#....."},
+            {"....###....", "...#ooo#...", "..#######..", ".#ooooooo#.", "#ooooooooo#", "#oo#####oo#", "#oo#ooo#oo#", "#oo#####oo#", "#ooooooooo#", "#ooooooooo#", ".#########."},
+            {".....#.....", "....##.....", "....#o#....", "...#oo##...", "..#oo#o#...", "..#o##oo#..", ".#oo#o#o#..", ".#o#ooo#o#.", ".#o#ooo#o#.", "..##ooo##..", "...#####..."}};
     private static TextureRegion[] icons;
     private static TextureRegion dot;
 
@@ -133,8 +135,10 @@ final class FloorsMapPage extends Overlay {
         if (layout.thin()) {   // one more to fit in: the squares walked
             keyY = 148f;
             keyStep = 11.6f;
-            write("Walked", 0.55f, 269f, keyY + kinds.size() * keyStep, false, INK);
         }
+        int rows = kinds.size() + (layout.thin() ? 1 : 0);
+        if (rows > 1) keyStep = Math.min(keyStep, (208f - keyY) / (rows - 1));   // all of them inside the panel
+        if (layout.thin()) write("Walked", 0.55f, 269f, keyY + kinds.size() * keyStep, false, INK);
         for (int i = 0; i < kinds.size(); i++) write(name(kinds.get(i)), 0.55f, 269f, keyY + i * keyStep, false, INK);
         int floorsBeen = 0;
         for (boolean b : been) if (b) floorsBeen++;
@@ -183,6 +187,8 @@ final class FloorsMapPage extends Overlay {
             out.add(FloorsMap.EXIT);
             out.add(FloorsMap.ORB);
         }
+        if (Overworld.STYLE.equals(layout.kind) && !OverworldDeath.fires(level).isEmpty()) out.add(FloorsMap.FIRE);
+        if (OverworldDeath.lostHere(player) != null) out.add(FloorsMap.GRAVE);
         return out;
     }
 

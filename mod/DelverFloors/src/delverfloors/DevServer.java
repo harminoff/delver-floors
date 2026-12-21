@@ -171,6 +171,14 @@ import java.util.concurrent.TimeUnit;
  *   /questfind[?look=1]                      stands the player where the lost one of the notice in hand is; with
  *                                            look, two squares off facing them, to picture them
  *   (/questkill?kind=job kills the beasts or monsters the notice in hand asks for)
+ *   /death                                   what a death is here (OverworldDeath; DELVERFLOORS_SETTINGS="death=found" or
+ *                                            safe), the player's life, pack and gold, the fires, what was lost and where,
+ *                                            and the monsters brought back on arriving; answered anywhere
+ *   /die[?gold=N&exp=E]                      the player's life gone, as by a blow (with N gold on them, and E more
+ *                                            experience); hp=N: left with N, for a real blow; anywhere
+ *   /rest?n=K[&look=1]                       rests by fire K as the player's use of it does (look: only stood by it)
+ *   /lost?off=N | far=1                      stands the player N squares from what they lost here (0: on it, taking it);
+ *                                            far: at the farthest square walked to from where they are, to fall there
  *
  * For a generated dungeon (DELVERFLOORS_LEVEL=dungeon):
  *   /dungeon                                 its seed, floors (theme, place, heights, ways up and down, monsters,
@@ -911,7 +919,8 @@ final class DevServer {
                 return true;
             }
         };
-        if (path.equals("/overlays")) return new Job(ask) {
+        if (path.equals("/overlays")) {
+            Job job = new Job(ask) {
             boolean step(Game game) {
                 com.interrupt.dungeoneer.overlays.Overlay now = com.interrupt.dungeoneer.overlays.OverlayManager.instance.current();
                 String shown = now == null ? "" : now.getClass().getSimpleName();
@@ -923,7 +932,10 @@ final class DevServer {
                 body = "{\"shown\":\"" + shown + "\",\"cleared\":" + cleared + "}";
                 return true;
             }
-        };
+            };
+            job.anywhere = true;   // the game pauses itself when its window is left, inside its own dungeons too
+            return job;
+        }
         // For a generated dungeon (DELVERFLOORS_LEVEL=dungeon); see DungeonTests.
         if (path.equals("/questtrack")) {
             Job job = new Job(ask) {
@@ -985,6 +997,26 @@ final class DevServer {
                     else if (path.equals("/questsave")) body = OverworldQuestWatch.save(main, g);
                     else body = OverworldQuestWatch.kill(g, kill);
                     return body != null;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/death") || path.equals("/die") || path.equals("/rest") || path.equals("/lost")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    if (g == null) {
+                        body = "{\"playing\":false}";
+                        return true;
+                    }
+                    if (path.equals("/die")) {
+                        if (ask.containsKey("gold")) g.player.gold = (int) f("gold", 0f);
+                        g.player.exp += (int) f("exp", 0f);
+                        g.player.hp = (int) f("hp", 0f);
+                    }
+                    body = path.equals("/rest") ? OverworldDeath.restNow(main, g, (int) f("n", 0f), f("look", 0f) > 0f) : path.equals("/lost") ? OverworldDeath.lostNow(main, g, f("off", 2f), f("far", 0f) > 0f) : OverworldDeath.info(main, g);
+                    return true;
                 }
             };
             job.anywhere = true;

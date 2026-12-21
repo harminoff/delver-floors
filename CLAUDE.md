@@ -104,6 +104,9 @@ was proved with what figures, how to build and run, and what is not done. Read i
   (`OverworldRewards`). In play the board opens a window of its three notices side by side, to choose by the reward.
   A quest log (J), in three pages, shows the elder's task and the notice in hand, the quests done and the player's deeds, anywhere, and
   the tasks in hand stay on screen at the top left with how far they have gone.
+  **What a death is** is asked when an Adventure is begun (`OverworldDeath`, `Settings.death`; 2026-12-21, not on Steam yet): One Life
+  (the save goes), Lost and Found (wake at the last fire rested by, pack, gold and experience left where the player fell, one
+  chance to fetch them, monsters below back) or Safe Return (wake with everything). Proved with `test-death.ps1` on seeds 1 and 9.
   Proved with `test-overworld.ps1` on seeds 9 and 1 (walking, every quest done, in and out, save and load); the user
   walked into and out of the first version's entrances. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests
   fetched from random dungeons, with trade outdoors.
@@ -177,6 +180,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `OverworldLog.java` | The quest log, opened with J, in three pages (Current, Done, Deeds): the tasks in hand in full and how far they have gone, the quests done, the player's deeds and the game's own figures; kept on the player beside the tasks; `/questlog`. |
 | `OverworldTrack.java` | The tasks in hand on screen while playing, at the top left, in the game's own screen stage (`Game.ui`); `/questtrack`. |
 | `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his story, starter gifts and items, his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill, the elder's task and the board's notice watched at once; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
+| `OverworldDeath.java` | What a death is in an Adventure: the three rules, the fires rested by, what is left where the player fell and taking it back, waking, a place's monsters written down and brought back; `/death`, `/die`, `/rest`, `/lost`. |
 | `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
 
@@ -189,7 +193,7 @@ Elsewhere in the repository:
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
 | `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
-| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-death.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -256,6 +260,7 @@ somewhere else.
 .\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
 .\tools\test-overworld.ps1 -Seed S            # the outdoor level, its town, quests and entrances (8 minutes): starts and stops its own games
+.\tools\test-death.ps1 -Seed S [-Parts own,floors,dying,safe,one] # an Adventure's rules of death (a minute or two a part): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
 ```
@@ -278,6 +283,7 @@ somewhere else.
   | Water, lava, particles | `test-water.ps1` |
   | Saving (`ThingsSave`) | `test-things.ps1 -Parts save` |
   | The outdoor level (`Overworld*`) | `test-overworld.ps1` |
+  | What a death is (`OverworldDeath`) | `test-death.ps1` |
   | The menu, the pause menu, a player's copy | `/menu`, and a player's copy as in the lessons |
 
 - **Several tests at once.** Copies of `tools` and `test\game` (without `save`) in folders of their own, each with `-Port`, ran
@@ -633,6 +639,16 @@ Levels:
   three minutes with the orb (258 frames a second, 856 with the empty ones dropped each frame, `ThingsSeen`). A frame rate
   that falls the longer a run goes on is something that grows: count the level's things by kind (`/things`, `kinds`)
   and sample the game's thread ("LWJGL Application") with `jstack`.
+- A blow can land after the mod's first look at the player and before the game's own turn (a monster of another floor, taking its turn
+  in ours), and the game then sets the player dying. Look again at the end of the frame (`OverworldDeath.struck`).
+- The game's dying animation can't be read back from a save (it holds an `Interpolation`): a player saved while dying was lost on
+  loading. `OverworldDeath.plain` puts one in its place that can.
+- Saving stops the level's standing sounds (`AmbientSound`): a save made in play has to start them again.
+- To pair things written down with things living, take the nearest pairs first over all of them. Taken one after another, a dead
+  monster's place was answered for by its living neighbour, and the neighbour's place was then filled while it still stood there.
+- The game pauses itself when its window loses the focus, which holds a test's warp: `/overlays?clear=1`. In a new `play.ps1`
+  folder the opening splash screen waits for a click or a typed key (`/menu?type=x`; `key=` does nothing there). One of several test games started
+  at once stood at the splash until it was stopped: start it again.
 - A script's `tail -f` (a monitor) on a results file kept PowerShell's `Add-Content` from writing to it, and the test
   stopped: write results with a retry, as `test-styles.ps1` does.
 - The game's skulls and vampire bats can't open doors, and one door in ten of the dungeon's is stuck for every monster:
