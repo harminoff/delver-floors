@@ -216,6 +216,9 @@ import java.util.concurrent.TimeUnit;
  *                                            or every layer with layer=all; with places=1, where its start, orb, ramps,
  *                                            wells, galleries and holes are (MazeLayers.places); the level's own settings
  *                                            in a maze in layers with no seed given, else the menu's; answered anywhere
+ *   /castle[?floor=A]                        the castle's plan: its figures, a floor's storey and map in letters, and where its
+ *                                            stairs, holes, rooms and doors are (CastlePlan)
+ *   /gamerooms?theme=DUNGEON[&map=1]         the game's own hand-made rooms of a theme: how open each is, its heights and ways in
  *   /layers                                  the layers test's plan: its layers, heights and places (Layers)
  *   /crossovers                              a maze laid the fourth way: each floor's passages over others and its
  *                                            flight down, with their parts, heights and places (Maze.crossovers)
@@ -785,6 +788,25 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/gamerooms")) return new Job(ask) {
+            boolean step(Game game) throws Exception {
+                body = MazePieces.survey(s("theme", "DUNGEON"), "1".equals(s("map", "0")));
+                return true;
+            }
+        };
+        if (path.equals("/castle")) return new Job(ask) {
+            boolean step(Game game) {
+                Layout l = Layout.now;
+                if (l == null || !Settings.CASTLE.equals(l.kind)) body = "{\"error\":\"the level is not a castle\"}";
+                else {
+                    CastlePlan c = CastlePlan.plan(l.settings);
+                    String figures = c.describe();
+                    int k = Math.max(0, Math.min(c.floors - 1, floor("floor")));
+                    body = figures.substring(0, figures.length() - 1) + ",\"storey\":" + quote(c.floor[k].storey.name) + ",\"map\":" + quote(c.map(k)) + "," + c.places() + "}";
+                }
+                return true;
+            }
+        };
         if (path.equals("/mazelayers")) {
             Job job = new Job(ask) {
                 boolean step(Game game) {
@@ -1070,7 +1092,7 @@ final class DevServer {
         if (path.equals("/cut")) return new Job(ask) {
             boolean step(Game game) {
                 Layout.nearLinksOnly = !"0".equals(s("on", "1"));
-                body = "{\"nearLinksOnly\":" + Layout.nearLinksOnly + "}";
+                body = "{\"nearLinksOnly\":" + Layout.nearLinksOnly + ",\"castleRoomsSeen\":" + CastleSight.roomsSeen + ",\"thingsResting\":" + CastleSight.resting + "}";
                 return true;
             }
         };

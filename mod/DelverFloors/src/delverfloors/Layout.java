@@ -255,6 +255,13 @@ final class Layout {
             int bit = px + py * across;
             if (px >= 0 && py >= 0 && px < across && bit < 64 && (shownPieces[floor] & (1L << bit)) == 0) return false;
         }
+        if (CastleSight.squares(this, floor) != null) return !CastleSight.hidden(this, floor, (int) x0, (int) y0);
+        boolean[] seen = Ways.seenNow(this, own, floor);
+        if (seen != null) {   // a castle: only pieces with a room in them that can be seen from there
+            for (int y = Math.max(0, (int) ly); y < Math.min(depth[floor], (int) (ly + size)); y++)
+                for (int x = Math.max(0, (int) lx); x < Math.min(width[floor], (int) (lx + size)); x++) if (seen[x + y * width[floor]]) return true;
+            return false;
+        }
         for (int i = 0; i < linkFloor.length; i++) {
             if (linkFloor[i] != upper) continue;
             float dx = Math.max(0f, Math.max(linkX[i] - (lx + size), lx - (linkX[i] + linkW[i])));

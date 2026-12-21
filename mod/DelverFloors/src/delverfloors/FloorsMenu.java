@@ -305,7 +305,7 @@ final class FloorsMenu {
                     begin(slot, adventureSettings(), Settings.START_ADVENTURE);
                 }
             }, Settings.START_ADVENTURE.equals(Settings.start));
-            choice(content, "Custom Game: " + Settings.menu.describe(), "One level of floors to the orb and back out: a pit, a maze or the game's own floors "
+            choice(content, "Custom Game: " + Settings.menu.describe(), "One level of floors to the orb and back out: a pit, a maze, a castle or the game's own floors "
                     + "stacked, made as you choose.", new Runnable() {
                 public void run() {
                     OverlayManager.instance.push(new Window(slot));
@@ -332,7 +332,7 @@ final class FloorsMenu {
     /** A choice of a few things, each with its name. */
     /** The style choice of a maze laid in thin layers: the maze style, with Settings.maze at Settings.LAYERED. */
     private static final String LAYERED = "layered";
-    private static final String[][] STYLES = {{Settings.PIT, "The Pit"}, {Settings.MAZE, "Downward Maze"}, {LAYERED, "Layered Maze"}, {Settings.DUNGEON, "Stacked Dungeon"}};
+    private static final String[][] STYLES = {{Settings.PIT, "The Pit"}, {Settings.MAZE, "Downward Maze"}, {LAYERED, "Layered Maze"}, {Settings.CASTLE, "The Castle"}, {Settings.DUNGEON, "Stacked Dungeon"}};
     private static final String[][] THEMES = {{"all", "All, by depth"}, {"dungeon", "Dungeon"}, {"cave", "Caves"}, {"sewer", "Sewers"}, {"ruins", "Ruins"}};
     private static final String[][] MONSTERS = {{"0.0", "None"}, {"0.5", "Few"}, {"1.0", "Normal"}, {"1.75", "Many"}, {"2.5", "Swarming"}};
     private static final String[][] LOOT = {{"0.5", "Scarce"}, {"1.0", "Normal"}, {"2.0", "Plenty"}};
@@ -340,6 +340,7 @@ final class FloorsMenu {
     private static final String[][] CHASE = {{"0", "Off"}, {"1", "Slow"}, {"2", "Normal"}, {"3", "Relentless"}};
     private static final String[][] SIZES = {{"3", "Small"}, {"4", "Medium"}, {"5", "Large"}};
     private static final String[][] TANGLES = {{"0", "Long and winding"}, {"1", "Mixed"}, {"2", "Open, many ways"}};
+    private static final String[][] DOORS = {{"0", "Few"}, {"1", "Normal"}, {"2", "Many, ways round"}};
     private static final String[][] CHAMBERS = {{"0", "A few"}, {"1", "Normal"}, {"2", "Many"}};
     private static final String[][] WELLS = {{"0", "None"}, {"1", "A few"}, {"2", "Many"}};
 
@@ -535,7 +536,7 @@ final class FloorsMenu {
                     if (Settings.MAZE.equals(s.style)) s.maze = LAYERED.equals(v) ? Settings.LAYERED : new Settings().maze;
                     again = true;
                 }
-            }, "What the level is: an open pit, a maze going down, a maze of passages over and under each other, or the game's own floors stacked up.");
+            }, "What the level is: a pit, a maze, a maze in layers, a castle packed with rooms, or the game's own floors stacked up.");
             if (!Settings.NORMAL.equals(s.style)) {
                 final Label count = label("" + s.floors, Color.WHITE);
                 count.setAlignment(Align.right);
@@ -570,6 +571,28 @@ final class FloorsMenu {
                             s.wells = Integer.parseInt(v);
                         }
                     }, "Rooms with a hole in the floor, to look down at the floors below, or jump.");
+                }
+                if (Settings.CASTLE.equals(s.style)) {
+                    choose(lines, "Floor size", SIZES, "" + s.size, new Taken() {
+                        public void take(String v) {
+                            s.size = Integer.parseInt(v);
+                        }
+                    }, "How big the castle is. About 11, 21 or 30 rooms on every floor.");
+                    choose(lines, "Great rooms", CHAMBERS, "" + s.chambers, new Taken() {
+                        public void take(String v) {
+                            s.chambers = Integer.parseInt(v);
+                        }
+                    }, "How many of the big rooms are the game's own, made by hand: about half, nearly all, or all.");
+                    choose(lines, "Doors", DOORS, "" + s.tangle, new Taken() {
+                        public void take(String v) {
+                            s.tangle = Integer.parseInt(v);
+                        }
+                    }, "One long way through from room to room, or more doors and more ways round.");
+                    choose(lines, "Tall halls", WELLS, "" + s.wells, new Taken() {
+                        public void take(String v) {
+                            s.wells = Integer.parseInt(v);
+                        }
+                    }, "Halls two floors high, with a gallery round them to look down from, or jump.");
                 }
                 choose(lines, "Looks", THEMES, s.theme, new Taken() {
                     public void take(String v) {
@@ -684,6 +707,7 @@ final class FloorsMenu {
         if (Settings.PIT.equals(s.style)) return "A huge open shaft with rooms and caves off every floor. Get down it, take the orb at the bottom, and climb back out.";
         if (s.layered()) return "Passages over and under each other, two layers to a floor, joined by ramps and wells. Find the way down to the orb, and back up and out.";
         if (Settings.MAZE.equals(s.style)) return "A maze on every floor. Find the stairs down, take the orb at the bottom, and find your way back up and out.";
+        if (Settings.CASTLE.equals(s.style)) return "A castle sunk in the earth, room against room with no passages. Find the stairs in its towers down to the crypts, take the orb, and get back out.";
         if (Settings.DUNGEON.equals(s.style)) return "The game's own floors, one above another, joined by holes. No way back up: the way out is at the bottom.";
         return "";
     }

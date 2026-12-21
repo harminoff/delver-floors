@@ -20,6 +20,7 @@ param(
     # -Floors is not given; -Seed as for the dungeon.
     # -Level weave: passages over and under each other (tools\test-weave.ps1, CROSSOVER.md); -Floors: its storeys, 1 to 128, 1 when not given.
     # -Level layers: thin layers a way climbs and drops through (tools\test-layers.ps1, CROSSOVER.md); -Floors: its layers, 1 to 64, 6 when not given.
+    # -Level castle: a castle packed with rooms (tools\test-styles.ps1 -Level castle, CASTLE.md); 8 floors when -Floors is not given.
     [string]$Level = 'tower',
     [string]$Seed = '',
     [string]$Rooms = '1',
@@ -29,7 +30,7 @@ param(
 )
 if ($HDDev -and $HDPort -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
 $ErrorActionPreference = 'Stop'
-if ($Level -in 'pit', 'maze' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 8 }
+if ($Level -in 'pit', 'maze', 'castle' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 8 }
 if ($Level -eq 'weave' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 1 }
 if ($Level -eq 'layers' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 6 }
 $test = (Resolve-Path (Join-Path $PSScriptRoot '..\test')).Path

@@ -66,6 +66,11 @@ was proved with what figures, how to build and run, and what is not done. Read i
   game's rooms, our caverns and furnished rooms), proved at 16 and 32 layers (`test-maze-layers.ps1`,
   `test-styles.ps1 -Settings 'maze=6'`). Step 6, played, has begun: merged, in the menu and the Adventure, played by the
   user; a player's copy and a release are next. Weakest: fliers coming down in the chase. Its passages are dressed and it has two to four times the monsters (2026-12-20).
+- **The castle** (2026-12-21, not released, its first version tried by the user; `Castle`, `DELVERFLOORS_LEVEL=castle`, 1 to 16 floors, 8 by
+  default; the Custom Game window's **The Castle**): a keep packed with rooms that share their walls, with no passages, each floor
+  a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 3;
+  1, without them, and 2, a third, are kept for castles saved so). Only the rooms that can be seen are drawn (`CastleSight`). **`CASTLE.md` is its doc.**
+  Proved with `test-styles.ps1 -Level castle`.
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -100,7 +105,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
   walked into and out of the first version's entrances. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests
   fetched from random dungeons, with trade outdoors.
 - **Custom Game**, one of the kinds of new game on the game's main menu (`play.ps1` with nothing given), chooses the kind of
-  level and its settings: the pit, a downward maze (`Maze`) or the stacked dungeon. Every style has the same
+  level and its settings: the pit, a downward maze (`Maze`), a castle (`Castle`) or the stacked dungeon. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
   Players see "Delver: Expeditions", "Adventure" and "Custom Game", never "Delver Floors": the user asked for those names.
 
@@ -145,6 +150,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); from 5, bridges and galleries in rooms (`layRoomCrossings`, `layBridge`, `layGallery`); `/crossovers`. |
 | `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`, `Settings.maze` 6): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb, every place got to leading back; from the settings alone, swept outside the game by its `main`; `/mazelayers` (with `places=1`, where things are). |
 | `MazeLayersBuild.java` | The maze in thin layers built from its plan: columns of open spaces cut into a part a layer, the game's torches by its markers (copied into a part that shares their squares), the orb and door; each layer finished as the maze's floors are (monsters, loot, decoration, traps), the game's rooms (`piece`, two layers high, tried until their ways in join on foot) and our caverns (`cavern`) in their slots, doorways and doors (`cutDoorways`, `hang`), and the rooms furnished by `MazeSets` (`Sets`, the layer's squares as it asks for them). |
+| `CastlePlan.java`, `Castle.java`, `CastleRooms.java`, `CastleSets.java`, `CastleSight.java` | The castle: planned from the settings alone (storeys, suites, towers' stairs, halls, doors; `seen`: what can be seen of a floor from another; swept by its `main`), built as the maze is with a picture to each face of its thin walls, and the game's hand-made rooms put in the plan's places for them (their outer ring is the shared wall), its own rooms' walls, floors and furniture (`MazeSets`' and its own), and which rooms can be seen from the eye, the only ones drawn (`/cut`); `/castle`, `/gamerooms`. |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms (reaching its grid through hooks a subclass gives for the maze in layers), and the game's own rooms put in it. |
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along (in a maze in layers, by a walk over its plan: `Ways.OfLayers`), and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
@@ -177,6 +183,7 @@ Elsewhere in the repository:
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
 | `MAZE-LAYERS.md` | The maze in thin layers (`Settings.maze` 6): what it is, how to run it, the code, what is proved, what is weak and what is left. Start there before touching `MazeLayers*`. |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
+| `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
 | `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
@@ -242,7 +249,7 @@ somewhere else.
 .\tools\test-dungeon.ps1 -Seed S -Floors N    # a generated dungeon: starts and stops its own game
 .\tools\test-pit.ps1 -Seed S [-Sweep|-Repeat]  # the pit (25 minutes a seed): starts and stops its own games
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
-.\tools\test-styles.ps1 -Level maze|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
+.\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
 .\tools\test-overworld.ps1 -Seed S            # the outdoor level, its town, quests and entrances (8 minutes): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
@@ -258,8 +265,8 @@ somewhere else.
 
   | What changed | Run |
   |---|---|
-  | How one style is built (`MazeLayersBuild`, `Maze`, `Pit`, `Dungeon`, `Weave`, `Layers`) | That style's test: its pictures, standing-still, walks and falls |
-  | A plan only (`MazeLayers`, `Maze.plan`, `MazeShape`) | Its `goal` part, or `test-styles.ps1 -Parts goal` (`-PlanOnly`) |
+  | How one style is built (`MazeLayersBuild`, `Maze`, `Castle`, `Pit`, `Dungeon`, `Weave`, `Layers`) | That style's test: its pictures, standing-still, walks and falls |
+  | A plan only (`MazeLayers`, `Maze.plan`, `MazeShape`, `CastlePlan`) | Its `goal` part, or `test-styles.ps1 -Parts goal` (`-PlanOnly`) |
   | The chase (`Escape`, `Ways`, `Goal`) | The style's `chase` part; for the shared code, `test-escape.ps1` on one pit and `test-styles.ps1 -Parts escape` on one maze |
   | Monsters and items (`Things*`, `ThingsLights`) | `test-things.ps1` and the style's monsters test (`test-weave-things`, `test-layers-things`), and a frame rate |
   | Crossing and drawing (`Layout`, `Main.crossIfDue`, `FloorsHook`, `FloorsProgram`) | `test-floors.ps1` at 3 floors and the still parts of the weave and layers tests; with Delver HD if the shader changed |
@@ -269,12 +276,15 @@ somewhere else.
   | The outdoor level (`Overworld*`) | `test-overworld.ps1` |
   | The menu, the pause menu, a player's copy | `/menu`, and a player's copy as in the lessons |
 
+- **Several tests at once.** Copies of `tools` and `test\game` (without `save`) in folders of their own, each with `-Port`, ran
+  four tests side by side. Give each a script of its own to start: arguments passed on through another script were lost once, and all
+  four tests talked to one game on the default port.
 - **Java versions.** The mod is compiled with `javac --release 8` against `delver.jar.original`, because the
   game runs on its own Java 8. The JDK on the path is newer. It compiles for 8, but it can't run the loader, so
   the game is run with `test\game\jre-x64-windows`.
 - **Test options**, as environment variables (see the top of `Main.java`): `DELVERFLOORS_TEST=1`,
   `DELVERFLOORS_FLOORS` (the tower 1 to 256, 3 by default; the dungeon 1 to 32, 8 by default),
-  `DELVERFLOORS_LEVEL=dungeon`, `pit`, `maze`, `overworld`, `weave` or `layers`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
+  `DELVERFLOORS_LEVEL=dungeon`, `pit`, `maze`, `castle`, `overworld`, `weave` or `layers`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
   `DELVERFLOORS_WATER=1`, `DELVERFLOORS_PLAY=1` (mouse, UI and health as in the game; set by `play.ps1` only),
   `DELVERFLOORS_SLOT`, `DELVERFLOORS_PORT`, `DELVERFLOORS_SHOTS`.
 - **Dev server.** It answers on `127.0.0.1:47830`, never 47811, which is Delver HD's. Delver HD's own dev tools
@@ -485,6 +495,14 @@ Levels:
   thing, sample the main thread with `jstack` while it is stuck.
 - After a big level is saved, the game's copying (`LevelSerializer`'s kryo) is slow until given a new reference resolver
   (`Finishing.quickCopies`).
+- The game's hand-made rooms have a ring of wall of their own, so packed side by side with it shared they need no passages
+  (`CastleRooms`). A door goes at the middle of a side: the way in is 3 wide, and beside it a door opens onto rock.
+- One solid prop in the only way through a room can shut off most of a floor, not only the way to the orb:
+  `Goal.seeToDoorways` clears it between any two doors of a castle's room.
+- A plan that throws everything away for one bad floor never finishes with many floors: lay the bad floor again
+  (`CastlePlan.withHandmade`).
+- Plan sweeps outside the game take a quarter of the PC's memory each unless told (`-Xmx256m`). Nine beside four test games
+  ran it out, and killed games looked like failing tests.
 - `Monster.placeMonster` switches a monster off, without a word, where it doesn't fit. `Goal.seeToBoss` puts the orb's boss
   nearby then. The game's decoration can also block a narrow way (`Goal.seeToWay`). One seed passing proves little for the
   dungeon, whose floors differ from start to start: sweep many, with `/goal` and `/boss`.
@@ -546,6 +564,19 @@ Levels:
   layers' small things and their pieces' props are drawn only within 4.5 of the eye's height and 22 squares along the map
   (`ThingsSeen.FAR_HEIGHT_THIN`, `REACH_THIN`; `/seen?farThin=&reach=`). With them all drawn, a filled maze in layers ran at
   134 frames a second where it now runs at 242. Monsters and glowing things are always drawn.
+- The view test lets through whatever stands behind a wall too. Where the plan knows which rooms can be seen from another floor
+  (`CastlePlan.seen`), draw only those (`Layout.mayShow`): the castle went from 126 frames a second to 214, and `/cut?on=0`, which draws
+  everything, gives the picture to compare with.
+- The game never asks whether a wall stands before a thing it draws, on the player's own floor either. In a castle most of what it
+  drew was in rooms next door: following the plan's doorways from the eye (`CastleSight`) took one from 280 frames a second to
+  563. A shut door counts as a wall only if it has no window (the game's `door_1` is barred) and fills its doorway.
+- To compare pictures from places chosen by a script, leave out eyes in rock, a slanted corner's among them (`/tile`'s `space`),
+  and look at each that differs: furniture pushes the player, flames move, and things of the floor above poke through its slab.
+- A room tried on by itself must be tried with the doorway it will have: tried 1.1 high and built 1.0, the crypts' rooms, whose
+  ground rises inside the door, shut off a castle's last floor, on 2 of 4 castles, neither of them the one looked at most.
+- A thing that carries an emitter needs the eye's view worked out for its turn on another floor (`camera.update`), so that is done only
+  within the emitter's own distance (`ThingsEmitters.carriesEmitter`).
+- The game goes over every solid thing in the level each frame (`Level.updateSpatialHash`): furniture on every floor has its price.
 - A test's walk (0.05 a frame) is three times a skeleton's pace, and across floors a monster follows by sight only: a
   chase in a test walks ahead with the monster held, then waits where it can see the player (`test-weave-things.ps1`).
 - A monster on the step of a ramp where the crossing height lies stands on the higher of the squares under its body, so it

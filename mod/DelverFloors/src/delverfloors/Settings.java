@@ -22,8 +22,8 @@ import java.util.Random;
  * Everything left as it is when not set makes exactly the levels the tests were proved on.
  */
 final class Settings {
-    /** The styles: the game as it comes, the open pit, the downward maze, the stack of the game's own floors, the test tower. */
-    static final String NORMAL = "normal", PIT = "pit", MAZE = "maze", DUNGEON = "dungeon", TOWER = "tower";
+    /** The styles: the game as it comes, the open pit, the downward maze, the castle, the stack of the game's own floors, the test tower. */
+    static final String NORMAL = "normal", PIT = "pit", MAZE = "maze", CASTLE = "castle", DUNGEON = "dungeon", TOWER = "tower";
     /** What players call the outdoor level's run (Overworld.STYLE), one of the kinds of new game the main menu offers. */
     static final String ADVENTURE = "Adventure";
     /** The kinds of new game the main menu's New game window begins (FloorsMenu). */
@@ -49,9 +49,12 @@ final class Settings {
     float light = 1f;
     /** The chase once the orb is taken: 0 none, 1 slow, 2 as proved, 3 relentless. */
     int chase = 2;
-    /** The maze: pieces of 17 squares a side (3, 4, 5), how it is laid (0 tangled, 1 mixed, 2 open), wells (0 none, 1 few, 2 many). */
+    /**
+     * The maze: pieces of 17 squares a side (3, 4, 5), how it is laid (0 tangled, 1 mixed, 2 open), wells (0 none, 1 few, 2 many).
+     * The castle: the same sizes, how many ways round there are between its rooms, and its halls two floors high.
+     */
     int size = 4, tangle = 1, wells = 1;
-    /** The maze: how many rooms, its own and the game's (0 few, 1 some, 2 many). */
+    /** The maze: how many rooms, its own and the game's (0 few, 1 some, 2 many). The castle: how many of its rooms are the game's hand-made ones. */
     int chambers = 1;
     /**
      * Which way a maze is laid: 1 the first, of plain passages, which games saved with it must go on being; 2 with rooms;
@@ -61,6 +64,8 @@ final class Settings {
      * MazeLayersBuild; MAZE-LAYERS.md): the Custom Game window's Layered Maze, and the Adventure's mazes.
      */
     int maze = 3;
+    /** Which way a castle is laid: 1 the first, all of our own rooms, which games saved with it go on being; 2 with the game's hand-made rooms among them (CastleRooms), about a third of a floor; 3 most of its rooms the game's, side by side (CastlePlan.grid). */
+    int castle = 3;
     /** The way a Layered Maze is laid (Settings.maze): in thin layers. */
     static final int LAYERED = 6;
 
@@ -87,7 +92,7 @@ final class Settings {
     static Settings fromOptions() {
         Settings s = new Settings();
         String level = System.getenv("DELVERFLOORS_LEVEL");
-        s.style = PIT.equalsIgnoreCase(level) ? PIT : MAZE.equalsIgnoreCase(level) ? MAZE : DUNGEON.equalsIgnoreCase(level) ? DUNGEON : Overworld.STYLE.equalsIgnoreCase(level) ? Overworld.STYLE : TOWER;
+        s.style = PIT.equalsIgnoreCase(level) ? PIT : MAZE.equalsIgnoreCase(level) ? MAZE : CASTLE.equalsIgnoreCase(level) ? CASTLE : DUNGEON.equalsIgnoreCase(level) ? DUNGEON : Overworld.STYLE.equalsIgnoreCase(level) ? Overworld.STYLE : TOWER;
         s.floors = Main.number(System.getenv("DELVERFLOORS_FLOORS"), 8);
         s.rooms = !"0".equals(System.getenv("DELVERFLOORS_ROOMS"));
         String text = System.getenv("DELVERFLOORS_SEED");
@@ -129,6 +134,7 @@ final class Settings {
         tangle = Math.max(0, Math.min(2, tangle));
         wells = Math.max(0, Math.min(2, wells));
         chambers = Math.max(0, Math.min(2, chambers));
+        castle = Math.max(1, Math.min(3, castle));
         boolean known = false;
         for (String t : THEMES) known |= t.equals(theme);
         if (!known) theme = "all";
@@ -136,16 +142,19 @@ final class Settings {
 
     String write() {
         return "style=" + style + "\nfloors=" + floors + "\nseed=" + seed + "\nseedFixed=" + seedFixed + "\ntheme=" + theme + "\nmonsters=" + monsters
-                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\nrooms=" + rooms + "\n";
+                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\n";
     }
 
     /** Takes in what write wrote; a line that makes no sense is left out. */
     void read(String text) {
+        boolean castles = false, way = false;   // a castle written down before there were two ways to lay one is of the first
         for (String line : text.split("[\\r\\n]+")) {
             int eq = line.indexOf('=');
             if (eq < 0) continue;
             String key = line.substring(0, eq).trim(), value = line.substring(eq + 1).trim();
             try {
+                castles |= key.equals("style") && value.equals(CASTLE);
+                way |= key.equals("castle");
                 if (key.equals("style")) style = value;
                 else if (key.equals("floors")) floors = Integer.parseInt(value);
                 else if (key.equals("seed")) seed = Long.parseLong(value);
@@ -160,11 +169,13 @@ final class Settings {
                 else if (key.equals("wells")) wells = Integer.parseInt(value);
                 else if (key.equals("chambers")) chambers = Integer.parseInt(value);
                 else if (key.equals("maze")) maze = Integer.parseInt(value);
+                else if (key.equals("castle")) castle = Integer.parseInt(value);
                 else if (key.equals("rooms")) rooms = Boolean.parseBoolean(value);
             } catch (NumberFormatException wrong) {
                 Main.log("settings: left out " + line);
             }
         }
+        if (castles && !way) castle = 1;
     }
 
     // ---- the menu's file
@@ -194,9 +205,10 @@ final class Settings {
         } catch (Exception problem) {
             Main.log("could not read the menu's settings: " + problem);
         }
-        if (!(PIT.equals(s.style) || MAZE.equals(s.style) || DUNGEON.equals(s.style))) s.style = PIT;
+        if (!(PIT.equals(s.style) || MAZE.equals(s.style) || CASTLE.equals(s.style) || DUNGEON.equals(s.style))) s.style = PIT;
         s.tidy();
         s.floors = Math.min(MOST, s.floors);
+        s.castle = new Settings().castle;   // a new game's castle is always laid the newest way
         menu = s;
     }
 
@@ -218,7 +230,7 @@ final class Settings {
     }
 
     static String styleName(String style) {
-        return PIT.equals(style) ? "Pit" : MAZE.equals(style) ? "Maze" : DUNGEON.equals(style) ? "Dungeon" : NORMAL.equals(style) ? "Normal" : "Tower";
+        return PIT.equals(style) ? "Pit" : MAZE.equals(style) ? "Maze" : CASTLE.equals(style) ? "Castle" : DUNGEON.equals(style) ? "Dungeon" : NORMAL.equals(style) ? "Normal" : "Tower";
     }
 
     // ---- what the builders ask

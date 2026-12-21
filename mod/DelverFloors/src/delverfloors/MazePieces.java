@@ -122,6 +122,50 @@ final class MazePieces {
         return out;
     }
 
+    /**
+     * For the tests (/gamerooms): each of the game's rooms of a theme: how much of it is open, the open squares of its outer
+     * ring but for the ways in, its lowest floor and highest roof, and with map its squares (# rock, 0 to 9 the floor's
+     * height in halves from 2 below, - lower, ~ water, X a pit that kills).
+     */
+    static String survey(String theme, boolean map) throws Exception {
+        StringBuilder out = new StringBuilder("{\"rooms\":[");
+        boolean first = true;
+        for (GenTile.TileTypes type : GenTile.TileTypes.values()) {
+            if (folder(type) == null) continue;
+            for (Object[] a : read(DungeonGenerator.GetThemeDir(theme) + folder(type))) {
+                Level piece = Pit.read((FileHandle) a[1]);
+                int open = 0, ring = 0, pits = 0, n = Maze.PIECE_WIDE;
+                float low = 99f, high = -99f;
+                StringBuilder squares = new StringBuilder(), ways = new StringBuilder();
+                for (int y = 0; y < n; y++) {
+                    for (int x = 0; x < n; x++) {
+                        Tile t = piece.getTileOrNull(x, y);
+                        char c = '#';
+                        if (t != null && !t.blockMotion && !t.renderSolid) {
+                            TileData data = TileManager.instance.getDataForTile(t);
+                            boolean pit = data != null && data.darkenFloor, edge = x == 0 || y == 0 || x == n - 1 || y == n - 1;
+                            open++;
+                            if (pit) pits++;
+                            else low = Math.min(low, t.floorHeight);
+                            high = Math.max(high, t.ceilHeight);
+                            boolean way = (x == 0 || x == n - 1) && y >= 7 && y <= 9 || (y == 0 || y == n - 1) && x >= 7 && x <= 9;
+                            if (edge && !way) ring++;
+                            if (way && (x == 8 || y == 8)) ways.append(y == 0 ? 'N' : x == n - 1 ? 'E' : y == n - 1 ? 'S' : 'W');
+                            int h = Math.round((t.floorHeight + 0.5f) * 2f) + 4;
+                            c = pit ? 'X' : data != null && data.isWater ? '~' : h < 0 ? '-' : h > 9 ? '+' : (char) ('0' + h);
+                        }
+                        squares.append(c);
+                    }
+                    squares.append(' ');
+                }
+                out.append(first ? "" : ",").append(String.format(java.util.Locale.ROOT, "{\"type\":\"%s\",\"name\":\"%s\",\"open\":%d,\"ring\":%d,\"pits\":%d,\"low\":%.2f,\"high\":%.2f,\"ways\":\"%s\",\"things\":%d%s}",
+                        type, a[0], open, ring, pits, low + 0.5f, high + 0.5f, ways, piece.entities == null ? 0 : piece.entities.size, map ? ",\"map\":\"" + squares + "\"" : ""));
+                first = false;
+            }
+        }
+        return out.append("]}").toString();
+    }
+
     /** Moves a room to its floor's height and keeps it between the floors above and below. */
     private static void fit(Maze m, int k, Level piece) {
         fit(piece, Maze.walk(k) + 0.5f, Maze.walk(k) - 0.6f, Maze.walk(k) + MazeShape.TOP);
@@ -260,6 +304,57 @@ final class MazePieces {
                 if (!PitTests.stand(b) || !PitTests.edge(a, x, y, b, bx, by, e) || e[2] - Math.max(e[0], e[1]) < PitTests.ROOM) continue;
                 float rise = out ? e[1] - e[0] : e[0] - e[1];
                 if (rise > (out ? PitTests.STEP + PitTests.JUMP : PitTests.STEP)) continue;
+                seen[j] = true;
+                todo.add(j);
+            }
+        }
+        return seen;
+    }
+
+    /**
+     * Whether each way into a room made in t joins every other on foot, both ways, as the game's monsters walk (no jump,
+     * no ladder) and with the room's solid things in the way: in thin layers a room can be the only way on.
+     */
+    static boolean joins(int part, Maze.Piece p, Level t) {
+        int first = -1;
+        for (int s = 0; s < 4 && first < 0; s++) if (p.used[s]) first = s;
+        if (first < 0) return true;
+        boolean[] out = walkFrom(part, t, p, first, true), back = walkFrom(part, t, p, first, false);
+        for (int s = 0; s < 4; s++) {
+            if (!p.used[s] || s == first) continue;
+            boolean there = false, home = false;
+            for (int o = 7; o <= 9; o++) {
+                int i = p.doorX(s, o) + p.doorY(s, o) * part;
+                there |= out[i];
+                home |= back[i];
+            }
+            if (!there || !home) return false;
+        }
+        return true;
+    }
+
+    /** The squares of a room (and its doors) walked to from one side's door (out), or that walk back to it. */
+    static boolean[] walkFrom(int part, Level t, Maze.Piece p, int side, boolean out) {
+        boolean[] held = new boolean[part * part];
+        PitTests.markBlocked(t, part, part, held);
+        boolean[] seen = new boolean[part * part];
+        ArrayDeque<Integer> todo = new ArrayDeque<Integer>();
+        for (int o = 7; o <= 9; o++) {
+            int i = p.doorX(side, o) + p.doorY(side, o) * part;
+            seen[i] = true;
+            todo.add(i);
+        }
+        float[] e = new float[3];
+        int wide = Maze.PIECE_WIDE;
+        while (!todo.isEmpty()) {
+            int c = todo.poll(), x = c % part, y = c / part;
+            for (int[] d : Maze.DIRS) {
+                int bx = x + d[0], by = y + d[1], j = bx + by * part;
+                if (bx < p.x - 1 || by < p.y - 1 || bx > p.x + wide || by > p.y + wide || bx < 0 || by < 0 || bx >= part || by >= part || seen[j] || held[j]) continue;
+                Tile a = t.getTileOrNull(x, y), bt = t.getTileOrNull(bx, by);
+                if (!PitTests.stand(bt) || !PitTests.edge(a, x, y, bt, bx, by, e) || e[2] - Math.max(e[0], e[1]) < PitTests.ROOM) continue;
+                float rise = out ? e[1] - e[0] : e[0] - e[1];
+                if (rise > PitTests.STEP) continue;
                 seen[j] = true;
                 todo.add(j);
             }

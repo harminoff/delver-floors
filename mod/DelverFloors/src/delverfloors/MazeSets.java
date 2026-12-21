@@ -34,14 +34,14 @@ class MazeSets {
     private final Maze.Floor f;
     private final MazeShape s;
     private final Level made;
-    private final Random r;
+    final Random r;
     private final int part;
     /** Squares with something on them already, and those a body can't pass for it. */
     final boolean[] taken, blocked;
     private final List<int[]> lit = new ArrayList<int[]>();
     int props;
 
-    /** For a maze laid otherwise (MazeLayersBuild): the grid's hooks below are given by a subclass. */
+    /** For a level laid otherwise (MazeLayersBuild, CastleSets): the grid's hooks below are given by a subclass. */
     MazeSets(Level made, Random r, int part) {
         m = null;
         f = null;
@@ -117,7 +117,7 @@ class MazeSets {
         return any[r.nextInt(any.length)];
     }
 
-    private static boolean is(String set, String... any) {
+    static boolean is(String set, String... any) {
         return Arrays.asList(any).contains(set);
     }
 
@@ -288,7 +288,7 @@ class MazeSets {
         return out;
     }
 
-    private boolean byDoor(int x, int y) {
+    boolean byDoor(int x, int y) {
         for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (kindAt(x + a, y + b) == MazeShape.DOOR) return true;
         return false;
     }
@@ -331,7 +331,7 @@ class MazeSets {
     }
 
     /** Puts one of the game's things on a square; false if it may not stand there. */
-    private boolean put(String category, String name, int x, int y, float ox, float oy, float up, float turn, boolean solid) {
+    boolean put(String category, String name, int x, int y, float ox, float oy, float up, float turn, boolean solid) {
         int i = at(x, y);
         solid |= HARD.contains(name);
         if (taken[i] || off(x, y) || solid && (byDoor(x, y) || !mayBlock(x, y))) return false;
@@ -345,7 +345,7 @@ class MazeSets {
         return true;
     }
 
-    private void thing(String category, String name, float x, float y, float z, float turn) {
+    void thing(String category, String name, float x, float y, float z, float turn) {
         Prefab p = new Prefab(category, name);
         p.x = x;
         p.y = y;
@@ -361,24 +361,24 @@ class MazeSets {
     }
 
     /** A lamp with nothing to be seen of it. */
-    private void lamp(float x, float y, float z, float red, float green, float blue, float range) {
+    void lamp(float x, float y, float z, float red, float green, float blue, float range) {
         made.entities.add(new Light(x, y, z, new Color(red, green, blue, 1f), range, false, false));
     }
 
     /** Lamps spread over a room, as many as it needs. */
-    private void lamps(int[] b, float z, float red, float green, float blue, float range) {
+    void lamps(int[] b, float z, float red, float green, float blue, float range) {
         int w = b[2] - b[0] + 1, d = b[3] - b[1] + 1, across = Math.max(1, Math.round(w / 7.5f)), down = Math.max(1, Math.round(d / 7.5f));
         for (int j = 0; j < down; j++) {
             for (int i = 0; i < across; i++) lamp(b[0] + w * (i + 0.5f) / across, b[1] + d * (j + 0.5f) / down, z, red, green, blue, across * down > 1 ? Math.max(5.5f, range) : range);
         }
     }
 
-    private static float turnTo(int dx, int dy) {
+    static float turnTo(int dx, int dy) {
         return dx < 0 ? 90f : dx > 0 ? 270f : dy > 0 ? 180f : 0f;
     }
 
     /** Along a room's walls, back to them: up to so many, each half so deep. */
-    private int along(int n, String category, String name, int most, float depth, boolean solid) {
+    int along(int n, String category, String name, int most, float depth, boolean solid) {
         List<int[]> all = squares(n);
         java.util.Collections.shuffle(all, r);
         int done = 0;
@@ -396,7 +396,7 @@ class MazeSets {
     }
 
     /** Here and there about a room. */
-    private int scatter(int n, String category, String name, int most, boolean solid) {
+    int scatter(int n, String category, String name, int most, boolean solid) {
         List<int[]> all = squares(n);
         java.util.Collections.shuffle(all, r);
         int done = 0;
@@ -410,7 +410,7 @@ class MazeSets {
     }
 
     /** In rows down a room, so far apart, clear of the walls. */
-    private int rows(int n, String category, String name, int apart, int most, float turn, boolean solid) {
+    int rows(int n, String category, String name, int apart, int most, float turn, boolean solid) {
         int[] b = box(n);
         int done = 0;
         for (int y = b[1] + 1 + (b[3] - b[1] - 2) % apart / 2; y < b[3]; y += apart) {
@@ -422,7 +422,7 @@ class MazeSets {
     }
 
     /** The open square nearest a room's middle. */
-    private int[] middle(int n) {
+    int[] middle(int n) {
         int[] b = box(n), best = null;
         double least = 1e9;
         for (int[] q : squares(n)) {
@@ -435,11 +435,11 @@ class MazeSets {
     }
 
     /** Hung from the roof over a room or a passage. */
-    private void hang(String category, String name, int x, int y, float down) {
+    void hang(String category, String name, int x, int y, float down) {
         thing(category, name, x + 0.5f, y + 0.5f, roofZ(x, y) + 0.5f - down, 0f);
     }
 
-    private void mark(GenInfo.Markers what, int x, int y) {
+    void mark(GenInfo.Markers what, int x, int y) {
         taken[at(x, y)] = true;
         made.editorMarkers.add(new EditorMarker(what, x, y));
     }
@@ -735,19 +735,19 @@ class MazeSets {
     }
 
     /** At the corners and sides of a square so far from a place. */
-    private void around(int n, int[] mid, int far, String category, String name, boolean solid) {
+    void around(int n, int[] mid, int far, String category, String name, boolean solid) {
         for (int c = 0; c < 4; c++) {
             int x = mid[0] + (c % 2 == 0 ? -far : far), y = mid[1] + (c / 2 == 0 ? -far : far);
             if (kindAt(x, y) == MazeShape.ROOM && roomAt(x, y) == n) put(category, name, x, y, 0f, 0f, 0f, c % 2 * 90f, solid);
         }
     }
 
-    private int[] any(int n) {
+    int[] any(int n) {
         List<int[]> all = squares(n);
         return all.isEmpty() ? null : all.get(r.nextInt(all.size()));
     }
 
-    private void creature(int n) {
+    void creature(int n) {
         for (int tries = 0; tries < 30; tries++) {
             int[] q = any(n);
             if (q == null || taken[at(q[0], q[1])] || lookAt(q[0], q[1]) == MazeShape.WATER || byDoor(q[0], q[1])) continue;

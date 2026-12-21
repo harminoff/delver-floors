@@ -84,6 +84,7 @@ final class Things {
         crossAll(layout, level.non_collidable_entities);
         int own = layout.floorAt(player.x, player.y);
         turnsLastFrame = 0;
+        CastleSight.resting = 0;
         if (game.gameOver || (OverlayManager.instance != null && OverlayManager.instance.shouldPauseGame())) return;
         float delta = gameDelta(game);
         beginHolding(player);
@@ -318,6 +319,10 @@ final class Things {
         for (int i = 0; i < list.size; i++) {
             Entity e = list.get(i);
             if (e == null || !e.isActive) continue;
+            if (CastleSight.rests(layout, e) || silent(layout, player, e, own)) {   // nothing would come of its turn
+                e.skipTick = true;
+                continue;
+            }
             if (holding && moves(e)) lookAt(e);
             ThingsLights.look(layout, e, own);
             if (!asksForPlayer(e)) {
@@ -338,6 +343,15 @@ final class Things {
             if (floor == own && !(e instanceof Monster && Escape.leads((Monster) e)) || !stackedTurns || Coop.partnerRuns(e)) continue;
             takeStackedTurn(layout, level, player, e, floor, own, delta);
         }
+    }
+
+    /** Whether a lasting sound (a fire's crackle, water) is not playing and too far off to be heard, so that its turn would do nothing. */
+    private static boolean silent(Layout layout, Player player, Entity e, int own) {
+        if (e.getClass() != com.interrupt.dungeoneer.entities.AmbientSound.class || Coop.partnerRuns(e)) return false;
+        com.interrupt.dungeoneer.entities.AmbientSound s = (com.interrupt.dungeoneer.entities.AmbientSound) e;
+        int k = layout.floorAt(e.x, e.y);
+        if (k < 0 || own < 0 || s.curVolume > 0f) return false;
+        return Math.max(Math.abs(e.x - player.x - layout.shiftX(own, k)), Math.abs(e.y - player.y - layout.shiftY(own, k))) > s.radius + 0.5f;
     }
 
     // ---- experience ----
@@ -505,7 +519,7 @@ final class Things {
             camera.position.z += layout.shiftY(view, floor);
         }
         // An emitter it carries also asks whether it is in the eye's view: that is worked out again for the moved eye.
-        boolean carries = camera != null && ThingsEmitters.on && ThingsEmitters.carriesEmitter(e);
+        boolean carries = camera != null && ThingsEmitters.on && ThingsEmitters.carriesEmitter(e, camera.position.x, camera.position.y, camera.position.z);
         if (carries) camera.update();
         inStackedTurn = true;
         shiftedX = sx;

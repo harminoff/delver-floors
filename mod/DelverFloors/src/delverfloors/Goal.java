@@ -222,37 +222,9 @@ final class Goal {
             int ox = layout.originX[orbFloor], oy = layout.originY[orbFloor], w = layout.width[orbFloor], d = layout.depth[orbFloor];
             boolean[] blocked = new boolean[level.width * level.height];
             PitTests.markBlocked(level, level.width, level.height, blocked);
-            // From the door outwards, a square with something solid in it counted far longer than any way round.
-            final int[] cost = new int[w * d], from = new int[w * d];
-            java.util.Arrays.fill(cost, Integer.MAX_VALUE);
-            java.util.PriorityQueue<int[]> todo = new java.util.PriorityQueue<int[]>(64, new java.util.Comparator<int[]>() {
-                public int compare(int[] a, int[] b) {
-                    return Integer.compare(a[0], b[0]);
-                }
-            });
             int start = standX + standY * w, end = orbX + orbY * w;
-            cost[start] = 0;
-            from[start] = -1;
-            todo.add(new int[] {0, start});
-            float[] e = new float[3];
-            while (!todo.isEmpty()) {
-                int[] next = todo.poll();
-                int c = next[1], cx = c % w, cy = c / w;
-                if (next[0] > cost[c]) continue;
-                if (c == end) break;
-                for (int[] g : DIRS) {
-                    int x = cx + g[0], y = cy + g[1];
-                    if (x < 0 || y < 0 || x >= w || y >= d) continue;
-                    Tile a = level.getTileOrNull(ox + cx, oy + cy), b = level.getTileOrNull(ox + x, oy + y);
-                    if (!PitTests.stand(b) || !PitTests.edge(a, ox + cx, oy + cy, b, ox + x, oy + y, e)) continue;
-                    if (Math.abs(e[1] - e[0]) > PitTests.STEP || e[2] - Math.max(e[0], e[1]) < PitTests.ROOM) continue;
-                    int far = cost[c] + (blocked[ox + x + (oy + y) * level.width] ? 10000 : 1);
-                    if (far >= cost[x + y * w]) continue;
-                    cost[x + y * w] = far;
-                    from[x + y * w] = c;
-                    todo.add(new int[] {far, x + y * w});
-                }
-            }
+            final int[] cost = new int[w * d], from = new int[w * d];
+            walks(level, blocked, ox, oy, w, d, start, cost, from);
             if (cost[end] == Integer.MAX_VALUE) {
                 Main.log("NO way on foot between the orb and the way out");
                 return;
@@ -262,23 +234,93 @@ final class Goal {
             for (int c = end; c >= 0; c = from[c]) {
                 int tx = ox + c % w, ty = oy + c / w;
                 if (!blocked[tx + ty * level.width]) continue;
-                for (Array<Entity> list : Dungeon.lists(level)) {
-                    for (int i = list.size - 1; i >= 0; i--) {
-                        Entity t = list.get(i);
-                        if (t == null || !t.isSolid || t instanceof Monster || t instanceof Item || t instanceof com.interrupt.dungeoneer.entities.Door
-                                || t instanceof com.interrupt.dungeoneer.entities.Player) continue;
-                        if (t instanceof com.interrupt.dungeoneer.entities.Breakable || t instanceof com.interrupt.dungeoneer.entities.Mover || t instanceof com.interrupt.dungeoneer.entities.Ladder) continue;
-                        if ((int) Math.floor(t.x) != tx || (int) Math.floor(t.y) != ty) continue;
-                        taken.append(taken.length() > 0 ? ", " : "").append(t.getClass().getSimpleName()).append(" at ").append(tx - ox).append(',').append(ty - oy);
-                        list.removeIndex(i);
-                    }
-                }
+                take(level, tx, ty, ox, oy, taken);
             }
             level.updateStaticSpatialHash();
             Game.pathfinding.InitForLevel(level);
             Main.log("cleared from the only way between the orb and the way out: " + taken);
         } catch (Throwable problem) {
             Main.log("could not see to the way to the orb: " + problem);
+            problem.printStackTrace();
+        }
+    }
+
+    /** How far each square of a floor is on foot from one, a square with something solid in it counted far longer than any way round, and the square before it. */
+    private static void walks(Level level, boolean[] blocked, int ox, int oy, int w, int d, int start, int[] cost, int[] from) {
+        java.util.Arrays.fill(cost, Integer.MAX_VALUE);
+        java.util.PriorityQueue<int[]> todo = new java.util.PriorityQueue<int[]>(64, new java.util.Comparator<int[]>() {
+            public int compare(int[] a, int[] b) {
+                return Integer.compare(a[0], b[0]);
+            }
+        });
+        cost[start] = 0;
+        from[start] = -1;
+        todo.add(new int[] {0, start});
+        float[] e = new float[3];
+        while (!todo.isEmpty()) {
+            int[] next = todo.poll();
+            int c = next[1], cx = c % w, cy = c / w;
+            if (next[0] > cost[c]) continue;
+            for (int[] g : DIRS) {
+                int x = cx + g[0], y = cy + g[1];
+                if (x < 0 || y < 0 || x >= w || y >= d) continue;
+                Tile a = level.getTileOrNull(ox + cx, oy + cy), b = level.getTileOrNull(ox + x, oy + y);
+                if (!PitTests.stand(b) || !PitTests.edge(a, ox + cx, oy + cy, b, ox + x, oy + y, e)) continue;
+                if (Math.abs(e[1] - e[0]) > PitTests.STEP || e[2] - Math.max(e[0], e[1]) < PitTests.ROOM) continue;
+                int far = cost[c] + (blocked[ox + x + (oy + y) * level.width] ? 10000 : 1);
+                if (far >= cost[x + y * w]) continue;
+                cost[x + y * w] = far;
+                from[x + y * w] = c;
+                todo.add(new int[] {far, x + y * w});
+            }
+        }
+    }
+
+    /** Takes the solid things off a square: none that move, are picked up, broken, opened or climbed. */
+    private static void take(Level level, int tx, int ty, int ox, int oy, StringBuilder taken) {
+        for (Array<Entity> list : Dungeon.lists(level)) {
+            for (int i = list.size - 1; i >= 0; i--) {
+                Entity t = list.get(i);
+                if (t == null || !t.isSolid || t instanceof Monster || t instanceof Item || t instanceof com.interrupt.dungeoneer.entities.Door
+                        || t instanceof com.interrupt.dungeoneer.entities.Player) continue;
+                if (t instanceof com.interrupt.dungeoneer.entities.Breakable || t instanceof com.interrupt.dungeoneer.entities.Mover || t instanceof com.interrupt.dungeoneer.entities.Ladder) continue;
+                if ((int) Math.floor(t.x) != tx || (int) Math.floor(t.y) != ty) continue;
+                taken.append(taken.length() > 0 ? ", " : "").append(t.getClass().getSimpleName()).append(" at ").append(tx - ox).append(',').append(ty - oy);
+                list.removeIndex(i);
+            }
+        }
+    }
+
+    /**
+     * Sees that every doorway of a castle is walked to from where the player comes onto its floor. A room is often the only
+     * way on there, and what the game's own rooms and its decoration put in at the last can stand in the one way through:
+     * the way past the fewest such things is cleared of them. For a new level just set going.
+     */
+    static void seeToDoorways(Level level, Layout layout, CastlePlan plan) {
+        try {
+            boolean[] blocked = new boolean[level.width * level.height];
+            PitTests.markBlocked(level, level.width, level.height, blocked);
+            boolean any = false;
+            for (CastlePlan.Floor f : plan.floor) {
+                int k = f.index, ox = layout.originX[k], oy = layout.originY[k], w = layout.width[k], d = layout.depth[k], start = plan.wayIn(f);
+                int[] cost = new int[w * d], from = new int[w * d];
+                walks(level, blocked, ox, oy, w, d, start, cost, from);
+                StringBuilder taken = new StringBuilder();
+                for (CastlePlan.Door q : f.doors) {
+                    int at = q.x + q.y * w;
+                    if (cost[at] == Integer.MAX_VALUE) Main.log("NO way on foot to the doorway at " + q.x + "," + q.y + " on floor " + Layout.name(k));
+                    if (cost[at] < 10000 || cost[at] == Integer.MAX_VALUE) continue;
+                    for (int c = at; c >= 0; c = from[c]) if (blocked[ox + c % w + (oy + c / w) * level.width]) take(level, ox + c % w, oy + c / w, ox, oy, taken);
+                }
+                if (taken.length() == 0) continue;
+                any = true;
+                Main.log("cleared from the only way through a room on floor " + Layout.name(k) + ": " + taken);
+            }
+            if (!any) return;
+            level.updateStaticSpatialHash();
+            Game.pathfinding.InitForLevel(level);
+        } catch (Throwable problem) {
+            Main.log("could not see to the castle's doorways: " + problem);
             problem.printStackTrace();
         }
     }

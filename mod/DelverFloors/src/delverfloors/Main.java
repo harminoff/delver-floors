@@ -471,6 +471,15 @@ public final class Main implements Runnable {
                 Main.trace(failed);
             }
         }
+        Castle castle = null;
+        if (Settings.CASTLE.equals(settings.style)) {
+            try {
+                castle = Castle.build(settings);
+            } catch (Throwable failed) {
+                log("the castle could not be made, so the tower is used: " + failed);
+                Main.trace(failed);
+            }
+        }
         Overworld outdoors = null;
         if (Overworld.STYLE.equals(settings.style)) {
             try {
@@ -480,9 +489,9 @@ public final class Main implements Runnable {
                 Main.trace(failed);
             }
         }
-        boolean goal = dungeon != null || pit != null || maze != null || layered != null;
-        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : layered != null ? layered.level : outdoors != null ? outdoors.level : Weave.ON ? Weave.build() : Layers.ON ? Layers.build() : Tower.build();
-        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : layered != null ? layered.layout : outdoors != null ? outdoors.layout : Weave.ON ? Weave.layout() : Layers.ON ? Layers.layout() : Tower.layout();
+        boolean goal = dungeon != null || pit != null || maze != null || layered != null || castle != null;
+        Level level = dungeon != null ? dungeon.level : pit != null ? pit.level : maze != null ? maze.level : layered != null ? layered.level : castle != null ? castle.level : outdoors != null ? outdoors.level : Weave.ON ? Weave.build() : Layers.ON ? Layers.build() : Tower.build();
+        Layout.now = dungeon != null ? dungeon.layout : pit != null ? pit.layout : maze != null ? maze.layout : layered != null ? layered.layout : castle != null ? castle.layout : outdoors != null ? outdoors.layout : Weave.ON ? Weave.layout() : Layers.ON ? Layers.layout() : Tower.layout();
         long built = System.nanoTime();
         ownTower = !goal && outdoors == null && !Weave.ON && !Layers.ON;
         if (behind != null) level.needsSaving = true;   // the game saves it under its travel path as the player leaves
@@ -534,6 +543,7 @@ public final class Main implements Runnable {
         level.init(goal ? Level.Source.LEVEL_START : Level.Source.LEVEL_LOAD);
         if (goal && Layout.now.goal != null) {
             Layout.now.goal.seeToWay(level, Layout.now);
+            if (castle != null) Goal.seeToDoorways(level, Layout.now, castle.plan);
             Layout.now.goal.seeToBoss(level, Layout.now);
         }
         Loading.end();
@@ -583,6 +593,7 @@ public final class Main implements Runnable {
         else if (pit != null) place(player, 0, pit.startX, pit.startY, Float.NaN, pit.startBearing, 0f, false);
         else if (maze != null) place(player, maze.partOf(0), maze.startPlaceX(), maze.startPlaceY(), Float.NaN, 0f, 0f, false);
         else if (layered != null) place(player, 0, layered.startX, layered.startY, Float.NaN, 0f, 0f, false);
+        else if (castle != null) place(player, 0, castle.startX, castle.startY, Float.NaN, 0f, 0f, false);
         else if (outdoors != null) place(player, 0, outdoors.startX, outdoors.startY, Float.NaN, 270f, 0f, false);   // in the town's south street, facing the elder
         else if (Weave.ON) place(player, Weave.FLOOR, Weave.START_X, Weave.START_Y, Float.NaN, 90f, 0f, false);
         else if (Layers.ON) place(player, 0, Layers.START_X, Layers.START_Y, Float.NaN, 0f, 0f, false);
@@ -590,6 +601,7 @@ public final class Main implements Runnable {
         if (PLAY) holdLook = false;   // placed looking the right way, then the view is the player's
         if (dungeon != null) log("the dungeon's level was set going (things, light, paths) in " + initMillis + " ms");
         if (maze != null || layered != null) log("the maze's level was set going (things, light, paths) in " + initMillis + " ms");
+        if (castle != null) log("the castle's level was set going (things, light, paths) in " + initMillis + " ms");
         if (pit != null) log("the pit's level was set going (things, light, paths) in " + initMillis + " ms");
         level.rendererDirty = true;
         GameScreen.resetDelta = true;

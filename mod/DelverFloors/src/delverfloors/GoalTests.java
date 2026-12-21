@@ -34,6 +34,7 @@ final class GoalTests {
         Maze maze = Settings.MAZE.equals(l.kind) && l.settings.maze < 6 ? Maze.plan(l.settings) : null;
         int inPieces = 0, inWells = 0;
         MazeLayers layers = Settings.MAZE.equals(l.kind) && l.settings.maze >= 6 ? MazeLayers.plan(l.settings) : null;
+        CastlePlan castle = Settings.CASTLE.equals(l.kind) ? CastlePlan.plan(l.settings) : null;
         PitTests.Reach r = PitTests.reach(l, g.fromFloor, g.fromX, g.fromY, level);
         if (r.start < 0) return "{\"error\":\"where the goal is got to from is not a square to stand on\"}";
         int k = l.floorAt(game.player.x, game.player.y);
@@ -45,7 +46,7 @@ final class GoalTests {
             int f = l.floorAt(i % W + 0.5f, i / W + 0.5f);
             nodes[f]++;
             if (r.walkReach[i] && r.walkBack[i]) walked[f]++;
-            else if (inPiece(maze, layers, l, f, i % W, i / W)) inPieces++;   // a ledge or a pool of the game's own rooms, as it made them
+            else if (inPiece(maze, layers, castle, l, f, i % W, i / W)) inPieces++;   // a ledge or a pool of the game's own rooms, as it made them
             else if (inWell(layers, l, f, i % W, i / W)) inWells++;   // a well's room under its top: fallen into, never walked up from
             // And what is got to only by falling, a well's or a hole's, and is not a trap: a dead end off a well's room's door.
             else if (layers != null && r.reach[i] && r.back[i] && !r.walkReach[i]) inWells++;
@@ -72,7 +73,7 @@ final class GoalTests {
                     int c = r.at(x + a + 0.5f, y + b + 0.5f);
                     near |= c >= 0 && p.start >= 0 && p.reachJumping[c];
                 }
-                if (!near && !inPiece(maze, layers, l, f, x, y)) {
+                if (!near && !inPiece(maze, layers, castle, l, f, x, y)) {
                     itemsShut[f]++;
                     if (shutAt.size() < 20) shutAt.add(at(l, f, x, y) + " " + e.getClass().getSimpleName());
                 }
@@ -138,13 +139,17 @@ final class GoalTests {
         return room >= 0 && m.wellAbove(room);
     }
 
-    private static boolean inPiece(Maze maze, MazeLayers m, Layout l, int f, int x, int y) {
+    private static boolean inPiece(Maze maze, MazeLayers m, CastlePlan castle, Layout l, int f, int x, int y) {
         if (m != null) {
             // A maze in layers: a slot for one of the game's rooms or our caverns, on any of its layers.
             int i = (x - l.originX[f] - MazeLayers.EDGE) / MazeLayers.CELL, j = (y - l.originY[f] - MazeLayers.EDGE) / MazeLayers.CELL;
             if (x - l.originX[f] < MazeLayers.EDGE || y - l.originY[f] < MazeLayers.EDGE || i >= m.n || j >= m.n) return false;
             int room = m.roomAt[f][j * m.n + i];
             return room >= 0 && (m.rooms.get(room).what == MazeLayers.PIECE || m.rooms.get(room).what == MazeLayers.CAVERN);
+        }
+        if (castle != null) {
+            int room = castle.floor[f].room[castle.at(x - l.originX[f], y - l.originY[f])];
+            return room >= 0 && castle.floor[f].rooms.get(room).what == CastlePlan.HANDMADE;
         }
         int k = l.storeyOf(f);   // a maze laid the fourth way has two parts a floor
         return maze != null && maze.floor[k].shape != null && maze.floor[k].shape.kindAt(x - l.originX[f], y - l.originY[f]) == MazeShape.PIECE;
