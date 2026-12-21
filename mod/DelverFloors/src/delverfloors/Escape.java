@@ -3,6 +3,7 @@ package delverfloors;
 import com.badlogic.gdx.utils.Array;
 import com.interrupt.api.steam.SteamApi;
 import com.interrupt.api.steam.SteamApiInterface;
+import com.interrupt.dungeoneer.entities.Door;
 import com.interrupt.dungeoneer.entities.Entity;
 import com.interrupt.dungeoneer.entities.Monster;
 import com.interrupt.dungeoneer.entities.Player;
@@ -152,6 +153,7 @@ final class Escape {
                 if (!walks(level, layout.originX[k] + nx, layout.originY[k] + ny, layout.originX[k] + cx, layout.originY[k] + cy, edgeWork)) continue;
                 // Not at a square something solid stands in (another monster, a prop): pressed into it, the game's
                 // push between two monsters (each given a share of the other's speed) can grow without end.
+                // A door is no such thing: it is opened as the chaser comes to it.
                 if (standsIn(level, m, layout.originX[k] + nx, layout.originY[k] + ny)) {
                     blocked = true;
                     continue;
@@ -161,6 +163,11 @@ final class Escape {
             if (best < 0) return why(m, blocked ? "the way on stood in: let be" : "no square nearer the crossing");
             tx = layout.originX[k] + best % w + 0.5f;
             ty = layout.originY[k] + best / w + 0.5f;
+            if (openDoor(level, m, layout.originX[k] + best % w, layout.originY[k] + best / w) || openDoor(level, m, layout.originX[k] + cx, layout.originY[k] + cy)) {
+                track[0] = m.x;   // not stuck while it waits for the door
+                track[1] = m.y;
+                track[2] = guideFrame;
+            }
         }
         // The game takes a monster's aim as reached, and chooses another itself, when it is within 0.12 along either
         // the map's x or its y (Monster.tick's targetdist is the smaller of the two): kept 0.15 off on both.
@@ -194,12 +201,39 @@ final class Escape {
     /**
      * Whether something solid other than m stands in the middle of a square, at a body's height over its floor. A body
      * only at its edge leaves room to pass: a skeleton mage resting beside a room's door, reaching 0.2 into the square
-     * before it, once kept every chaser in the room.
+     * before it, once kept every chaser in the room. A door that opens is not in the way (openDoor).
      */
     static boolean standsIn(Level level, Monster m, int x, int y) {
+        Entity e = inTheWay(level, m, x, y);
+        return e != null && !opens(e);
+    }
+
+    private static Entity inTheWay(Level level, Monster m, int x, int y) {
         Tile t = level.getTileOrNull(x, y);
-        if (t == null) return false;
-        return level.checkEntityCollision(x + 0.5f, y + 0.5f, t.getFloorHeight(x + 0.5f, y + 0.5f) + 0.5f, 0.2f, 0.2f, 1.5f, m) != null;
+        return t == null ? null : level.checkEntityCollision(x + 0.5f, y + 0.5f, t.getFloorHeight(x + 0.5f, y + 0.5f) + 0.5f, 0.2f, 0.2f, 1.5f, m);
+    }
+
+    /** Whether a thing is a door that a chaser gets through: any but a locked one or a trapdoor. */
+    private static boolean opens(Entity e) {
+        if (!(e instanceof Door)) return false;
+        Door d = (Door) e;
+        return !d.isLocked && d.doorType == Door.DoorType.NORMAL;
+    }
+
+    /**
+     * Opens the shut door in the middle of a square a led chaser is about to walk into, once it is near. The game has
+     * a monster open a door by walking into it, but not its skulls and bats, and none a stuck one: with the orb carried,
+     * a door holds none of them. Whether a door there was still in the way.
+     */
+    private static boolean openDoor(Level level, Monster m, int x, int y) {
+        Entity e = inTheWay(level, m, x, y);
+        if (e == null || !opens(e)) return false;
+        Door d = (Door) e;
+        if ((d.doorState == Door.DoorState.CLOSED || d.doorState == Door.DoorState.STUCK) && Math.abs(d.x - m.x) <= 1.2f && Math.abs(d.y - m.y) <= 1.2f) {
+            d.doOpen(false);
+            why(m, "opens a door");
+        }
+        return true;
     }
 
     /**
