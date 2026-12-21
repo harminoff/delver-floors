@@ -442,57 +442,6 @@ final class CastlePlan {
         return hole(k, x, y) || k > 0 && hole(k - 1, x, y);
     }
 
-    /** How many doorways on from the room under (or over) an opening another floor may be seen: two, for a body falling into a hall, its eye already under the slab. */
-    static final int SEEN_DOORS = 2;
-    private boolean[][][] seen;
-
-    /**
-     * The squares of a floor that can be seen from another: the rooms the openings between them lead to, the rooms a doorway
-     * or two on from those, and the walls round them. Further off than one floor, only through a room that can itself be
-     * seen and has an opening of its own. The rooms of a castle are shut off from each other, so this is a small part of a
-     * floor, and nothing of the rest need be drawn (Layout.mayShow, ThingsSeen).
-     */
-    boolean[] seen(int from, int k) {
-        if (seen == null) seen = new boolean[floors][floors][];
-        if (seen[from][k] != null) return seen[from][k];
-        boolean[] rooms = null;
-        int step = k > from ? 1 : -1;
-        for (int f = from; f != k; f += step) {
-            int upper = Math.min(f, f + step), next = f + step;
-            boolean[] to = new boolean[floor[next].rooms.size()];
-            for (Room q : floor[next].rooms) {
-                // Its opening is in the same squares on both floors, so the room here is found by a square of it.
-                Stair s = stairs[upper];
-                for (int y = q.y0; y <= q.y1 && !to[q.id]; y++) {
-                    for (int x = q.x0; x <= q.x1; x++) {
-                        if (floor[next].room[at(x, y)] != q.id || s.level(x, y) < 0 && !hole(upper, x, y)) continue;
-                        int here = floor[f].room[at(x, y)];
-                        if (rooms == null || here >= 0 && rooms[here]) {
-                            to[q.id] = true;
-                            break;
-                        }
-                    }
-                }
-            }
-            for (int i = 0; i < (f == from ? SEEN_DOORS : 1); i++) {
-                boolean[] on = to.clone();
-                for (Door d : floor[next].doors) if (to[d.a] || to[d.b]) on[d.a] = on[d.b] = true;
-                to = on;
-            }
-            rooms = to;
-        }
-        boolean[] out = new boolean[part * part];
-        for (int y = 0; y < part; y++) {
-            for (int x = 0; x < part; x++) {
-                int q = floor[k].room[at(x, y)];
-                if (q < 0 || rooms != null && !rooms[q]) continue;
-                for (int by = Math.max(0, y - 1); by <= Math.min(part - 1, y + 1); by++)
-                    for (int bx = Math.max(0, x - 1); bx <= Math.min(part - 1, x + 1); bx++) out[at(bx, by)] = true;
-            }
-        }
-        return seen[from][k] = out;
-    }
-
     /** The stair whose tower a local square of floor k is in, or null. */
     Stair stairAt(int k, int x, int y) {
         for (int s = Math.max(0, k - 1); s <= k && s + 1 < floors; s++) {
@@ -1263,7 +1212,7 @@ final class CastlePlan {
         for (int t = 0; t < (what == ARCH ? 2 : 1); t++) {
             int i = at(c[0] + t * c[3], c[1] + t * c[2]);
             f.kind[i] = MazeShape.DOOR;
-            // As high as a door, so that a shut one leaves no gap to see the next room through (CastleSight); the first castles' were a tenth higher.
+            // As high as a door, so that a shut one leaves no gap to see the next room through (SightLines); the first castles' were a tenth higher.
             f.roof[i] = what == ARCH ? 1.6f : grid && what != OPEN ? 1f : Maze.DOORWAY;
         }
         return true;

@@ -189,7 +189,7 @@ import java.util.concurrent.TimeUnit;
  *                                            roofs=1: the roofs' heights in place of the floors')
  *   /atlas?name=N                            where a set of textures is used (a mod's, by its name in walltextures.dat):
  *                                            squares on each floor that have it, by piece of 17 squares
- *   /cut?on=0|1                              drawing only the other floors' pieces near the links that lead to them
+ *   /cut?on=0|1                              drawing only what can be seen from the eye (SightLines), or everything, to compare
  *
  * For the pit (DELVERFLOORS_LEVEL=pit; see PitTests):
  *   /pit                                     its seed, size, times, start, and every floor: theme, heights, the ring's
@@ -1092,7 +1092,7 @@ final class DevServer {
         if (path.equals("/cut")) return new Job(ask) {
             boolean step(Game game) {
                 Layout.nearLinksOnly = !"0".equals(s("on", "1"));
-                body = "{\"nearLinksOnly\":" + Layout.nearLinksOnly + ",\"castleRoomsSeen\":" + CastleSight.roomsSeen + ",\"thingsResting\":" + CastleSight.resting + "}";
+                body = "{\"nearLinksOnly\":" + Layout.nearLinksOnly + ",\"squaresSeen\":" + SightLines.squaresSeen + ",\"piecesSeen\":" + SightLines.piecesSeen + ",\"known\":" + SightLines.known(Layout.now) + ",\"sightMillis\":" + SightLines.millis + ",\"thingsResting\":" + SightLines.resting + "}";
                 return true;
             }
         };

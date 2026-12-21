@@ -69,8 +69,11 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **The castle** (2026-12-21, not released, its first version tried by the user; `Castle`, `DELVERFLOORS_LEVEL=castle`, 1 to 16 floors, 8 by
   default; the Custom Game window's **The Castle**): a keep packed with rooms that share their walls, with no passages, each floor
   a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 3;
-  1, without them, and 2, a third, are kept for castles saved so). Only the rooms that can be seen are drawn (`CastleSight`). **`CASTLE.md` is its doc.**
+  1, without them, and 2, a third, are kept for castles saved so). **`CASTLE.md` is its doc.**
   Proved with `test-styles.ps1 -Level castle`.
+- **Only what can be seen is drawn** in any level of floors (`SightLines`, 2026-12-21, branch `perf/sight-lines`): lines from the eye
+  through the map's squares, stopped by rock, slabs and shut doors. The Layered Maze went from 291 frames a second to 663, the
+  Downward Maze 286 to 834, the stacked dungeon 631 to 925, the pit 403 to 610 (README, "Drawing only what can be seen").
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
   orb, and a corner map of the player's own floor.
 - **Co-op** (0.2.0, with Delver Multiplayer 0.6.0): a new co-op run is a custom game when the last game its host began from
@@ -150,7 +153,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); from 5, bridges and galleries in rooms (`layRoomCrossings`, `layBridge`, `layGallery`); `/crossovers`. |
 | `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`, `Settings.maze` 6): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb, every place got to leading back; from the settings alone, swept outside the game by its `main`; `/mazelayers` (with `places=1`, where things are). |
 | `MazeLayersBuild.java` | The maze in thin layers built from its plan: columns of open spaces cut into a part a layer, the game's torches by its markers (copied into a part that shares their squares), the orb and door; each layer finished as the maze's floors are (monsters, loot, decoration, traps), the game's rooms (`piece`, two layers high, tried until their ways in join on foot) and our caverns (`cavern`) in their slots, doorways and doors (`cutDoorways`, `hang`), and the rooms furnished by `MazeSets` (`Sets`, the layer's squares as it asks for them). |
-| `CastlePlan.java`, `Castle.java`, `CastleRooms.java`, `CastleSets.java`, `CastleSight.java` | The castle: planned from the settings alone (storeys, suites, towers' stairs, halls, doors; `seen`: what can be seen of a floor from another; swept by its `main`), built as the maze is with a picture to each face of its thin walls, and the game's hand-made rooms put in the plan's places for them (their outer ring is the shared wall), its own rooms' walls, floors and furniture (`MazeSets`' and its own), and which rooms can be seen from the eye, the only ones drawn (`/cut`); `/castle`, `/gamerooms`. |
+| `CastlePlan.java`, `Castle.java`, `CastleRooms.java`, `CastleSets.java` | The castle: planned from the settings alone (storeys, suites, towers' stairs, halls, doors; swept by its `main`), built as the maze is with a picture to each face of its thin walls, and the game's hand-made rooms put in the plan's places for them (their outer ring is the shared wall), its own rooms' walls, floors and furniture (`MazeSets`' and its own); `/castle`, `/gamerooms`. |
 | `MazeShape.java`, `MazeSets.java`, `MazePieces.java` | The maze's squares (rooms' shapes, kinds of passage), its furnished rooms (reaching its grid through hooks a subclass gives for the maze in layers), and the game's own rooms put in it. |
 | `Goal.java`, `Ways.java`, `GoalTests.java` | The orb and exit in any style, the ways chasers are led along (in a maze in layers, by a walk over its plan: `Ways.OfLayers`), and `/goal`. |
 | `ThingsLights.java` | Other floors' moving lights (the orb's glow) lighting their floors as they are drawn. |
@@ -159,6 +162,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `FloorsWalked.java` | In thin layers, which squares the player has walked, washed red on the map; kept in a hidden trigger, so saved with the level. |
 | `ThingsDeaths.java` | Which monsters died and which gave experience. |
 | `FloorsProgram.java`, `FloorsHook.java` | The cut at the slabs in whatever world shader is in place, and two empty pieces of the map in the game's list that hide the other floors' real copies and draw them moved. |
+| `SightLines.java` | Which squares of each floor can be seen from the eye, worked out each frame by lines through the stacked columns of open space; the only ones drawn (`FloorsProgram`, `Layout.mayShow`, `ThingsSeen`), and what lies still far from them takes no turns (`rests`); `/cut`. |
 | `Things.java` | Other floors' monsters, items, things in flight and sounds: crossing, their turns with the player moved to the stacked spot, sight across floors. |
 | `ThingsSeen.java` | Draws the other floors' things in place. |
 | `ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures, saving the layout beside the game's save, the test's own monsters and items, and their dev requests. |
@@ -362,7 +366,7 @@ Drawing:
 - Holes lined up straight down can't be seen through: a column 2 wide and 6 deep shows only its walls and the
   next floor. Nest them instead, each hole a ring bigger than the one below.
 - Walls are split every 1.25 squares of height, so a hole open through many floors costs many walls.
-- Drawing the other floors only checks what falls in the view (`frustum.boundsInFrustum`), not what hides what. A
+- The game's view test (`frustum.boundsInFrustum`) only checks what falls in the view, not what hides what: `SightLines` does. A
   floor behind a slab is still drawn if it is in the view. On a level with links, only pieces near a link are drawn.
 - The game makes a wall's face with the open square that faces it, so everything inside a 17-square slot is in that
   slot's own piece of the map. One piece can therefore be cut to heights of its own with no seam (`Layout.pieceBands`);
@@ -564,12 +568,14 @@ Levels:
   layers' small things and their pieces' props are drawn only within 4.5 of the eye's height and 22 squares along the map
   (`ThingsSeen.FAR_HEIGHT_THIN`, `REACH_THIN`; `/seen?farThin=&reach=`). With them all drawn, a filled maze in layers ran at
   134 frames a second where it now runs at 242. Monsters and glowing things are always drawn.
-- The view test lets through whatever stands behind a wall too. Where the plan knows which rooms can be seen from another floor
-  (`CastlePlan.seen`), draw only those (`Layout.mayShow`): the castle went from 126 frames a second to 214, and `/cut?on=0`, which draws
-  everything, gives the picture to compare with.
-- The game never asks whether a wall stands before a thing it draws, on the player's own floor either. In a castle most of what it
-  drew was in rooms next door: following the plan's doorways from the eye (`CastleSight`) took one from 280 frames a second to
-  563. A shut door counts as a wall only if it has no window (the game's `door_1` is barred) and fills its doorway.
+- The game never asks whether a wall stands before a thing it draws, on the player's own floor either: most of what was drawn was
+  behind one. `SightLines` leaves it out, and `/cut?on=0`, which draws everything, gives the picture to compare with. A shut
+  door counts as a wall only if it has no window (the game's `door_1` is barred) and leaves no gap.
+- Two pictures from one place differ by themselves where the player bobs (stood by a test on something, or in a square of a layer that
+  belongs mostly to the next) or a flame moves: take everything drawn, as it is, and everything again, at uneven intervals, and count
+  only what differs from both, every time of five.
+- The game remembers which picture it set last for its models (`GlRenderer.bindTexture`), but walls and sprites set theirs without telling
+  it. After drawing anything of ours, `GlRenderer.clearBoundTexture()`: chairs in the Layered Maze came out in red and yellow.
 - To compare pictures from places chosen by a script, leave out eyes in rock, a slanted corner's among them (`/tile`'s `space`),
   and look at each that differs: furniture pushes the player, flames move, and things of the floor above poke through its slab.
 - A room tried on by itself must be tried with the doorway it will have: tried 1.1 high and built 1.0, the crypts' rooms, whose

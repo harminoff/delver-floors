@@ -81,23 +81,13 @@ furnished as a great hall; that has not happened yet.
 
 ## Drawing
 
-The rooms are shut off from each other, so little of one floor can be seen from another, and the plan knows how much:
-the rooms a stair or a hall opens into, and those up to two doorways on (`CastlePlan.seen`). Only pieces of the map and
-things in those are drawn (`Layout.mayShow`, `ThingsSeen.inSight`). Before, everything within 12 squares of an opening
-was drawn, most of it behind walls, and the furniture alone cost a third of the frame.
+Only what can be seen from the eye is drawn, on the player's own floor and the others: `SightLines`, which every level of floors
+uses (README, "Drawing only what can be seen"). It began here, following the plan's doorways (one castle went from 280 frames a
+second to 563); lines through the map's own squares do better still (442 to 528 over 64 places in seed 9's castle, the same day).
 
-**The player's own floor too** (`CastleSight`, for every castle, saved ones as well). The game asks only whether a thing is in
-the view and near enough, never whether a wall stands before it. Each frame the plan's doorways are followed from the eye,
-each narrowing what the next can show, and the rooms no line reaches are left out: their pieces of the map, their things, and
-the other floors' rooms that only they open onto.
-
-- **A shut door is a wall** only if nothing shows through or round it: the game's plain door and its hidden one, in a doorway no
-  higher than they are. One of its doors has a barred window, and the first two ways' doorways are a tenth higher than a
-  door, with a gap over it: sight goes on through those. The third way's doorways are a door's height, 1, and a room is only
-  used if the ground inside leaves the tallest monster (0.8) room under the lintel.
-- **Things lying still take no turns** more than a doorway from a room that is seen: items, barrels, torches and their
-  flames (`rests`). Monsters, anything moving, burning, falling or lit go on as ever.
-- `/cut?on=0` draws everything and gives everything its turn, to compare; `/cut` tells how many rooms are seen and things resting.
+A shut door is a wall to it only if nothing shows through or round it, so the castle's own doorways are made for that: the
+third way's are a door's height, 1, and a room is only used if the ground inside leaves the tallest monster (0.8) room under
+the lintel. The first two ways' are a tenth higher than a door, and the gap over it is seen through.
 
 ## How to run it
 
@@ -117,7 +107,6 @@ java -cp <the compiled mod> delverfloors.CastlePlan map 9 8 4           # one pl
 | `Castle.java` | The level built from it: walls a face at a time, doors, lights shared by two floors, the orb, boss and door; each floor finished as the maze's are. |
 | `CastleSets.java` | The rooms' walls, floors and furniture: the maze's sets where a castle has the same, and its own. |
 | `CastleRooms.java` | The game's hand-made rooms chosen for the plan's places and made to fit (with `MazePieces`' and `MazeLayersBuild`'s steps). `/gamerooms?theme=DUNGEON&map=1` lists what the game has. |
-| `CastleSight.java` | What can be seen from the eye: the rooms to draw, and the things that need no turn. |
 | `Ways.OfCastle` | The way chasers are led up the stairs. |
 
 ## What is proved
