@@ -511,7 +511,7 @@ final class MazeLayersBuild {
                 System.arraycopy(used, 0, p.used, 0, 4);
                 doors(t, p, b);
                 MazePieces.unstick(part, p, t);
-                if (!joins(t, p)) {
+                if (!MazePieces.joins(part, p, t)) {
                     piecesRefused++;
                     continue;
                 }
@@ -523,57 +523,6 @@ final class MazeLayersBuild {
             }
         }
         return false;
-    }
-
-    /**
-     * Whether each way into a room made in t joins every other on foot, both ways, as the game's monsters walk (no jump,
-     * no ladder) and with the room's solid things in the way: in thin layers a room can be the only way on.
-     */
-    private boolean joins(Level t, Maze.Piece p) {
-        boolean[] held = new boolean[part * part];
-        PitTests.markBlocked(t, part, part, held);
-        int first = -1;
-        for (int s = 0; s < 4 && first < 0; s++) if (p.used[s]) first = s;
-        if (first < 0) return true;
-        boolean[] out = walkFrom(t, p, first, held, true), back = walkFrom(t, p, first, held, false);
-        for (int s = 0; s < 4; s++) {
-            if (!p.used[s] || s == first) continue;
-            boolean there = false, home = false;
-            for (int o = 7; o <= 9; o++) {
-                int i = p.doorX(s, o) + p.doorY(s, o) * part;
-                there |= out[i];
-                home |= back[i];
-            }
-            if (!there || !home) return false;
-        }
-        return true;
-    }
-
-    /** The squares of a room (and its doors) walked to from one side's door (out), or that walk back to it. */
-    private boolean[] walkFrom(Level t, Maze.Piece p, int side, boolean[] held, boolean out) {
-        boolean[] seen = new boolean[part * part];
-        java.util.ArrayDeque<Integer> todo = new java.util.ArrayDeque<Integer>();
-        for (int o = 7; o <= 9; o++) {
-            int i = p.doorX(side, o) + p.doorY(side, o) * part;
-            seen[i] = true;
-            todo.add(i);
-        }
-        float[] e = new float[3];
-        int wide = Maze.PIECE_WIDE;
-        while (!todo.isEmpty()) {
-            int c = todo.poll(), x = c % part, y = c / part;
-            for (int[] d : Maze.DIRS) {
-                int bx = x + d[0], by = y + d[1], j = bx + by * part;
-                if (bx < p.x - 1 || by < p.y - 1 || bx > p.x + wide || by > p.y + wide || bx < 0 || by < 0 || bx >= part || by >= part || seen[j] || held[j]) continue;
-                Tile a = t.getTileOrNull(x, y), bt = t.getTileOrNull(bx, by);
-                if (!PitTests.stand(bt) || !PitTests.edge(a, x, y, bt, bx, by, e) || e[2] - Math.max(e[0], e[1]) < PitTests.ROOM) continue;
-                float rise = out ? e[1] - e[0] : e[0] - e[1];
-                if (rise > PitTests.STEP) continue;
-                seen[j] = true;
-                todo.add(j);
-            }
-        }
-        return seen;
     }
 
     /** Whether a square of layer k's part is in one of the game's rooms (which are two layers high). */
@@ -706,7 +655,7 @@ final class MazeLayersBuild {
     }
 
     /** Each square's floor in a room of 17 squares as it will be once moved up by shift. */
-    private static float[] floors(Level piece, float shift) {
+    static float[] floors(Level piece, float shift) {
         int wide = Maze.PIECE_WIDE;
         float[] out = new float[wide * wide];
         for (int y = 0; y < wide; y++) for (int x = 0; x < wide; x++) {
@@ -721,7 +670,7 @@ final class MazeLayersBuild {
      * to its floor's least height: raised again in steps of 0.3 from the floor beside it, so it is walked out of, by the
      * player and by monsters, rather than climbed out of. Water is left as it is.
      */
-    private static void shallow(Level piece, float[] before, float low) {
+    static void shallow(Level piece, float[] before, float low) {
         int wide = Maze.PIECE_WIDE;
         boolean[] lifted = new boolean[wide * wide], done = new boolean[wide * wide];
         for (int y = 0; y < wide; y++) {
@@ -776,7 +725,7 @@ final class MazeLayersBuild {
      * In thin layers a game's room can be the only way on, for the player and for the monsters that follow, which can't
      * jump. Water is left as it is.
      */
-    private static void stepped(Level piece) {
+    static void stepped(Level piece) {
         int wide = Maze.PIECE_WIDE;
         float[] e = new float[3];
         for (int pass = 0; pass < 40; pass++) {

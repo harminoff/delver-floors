@@ -156,6 +156,28 @@ abstract class Ways {
         return PitTests.reach(layout, g.fromFloor, g.fromX, g.fromY, level);
     }
 
+    /**
+     * The squares of a floor (local, x + y * its width) that can be seen from another, or null where that isn't known and
+     * everything near an opening is drawn. The castle knows.
+     */
+    boolean[] seen(int from, int k) {
+        return null;
+    }
+
+    /** The same for the level being played. */
+    static boolean[] seenNow(Layout layout, int from, int k) {
+        if (!Settings.CASTLE.equals(layout.kind) || layout != Layout.now) return null;
+        boolean[] now = CastleSight.squares(layout, k);   // from where the eye is this frame, when it is known
+        if (now != null) return now;
+        Ways w = now();
+        return w == null ? null : w.seen(from, k);
+    }
+
+    /** The castle's plan, if it is one. */
+    CastlePlan castle() {
+        return null;
+    }
+
     private static Ways known;
     private static Layout triedFor;
 
@@ -172,7 +194,8 @@ abstract class Ways {
             if (pit != null) known = new OfPit(l, pit);
         } else if (Settings.MAZE.equals(l.kind)) {
             known = l.settings.maze >= 6 ? new OfLayers(l, MazeLayers.plan(l.settings)) : new OfMaze(l, Maze.plan(l.settings));
-        } else if (Settings.DUNGEON.equals(l.kind)) known = new OfDungeon(l);
+        } else if (Settings.CASTLE.equals(l.kind)) known = new OfCastle(l, CastlePlan.plan(l.settings));
+        else if (Settings.DUNGEON.equals(l.kind)) known = new OfDungeon(l);
         return known;
     }
 
@@ -266,6 +289,53 @@ abstract class Ways {
         String refusal(int k, int lx, int ly) {
             if (k > 0 && maze.stairs[k - 1].tread(lx, ly) >= 0 || k + 1 < maze.floors && maze.stairs[k].tread(lx, ly) >= 0) return "on the stairs";
             return maze.hole(k, lx, ly) ? "over a well" : null;
+        }
+    }
+
+    /** The castle: the stairs winding down its towers. */
+    private static final class OfCastle extends Ways {
+        private final CastlePlan plan;
+
+        OfCastle(Layout layout, CastlePlan plan) {
+            super(layout);
+            this.plan = plan;
+        }
+
+        boolean[] seen(int from, int k) {
+            return plan.seen(from, k);
+        }
+
+        CastlePlan castle() {
+            return plan;
+        }
+
+        boolean joined(int upper) {
+            return upper >= 0 && upper + 1 < plan.floors;
+        }
+
+        boolean onWay(int k, boolean up, int lx, int ly) {
+            CastlePlan.Stair s = plan.stairs[up ? k - 1 : k];
+            if (!s.tread(lx, ly)) return false;
+            // To the first tread past the crossing, where the body is moved to the next floor.
+            float h = s.height(s.level(lx, ly)), cross = layout.cross[up ? k - 1 : k];
+            return up ? h <= cross + CastlePlan.STEP + 0.01f : h >= cross - CastlePlan.STEP - 0.01f;
+        }
+
+        void over(int k, boolean up, float px, float py, float[] to) {
+            CastlePlan.Stair s = plan.stairs[up ? k - 1 : k];
+            s.place(s.along(px, py) + (up ? -1.2f : 1.2f), to);
+        }
+
+        boolean end(int upper, boolean top, float[] to) {
+            if (!joined(upper)) return false;
+            plan.stairs[upper].place(top ? 0.5f : CastlePlan.Stair.LONG - 0.5f, to);
+            return true;
+        }
+
+        String refusal(int k, int lx, int ly) {
+            CastlePlan.Stair s = plan.stairAt(k, lx, ly);
+            if (s != null) return "on the stairs";
+            return plan.hole(k, lx, ly) ? "over a hall" : null;
         }
     }
 

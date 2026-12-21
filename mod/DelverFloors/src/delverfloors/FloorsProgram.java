@@ -406,6 +406,7 @@ final class FloorsProgram {
             if (layout == null || game == null || game.player == null || renderer == null || renderer.chunks == null) return;
             fields();
             int own = Coop.viewFloor(layout, game.player);
+            if (renderer.camera != null) CastleSight.look(layout, game.level, game.player, own, renderer.camera.position.x, renderer.camera.position.z);
             ownWide.clear();
             ownWideWater.clear();
             ShaderInfo info = GlRenderer.worldShaderInfo;
@@ -413,7 +414,7 @@ final class FloorsProgram {
             for (int i = 0; i < renderer.chunks.size; i++) {
                 WorldChunk chunk = renderer.chunks.get(i);
                 if (chunk instanceof FloorsHook) continue;
-                if (floorOf(chunk, layout) != own) chunk.visible = false;
+                if (floorOf(chunk, layout) != own || CastleSight.hidden(layout, own, xOffset.getInt(chunk), yOffset.getInt(chunk))) chunk.visible = false;
                 else if (wide && chunk.visible && layout.pieceBand(own, xOffset.getInt(chunk) + 0.5f, yOffset.getInt(chunk) + 0.5f) >= 0) {
                     // A piece of the player's own floor drawn between heights of its own (a room reaching into the
                     // floor below or above): the last hook draws it, with its own cut.

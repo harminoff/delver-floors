@@ -46,8 +46,12 @@ final class ThingsEmitters {
         return e instanceof ParticleEmitter || (e instanceof Torch && ((Torch) e).emitter != null);
     }
 
-    /** Whether a thing carries an emitter with it (a burning monster, a thing in flight with a trail). */
-    static boolean carriesEmitter(Entity e) {
+    /**
+     * Whether a thing carries an emitter with it (a burning monster, a thing in flight with a trail) near enough to the eye
+     * to make particles: past its own distance the game asks no more of it, so the eye's view need not be worked out for it
+     * (done for every such thing of every floor, that took a sixth of the time in a castle of 16 floors).
+     */
+    static boolean carriesEmitter(Entity e, float eyeX, float eyeY, float eyeZ) {
         if (noAttached) return false;
         try {
             if (attached == null) {
@@ -57,7 +61,9 @@ final class ThingsEmitters {
             @SuppressWarnings("unchecked")
             Array<Entity> list = (Array<Entity>) attached.get(e);
             if (list == null) return false;
-            for (int i = 0; i < list.size; i++) if (list.get(i) instanceof ParticleEmitter) return true;
+            float dx = e.x - eyeX, dy = e.y - eyeZ, dz = e.z - eyeY, off = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            // It hangs a little way from what carries it: 4 to spare.
+            for (int i = 0; i < list.size; i++) if (list.get(i) instanceof ParticleEmitter && off <= ((ParticleEmitter) list.get(i)).spawnDistance + 4f) return true;
         } catch (Exception unknown) {
             noAttached = true;
             Main.log("things' attachments can't be read, so emitters carried by things on other floors make no particles: " + unknown);

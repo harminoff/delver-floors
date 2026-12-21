@@ -92,7 +92,7 @@ final class FloorsMapPage extends Overlay {
     /** Whether the orb has been seen and not taken. */
     private boolean orbKnown;
     private Group root;
-    private Label floorName;
+    private Label title, floorName;
     private float up;
 
     FloorsMapPage(Layout layout, Game game) {
@@ -127,8 +127,8 @@ final class FloorsMapPage extends Overlay {
         root = new Group();
         root.setSize(PAGE_W, PAGE_H);
         root.addActor(new Drawn());
-        String style = Settings.PIT.equals(layout.kind) ? "The Pit" : Settings.MAZE.equals(layout.kind) ? "The Maze" : Settings.DUNGEON.equals(layout.kind) ? "The Dungeon" : Overworld.STYLE.equals(layout.kind) ? "The Wilds" : "The Tower";
-        write(style, 0.8f, 289f, 38.5f, true, INK);
+        String style = Settings.PIT.equals(layout.kind) ? "The Pit" : Settings.MAZE.equals(layout.kind) ? "The Maze" : Settings.CASTLE.equals(layout.kind) ? "The Castle" : Settings.DUNGEON.equals(layout.kind) ? "The Dungeon" : Overworld.STYLE.equals(layout.kind) ? "The Wilds" : "The Tower";
+        title = write(style, 0.8f, 289f, 38.5f, true, INK);
         floorName = write("", 0.65f, 289f, 50.5f, true, INK);
         if (layout.thin()) {   // one more to fit in: the squares walked
             keyY = 148f;
@@ -224,6 +224,11 @@ final class FloorsMapPage extends Overlay {
                 onPage(m.x, m.y, at);
                 numbers.add(write(String.valueOf(m.to + 1), 0.45f, numberX(m, at.x) + numberWide(m) / 2f, at.y, true, INK));
             }
+        }
+        if (Settings.CASTLE.equals(layout.kind)) {   // each floor of the castle has a name of its own
+            String name = CastlePlan.storeyOf(floor, layout.floors).name;
+            title.setText(name);
+            title.setFontScale(0.8f * Math.min(1f, 12f / name.length()));
         }
         floorName.setText((layout.thin() ? "Layer " : "Floor ") + (floor + 1) + " of " + layout.storeys());
     }
