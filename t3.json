@@ -1,0 +1,28 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Make test copy",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-test-copy.ps1",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    },
+    {
+      "name": "Build",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Install",
+      "icon": "build"
+    },
+    {
+      "name": "Play",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/play.ps1",
+      "icon": "play"
+    },
+    {
+      "name": "Stop test game",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/stop-test.ps1",
+      "icon": "debug",
+      "runOnSettle": true
+    }
+  ]
+}
