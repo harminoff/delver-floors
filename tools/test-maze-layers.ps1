@@ -8,19 +8,24 @@
 # wells; crossings standing still on ramps (up and down), in wells and in rooms with galleries (the same eye in two
 # layers); walks down and up ramps and down galleries' stairs, and falls down wells and holes, each with the crossings
 # it should have, and a walk and a fall with crossing off to compare; the map (a page a layer, the layers above and below
-# faint, the ways' ends marked, a tall space seen on every layer it reaches); chasers led after the player carrying the orb, put a
+# faint, the ways' ends marked, each ramp's with the layer it leads to, the squares walked told from those only seen, a tall
+# space seen on every layer it reaches); the rooms' doors (each set in a wall, a shut one stopping the player, a monster
+# coming through one); chasers led after the player carrying the orb, put a
 # layer below, a layer above and two layers below (Ways.OfLayers); the frame rate in a few places, with the other layers
 # drawn and not.
 #
 #   .\tools\test-maze-layers.ps1
 #   .\tools\test-maze-layers.ps1 -Parts goal,fps -Most 6
 #
-# Parts: goal, pictures, still, walks, falls, map, chase, fps (all when left out; chase takes the orb, so it goes last but fps). -Most: how many ramps, galleries and wells each
-# part takes at most (spread over the layers).
+# Parts: goal, pictures, still, walks, falls, map, doors, chase, fps (all when left out; chase takes the orb, so it goes last but fps). -Most: how many ramps, galleries and wells each
+# part takes at most (spread over the layers). -ChaseSkip, -ChaseRamps: the chase's ramps, so many left out and then so many
+# taken: the six of a whole run (10 minutes) can be shared between copies of the game run side by side (-Port).
 param(
     [int]$Port = 47830,
-    [string[]]$Parts = @('goal', 'pictures', 'still', 'walks', 'falls', 'map', 'chase', 'fps'),
-    [int]$Most = 10
+    [string[]]$Parts = @('goal', 'pictures', 'still', 'walks', 'falls', 'map', 'doors', 'chase', 'fps'),
+    [int]$Most = 10,
+    [int]$ChaseSkip = 0,
+    [int]$ChaseRamps = 6
 )
 $ErrorActionPreference = 'Stop'
 $Parts = @($Parts | ForEach-Object { $_ -split ',' })   # given through -File, a list is one string
@@ -284,15 +289,82 @@ $m = Get-Dev '/floorsmap' | ConvertFrom-Json
 Out-Result "picture ml-map-below: $(Get-Dev '/shot?name=ml-map-below&frames=30')"
 Check "the map opens on the player's layer ($($m.page), the player on $($m.own)) with a page a layer ($(@($m.marks).Count) of $n)" ([int]$m.page -eq $k + 1 -and [int]$m.own -eq $k + 1 -and @($m.marks).Count -eq $n)
 Check "squares of a space two layers share are seen on both ($($m.seenShared) shared; seen $($m.seen[$k]) on $(Name $k), $($m.seen[$k + 1]) on $(Name ($k + 1)))" ([int]$m.seenShared -gt 0)
-function Near-Mark($marks, $what, $x, $y) { @(([string]$marks) -split '; ' | Where-Object { $_ -match "^$what ([\d.]+),([\d.]+)$" -and [Math]::Abs([double]$Matches[1] - $x) -le 2 -and [Math]::Abs([double]$Matches[2] - $y) -le 2 }).Count -gt 0 }
-Check "the ramp's foot is marked up on $(Name ($k + 1)) ($($m.marks[$k + 1]))" (Near-Mark $m.marks[$k + 1] 'Stairs up' ([double]$r[3]) ([double]$r[4]))
-Check "its head is marked down on $(Name $k) ($($m.marks[$k]))" (Near-Mark $m.marks[$k] 'Stairs down' ([double]$r[1]) ([double]$r[2]))
+function Near-Mark($marks, $what, $x, $y, $to) { @(([string]$marks) -split '; ' | Where-Object { $_ -match "^$what ([\d.]+),([\d.]+) to $to$" -and [Math]::Abs([double]$Matches[1] - $x) -le 2 -and [Math]::Abs([double]$Matches[2] - $y) -le 2 }).Count -gt 0 }
+# Pages are numbered from 1: layer k is page k + 1.
+Check "the ramp's foot is marked up on $(Name ($k + 1)), to layer $($k + 1) ($($m.marks[$k + 1]))" (Near-Mark $m.marks[$k + 1] 'Stairs up' ([double]$r[3]) ([double]$r[4]) ($k + 1))
+Check "its head is marked down on $(Name $k), to layer $($k + 2) ($($m.marks[$k]))" (Near-Mark $m.marks[$k] 'Stairs down' ([double]$r[1]) ([double]$r[2]) ($k + 2))
+# The ramp is 8 steps two squares wide, one space in both layers' parts: walked, it is walked on both. On the upper
+# layer much is seen and not walked; at the ramp's foot, closed in, all that is seen may have been walked.
+Check "the squares walked are told from those seen (walked $($m.walked[$k]) of $($m.seen[$k]) on $(Name $k), $($m.walked[$k + 1]) of $($m.seen[$k + 1]) on $(Name ($k + 1)))" ([int]$m.walked[$k] -ge 12 -and [int]$m.walked[$k + 1] -ge 12 -and [int]$m.walked[$k] -lt [int]$m.seen[$k] -and [int]$m.walked[$k + 1] -le [int]$m.seen[$k + 1])
 Get-Dev '/floorsmap?key=19' | Out-Null   # up a page
 $m2 = Get-Dev '/floorsmap' | ConvertFrom-Json
 Out-Result "picture ml-map-above: $(Get-Dev '/shot?name=ml-map-above&frames=30')"
 Check "the arrow keys turn to the layer above ($($m2.page))" ([int]$m2.page -eq $k)
 Check "the corner map is the player's layer ($($m2.corner), in use $($m2.cornerUsed))" ([int]$m2.corner -eq $k + 1 -and $m2.cornerUsed)
 Get-Dev '/floorsmap?shut=1&ui=0' | Out-Null
+}
+
+if ($Parts -contains 'doors') {
+Out-Result '--- doors'
+$doors = @((Get-Dev '/doors?shut=1' | ConvertFrom-Json).doors)
+$bad = @($doors | Where-Object { -not $_.set } | ForEach-Object { "$(Name $_.floor) $($_.x),$($_.y)" })
+Out-Result "$($doors.Count) doors, by layer: $(($doors | Group-Object floor | Sort-Object { [int]$_.Name } | ForEach-Object { "$(Name ([int]$_.Name)) $($_.Count)" }) -join ', ')"
+if ($doors.Count -eq 0) { Out-Result '  no doors in this maze (none are hung in caves)' }
+else {
+    Check "every door stands in a wall, open before and behind ($($bad -join '; '))" ($bad.Count -eq 0)
+    $i = 0; $stopped = 0; $through = 0; $came = 0; $tried = 0; $where = @()
+    foreach ($d in @(Spread $doors | Select-Object -First 3)) {
+        $dx = 0; $dy = 0
+        if ($d.through -eq 'x') { $dx = 1 } else { $dy = 1 }
+        $fx = [double]$d.x - 1.5 * $dx; $fy = [double]$d.y - 1.5 * $dy; $tx = [double]$d.x + 1.5 * $dx; $ty = [double]$d.y + 1.5 * $dy
+        $b = Bearing $dx $dy
+        Get-Dev '/doors?shut=1' | Out-Null
+        Start-Sleep 2
+        Get-Dev "/place?floor=$($d.floor)&x=$fx&y=$fy&bearing=$b&pitch=0&hold=1" | Out-Null
+        Out-Result "picture ml-door$i-shut: $(Get-Dev "/shot?name=ml-door$i-shut&frames=60")"
+        # Walked at while shut, it stops the player; open, it lets them through.
+        foreach ($open in $false, $true) {
+            if ($open) {
+                Get-Dev '/doors' | Out-Null
+                Start-Sleep 2
+                Get-Dev "/place?floor=$($d.floor)&x=$fx&y=$fy&bearing=$b&pitch=0&hold=1" | Out-Null
+                Out-Result "picture ml-door$i-open: $(Get-Dev "/shot?name=ml-door$i-open&frames=60")"
+            }
+            Get-Dev "/place?floor=$($d.floor)&x=$fx&y=$fy&bearing=$b&pitch=0" | Out-Null
+            Get-Dev "/walk?route=$tx,$ty&speed=0.05&seconds=4&name=ml-door-walk" | Out-Null
+            $s = Get-Dev '/status' | ConvertFrom-Json
+            $past = (([double]$s.local[0] - [double]$d.x) * $dx + ([double]$s.local[1] - [double]$d.y) * $dy) -gt 0.5
+            if ($open -and $past) { $through++ } elseif (-not $open -and -not $past) { $stopped++ } else { $where += "$(Name $d.floor) $($d.x),$($d.y) $(if ($open) { 'open' } else { 'shut' })" }
+        }
+        $i++
+    }
+    # A walking monster on the far side of a shut door, the player before it: it opens the door and comes through.
+    Get-Dev '/monsters?on=1' | Out-Null
+    Get-Dev '/exp?tag=door-walker&name=SKELETON' | Out-Null
+    $walker = (Get-Dev '/thing?id=door-walker' | ConvertFrom-Json).thing
+    if (-not $walker) { Out-Result '  no skeleton in this maze to send through the doors' }
+    else {
+        foreach ($d in @(Spread $doors | Select-Object -First 3)) {
+            $dx = 0; $dy = 0
+            if ($d.through -eq 'x') { $dx = 1 } else { $dy = 1 }
+            Get-Dev '/doors?shut=1' | Out-Null
+            Start-Sleep 1
+            Get-Dev "/place?floor=$($d.floor)&x=$([double]$d.x - 2 * $dx)&y=$([double]$d.y - 2 * $dy)&bearing=$(Bearing $dx $dy)&pitch=0&hold=1" | Out-Null
+            Start-Sleep 2   # the player's trail, which the game's monsters follow out of sight (a shut door hides them), is laid now and then
+            Get-Dev "/thing?id=door-walker&floor=$(Name $d.floor)&x=$([double]$d.x + 1.5 * $dx)&y=$([double]$d.y + 1.5 * $dy)&xa=0&ya=0&za=0&hostile=1&alert=1&freeze=0" | Out-Null
+            $tried++
+            for ($s = 0; $s -lt 15; $s++) {
+                Start-Sleep 1
+                $q = (Get-Dev '/thing?id=door-walker' | ConvertFrom-Json).thing
+                if (-not $q) { break }
+                if ((([double]$q.local[0] - [double]$d.x) * $dx + ([double]$q.local[1] - [double]$d.y) * $dy) -lt -0.3 -and $q.floor -eq (Name $d.floor)) { $came++; break }
+            }
+        }
+        Check "a monster comes through a shut door to the player ($came of $tried)" ($came -ge $tried - 1)
+    }
+    Get-Dev '/monsters?on=0' | Out-Null
+    Check "a shut door stops the player ($stopped of $i), an open one does not ($through of $i; $($where -join '; '))" ($stopped -eq $i -and $through -eq $i)
+}
 }
 
 if ($Parts -contains 'chase') {
@@ -311,6 +383,7 @@ function Clear-Screens { for ($i = 0; $i -lt 3; $i++) { if (-not (Get-Dev '/over
 function Chase($what, $place, $from, $put, $to, $want, $seconds, $near) {
     Clear-Screens
     Get-Dev '/chase?clear=1' | Out-Null
+    Get-Dev '/doors?shut=1' | Out-Null   # every door on its way is one it has to open
     Get-Dev "/place?$place&pitch=-15&hold=1" | Out-Null
     Start-Sleep 1
     $q = Get-Dev "/chase?put=$put&from=$from&to=$to&near=$near" | ConvertFrom-Json
@@ -328,9 +401,9 @@ function Chase($what, $place, $from, $put, $to, $want, $seconds, $near) {
     Out-Result "  $what`: $($q.put.name) put on $put, $($q.put.walkToWay) steps from its way, $($q.put.stepsToPlayer) cells to walk to the player: $(if ($ok) { 'reached the player' } else { 'NOT there' }) in $([Math]::Round($clock.Elapsed.TotalSeconds)) s$(if ($c) { ", on $($c.floor), $($c.fromPlayer) away" } else { ', gone' })"
     return [bool]$ok
 }
-$chaseRamps = @($ramps | Select-Object -First 6)
+$chaseAt = @($ramps | Select-Object -Skip $ChaseSkip -First $ChaseRamps)
 $ups = 0; $downs = 0; $twos = 0; $twoTries = 0
-foreach ($r in $chaseRamps) {
+foreach ($r in $chaseAt) {
     $k = [int]$r[0]; $b = Bearing $r[5] $r[6]
     if (Chase "up ramp to $(Name $k)" "floor=$k&x=$($r[1])&y=$($r[2])&bearing=$b" 2 (Name ($k + 1)) 30 (Name $k) 60 12) { $ups++ }
     if (Chase "down ramp to $(Name ($k + 1))" "floor=$($k + 1)&x=$($r[3])&y=$($r[4])&bearing=$(($b + 180) % 360)" 2 (Name $k) 30 (Name ($k + 1)) 60 12) { $downs++ }
@@ -339,8 +412,43 @@ foreach ($r in $chaseRamps) {
         if ($null -ne $got) { $twoTries++; if ($got) { $twos++ } }
     }
 }
-Check "chasers a layer below climb to the player ($ups of $($chaseRamps.Count))" ($ups -ge $chaseRamps.Count - 1)
-Check "chasers a layer above come down to the player ($downs of $($chaseRamps.Count))" ($downs -ge $chaseRamps.Count - 1)
+# Through doors: the player a layer up, at the head of the ramp nearest a door; a chaser put against it on the side further
+# from its way, the door shut. (Another monster resting right behind a door still holds a chaser: Escape.standsIn.)
+$through = 0; $sent = 0; $held = @()
+foreach ($d in @((Get-Dev '/doors?shut=1' | ConvertFrom-Json).doors)) {
+    if ($sent -ge $ChaseRamps) { break }
+    $k = [int]$d.floor
+    $r = @($p.ramps | Where-Object { [int]$_[0] -eq $k - 1 } | Sort-Object { [Math]::Abs([double]$_[3] - $d.x) + [Math]::Abs([double]$_[4] - $d.y) })[0]
+    if (-not $r) { continue }
+    $dx = 0; $dy = 0
+    if ($d.through -eq 'x') { $dx = 1 } else { $dy = 1 }
+    Clear-Screens
+    Get-Dev "/place?floor=$($k - 1)&x=$($r[1])&y=$($r[2])&bearing=0&pitch=0&hold=1" | Out-Null
+    Start-Sleep -Milliseconds 300
+    $near = (Get-Dev "/chase?wayat=$(Name $k),$([double]$d.x - $dx),$([double]$d.y - $dy)" | ConvertFrom-Json).wayat
+    $far = (Get-Dev "/chase?wayat=$(Name $k),$([double]$d.x + $dx),$([double]$d.y + $dy)" | ConvertFrom-Json).wayat
+    if ($near.way -ne $far.way -or $near.steps -eq $far.steps) { continue }
+    $side = 1; if ($near.steps -gt $far.steps) { $side = -1 }
+    Get-Dev '/chase?clear=1' | Out-Null
+    Get-Dev '/doors?shut=1' | Out-Null
+    Start-Sleep 1
+    $q = Get-Dev "/chase?put=$(Name $k)&from=2&to=60&near=60" | ConvertFrom-Json
+    if (-not $q.put) { continue }
+    Get-Dev "/thing?id=$($q.put.id)&floor=$(Name $k)&x=$([double]$d.x + 1.5 * $side * $dx)&y=$([double]$d.y + 1.5 * $side * $dy)&xa=0&ya=0&za=0&alert=1" | Out-Null
+    $sent++
+    $got = $false
+    for ($s = 0; $s -lt 10 -and -not $got; $s++) {
+        Start-Sleep -Milliseconds 700
+        Clear-Screens
+        $t = (Get-Dev "/thing?id=$($q.put.id)" | ConvertFrom-Json).thing
+        if (-not $t) { break }
+        $got = $t.floor -ne (Name $k) -or ((([double]$t.local[0] - $d.x) * $dx + ([double]$t.local[1] - $d.y) * $dy) * $side) -lt -0.4
+    }
+    if ($got) { $through++ } else { $held += "$($q.put.name) at $(Name $k) $($d.x),$($d.y)" }
+}
+if ($sent) { Check "chasers open the shut doors on their way ($through of $sent; $($held -join '; '))" ($through -ge $sent - 1) }
+Check "chasers a layer below climb to the player ($ups of $($chaseAt.Count))" ($ups -ge $chaseAt.Count - 1)
+Check "chasers a layer above come down to the player ($downs of $($chaseAt.Count))" ($downs -ge $chaseAt.Count - 1)
 Check "chasers two layers below climb to the player ($twos of $twoTries)" ($twos -ge $twoTries - 1)
 # The escape's own: the undead come round the player, on ground a chaser may stand on, not in sight nor too near.
 Get-Dev "/place?floor=0&x=$($p.start[0])&y=$($p.start[1])&bearing=0&pitch=0&hold=1" | Out-Null
