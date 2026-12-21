@@ -97,6 +97,7 @@ final class ThingsSeen {
         PerspectiveCamera camera = renderer.camera;
         float eyeX = camera.position.x, eyeY = camera.position.y, eyeZ = camera.position.z;
         eyeHeight = eyeY;
+        thin = layout.thin();
         int asked = 0, pictures = 0, models = 0;
         boolean moved = false;
         try {
@@ -123,7 +124,7 @@ final class ThingsSeen {
             // Things kept with the map's pieces (the game's static sprites and models) are drawn with their piece:
             // the game skips the other floors' pieces altogether (FloorsProgram marks them out of view), so they
             // need no mark.
-            sortPieces(layout, level, own);
+            sortPieces(layout, level, own, eyeX, eyeZ);
             sortThings(layout, level.entities, own);
             sortThings(layout, level.non_collidable_entities, own);
 
@@ -197,8 +198,9 @@ final class ThingsSeen {
                     Integer before = haloSizes.get(a);
                     for (int i = before == null ? 0 : before; i < a.size; i++) shift(a.get(i), dx, dz);
                 }
-                // The game's static models on that floor (merged into its pieces), cut at its slabs as its walls are.
-                if (floorPieces.size > 0 && GlRenderer.worldShaderInfo != null) {
+                // The game's static models on that floor (merged into its pieces), cut at its slabs as its walls are; in
+                // thin layers only on floors within the far height, as small things are (a floor's props are many).
+                if (floorPieces.size > 0 && GlRenderer.worldShaderInfo != null && !(thin && farFloor(layout, floor))) {
                     FloorsProgram.storeyBandOf(floor);
                     GlRenderer.worldShaderInfo.begin();
                     for (int i = 0; i < floorPieces.size; i++) floorPieces.get(i).renderStaticMeshBatch(GlRenderer.worldShaderInfo);
@@ -232,7 +234,7 @@ final class ThingsSeen {
      * Works out, for each piece of the map, its floor and whether its things are drawn this frame: those of the
      * pieces FloorsProgram has just drawn, unless the dev server's /things has turned them off.
      */
-    private static void sortPieces(Layout layout, Level level, int own) throws Exception {
+    private static void sortPieces(Layout layout, Level level, int own, float eyeX, float eyeZ) throws Exception {
         piecesAcross = level.width / 17 + 1;
         piecesDown = level.height / 17 + 1;
         int count = piecesAcross * piecesDown;
@@ -255,9 +257,28 @@ final class ThingsSeen {
             if (x < 0 || y < 0 || px >= piecesAcross || py >= piecesDown) continue;
             int floor = pieceFloor[py * piecesAcross + px];
             if (floor == own) continue;
+            if (reach() > 0f && reachOf(x, y, eyeX - layout.shiftX(floor, own), eyeZ - layout.shiftY(floor, own)) > reach()) continue;
             pieceShown[py * piecesAcross + px] = true;
             pieces[floor].add(chunk);
         }
+    }
+
+    /**
+     * In a level of thin layers (Layout.thin), how far along the map, not counting height, another layer's piece may be
+     * from the eye and still have its things drawn. The view test doesn't know what hides what, so nearly every layer is
+     * in view somewhere through the slabs, and their things cost more than the rest of the frame; another layer is seen
+     * only through an opening, and a thing far along it only down a long line through one. Other levels have no limit.
+     */
+    static float REACH_THIN = 22f;
+
+    private static float reach() {
+        return thin ? REACH_THIN : 0f;
+    }
+
+    /** How far a piece of the map (its corner x, y; 17 squares a side) is from a place, along the map. */
+    private static float reachOf(int x, int y, float px, float py) {
+        float ax = Math.max(0f, Math.max(x - px, px - (x + 17))), ay = Math.max(0f, Math.max(y - py, py - (y + 17)));
+        return (float) Math.sqrt(ax * ax + ay * ay);
     }
 
     private static int floorOfPiece(Layout layout, int x, int y) {
@@ -303,12 +324,29 @@ final class ThingsSeen {
      * (counted in floors, the grass two floors up popped out at a crossing that made it three).
      */
     static float FAR_HEIGHT = 17.5f;
+    /**
+     * The same in a level of thin layers: two layers up or down (they are 2 apart). Nine layers each way were in reach
+     * at 17.5, and the maze in layers, dressed and filled, ran at a third less with them all drawn. There the props of a
+     * floor's pieces are left out past it too (farFloor).
+     */
+    static float FAR_HEIGHT_THIN = 4.5f;
+    private static boolean thin;
+
+    private static float farHeight() {
+        return thin ? FAR_HEIGHT_THIN : FAR_HEIGHT;
+    }
+
+    /** Whether a floor's whole band is further above or below the eye than the far height. */
+    private static boolean farFloor(Layout layout, int floor) {
+        float low = layout.bandLow(floor), high = layout.bandHigh(floor);
+        return eyeHeight > high + farHeight() || eyeHeight < low - farHeight();
+    }
 
     /** The eye's height this frame. */
     private static float eyeHeight;
 
     private static boolean far(Entity e) {
-        return Math.abs(e.z - eyeHeight) > FAR_HEIGHT;
+        return Math.abs(e.z - eyeHeight) > farHeight();
     }
 
     private static boolean glows(Entity e) {

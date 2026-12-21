@@ -95,9 +95,11 @@ import java.util.concurrent.TimeUnit;
  *   /thingcross?id=X&dir=down|up             moves a thing to the floor below (above) now, as a crossing does
  *   /freeze?on=0|1&id=X                      things hold still (take no turns), all of them or one (&clear=1
  *                                            forgets the ones set one by one)
- *   /seen?on=0|1&far=17.5                    drawing the other floors' things moved into place, off or on; how far
- *                                            above or below the eye only glowing small things are drawn (999: all); last
- *                                            frame's figures
+ *   /seen?on=0|1&far=17.5&farThin=4.5&reach=22  drawing the other floors' things moved into place, off or on; how
+ *                                            far above or below the eye only glowing small things are drawn (999: all;
+ *                                            farThin in thin layers, where a floor's props are left out past it too);
+ *                                            in thin layers, how far along the map another layer's pieces have their
+ *                                            things drawn (0: no limit); last frame's figures
  *   /turns?on=0|1                            other floors' things taking their turns with the player moved to
  *                                            the stacked spot, off (the game's own way) or on
  *   /hear?floor=B&x=10&y=10&feet=&radius=12  puts a silent test sound there; /hear alone gives its volume and pan

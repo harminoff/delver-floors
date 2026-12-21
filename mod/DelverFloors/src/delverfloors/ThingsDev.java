@@ -89,8 +89,10 @@ final class ThingsDev {
         if (path.equals("/seen")) {
             ThingsSeen.on = !"0".equals(s(ask, "on", "1"));
             if (has(ask, "far")) ThingsSeen.FAR_HEIGHT = Float.parseFloat(ask.get("far"));
-            return String.format(Locale.ROOT, "{\"seen\":%b,\"farHeight\":%.1f,\"thingsAsked\":%d,\"picturesMoved\":%d,\"modelsDrawn\":%d,\"ms\":%.3f}",
-                    ThingsSeen.on, ThingsSeen.FAR_HEIGHT, ThingsSeen.thingsAsked, ThingsSeen.picturesMoved, ThingsSeen.modelsDrawn, ThingsSeen.millis);
+            if (has(ask, "farThin")) ThingsSeen.FAR_HEIGHT_THIN = Float.parseFloat(ask.get("farThin"));
+            if (has(ask, "reach")) ThingsSeen.REACH_THIN = Float.parseFloat(ask.get("reach"));
+            return String.format(Locale.ROOT, "{\"seen\":%b,\"farHeight\":%.1f,\"farHeightThin\":%.1f,\"reachThin\":%.1f,\"thingsAsked\":%d,\"picturesMoved\":%d,\"modelsDrawn\":%d,\"ms\":%.3f}",
+                    ThingsSeen.on, ThingsSeen.FAR_HEIGHT, ThingsSeen.FAR_HEIGHT_THIN, ThingsSeen.REACH_THIN, ThingsSeen.thingsAsked, ThingsSeen.picturesMoved, ThingsSeen.modelsDrawn, ThingsSeen.millis);
         }
         if (path.equals("/turns")) {
             Things.stackedTurns = !"0".equals(s(ask, "on", "1"));
