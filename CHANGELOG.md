@@ -58,8 +58,8 @@
     there from its lair has gone home.
   - **A castle rises out of the hill** as the ground splits, a cold fire on each of its four towers. Each place laid to rest
     puts one out and brings down a length of its wall, and the fourth opens its gate: walk into it to go in.
-  - **The castle's lord.** With the gate open the elder has a last task: go in and slay him. Four small floors of the dead lie
-    under the gate, and the lich sits at the bottom, twice as hard to kill as the game's own, with four of his dead about him.
+  - **The castle's lord.** With the gate open the elder has a last task: go in and slay him. The castle is gone up, not
+    down: four small floors of the dead, from the gatehouse through the garrison and the great hall to his chambers, and the lich sits at the top, twice as hard to kill as the game's own, with four of his dead about him.
   - **An ending.** With the lord slain and the elder told, the sky clears and the castle is the town's, and yours: its towers
     are lit, and some of the townsfolk have made a camp before its gate, by the fire to rest and wake by there where death is not
     the end. The game goes on: the board, the traders and the ways far out are there as before.

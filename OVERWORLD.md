@@ -1201,7 +1201,7 @@ to slay, an ending, and a game that goes on after it. `STORY.md` is the story's 
 
 - **The castle behind the gate** (`Overworld.behind`, `OverworldCastle.FLOORS`): **4 floors** in place of 6, of the smallest size,
   the storeys Gatehouse, Lord's Chambers, Cisterns and Crypts. There is no fire below, so a death at the bottom is the whole
-  way down again. **The dead hold it** (`Settings.dead`, `Castle.theDead`): the game's own undead, skeletons, their
+  way down again. (Since the twentieth step it is gone up, and its storeys are others.) **The dead hold it** (`Settings.dead`, `Castle.theDead`): the game's own undead, skeletons, their
   mages (none on the first floor), minions and skulls, 9 on the first floor and 2 more on each below it; left to itself the
   game would have put 86 in it. The theme is the castle's own, stone and timber, with the dead in it and not the game's
   `UNDEAD` rooms, so it is still a castle someone lived in.
@@ -1399,3 +1399,28 @@ first room inside; the way out. From no side is there open ground to see inside 
 - **What the folk say when spoken to** in a game being played was read and not seen: the keys sent to the window did not reach it.
 - **Not tried**: the test's parts on any seed but 9, Safe Return's words at the ending, Delver HD, a controller, and a whole
   run of `test-overworld.ps1`, left for when the user asks for no more changes.
+
+## Up, not down (2026-12-22, twentieth step)
+
+On the same branch. The user: "for this castle, we start at the top and go down, like a dungeon. But a castle goes up, can we reverse it so
+it's like we go up it four floors and back down?"
+
+- **The castle behind the gate is gone up** (`Settings.rises`, set in `Overworld.behind`): in on the lowest floor, up a corner tower at a time
+  through the Gatehouse, the Garrison and the Great Hall to the Lord's Chambers, and down again to the way out. More of the dead on each
+  floor up, and no casters on the first, as before. `CASTLE.md` has how it is laid.
+- **The lord's hall** is a room of its own in place of the crypt's: raised, carpeted, a seat against a wall, braziers and paintings.
+- **A short way down**: his floor has a gallery over the great hall, which can be jumped from.
+- **The words** say up and top: the elder's, the quest log's, the story's page and the message on going in. The map counts floors from the gate,
+  and no longer marks or lists an orb, which this castle never had. The log's "Deepest floor" doesn't count the castle's floors.
+- **A castle gone into before this keeps the way it was made**, going down, though the words now say up.
+
+| | What was seen |
+|---|---|
+| Plans, outside the game | 600 castles gone up, of 1 to 16 floors and every size: none failed, every room joined. 12 that go down, drawn before and after: the same |
+| `test-styles.ps1`, as the story has it, seeds 9 and 47, 4 floors | Passed: in on the lowest floor, the lord's place on the highest, every square walked both ways, each stair both ways with no crossing seen, the jump into the great hall, the map |
+| `test-overworld.ps1 -Seed 9 -Parts ending` | Passed: in on floor 1, the lord (level 14, 122 life) on floor 4, 66 monsters in all, saved and loaded inside, the ending |
+| `test-death.ps1 -Seed 9 -Parts castle` | Passed: fallen at the top, woken at the gate, the dead back, then not back once he is slain |
+
+**Weak, or not tried**: nobody has played it. All four floors have the dungeon's looks now, where the cisterns and the crypts each had their own.
+There are no windows, so nothing inside shows how high one is. The `castle` part (the gate walked into) was not run again, as nothing outdoors
+but words changed. The Custom Game window's castle still goes down.

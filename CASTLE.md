@@ -146,6 +146,19 @@ Some of it was proved on castles laid the second way, which is gone; it says whe
 ## In an Adventure
 
 It is the last place of the story, behind the gate of the castle outdoors (`OverworldCastle`, `Overworld.behind`; `OVERWORLD.md`,
-seventeenth step): 4 floors (Gatehouse, Lord's Chambers, Cisterns, Crypts) of size 3, about 1,040 to 1,380 squares each, with
-`Settings.dead`: the game's undead in place of its other monsters, 9 on the first floor and 2 more on each below (`Castle.theDead`), 51 to 54 in all.
-There is no orb; its boss is the castle's lord. Walked from the gate to him and back on seeds 9 and 1.
+seventeenth and twentieth steps): 4 floors of size 3, about 930 to 1,220 squares each, with
+`Settings.dead`: the game's undead in place of its other monsters, 9 on the first floor and 2 more on each after it (`Castle.theDead`).
+There is no orb; its boss is the castle's lord.
+
+**It is gone up** (`Settings.rises`, 2026-12-22): the start and the way out are on the lowest floor, and the lord's hall, where the orb
+would be, on the highest. The storeys are those of a castle standing on the ground (`CastlePlan.RISING`): the Gatehouse, the Garrison, the
+Great Hall, the Lord's Chambers, all of the dungeon's looks. The floors are laid in the map as ever, floor A the highest, so crossing,
+drawing and the chasers' ways are the same; only the order the plan is made in is turned (`start`, `end`, `before`, a floor's way `on`).
+The lord's floor has a gallery over the great hall, which can be jumped down into on the way out, and his hall (`lordhall`) is carpeted, with a
+seat against a wall. The map counts floors from the gate. A castle that goes down is laid exactly as before. It isn't in the Custom Game
+window: there the orb would be at the top, and the chase has only been tried with the player climbing.
+
+```
+.\tools\test-styles.ps1 -Level castle -Seed 9 -Floors 4 -Settings 'size=3;dead=true;rises=true;chase=0' -Parts goal,stairs,map
+java -cp <the compiled mod> delverfloors.CastlePlan map 9 4 3 1 1 2 up
+```

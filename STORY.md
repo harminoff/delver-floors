@@ -2,7 +2,7 @@
 
 What the story of an Adventure is, and how it is built. It was a plan first (2026-12-21), written after a first play in
 which the elder's first quest was to kill bats and the only wand in the pack was a greater fire wand; all of the plan is
-built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to nineteenth steps. Nobody has
+built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to twentieth steps. Nobody has
 played it from start to end yet.
 
 ## The story
@@ -20,8 +20,9 @@ Four acts and an ending. Every Adventure has it.
    four places. A place whose two tasks are both paid is *laid to rest*: what was slain there stays down, and one of the
    castle's four wards breaks (a tower's fire goes out and a length of its wall falls), and the player's
    pack is given another place, five more than at the start by the end of it. The fourth opens its gate.
-4. **The castle.** The elder's last task: go in and slay its lord. Behind the gate are four small floors of the dead, the
-   gatehouse, the lord's chambers, the cisterns and the crypts, with the lich at the bottom, four of his dead about him.
+4. **The castle.** The elder's last task: go in and slay its lord. Behind the gate are four small floors of the dead, gone
+   up: the gatehouse, the garrison, the great hall and the lord's chambers, with the lich at the top, four of his dead about
+   him. Then down again and out.
 
 **The ending.** The lord slain and the elder told, the sky clears and a card tells what came of it. The castle is the town's
 and the player's: fires on its towers again, and before its gate four of the town's folk, round the fire to rest by and wake
@@ -91,7 +92,7 @@ What a death is (`OverworldDeath`, `Settings.death`) is chosen as an Adventure i
   asks for that is locked away is not carried, and is never given twice.
 - **Laid to rest means its monsters stay dead.** With Lost and Found a place's monsters come back at each rest, until it
   is laid to rest. The castle's do until its lord is slain; the lord himself never comes back.
-- **No fire below.** A death at the bottom of the castle is the whole way down again from the fire at its gate, so it has
+- **No fire inside.** A death at the top of the castle is the whole way up again from the fire at its gate, so it has
   four small floors and not the six it first had.
 - **A pack lying where the castle rises** or a wall falls is moved to open ground beside it.
 
