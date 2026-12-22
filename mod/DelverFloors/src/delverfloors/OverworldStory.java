@@ -774,7 +774,7 @@ final class OverworldStory {
     private static String[] told(Player p) {
         int act = act(p);
         if (ended(p)) return new String[] {"The Sky Clears", p.seenMessages.containsKey(NO_CASTLE) ? "All the places by the town are laid to rest. The ground is still, and the sky over the town is clear again."
-                : "The lord of the castle is slain, and the sky over the town is clear again. The castle on the hill is the town's now, and yours. " + (OverworldDeath.wakes(p) ? "A fire burns in its court to rest by." : "Its torches are lit.")};
+                : "The lord of the castle is slain, and the sky over the town is clear again. The castle on the hill is the town's now, and yours. " + (OverworldDeath.wakes(p) ? "A fire burns before its gate to rest by." : "Its torches are lit.")};
         if (act <= QUIET) return new String[] {"A Quiet Town", "You came to this town a stranger, looking for work. It is a quiet place: the elder in the square has odd jobs for a newcomer, and nothing has troubled anyone here in years."};
         if (act == SPLIT) return new String[] {"The Day the Ground Split", "The ground shook and split. The old ways under the hills are open, the sky has turned, and looters came into the town in the uproar. See them off, and speak to the elder."};
         boolean castle = !p.seenMessages.containsKey(NO_CASTLE);

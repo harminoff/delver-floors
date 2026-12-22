@@ -22,7 +22,7 @@ import java.util.Random;
  * sky down to any roof that is lower than the sky (OVERWORLD.md).
  */
 final class OverworldTown {
-    /** The one who plays in the square, until the castle is the town's: then they play in its court (OverworldCastle). */
+    /** The one who plays in the square, until the castle is the town's: then they play before its gate (OverworldCastle). */
     static final String MUSICIAN = "dfo-musician";
 
     /** Squares out from the middle to the end of each street, and to the side of the square. */

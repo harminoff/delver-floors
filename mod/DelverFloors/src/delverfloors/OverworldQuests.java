@@ -529,7 +529,7 @@ final class OverworldQuests {
         castle(all, castle);
         for (Quest q : all) if (castle.key.equals(q.key) && q.state == 2) {
             said.add("\"Look up. The sky is clearing. I had forgotten the colour of it.\"");
-            said.add("\"The castle stands empty, and it is ours now, and yours. " + (OverworldDeath.wakes(g.player) ? "There is a fire in its court: rest by it when you like, and wake by it, should the worst happen."
+            said.add("\"The castle stands empty, and it is ours now, and yours. " + (OverworldDeath.wakes(g.player) ? "There is a fire before its gate: rest by it when you like, and wake by it, should the worst happen."
                     : "Some of us have gone up to light its torches and keep it.") + "\"");
             OverworldStory.ending(g);
             return false;

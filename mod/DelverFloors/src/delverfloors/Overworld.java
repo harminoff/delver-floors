@@ -137,11 +137,12 @@ final class Overworld {
         return o;
     }
 
-    private static boolean saidName;
+    /** The entrance's name now shown, or null: gone on with for as long as nothing else has been said over it. */
+    private static String nameShown;
 
     /**
      * Back out of an entrance: the game stands the player where they went in, touching the warp and facing as they last
-     * did inside. Stood in the cave's mouth instead, facing out (every mouth opens to the south).
+     * did inside. Stood in the cave's mouth instead, or before the castle's gate, facing out (every one opens to the south).
      */
     static void cameOut(Main main, Game g) {
         TriggeredWarp nearest = null;
@@ -170,12 +171,12 @@ final class Overworld {
         OverworldCastle.everyFrame(g);
         OverworldStore.everyFrame(g);
         // Near an entrance, its name is shown (unless the game is saying something else).
-        if ((Game.message.size == 0 || saidName) && Main.PLAY) {
-            saidName = false;
+        if ((Game.messageTimer <= 0f || Game.message.size == 1 && Game.message.get(0).equals(nameShown)) && Main.PLAY) {
+            nameShown = null;
             for (TriggeredWarp w : warps(g.level)) {
                 if (Math.abs(p.x - w.x) > 3.5f || p.y < w.y || p.y > w.y + 6f) continue;
                 Game.ShowMessage(w.levelName, 0.3f, 1f);
-                saidName = true;
+                nameShown = w.levelName;
             }
         }
         if (!p.isHoldingOrb) return;

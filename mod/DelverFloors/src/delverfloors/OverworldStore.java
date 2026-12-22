@@ -41,7 +41,7 @@ import java.util.Map;
  *
  * The strongbox: Bran the smith stands in the square, by the town's fire where the land has one and by the elder where it
  * has none. Once the looters have been through the town he offers to make the player a strongbox and stand it there, for
- * gold, once. After the ending a second stands in the castle's court beside its fire, for nothing, and opens on the same
+ * gold, once. After the ending a second stands before the castle's gate, by the fire there, for nothing, and opens on the same
  * things. What is in it is kept on the player (seenMessages, saved with them), a thing to a line, written as the pack a
  * fallen player leaves is (OverworldDeath): so a death leaves it be, and with One Life it goes with the save.
  *
@@ -49,7 +49,7 @@ import java.util.Map;
  * quest asks here first (holds, count), so none is given twice.
  */
 final class OverworldStore {
-    /** The land's record of where the strongbox is to stand; the smith; the strongboxes (0 the square's, 1 the court's); what those are made of. */
+    /** The land's record of where the strongbox is to stand; the smith; the strongboxes (0 the square's, 1 the castle's); what those are made of. */
     static final String PLACE = "dfo-store", SMITH = "dfo-store-smith", BOX = "dfo-store-box-", PART = "dfo-store-part";
     /** On the player: what is stored, whether the square's is paid for, and how many places the pack has been given. */
     private static final String KEPT = "dfo-store-kept", BOUGHT = "dfo-store-bought", POCKETS = "dfo-store-pockets";
@@ -94,9 +94,9 @@ final class OverworldStore {
     static String page(Player p) {
         int given = Main.number(p.seenMessages.get(POCKETS), 0);
         String said = given <= 0 ? "" : " Your pack holds " + things(given) + " more than it did.";
-        boolean court = OverworldStory.ended(p) && !p.seenMessages.containsKey(OverworldStory.NO_CASTLE);
-        if (bought(p)) said += " Your strongbox stands in the town's square" + (court ? ", and another in the castle's court with the same things in it." : ".");
-        else if (court) said += " A strongbox of yours stands in the castle's court.";
+        boolean castle = OverworldStory.ended(p) && !p.seenMessages.containsKey(OverworldStory.NO_CASTLE);
+        if (bought(p)) said += " Your strongbox stands in the town's square" + (castle ? ", and another before the castle's gate with the same things in it." : ".");
+        else if (castle) said += " A strongbox of yours stands before the castle's gate.";
         return said;
     }
 
@@ -413,7 +413,7 @@ final class OverworldStore {
         level.SpawnEntity(trigger(BOX + n, "Open your strongbox", x, y, ground + 0.5f, 0.34f, 0.6f));
         level.needsSaving = true;
         listed = false;
-        Main.log(String.format(Locale.ROOT, "a strongbox stands in the %s at (%.1f, %.1f)", n == 0 ? "town's square" : "castle's court", x, y));
+        Main.log(String.format(Locale.ROOT, "a strongbox stands %s at (%.1f, %.1f)", n == 0 ? "in the town's square" : "before the castle's gate", x, y));
     }
 
     private static void part(Level level, String mesh, float scale, float x, float y, float z, float lean, float turn) {
@@ -430,8 +430,8 @@ final class OverworldStore {
         level.SpawnEntity(m);
     }
 
-    /** The castle is the town's: a strongbox in its court, that nobody asks gold for (OverworldCastle.furnish). */
-    static void court(Level level, float x, float y, float ground) {
+    /** The castle is the town's: a strongbox before its gate, that nobody asks gold for (OverworldCastle.furnish). */
+    static void castle(Level level, float x, float y, float ground) {
         stand(level, 1, x, y, ground);
     }
 
@@ -468,7 +468,7 @@ final class OverworldStore {
                     : ". Leave in it what you cannot carry. Nobody opens it but you.\""));
             words.add("\"It costs " + PRICE + " gold.\"");
         } else if (OverworldStory.ended(p) && OverworldCastle.record(g.level) != null) {
-            words.add("\"There is one for you up in the castle's court now, and it opens on the same things as this. A smith must have some secrets.\"");
+            words.add("\"There is one for you up by the castle's gate now, and it opens on the same things as this. A smith must have some secrets.\"");
         } else words.add("\"There it stands. Nobody opens it but you.\"");
         said = String.join(" ", words);
         return words;
@@ -589,15 +589,15 @@ final class OverworldStore {
             OverworldStoreWindow.open(g, true);
         }
         float[] at = outdoors ? place(g.level) : null;
-        Entity smith = outdoors ? find(g.level, SMITH) : null, square = outdoors ? find(g.level, BOX + 0) : null, court = outdoors ? find(g.level, BOX + 1) : null;
+        Entity smith = outdoors ? find(g.level, SMITH) : null, square = outdoors ? find(g.level, BOX + 0) : null, castle = outdoors ? find(g.level, BOX + 1) : null;
         String look = ask.get("look");
-        Entity to = "court".equals(look) ? court : "smith".equals(look) ? smith : "square".equals(look) ? square : null;
+        Entity to = "castle".equals(look) ? castle : "smith".equals(look) ? smith : "square".equals(look) ? square : null;
         if (to != null) lookAt(main, g, to);
         StringBuilder out = new StringBuilder("{\"outdoors\":").append(outdoors).append(",\"act\":").append(OverworldStory.act(g)).append(",\"price\":").append(PRICE).append(",\"holds\":").append(HOLDS);
         out.append(",\"gold\":").append(p.gold).append(",\"offered\":").append(outdoors && offered(g)).append(",\"bought\":").append(bought(p));
         out.append(",\"did\":").append(DevServer.list(did)).append(",\"said\":").append(DevServer.quote(said)).append(",\"window\":").append(OverworldStoreWindow.isOpen());
         out.append(",\"smith\":").append(at(smith)).append(",\"place\":").append(at == null ? "null" : String.format(Locale.ROOT, "[%.1f,%.1f,%.2f]", at[0], at[1], at[2]));
-        out.append(",\"square\":").append(at(square)).append(",\"court\":").append(at(court));
+        out.append(",\"square\":").append(at(square)).append(",\"castle\":").append(at(castle));
         int parts = 0;
         if (outdoors) for (Array<Entity> list : Dungeon.lists(g.level)) for (int i = 0; i < list.size; i++) if (PART.equals(list.get(i).id)) parts++;
         out.append(",\"parts\":").append(parts).append(",\"stored\":[");
