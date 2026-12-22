@@ -19,9 +19,8 @@ start from: what it is, how to run it, the code, what is proved and what is weak
   whatever the storey's theme has. Each is 17 squares a side with a ring of wall round it and its ways in at the middle of
   its sides, so in the castle that ring *is* the wall it shares with its neighbours, with one of the castle's doors where a
   way in was. They bring their own shapes, heights, water, props, lights and monsters.
-- **Towers at the corners**, standing out of the keep. A stair winds down inside one of them from each floor to the
-  next, round a solid middle, never in the tower the last one came down, so every floor has to be crossed. The other
-  towers are rooms.
+- **Towers at the corners.** A stair winds down inside one of them from each floor to the next, round a solid middle, never
+  in the tower the last one came down, so every floor has to be crossed.
 - **A landing at each stair**: a room as big as one of the game's, bent round the stair's tower, with a row of pillars down
   the middle of each arm and tables or goods between them.
 - **Halls two floors high**: a hole in the upper floor with a gallery round it, looked down into (and jumped into) from
@@ -45,29 +44,27 @@ start from: what it is, how to run it, the code, what is proved and what is weak
 
 From the settings alone, with nothing of the game's in it, so that the level, the chasers' ways, the map and a loaded
 save each make it again, and it can be swept outside the game. **Changing how it is laid changes castles already saved**,
-so a new way needs a number of its own: `Settings.castle` 1 is the first, with none of the game's rooms, which a castle
-saved without the setting goes on being; 2 has them for about a third of each floor, as many as fitted a keep laid
-otherwise; 3, new ones', is laid for them.
+so a new way needs a number of its own: `Settings.castle` is 3. The first two ways (1, with none of the game's rooms, and
+2, with about a third of each floor) are gone, and a castle saved with one is not kept as it was.
 
-**The third way** (`grid`): a floor is 3, 4 or 5 places a side, each of 15 squares, which with the wall round it is one of the
+A floor is 3, 4 or 5 places a side, each of 15 squares, which with the wall round it is one of the
 game's rooms exactly. A stair's tower stands in a corner place, whose landing is bent round it (`landing`); a hall two floors
 high fills a place; the start and the orb's room have one each, the orb's the furthest from the stair (`farthest`); the rest
 are the game's rooms but for those kept for the castle's own (`layPlaces`), which are packed with a storey's suites as below.
 At medium that is 12 or 13 places of 16, 78% of the floor. Counted by the room it is less, 58% (70% with many), as the
-castle's own rooms are small: every closet and stair counts as one. Then steps 4 and 5 below.
+castle's own rooms are small: every closet and stair counts as one.
 
-**The first two ways:**
+In order:
 
-1. The towers and their stairs, then the halls two floors high, then the start and the orb's room.
-2. Places for the game's rooms (`layHandmade`): where at least one side, better two or three, can have a door at its middle.
-   The plan doesn't know the rooms, which come from the game's files (and other mods'): only where one goes and which sides
-   have a door.
+1. The towers and their stairs with their landings, then the start, the halls two floors high and the orb's room.
+2. The places for the game's rooms. The plan doesn't know the rooms, which come from the game's files (and other mods'):
+   only where one goes and which sides have a door.
 3. The storey's suites, largest room first, then more of its rooms until nothing more fits, each where it touches the
    most wall already there.
 4. Rooms grow into the gaps left, and the smallest gaps become closets.
 5. Doorways: a suite's own, then as few as join every room, then some for ways round. A floor whose way on is under 4 rooms
-   long, or with a room that matters not joined, is laid again, up to 60 times, giving up one of the game's rooms every 12
-   (`withHandmade`): with many of them in 16 floors, throwing the whole castle away each time never finished.
+   long, or with a room that matters not joined, is laid again, up to 60 times (`withHandmade`):
+   with many of the game's rooms in 16 floors, throwing the whole castle away each time never finished.
 
 ## How one of the game's rooms is put in (`CastleRooms`)
 
@@ -85,9 +82,9 @@ Only what can be seen from the eye is drawn, on the player's own floor and the o
 uses (README, "Drawing only what can be seen"). It began here, following the plan's doorways (one castle went from 280 frames a
 second to 563); lines through the map's own squares do better still (442 to 528 over 64 places in seed 9's castle, the same day).
 
-A shut door is a wall to it only if nothing shows through or round it, so the castle's own doorways are made for that: the
-third way's are a door's height, 1, and a room is only used if the ground inside leaves the tallest monster (0.8) room under
-the lintel. The first two ways' are a tenth higher than a door, and the gap over it is seen through.
+A shut door is a wall to it only if nothing shows through or round it, so the castle's own doorways are made for that:
+they are a door's height, 1, and a room is only used if the ground inside leaves the tallest monster (0.8) room under the
+lintel.
 
 ## How to run it
 
@@ -111,13 +108,13 @@ java -cp <the compiled mod> delverfloors.CastlePlan map 9 8 4           # one pl
 
 ## What is proved
 
-Of the third way, unless it says otherwise:
+Some of it was proved on castles laid the second way, which is gone; it says where:
 
 - **Plans**: 336 swept, of 1 to 16 floors, every size, and few, normal and many of the game's rooms: none failed, every room of
-  every floor joined. Castles laid the first two ways come out as they did.
+  every floor joined.
 - **The walk to the orb and back, and to every square of its own rooms**: on seeds 2 (1 floor), 5 (large), 14 (crypt
   looks), 21 (16 floors), 33 (sewer looks, few) and 47, as it is now; and before the landings had pillars on 8 (ruins, many), 9, 47
-  (cave) and 61 (small). Of the second way seed 616300, of the first seed 12.
+  (cave) and 61 (small).
 - **The stairs, the halls and the map**: on seed 47, and before the pillars on 5 (large, but for the map), 9 and 33 (sewer). A crossing on a stair changes the picture by 0.007 to 0.06 of 255.
 - **The escape**: on seed 47, and before the pillars on 5 (large) and 9: the boss, orb and door, the chasers climbing the stairs, a
   save mid-escape, and the win.
@@ -132,10 +129,10 @@ Of the third way, unless it says otherwise:
 ## What is weak
 
 - **Hardly played.** The user liked the first version, but found its rooms boxy, which the game's rooms are for, and asked for
-  more of them after the second. The third way has not been played yet.
+  more of them after the second. The third, as it is now, has not been played yet.
 - **The game's rooms repeat.** It has about 78 of its dungeon, 32 of its sewer, 17 of its cave and 15 of its ruins, and a castle of 8
   medium floors has 100 places, so one all of sewer, cave or ruins looks shows each several times, turned otherwise.
-- The third way's floors are a grid of squares, plain to see on the map.
+- The floors are a grid of squares, plain to see on the map.
 - The castle's own rooms are still plain boxes, but for the landings.
 - The game's rooms have their own ledges, pools and shut-off corners, some not walked to; `/goal` counts them apart
   (`notWalkedInTheGamesRooms`).

@@ -43,8 +43,8 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **Water, lava and particles** show on other floors (`test-water.ps1`).
 - **The generated dungeon** was run with 3, 8 and 16 floors. Its ways down are holes with no way back up.
 - **The maze has rooms and set pieces**: furnished rooms of 30 kinds, the game's own hand-made rooms, and passages of
-  many kinds, and our caverns reaching through the floors (`Settings.maze` 3). The first, plain maze is kept for games
-  saved with it (`Settings.maze`).
+  many kinds, and our caverns reaching through the floors (`Settings.maze` 3, the lowest there is:
+  1 and 2, the first ways, are gone, and a game saved with one is not kept as it was).
 - **Passages over and under each other** (`CROSSOVER.md`): a plan for the maze, and its first step proved by the weave
   test (`Weave`, `test-weave.ps1`): one floor with a gallery layer, a passage over another and a bridge over a tall
   room, crossing invisible on every ramp and in a fall off the bridge. Its second step, the `Layout` changes (a storey of
@@ -69,7 +69,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **The castle** (2026-12-21, not released, its first version tried by the user; `Castle`, `DELVERFLOORS_LEVEL=castle`, 1 to 16 floors, 8 by
   default; the Custom Game window's **The Castle**): a keep packed with rooms that share their walls, with no passages, each floor
   a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 3;
-  1, without them, and 2, a third, are kept for castles saved so). **`CASTLE.md` is its doc.**
+  1 and 2, the first ways, are gone). **`CASTLE.md` is its doc.**
   Proved with `test-styles.ps1 -Level castle`.
 - **Only what can be seen is drawn** in any level of floors (`SightLines`, 2026-12-21, not on Steam yet): lines from the eye
   through the map's squares, stopped by rock, slabs and shut doors. The Layered Maze went from 291 frames a second to 663, the
@@ -455,7 +455,7 @@ Levels:
 
 - The maze's plan (`Maze.plan`, with `MazeShape`) is made again from the settings alone, by `Ways`, `/mazemap`, `/goal` and a
   loaded save: anything in it must come from the seed, never from the level. Changing how it is laid changes saved mazes
-  under the player, so a new way needs a new `Settings.maze` number and the old way kept.
+  under the player, so a new way needs a new `Settings.maze` number; an old way may go while the mod is in beta.
 - The game's hand-made rooms are 17 squares a side, their ways in three squares wide at the middle of a side, which is
   six of the maze's cells. `Level.paste` and `rotate90` do the placing.
 - The game's chasm floor is a picture of its own (`t1` 37) whose tile data darkens it, kills (`hurts` 1000) and puts the
