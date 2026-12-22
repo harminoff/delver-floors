@@ -315,8 +315,8 @@ final class OverworldCastle {
         Level level = l.level;
         int r = c.r;
         track(l, c);
-        // Nor on the way up to its gate.
-        for (int v = r + 2; v <= r + APRON + 1; v++) for (int u = -5; u <= 5; u++) l.blocked[l.sq(c.x + u, c.y + v)] = true;
+        // The flat ground round it is kept clear too, and the way up to its gate: the story's woodlot looks for just such ground.
+        for (int v = -r - APRON - 1; v <= r + APRON + 1; v++) for (int u = -r - APRON - 1; u <= r + APRON + 1; u++) l.blocked[l.sq(c.x + u, c.y + v)] = true;
         Plan stones = plan(c, -1);
         apply(level, c, stones, null, 1f);
         java.util.Random dice = new java.util.Random(Dungeon.mix(l.seed, 801, 0));
@@ -387,6 +387,7 @@ final class OverworldCastle {
             int x = i % n, y = i / n;
             if (l.biome[i] == OverworldLand.ROAD || l.biome[i] == OverworldLand.TOWN || l.biome[i] == OverworldLand.BUILT || l.biome[i] == OverworldLand.WATER) continue;
             l.clean[i] = true;
+            l.blocked[i] = true;   // nor is anything put on the way up: the woodlot and the pond are, after this
             if (l.roll(x, y, 51) < 0.7f) l.level.tiles[i].floorTex = (byte) (l.roll(x, y, 52) < 0.5f ? 41 : 49);
             l.trackSquares++;
         }
