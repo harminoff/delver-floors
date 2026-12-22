@@ -191,9 +191,18 @@ function Chore-Paid($job, $gives, $row) {
     foreach ($g in $gives) { if (@($pack | Where-Object { $_ -match $g }).Count -lt 1) { $script:choreFail += "the $($job.type) of $($job.what) gave no $g (the pack: $($pack -join ', '))" } }
     $row
 }
-# The test's player drinks, eats and drops nothing, so the elder's jobs and quests fill the pack's 23 places: some of what
-# they would have used by then is taken out when fewer than 4 are free.
-function Make-Room { if ($storied -and (Ask '/quests').packFree -lt 4) { Ask '/chores?room=6' | Out-Null } }
+# The test's player drinks, eats and drops nothing, so the elder's jobs, the quests and the notices fill the pack's 23
+# places: before each, some of the potions and food they would have used by then is taken out when fewer than 4 are free.
+# Each time is counted (the results' roomMade), and a pack still full after it is a failure of its own, told as that.
+$r.roomMade = @()
+function Make-Room($for) {
+    $free = (Ask '/quests').packFree
+    if ($free -ge 4) { return }
+    $used = (Ask '/chores?room=6').used
+    $now = (Ask '/quests').packFree
+    $script:r.roomMade += "before ${for}: $free places free, $used things used, $now free"
+    if ($now -lt 2) { $script:fail += "no room could be made in the pack before ${for}: $now places free, $used things used" }
+}
 function Do-Chores([bool]$full) {
     $script:choreFail = @()
     $out = [ordered]@{}
@@ -496,7 +505,7 @@ try {
     for ($step = 0; $step -lt $chain.Count; $step++) {
         $held = (Ask '/quests').held
         if (-not $held) { $fail += "step ${step}: the elder gave no task"; break }
-        Make-Room
+        Make-Room "step $step of the chain"
         # What it pays was chosen as it was asked (an item, or the gold doubled): read now, not from the chain as begun.
         $quest = @((Ask '/quests').quests) | Where-Object { $_.type -eq $held.type -and $_.key -eq $held.key } | Select-Object -First 1
         if ($held.type -eq 'clear') {
@@ -704,7 +713,7 @@ try {
         if ($k -lt 0) { $k = $round % 3 }
         $q = $b.notices[$k]
         $row = [ordered]@{ round = $round; slot = $k; type = $q.type; key = $q.key; need = $q.need; what = $q.what; reward = $q.gold; from = $q.from; pays = $q.pays; brief = $q.brief }
-        Make-Room
+        Make-Room "round $round of the board"
         $row.packFree = (Ask '/quests').packFree
         if ($q.state -eq 0) { $row.asked = (Ask "/boardtake?n=$k").said }
         Start-Sleep 2   # the watch sees the beasts alive before any is killed
@@ -780,7 +789,9 @@ try {
     }
     $b = Ask '/board'
     Start-Sleep 1
-    if ((Ask '/questtrack').visible) { $fail += 'tasks on screen with none in hand' }
+    # (The elder's own may be: after the first jobs without the chain, his first lair is in hand.)
+    $tr = Ask '/questtrack'
+    if ($tr.visible -and (-not (Ask '/quests').held -or @($tr.lines | Where-Object { $_ -like 'Notice: *' }).Count)) { $fail += "tasks on screen with none in hand: $($tr.lines -join ' / ')" }
     $r.boardEnd = [ordered]@{ kindsDone = @($done.Keys); posted = $b.posted; paid = $b.paid; townsfolk = $b.townsfolk; gold = $b.gold; boardPaid = $boardPaid }
     foreach ($kind in 'clear', 'kill', 'deep', 'gather', 'rescue', 'deliver') { if (-not $done.ContainsKey($kind)) { $fail += "the board never gave a $kind" } }
     if ($done.ContainsKey('rescue') -and $b.townsfolk -lt 1) { $fail += 'no one rescued is in the town' }
