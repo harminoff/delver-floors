@@ -14,25 +14,22 @@ import java.util.Random;
  * it, so that the level, the chasers' ways, the map and a loaded save each make it again, and it can be swept outside the
  * game (main).
  *
- * 1. The keep is the same square on every floor, with a tower at each corner standing out of it. A stair winds down
- *    inside one of the towers from each floor to the next, never the tower the last one came down, most often the one
- *    across the keep from it. The other towers are rooms.
+ * 1. The keep is the same square on every floor: a square of places, each the size of one of the game's rooms, side by
+ *    side with the walls between them shared. A stair winds down inside a tower at one of its corners from each floor to
+ *    the next, never at the corner the last one came down, most often at the one across the keep from it; the rest of a
+ *    corner's place with a stair in it is a room bent round the tower.
  * 2. Each floor is a storey of the castle with a use (STOREYS), in the order one would go down through them: the gatehouse,
  *    the great hall, the lord's chambers, the garrison, the cellars, the cisterns, the dungeons, the crypts.
- * 3. Halls two floors high: the same rectangle on two floors, the upper a gallery round a hole over the lower.
- * 4. Places for the game's own hand-made rooms (`pieces` of them a floor, HANDMADE), 17 squares a side with their walls.
- *    Which room goes in one is the builder's to choose (CastleRooms); the plan says only where, and which of its sides have
- *    a door, always at the middle, where those rooms have their ways in.
- * 5. A storey's suites are laid next (a kitchen with its pantry and buttery beside it), then more rooms of its kind
- *    until nothing more fits, each where it touches the most wall already there. Then rooms grow into what gaps are left,
- *    and the smallest gaps become closets, some of them behind a hidden door.
+ * 3. Halls two floors high: the same place on two floors, the upper a gallery round a hole over the lower.
+ * 4. Most of the other places have one of the game's own hand-made rooms in (layPlaces, HANDMADE), 17 squares a side with
+ *    their walls. Which room goes in one is the builder's to choose (CastleRooms); the plan says only where, and which of
+ *    its sides have a door, always at the middle, where those rooms have their ways in.
+ * 5. The start's place and what few others are the castle's own are filled with rooms: a storey's suites are laid first
+ *    (a kitchen with its pantry and buttery beside it), then more rooms of its kind until nothing more fits, each where it
+ *    touches the most wall already there. Then rooms grow into what gaps are left, and the smallest gaps become closets,
+ *    some of them behind a hidden door.
  * 6. Doors: a suite's own first, then as few as join every room, then some more for ways round. A room that only serves
  *    another (LEAVES) has one door and is never the way on.
- *
- * From Settings.castle 3 (`grid`) the keep is a square of places, each the size of one of the game's rooms, side by side
- * with the walls between them shared, and most of them have one of those rooms in (layPlaces). A place at a corner has a
- * stair's tower with a room bent round it; a hall two floors high fills one; the start's and what few are the castle's own
- * are filled with a suite as above.
  */
 final class CastlePlan {
     /** Height from one floor to the next, and where the bands are split and a body crosses, below the floor above: as the maze. */
@@ -45,7 +42,7 @@ final class CastlePlan {
     /** What a square is, while rooms are laid. */
     private static final byte FREE = 0, WALL = 1, ROOM = 2;
     /** What a room is for. */
-    static final int PLAIN = 0, START = 1, ORB = 2, GALLERY = 3, HALL = 4, STAIR = 5, TURRET = 6, CLOSET = 7, HANDMADE = 8, LANDING = 9;
+    static final int PLAIN = 0, START = 1, ORB = 2, GALLERY = 3, HALL = 4, STAIR = 5, CLOSET = 7, HANDMADE = 8, LANDING = 9;
     /** One of the game's rooms is so wide inside its outer ring, which is the wall it shares with its neighbours; its ways in are so far along that ring. */
     static final int SHORTEST = 4;   // the fewest rooms from the way in to the way on, if it can be had
     static final int INSIDE = Maze.PIECE_WIDE - 2, WAY0 = 7, WAY1 = 9;
@@ -78,7 +75,7 @@ final class CastlePlan {
         return new Want(set, a0, a1, b0, b1, near);
     }
 
-    /** A storey: its name, the game's theme it is made in, its hall two floors high, its towers' rooms, its suites, what fills the rest. */
+    /** A storey: its name, the game's theme it is made in, its hall two floors high, the rooms bent round its stairs' towers, its suites, what fills the rest. */
     static final class Storey {
         final String name, theme, hall;
         final String[] towers;
@@ -361,13 +358,12 @@ final class CastlePlan {
 
     final long seed;
     final int floors, part, lo, hi, tangle, wells;
-    /** How many of the game's rooms a floor is to have (0 in a castle laid the first way). */
+    /** How many of a floor's places have one of the game's rooms in: 1 about half of them, 2 nearly all, 3 all there are. */
     final int pieces;
-    /** Whether the keep is laid as places for the game's rooms, `side` of them a side; then `pieces` is 1 about half of them, 2 nearly all, 3 all there are. */
-    final boolean grid;
+    /** So many places a side. */
     private final int side;
     /** How far a tower stands out of the keep, and how wide a gallery is round its hole. */
-    final int out, rim;
+    private static final int OUT = 1, RIM = 3;
     final Floor[] floor;
     final Stair[] stairs;
     final List<Hole> holes = new ArrayList<Hole>();
@@ -380,38 +376,28 @@ final class CastlePlan {
         return -0.5f - DROP * k;
     }
 
-    private CastlePlan(long seed, int floors, int size, int tangle, int wells, int pieces, boolean grid) {
+    private CastlePlan(long seed, int floors, int size, int tangle, int wells, int pieces) {
         this.seed = seed;
         this.floors = floors;
         this.tangle = tangle;
         this.wells = wells;
         this.pieces = pieces;
         part = 17 * size;
-        this.grid = grid;
         side = size;
-        out = grid ? 1 : 2;
-        rim = grid ? 3 : 2;
         int wide = PLACE * side - 1;
-        lo = grid ? (part - wide) / 2 : 4 + 2 * (size - 3);
-        hi = grid ? lo + wide - 1 : part - 1 - lo;
+        lo = (part - wide) / 2;
+        hi = lo + wide - 1;
         floor = new Floor[floors];
         stairs = new Stair[Math.max(0, floors - 1)];
     }
 
     static CastlePlan plan(Settings s) {
-        if (s.castle >= 3) return plan(s.seed, s.floors, s.size, s.tangle, s.wells, s.chambers + 1, true);
-        return plan(s.seed, s.floors, s.size, s.tangle, s.wells, s.castle == 2 ? pieces(s.size, s.chambers) : 0, false);
+        return plan(s.seed, s.floors, s.size, s.tangle, s.wells, s.chambers + 1);
     }
 
-    /** How many of the game's rooms to a floor of a size, laid the second way: few, a third of the floor or so, or as many as go in. */
-    static int pieces(int size, int many) {
-        int normal = 2 * (size - 2);
-        return many == 0 ? size - 2 : many == 1 ? normal : normal * 2;
-    }
-
-    static CastlePlan plan(long seed, int floors, int size, int tangle, int wells, int pieces, boolean grid) {
+    static CastlePlan plan(long seed, int floors, int size, int tangle, int wells, int pieces) {
         for (int attempt = 0; attempt < 100; attempt++) {
-            CastlePlan c = new CastlePlan(seed, floors, size, tangle, wells, pieces, grid);
+            CastlePlan c = new CastlePlan(seed, floors, size, tangle, wells, pieces);
             String wrong = c.lay(attempt);
             if (wrong == null) return c;
             Integer n = why.get(wrong);
@@ -465,14 +451,8 @@ final class CastlePlan {
             f.storey = storeyOf(k, floors);
             f.room = new int[part * part];
             Arrays.fill(f.room, -1);
-            byte[] u = used[k] = new byte[part * part];
-            Arrays.fill(u, WALL);
-            if (grid) continue;
-            for (int y = lo; y <= hi; y++) for (int x = lo; x <= hi; x++) u[at(x, y)] = FREE;
-            for (int t = 0; t < 4; t++) {
-                int tx = towerX(t), ty = towerY(t);
-                for (int y = ty - 1; y <= ty + TOWER; y++) for (int x = tx - 1; x <= tx + TOWER; x++) u[at(x, y)] = WALL;
-            }
+            used[k] = new byte[part * part];
+            Arrays.fill(used[k], WALL);
         }
         // The way in is in the middle of the west side, so the first stair is in one of the east towers.
         int last = -1;
@@ -490,12 +470,11 @@ final class CastlePlan {
             Collections.shuffle(sets, r);
             for (int t = 0; t < 4; t++) {
                 boolean down = tower[k] == t, up = k > 0 && tower[k - 1] == t;
-                if (grid && !down && !up) continue;
-                if (grid) landing(f, t, sets.get(t % sets.size()));
-                Room q = add(f, towerX(t), towerY(t), TOWER, TOWER, down || up ? STAIR : TURRET, down ? "stairsdown" : up ? "stairsup" : sets.get(t % sets.size()));
+                if (!down && !up) continue;
+                landing(f, t, sets.get(t % sets.size()));
+                Room q = add(f, towerX(t), towerY(t), TOWER, TOWER, STAIR, down ? "stairsdown" : "stairsup");
                 if (down) f.down = q.id;
                 if (up) f.in = q.id;
-                if (!down && !up) continue;
                 Stair s = stairs[down ? k : k - 1];
                 for (int y = q.y0; y <= q.y1; y++) {
                     for (int x = q.x0; x <= q.x1; x++) {
@@ -506,14 +485,12 @@ final class CastlePlan {
                 }
             }
         }
-        int w = 7 + r.nextInt(2), d = 7 + r.nextInt(3), top = (lo + hi) / 2 - d / 2 + r.nextInt(5) - 2;
-        if (grid) {
-            // In the first of the places down the west side's middle, its door out of the keep in the wall; the rest of the place is the castle's own.
-            int row = (side - 1) / 2 + (side % 2 == 0 ? r.nextInt(2) : 0);
-            clear(floor[0], 0, row);
-            top = lo + PLACE * row + 1 + r.nextInt(INSIDE - 1 - d);
-        }
-        Room start = add(floor[0], grid ? lo + 1 : lo, top, w, d, START, "gatehouse");
+        int w = 7 + r.nextInt(2), d = 7 + r.nextInt(3);
+        r.nextInt(5);   // not used, but thrown: without it every seed's castle would be another
+        // In the first of the places down the west side's middle, its door out of the keep in the wall; the rest of the place is the castle's own.
+        int row = (side - 1) / 2 + (side % 2 == 0 ? r.nextInt(2) : 0);
+        clear(floor[0], 0, row);
+        Room start = add(floor[0], lo + 1, lo + PLACE * row + 1 + r.nextInt(INSIDE - 1 - d), w, d, START, "gatehouse");
         startRoom = start.id;
         floor[0].in = start.id;
         if (!layHalls(r)) return "no place for a hall two floors high";
@@ -521,18 +498,12 @@ final class CastlePlan {
             Floor f = floor[floors - 1];
             Room in = f.rooms.get(f.in);
             float[] from = {(in.x0 + in.x1) / 2f, (in.y0 + in.y1) / 2f};
-            Room orb = grid ? farthest(f, from, r) : put(f, "orbhall", ORB, 11, 11, null, from, r);
+            Room orb = farthest(f, from, r);
             if (orb == null) return "no place for the orb";
             orbRoom = orb.id;
         }
         for (Floor f : floor) {
-            if (pieces > 0) {
-                String wrong = withHandmade(f, attempt);
-                if (wrong != null) return wrong;
-                continue;
-            }
-            fill(f, new Random(Dungeon.mix(seed, 810 + attempt, f.index)));
-            String wrong = shapeAndJoin(f, new Random(Dungeon.mix(seed, 1010 + attempt, f.index)));
+            String wrong = withHandmade(f, attempt);
             if (wrong != null) return wrong;
         }
         used = null;
@@ -540,14 +511,14 @@ final class CastlePlan {
     }
 
     private int towerX(int t) {
-        return t % 2 == 0 ? lo - out : hi + out - TOWER + 1;
+        return t % 2 == 0 ? lo - OUT : hi + OUT - TOWER + 1;
     }
 
     private int towerY(int t) {
-        return t / 2 == 0 ? lo - out : hi + out - TOWER + 1;
+        return t / 2 == 0 ? lo - OUT : hi + OUT - TOWER + 1;
     }
 
-    // ---- places, each the size of one of the game's rooms (Settings.castle 3)
+    // ---- places, each the size of one of the game's rooms
 
     /** Whether nothing is in a place yet. */
     private boolean empty(int k, int i, int j) {
@@ -625,7 +596,7 @@ final class CastlePlan {
     }
 
     /**
-     * The halls two floors high: a rectangle free on both floors, the upper floor's a gallery two squares wide round the
+     * The halls two floors high: a place empty on both floors, the upper floor's a gallery three squares wide round the
      * hole over the lower's hall. Few: from the first floor to the second (the great hall, looked down into from the
      * gatehouse), and every third floor from there; many: from every floor. The last one's hall, if it is on the last
      * floor, is the orb's.
@@ -634,19 +605,15 @@ final class CastlePlan {
         if (wells == 0) return true;
         for (int k = 0; k + 1 < floors; k += wells == 1 ? 3 : 1) {
             boolean orb = k + 2 == floors;
-            int w = 9 + r.nextInt(3), d = 11 + r.nextInt(3);
-            if (orb) w = Math.max(w, 11);
-            if (r.nextBoolean()) {
-                int t = w;
-                w = d;
-                d = t;
-            }
-            if (grid) w = d = INSIDE;
-            int bestX = -1, bestY = -1, step = grid ? PLACE : 1;
+            // Not used, but thrown: without them every seed's castle would be another.
+            r.nextInt(3);
+            r.nextInt(3);
+            r.nextBoolean();
+            int w = INSIDE, d = INSIDE, bestX = -1, bestY = -1;
             float best = -1e9f;
-            for (int y = lo; y + d - 1 <= hi; y += step) {
-                for (int x = lo; x + w - 1 <= hi; x += step) {
-                    if (grid ? !empty(k, (x - lo) / PLACE, (y - lo) / PLACE) || !empty(k + 1, (x - lo) / PLACE, (y - lo) / PLACE) : !fits(k, x, y, w, d) || !fits(k + 1, x, y, w, d)) continue;
+            for (int y = lo; y + d - 1 <= hi; y += PLACE) {
+                for (int x = lo; x + w - 1 <= hi; x += PLACE) {
+                    if (!empty(k, (x - lo) / PLACE, (y - lo) / PLACE) || !empty(k + 1, (x - lo) / PLACE, (y - lo) / PLACE)) continue;
                     // Away from where the player comes onto the upper floor, and not always against the wall.
                     Room in = floor[k].rooms.get(floor[k].in);
                     float far = (float) Math.hypot(x + w / 2f - (in.x0 + in.x1) / 2f, y + d / 2f - (in.y0 + in.y1) / 2f);
@@ -668,7 +635,7 @@ final class CastlePlan {
             Room hall = add(floor[k + 1], bestX, bestY, w, d, orb ? ORB : HALL, orb ? "orbhall" : floor[k + 1].storey.hall);
             gallery.mostW = gallery.mostD = hall.mostW = hall.mostD = 0;   // the two stay the same
             if (orb) orbRoom = hall.id;
-            holes.add(new Hole(k, bestX + rim, bestY + rim, w - 2 * rim, d - 2 * rim, gallery.id, hall.id));
+            holes.add(new Hole(k, bestX + RIM, bestY + RIM, w - 2 * RIM, d - 2 * RIM, gallery.id, hall.id));
         }
         return true;
     }
@@ -676,7 +643,7 @@ final class CastlePlan {
     /**
      * A floor with places for the game's rooms, laid until its rooms join: such big rooms, with a door only at the middle of
      * a side, shut a stair or another room in far oftener than the castle's own do, and a floor laid again costs less than a
-     * castle. Tried often enough without luck, with one fewer of them.
+     * castle.
      */
     private String withHandmade(Floor f, int attempt) {
         List<Room> rooms = new ArrayList<Room>();
@@ -694,66 +661,13 @@ final class CastlePlan {
                 System.arraycopy(u, 0, used[f.index], 0, u.length);
             }
             long lot = Dungeon.mix(seed, 1210 + attempt, f.index + 100 * again);
-            if (grid) layPlaces(f, new Random(lot));
-            else layHandmade(f, Math.max(0, pieces - again / 12), new Random(lot));
+            layPlaces(f, new Random(lot));
             fill(f, new Random(Dungeon.mix(lot, 1, 0)));
             wrong = shapeAndJoin(f, new Random(Dungeon.mix(lot, 2, 0)));
             // Through two or three big rooms a floor could be crossed at once, so a way on that is too short is laid again too.
             if (wrong == null && (again >= 40 || f.rooms.get(f.down >= 0 ? f.down : orbRoom).far >= SHORTEST)) return null;
         }
         return wrong;
-    }
-
-    /**
-     * The places for the game's own rooms: where at least two of their sides can have a door at the middle, else one, with
-     * few gaps left round them and not always against the keep's wall. As many as fit, up to what was asked for.
-     */
-    private void layHandmade(Floor f, int pieces, Random r) {
-        int k = f.index, n = INSIDE;
-        for (int laid = 0; laid < pieces; laid++) {
-            int bestX = -1, bestY = -1;
-            float best = -1e9f;
-            for (int y = lo; y + n - 1 <= hi; y++) {
-                for (int x = lo; x + n - 1 <= hi; x++) {
-                    if (used[k][at(x, y)] != FREE || !fits(k, x, y, n, n)) continue;
-                    int ways = 0;
-                    for (int side = 0; side < 4; side++) if (wayOn(f, x, y, side)) ways++;
-                    if (ways == 0) continue;
-                    float score = 1.5f * touching(k, x, y, n, n) - 3f * gaps(k, x, y, n, n) + 1.2f * Math.min(3, ways) + r.nextFloat() * 1.5f;
-                    if (score <= best) continue;
-                    best = score;
-                    bestX = x;
-                    bestY = y;
-                }
-            }
-            if (bestX < 0) return;
-            Room q = add(f, bestX, bestY, n, n, HANDMADE, "handmade");
-            q.mostW = q.mostD = 0;
-        }
-    }
-
-    /** Whether something could be got to from the middle of a side (0 north, 1 east, 2 south, 3 west) of one of the game's rooms: a room there already, or ground enough for one. */
-    private boolean wayOn(Floor f, int x0, int y0, int side) {
-        int dx = Maze.SIDES[side][0], dy = Maze.SIDES[side][1], n = INSIDE;
-        for (int o = WAY0 - 1; o < WAY1; o++) {
-            // The first square beyond the wall.
-            int x = dx == 0 ? x0 + o : dx > 0 ? x0 + n + 1 : x0 - 2, y = dy == 0 ? y0 + o : dy > 0 ? y0 + n + 1 : y0 - 2;
-            if (x < 1 || y < 1 || x >= part - 1 || y >= part - 1) return false;
-            byte[] u = used[f.index];
-            if (u[at(x, y)] == ROOM) {
-                Room q = f.rooms.get(f.room[at(x, y)]);
-                int along = dx == 0 ? x - q.x0 : y - q.y0;
-                if (q.what == STAIR) {
-                    Stair s = stairAt(f.index, x, y);
-                    if (s.level(x, y) != (s.upper == f.index ? 0 : RISES)) continue;
-                } else if (q.what == HANDMADE && (along < WAY0 - 1 || along >= WAY1)) continue;
-                return true;
-            }
-            int deep = 0;
-            while (deep < 4 && u[at(x + dx * deep, y + dy * deep)] == FREE) deep++;
-            if (deep >= 4) return true;
-        }
-        return false;
     }
 
     /** Whether a room's inside would be free there, with no other room's inside against it. */
@@ -810,10 +724,10 @@ final class CastlePlan {
     }
 
     /**
-     * Puts a room of a size where it touches the most wall and leaves the fewest gaps: beside another, if one is given, or
-     * as far as may be from a place. Null if there is none.
+     * Puts a room of a size where it touches the most wall and leaves the fewest gaps: beside another, if one is given.
+     * Null if there is no place for it.
      */
-    private Room put(Floor f, String set, int what, int w, int d, Room beside, float[] awayFrom, Random r) {
+    private Room put(Floor f, String set, int what, int w, int d, Room beside, Random r) {
         int k = f.index, bx = -1, by = -1, bw = 0, bd = 0;
         float best = -1e9f;
         for (int turn = 0; turn < (w == d ? 1 : 2); turn++) {
@@ -823,7 +737,6 @@ final class CastlePlan {
                     if (used[k][at(x, y)] != FREE || !fits(k, x, y, ww, dd)) continue;
                     if (beside != null && sharing(f, x, y, ww, dd, beside) < 2) continue;
                     float score = 4f * touching(k, x, y, ww, dd) - 3f * gaps(k, x, y, ww, dd) + r.nextFloat() * 0.9f;
-                    if (awayFrom != null) score += 6f * (float) Math.hypot(x + ww / 2f - awayFrom[0], y + dd / 2f - awayFrom[1]) / (hi - lo);
                     if (score <= best) continue;
                     best = score;
                     bx = x;
@@ -847,7 +760,7 @@ final class CastlePlan {
         for (int tries = 0; tries < 3; tries++) {
             // As big as asked, then as small.
             int a = tries == 0 ? between(w.a0, w.a1, r) : w.a0, b = tries == 0 ? between(w.b0, w.b1, r) : tries == 1 ? w.b0 : Math.max(w.a0, w.b0 - 1);
-            Room q = put(f, w.set, PLAIN, a, Math.max(a, b), beside, null, r);
+            Room q = put(f, w.set, PLAIN, a, Math.max(a, b), beside, r);
             if (q == null) continue;
             for (Want n : w.near) want(f, n, q, r);
             return q;
@@ -889,7 +802,7 @@ final class CastlePlan {
         for (int[] s : sizes) {
             for (; ; ) {
                 boolean small = s[0] * s[1] >= 15;
-                Room q = put(f, small ? f.storey.rest[r.nextInt(f.storey.rest.length)].set : "closet", small ? PLAIN : CLOSET, s[0], s[1], null, null, r);
+                Room q = put(f, small ? f.storey.rest[r.nextInt(f.storey.rest.length)].set : "closet", small ? PLAIN : CLOSET, s[0], s[1], null, r);
                 if (q == null) break;
             }
         }
@@ -912,7 +825,7 @@ final class CastlePlan {
             List<Room> order = new ArrayList<Room>(f.rooms);
             Collections.shuffle(order, r);
             for (Room q : order) {
-                if (q.what == STAIR || q.what == TURRET || q.what == GALLERY || q.what == HALL || q.what == START || q.what == HANDMADE || q.what == LANDING) continue;
+                if (q.what == STAIR || q.what == GALLERY || q.what == HALL || q.what == START || q.what == HANDMADE || q.what == LANDING) continue;
                 for (int side = 0; side < 4; side++) {
                     boolean across = side % 2 == 0;
                     if (across ? q.w() >= q.mostW : q.d() >= q.mostD) continue;
@@ -970,14 +883,14 @@ final class CastlePlan {
         int w = q.w(), d = q.d(), little = Math.min(w, d);
         String set = q.set;
         q.shape = MazeShape.RECT;
-        if (q.what == TURRET || set.equals("shrine") && little >= 6) q.shape = MazeShape.OCTAGON;
+        if (set.equals("shrine") && little >= 6) q.shape = MazeShape.OCTAGON;
         else if (q.what == ORB) q.shape = MazeShape.DAIS;
         else if (set.equals("training") || set.equals("arena")) q.shape = MazeShape.SUNKEN;
         else if (set.equals("temple") && little >= 7) q.shape = MazeShape.DAIS;
         else if (little >= 5 && (set.equals("cistern") || set.equals("bath"))) q.shape = MazeShape.POOL;
         else if (little >= 7 && Math.max(w, d) >= 9 && (set.equals("greathall") || set.equals("cellar") || set.equals("tombs") || set.equals("crypt") || set.equals("mess") || set.equals("torture"))) q.shape = MazeShape.PILLARS;
         // A room as big as its place has a pillar every four squares, three in from its walls: down the middle of a landing bent round its tower.
-        boolean posts = grid && (q.what == LANDING || q.what == START) && w == INSIDE && d == INSIDE && q.shape != MazeShape.SUNKEN && q.shape != MazeShape.DAIS;
+        boolean posts = (q.what == LANDING || q.what == START) && w == INSIDE && d == INSIDE && q.shape != MazeShape.SUNKEN && q.shape != MazeShape.DAIS;
         if (posts) q.shape = MazeShape.RECT;
         q.roof = q.what == STAIR || q.what == GALLERY || q.what == HALL || q.what == HANDMADE || q.what == LANDING ? 3.1f : little <= 3 ? 1.7f : little <= 5 ? 2.0f : little <= 7 ? 2.5f : 3.1f;
         int cut = q.shape == MazeShape.OCTAGON ? Math.max(1, little / 4) : 0;
@@ -994,7 +907,7 @@ final class CastlePlan {
                 boolean rock = ca + cb < cut;
                 int al = longX ? a : b, ac = longX ? cb : ca, run = longX ? w : d;
                 // In a hall two floors high they stand under the gallery's edge, which they hold up.
-                if (q.shape == MazeShape.PILLARS) rock = ac == (q.what == HALL ? rim - 1 : 2) && Math.min(al, run - 1 - al) >= 2 && (Math.min(al, run - 1 - al) - 2) % 3 == 0;
+                if (q.shape == MazeShape.PILLARS) rock = ac == (q.what == HALL ? RIM - 1 : 2) && Math.min(al, run - 1 - al) >= 2 && (Math.min(al, run - 1 - al) - 2) % 3 == 0;
                 if (posts) rock = e == 3 && (ca == 3 || ca == 7) && (cb == 3 || cb == 7);
                 if (rock) {
                     f.kind[i] = MazeShape.ROCK;
@@ -1065,8 +978,8 @@ final class CastlePlan {
         List<List<int[]>> pair = new ArrayList<List<int[]>>();
         int[] pairAt = new int[rooms * rooms];
         Arrays.fill(pairAt, -1);
-        for (int y = lo - out; y <= hi + out; y++) {
-            for (int x = lo - out; x <= hi + out; x++) {
+        for (int y = lo - OUT; y <= hi + OUT; y++) {
+            for (int x = lo - OUT; x <= hi + OUT; x++) {
                 if (f.kind[at(x, y)] != MazeShape.ROCK) continue;
                 for (int way = 0; way < 2; way++) {
                     int dx = 1 - way, dy = way;
@@ -1117,7 +1030,7 @@ final class CastlePlan {
         }
         // Ways round: more doors between rooms that are a long walk from each other.
         float share = tangle == 0 ? 0.1f : tangle == 1 ? 0.4f : 0.75f;
-        int most = tangle == 0 ? 6 : tangle == 1 && !grid ? 4 : 3;
+        int most = tangle == 0 ? 6 : 3;
         for (int[] o : order) {
             Room a = f.rooms.get(o[1]), b = f.rooms.get(o[2]);
             if (a.leaf() || b.leaf() || pair.get(o[0]).size() < 2) continue;
@@ -1203,7 +1116,7 @@ final class CastlePlan {
             for (int[] o : from) if (off(a, o) + off(b, o) < off(a, c) + off(b, c)) c = o;
         }
         int what = a.secret || b.secret ? HIDDEN : a.leaf() || b.leaf() ? DOOR : r.nextFloat() < 0.75f ? DOOR : OPEN;
-        if (arches && what != HIDDEN && !a.leaf() && !b.leaf() && a.what != STAIR && b.what != STAIR && (GRAND.contains(a.set) || GRAND.contains(b.set)) && r.nextFloat() < (grid ? 0.3f : 0.5f)) {
+        if (arches && what != HIDDEN && !a.leaf() && !b.leaf() && a.what != STAIR && b.what != STAIR && (GRAND.contains(a.set) || GRAND.contains(b.set)) && r.nextFloat() < 0.3f) {
             // An arch, where the next square along can be opened too.
             for (int[] o : from) if (o[2] == c[2] && o[0] == c[0] + c[3] && o[1] == c[1] + c[2]) what = ARCH;
         }
@@ -1212,8 +1125,8 @@ final class CastlePlan {
         for (int t = 0; t < (what == ARCH ? 2 : 1); t++) {
             int i = at(c[0] + t * c[3], c[1] + t * c[2]);
             f.kind[i] = MazeShape.DOOR;
-            // As high as a door, so that a shut one leaves no gap to see the next room through (SightLines); the first castles' were a tenth higher.
-            f.roof[i] = what == ARCH ? 1.6f : grid && what != OPEN ? 1f : Maze.DOORWAY;
+            // As high as a door, so that a shut one leaves no gap to see the next room through (SightLines).
+            f.roof[i] = what == ARCH ? 1.6f : what != OPEN ? 1f : Maze.DOORWAY;
         }
         return true;
     }
@@ -1374,14 +1287,13 @@ final class CastlePlan {
         return "";
     }
 
-    /** sweep FROM TO FLOORS SIZE [TANGLE WELLS PIECES], or map SEED FLOORS SIZE [TANGLE WELLS PIECES]: plans made outside the game. PIECES g1, g2 or g3 is a keep of places (`grid`). */
+    /** sweep FROM TO FLOORS SIZE [TANGLE WELLS PIECES], or map SEED FLOORS SIZE [TANGLE WELLS PIECES]: plans made outside the game. PIECES 1, 2 or 3 (`pieces`). */
     public static void main(String[] a) {
         boolean sweep = a[0].equals("sweep");
         int base = sweep ? 3 : 2;
-        int floors = Integer.parseInt(a[base]), size = Integer.parseInt(a[base + 1]), tangle = a.length > base + 2 ? Integer.parseInt(a[base + 2]) : 1, wells = a.length > base + 3 ? Integer.parseInt(a[base + 3]) : 1, pieces = a.length > base + 4 ? Integer.parseInt(a[base + 4].replace("g", "")) : 2;
-        boolean grid = a.length <= base + 4 || a[base + 4].startsWith("g");
+        int floors = Integer.parseInt(a[base]), size = Integer.parseInt(a[base + 1]), tangle = a.length > base + 2 ? Integer.parseInt(a[base + 2]) : 1, wells = a.length > base + 3 ? Integer.parseInt(a[base + 3]) : 1, pieces = a.length > base + 4 ? Integer.parseInt(a[base + 4]) : 2;
         if (!sweep) {
-            CastlePlan c = plan(Long.parseLong(a[1]), floors, size, tangle, wells, pieces, grid);
+            CastlePlan c = plan(Long.parseLong(a[1]), floors, size, tangle, wells, pieces);
             System.out.println(c.describe());
             for (int k = 0; k < floors; k++) System.out.println("floor " + k + ", " + c.floor[k].storey.name + "\n" + c.map(k));
             return;
@@ -1390,7 +1302,7 @@ final class CastlePlan {
         int failed = 0, bad = 0;
         for (long s = from; s <= to; s++) {
             try {
-                CastlePlan c = plan(s, floors, size, tangle, wells, pieces, grid);
+                CastlePlan c = plan(s, floors, size, tangle, wells, pieces);
                 String wrong = c.wrong();
                 if (!wrong.isEmpty()) bad++;
                 System.out.println(c.describe() + (wrong.isEmpty() ? "" : " WRONG: " + wrong));

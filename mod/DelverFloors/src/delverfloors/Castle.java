@@ -79,7 +79,7 @@ final class Castle {
                     Layout.name(k), f.storey.name, c.template[k].theme, f.walkedTo(), f.doors.size(), f.rooms.get(f.down >= 0 ? f.down : c.plan.orbRoom).far,
                     c.monsters[k], c.items[k], c.lights[k], c.doors[k], c.props[k], c.names(k)));
         }
-        if (c.plan.pieces > 0) Main.log("the game's rooms in the castle: " + c.rooms.refused + " tried and not used, " + c.rooms.empty + " places without one");
+        Main.log("the game's rooms in the castle: " + c.rooms.refused + " tried and not used, " + c.rooms.empty + " places without one");
         Main.log("the castle is " + c.level.width + " by " + c.level.height + " squares, " + c.plan.holes.size() + " halls two floors high, " + c.lightsShared
                 + " lights shared; made in " + (System.nanoTime() - began) / 1000000L + " ms");
         Main.log(c.layout.goal.toString());
