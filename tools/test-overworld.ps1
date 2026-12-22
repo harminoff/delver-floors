@@ -962,23 +962,23 @@ try {
     Ask "/shot?name=ow$Seed-end-story&frames=60" | Out-Null
     Ask '/questlog?shut=1&tab=current' | Out-Null
     $en.task = [ordered]@{ held = $q0.held; pays = "$($lq.reward) gold and $($lq.item)"; log = $log0.elder.title; onScreen = (Ask '/questtrack').lines; page = (Ask '/story').page }
-    if ($q0.held.type -ne 'slay' -or $q0.held.key -ne $k0.key -or $log0.elder.title -notmatch 'lord of the castle' -or "$($en.task.onScreen)" -notmatch 'lord of the castle' -or "$($en.task.page)" -notmatch 'lord sits at the bottom') { $fail += "the last task is not in hand, in the log, on the story's page or on screen: $($en.task | ConvertTo-Json -Compress -Depth 4)" }
+    if ($q0.held.type -ne 'slay' -or $q0.held.key -ne $k0.key -or $log0.elder.title -notmatch 'lord of the castle' -or "$($en.task.onScreen)" -notmatch 'lord of the castle' -or "$($en.task.page)" -notmatch 'lord sits at the top') { $fail += "the last task is not in hand, in the log, on the story's page or on screen: $($en.task | ConvertTo-Json -Compress -Depth 4)" }
     if (-not $k0.warp -or $k0.ours) { $fail += 'the castle is not open, or the town''s already' }
     End-Views 'before'
     Ask '/questsave' | Out-Null
     Restart
     Wait-Fade
     if ((Ask '/quests').held.key -ne $k0.key) { $fail += 'the last task was not kept over a save' }
-    # In: the game's dead and no others, the lord with his guard, no orb, and the way to him walked both ways.
+    # In: on the lowest floor, the lord on the highest; the game's dead and no others, his guard, no orb, and the way to him walked both ways.
     Clear-Screens
     Ask "/enter?n=$((Ask '/keep').entrance)" | Out-Null
     $in = Wait-Level $false
     Start-Sleep 1
     $goal = Ask '/goal'
     $boss = @((Ask '/boss').bosses)
-    $en.castle = [ordered]@{ key = $in.travelKey; floors = $in.floors; monsters = $in.monsters; kinds = @($in.monsterKinds | ForEach-Object { "$($_.n) $($_.name)" }) -join ', '; lord = "$($boss[0].name), level $($boss[0].level + 1), $($boss[0].hp) of $($boss[0].maxHp) life"; orbs = $in.orbsLying; squares = $goal.squares -join ', '; walkedBothWays = $goal.orbWalkedBothWays; stuck = $goal.stuck -join ', '; told = (Ask '/quests').watch.lastNews }
+    $en.castle = [ordered]@{ key = $in.travelKey; floors = $in.floors; monsters = $in.monsters; kinds = @($in.monsterKinds | ForEach-Object { "$($_.n) $($_.name)" }) -join ', '; lord = "$($boss[0].name), level $($boss[0].level + 1), $($boss[0].hp) of $($boss[0].maxHp) life"; orbs = $in.orbsLying; at = (Ask '/status').floor; lordAt = $goal.orb; wayOut = $goal.exit; squares = $goal.squares -join ', '; walkedBothWays = $goal.orbWalkedBothWays; stuck = $goal.stuck -join ', '; told = (Ask '/quests').watch.lastNews }
     $alive = @($in.monsterKinds | Where-Object { $_.name -notin 'SKELETON', 'SKELETON MINION', 'SKELETON MAGE', 'ANIMATED SKULL', 'LICH' })
-    if ($in.kind -ne 'castle' -or $in.travelKey -ne $k0.key -or $in.floors -ne 4 -or $alive.Count -or $boss.Count -ne 1 -or $boss[0].maxHp -lt 100 -or $in.orbsLying -ne 0 -or -not $goal.orbWalkedBothWays -or $in.monsters -gt 75) { $fail += "the castle behind the gate: $($en.castle | ConvertTo-Json -Compress)" }
+    if ($in.kind -ne 'castle' -or $in.travelKey -ne $k0.key -or $in.floors -ne 4 -or $alive.Count -or $boss.Count -ne 1 -or $boss[0].maxHp -lt 100 -or $in.orbsLying -ne 0 -or -not $goal.orbWalkedBothWays -or $en.castle.at -ne 'D' -or $goal.orb -notmatch '^A ' -or $goal.exit -notmatch '^D ' -or $in.monsters -gt 75) { $fail += "the castle behind the gate: $($en.castle | ConvertTo-Json -Compress)" }
     Ask "/shot?name=ow$Seed-end-in&frames=90" | Out-Null
     Ask '/freeze?on=1' | Out-Null
     if ($goal.orb -match '^(\w+) (\d+),(\d+)$') {

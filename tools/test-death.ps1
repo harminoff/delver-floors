@@ -13,7 +13,7 @@
 #            things, the rest is gone.
 #   dying    the game saved and closed while the player lies dying: started again, they wake by the fire, nothing taken twice.
 #   safe     Safe Return: woken by the town's fire (none rested at) with everything, and what was killed still dead.
-#   castle   the story's castle: a fall at the bottom of it with the elder's last task in hand; woken by the fire at its
+#   castle   the story's castle: a fall at the top of it with the elder's last task in hand; woken by the fire at its
 #            gate, the task still in hand, what was killed there back; its lord slain, a rest: none is back, twice; the story
 #            ended, and a fall in the land after the ending: woken by the fire before the castle's gate, among the folk there.
 #   one      One Life: no fires, and a death ends the game and deletes its save, as before there was a choice.
@@ -322,7 +322,7 @@ try {
         function Out-Again { Ask '/overlays?clear=1' | Out-Null; Ask '/leave' | Out-Null; for ($i = 0; $i -lt 60 -and -not (Ask '/overworld').outdoors; $i++) { Start-Sleep -Milliseconds 500 }; Start-Sleep 1 }
         Ask "/rest?n=$(Fire 'dfo-fire-castle')" | Out-Null
         Start-Sleep 1
-        # Four of the dead killed, and a fall at the bottom, by the lord.
+        # Four of the dead killed, and a fall at the top, by the lord.
         $in = Go-In $k.entrance
         $k1 = Ask '/questkill?n=4&kind=any'
         Start-Sleep 1
