@@ -48,7 +48,7 @@
 #             enchanted one, a wand with two charges, a potion and arrows put in, saved, started again and taken out as they
 #             were, the arrows to those already carried; the elder's apples and his parcel locked away (not counted, none
 #             given twice) and taken out; the pack's places, one as the elder has told of the day and one for each place
-#             laid to rest; the story ended, and the strongbox in the castle's court with the same things in it
+#             laid to rest; the story ended, and the strongbox before the castle's gate with the same things in it
 #
 # (The day comes with the last of the first jobs, and the chain after it: run without the part "chores", "event" and "chain"
 # do the jobs in short first.)
@@ -123,7 +123,7 @@ function Walk-At($at) {
     [double]($k.end -replace '^\(([^,]+), ([^,]+),.*$', '$2')
 }
 # A view of the castle, dx and dy squares from its middle and h over its ground (0: standing on the ground).
-$views = [ordered]@{ air = 16, 24, 9, 235, -12; front = 0, 21, 3, 270, 2; gate = 0, 'r+4.5', 0, 270, 0; court = 0, 3, 0, 90, 5; keep = 0, 2, 0, 270, 8; back = '-r-6', '-r-6', 8, 45, -10 }
+$views = [ordered]@{ air = 16, 24, 9, 235, -12; front = 0, 21, 3, 270, 2; gate = 0, 'r+4.5', 0, 270, 0; roofs = 0, 16, 15, 270, -40; left = -15, 17, 14, 310, -30; right = 15, -15, 14, 130, -30; back = '-r-6', '-r-6', 8, 45, -10 }
 function Stand-To($k, $v) {
     $at = @(foreach ($d in $v[0], $v[1]) { if ("$d" -match '^(-?)r([+-][\d.]+)$') { [double]"$($Matches[1])$($k.half)" + [double]$Matches[2] } else { [double]$d } })
     $h = if ($v[2]) { "&feet=$($k.ground + $v[2])&hold=1" } else { '' }
@@ -941,12 +941,12 @@ try {
     Clear-Screens
     Make-Room 'the last task'
     function End-Fps { Ask '/limit?fps=0' | Out-Null; [Math]::Round((Ask '/fps?seconds=3').fps) }
-    # From before the gate, from the air, in the court and in the town's square: the same before and after.
+    # From before the gate, from the air, over its roofs, beside the fire before it and in the town's square: the same before and after.
     function End-Views($tag) {
         $k = Ask '/keep'
         Ask '/monsters?on=0' | Out-Null
-        foreach ($n in 'air', 'front', 'court') { Stand-To $k $views[$n]; Start-Sleep -Milliseconds 800; Ask "/shot?name=ow$Seed-end-$tag-$n&frames=60" | Out-Null; if ($n -eq 'front') { $en."fpsFront$tag" = End-Fps } }
-        Ask "/place?floor=A&x=$($k.at[0] - 1.5)&y=$($k.at[1] + 6.5)&bearing=310&pitch=-2" | Out-Null
+        foreach ($n in 'air', 'front', 'gate', 'roofs') { Stand-To $k $views[$n]; Start-Sleep -Milliseconds 800; Ask "/shot?name=ow$Seed-end-$tag-$n&frames=60" | Out-Null; if ($n -eq 'front') { $en."fpsFront$tag" = End-Fps } }
+        Ask "/place?floor=A&x=$($k.views.camp[0])&y=$($k.views.camp[1])&bearing=$($k.views.camp[2])&pitch=$($k.views.camp[3])" | Out-Null
         Ask "/shot?name=ow$Seed-end-$tag-folk&frames=60" | Out-Null
         Ask "/place?floor=A&x=$($town[0] + 0.5)&y=$($town[1] + 6.5)&bearing=270&pitch=2" | Out-Null
         Ask "/shot?name=ow$Seed-end-$tag-town&frames=60" | Out-Null
@@ -1019,15 +1019,15 @@ try {
     $s3 = Ask '/story'
     $k3 = Ask '/keep'
     $fires = (Ask '/death').rule -ne 'one'
-    $en.after = [ordered]@{ sky = $s3.sky.drawn; page = $s3.page; castle = $k3 | Select-Object stage, ours, folk, courtLit, courtFire, stands, warp, torches, walkToCourt }
-    if ($s3.sky.drawn -ne 'sky2.png' -or -not $k3.ours -or $k3.folk -ne 4 -or -not $k3.courtLit -or [bool]$k3.courtFire -ne $fires -or -not $k3.stands -or -not $k3.warp -or $k3.walkToCourt -le 0 -or $k3.thingsInStone -ne 0) { $fail += "the sky is not clear, or the castle not the town's: $($en.after | ConvertTo-Json -Compress -Depth 4)" }
+    $en.after = [ordered]@{ sky = $s3.sky.drawn; page = $s3.page; castle = $k3 | Select-Object stage, ours, folk, lit, fire, stands, warp, torches, walkToGate, walkToDoor }
+    if ($s3.sky.drawn -ne 'sky2.png' -or -not $k3.ours -or $k3.folk -ne 4 -or -not $k3.lit -or [bool]$k3.fire -ne $fires -or -not $k3.stands -or -not $k3.warp -or $k3.walkToGate -le 0 -or $k3.walkToDoor -le 0 -or $k3.thingsInStone -ne 0) { $fail += "the sky is not clear, or the castle not the town's: $($en.after | ConvertTo-Json -Compress -Depth 4)" }
     End-Views 'after'
-    # Into the court on foot, past its folk and fire.
+    # Up to the gate on foot from the land, past the folk and the fire before it.
     Ask '/monsters?on=0' | Out-Null
-    Ask "/place?floor=A&x=$($k3.site[0])&y=$($k3.site[1])&bearing=270&pitch=0" | Out-Null
-    $g = Ask "/goto?x=$($k3.at[0])&y=$($k3.at[1] + 1)&speed=0.06&seconds=60"
-    $en.walkedIn = $g.arrived
-    if (-not $g.arrived) { $fail += 'the court could not be walked into after the ending' }
+    Ask "/place?floor=A&x=$($k3.views.front[0])&y=$($k3.views.front[1])&bearing=270&pitch=0" | Out-Null
+    $g = Ask "/goto?x=$($k3.at[0])&y=$($k3.at[1] + $k3.half + 1)&speed=0.06&seconds=60"
+    $en.walkedToGate = $g.arrived
+    if (-not $g.arrived) { $fail += 'the gate could not be walked up to after the ending' }
     Ask '/monsters?on=1' | Out-Null
     # The game goes on: the elder, a save and a start again with nothing lost, the board.
     $en.afterwards = (Ask '/talk').said
@@ -1037,8 +1037,8 @@ try {
     Restart
     Wait-Fade
     $s5 = Ask '/story'; $k5 = Ask '/keep'; $q5 = Ask '/quests'
-    $en.afterLoad = [ordered]@{ record = $s5.record; sky = $s5.sky.drawn; ours = $k5.ours; folk = $k5.folk; courtLit = $k5.courtLit; courtFire = $k5.courtFire; card = $s5.cardWaiting; held = $q5.held }
-    if ($s5.record -ne $s4.record -or $s5.player -ne $s4.player -or $s5.sky.drawn -ne 'sky2.png' -or $k5.record -ne $k3.record -or $k5.folk -ne 4 -or -not $k5.courtLit -or $k5.courtFire -ne $k3.courtFire -or -not $k5.stands -or $s5.cardWaiting -or ($q5.held | ConvertTo-Json -Compress) -ne ($q4.held | ConvertTo-Json -Compress)) { $fail += "the ending was not as it was over a save: $($en.afterLoad | ConvertTo-Json -Compress -Depth 4)" }
+    $en.afterLoad = [ordered]@{ record = $s5.record; sky = $s5.sky.drawn; ours = $k5.ours; folk = $k5.folk; lit = $k5.lit; fire = $k5.fire.value; card = $s5.cardWaiting; held = $q5.held }
+    if ($s5.record -ne $s4.record -or $s5.player -ne $s4.player -or $s5.sky.drawn -ne 'sky2.png' -or $k5.record -ne $k3.record -or $k5.folk -ne 4 -or -not $k5.lit -or $k5.fire.value -ne $k3.fire.value -or -not $k5.stands -or $s5.cardWaiting -or ($q5.held | ConvertTo-Json -Compress) -ne ($q4.held | ConvertTo-Json -Compress)) { $fail += "the ending was not as it was over a save: $($en.afterLoad | ConvertTo-Json -Compress -Depth 4)" }
     Clear-Screens
     $b = Ask '/board'
     $tk = Ask '/boardtake?n=0'
@@ -1307,13 +1307,13 @@ function Same-Drawn($name, $frames, [switch]$Again) {
 function Note($ok, $said) { if (-not $ok) { $script:fail += "castle: $said" } }
 # What stands at a stage: the squares as planned, the wards' fires, the gate's rock or its warp, the ways in on foot.
 function Check-Stage($k, $n, $when) {
-    $c.stages += "${when}: stage $($k.stage), stands $($k.stands), $($k.wardsAlight) wards alight with $($k.wardFires) fires, $($k.gateRocks) rocks in the gate, blocked $($k.gateBlocked), warp $($k.warp), $($k.torches) torches, $($k.otherRocks) fallen stones, walk to site $($k.walkToSite), court $($k.walkToCourt), door $($k.walkToDoor)"
+    $c.stages += "${when}: stage $($k.stage), stands $($k.stands), $($k.wardsAlight) wards alight with $($k.wardFires) fires, $($k.gateRocks) rocks in the gate, blocked $($k.gateBlocked), warp $($k.warp), $($k.torches) torches, $($k.otherRocks) fallen stones, walk to site $($k.walkToSite), gate $($k.walkToGate), door $($k.walkToDoor)"
     Note ($k.stage -eq $n -and $k.stands -and -not $k.rising) "${when}: not standing at stage $n ($($k.record))"
     if ($n -lt 0) { Note (-not $k.wardsAlight -and -not $k.gateBlocked -and -not $k.warp) "${when}: something of the castle is there before its day"; return }
     Note ($k.wardsAlight -eq 4 - $n -and $k.wardFires -eq 4 - $n) "${when}: $($k.wardsAlight) wards alight"
     $open = $n -eq 4
     Note ($k.gateBlocked -ne $open -and ($k.gateRocks -eq 0) -eq $open -and $k.warp -eq $open -and ($k.torches -eq 4) -eq $open) "${when}: the gate is not as it should be"
-    Note ($k.walkToSite -gt 0 -and ($k.walkToCourt -gt 0) -eq $open -and ($k.walkToDoor -gt 0) -eq $open) "${when}: the ways in on foot are wrong ($($k.walkToSite), $($k.walkToCourt), $($k.walkToDoor))"
+    Note ($k.walkToSite -gt 0 -and $k.walkToGate -gt 0 -and ($k.walkToDoor -gt 0) -eq $open) "${when}: the ways up to it and in on foot are wrong ($($k.walkToSite), $($k.walkToGate), $($k.walkToDoor))"
     Note ($k.thingsInStone -eq 0) "${when}: $($k.thingsInStone) things in its stone"
 }
 # Asked for a stage twice: the second time nothing changes.
@@ -1391,6 +1391,14 @@ try {
     Check-Stage (Keep) 0 'saved as it rose, loaded'
     Check-Stage (Twice 0) 0 'asked twice'
     Picture-Castle 'risen'
+    # Where /keep says to look from is ground to stand on and walk off again.
+    $places = (Keep).views
+    foreach ($n in $places.PSObject.Properties.Name) {
+        $v = $places.$n
+        Ask "/place?floor=A&x=$($v[0])&y=$($v[1])&bearing=$($v[2])&pitch=$($v[3])" | Out-Null
+        $w = Ask '/walk?dx=1&dy=0&speed=0.05&seconds=0.5'
+        Note ([double]($w.end -replace '^\(([^,]+), .*$', '$1') -gt $v[0] + 0.3) "stuck at the view '$n' ($($v -join ', ')): walked to $($w.end)"
+    }
     $before = Ask '/death'
     Ask '/lost?off=0' | Out-Null
     Start-Sleep 1
@@ -1420,13 +1428,13 @@ try {
         Ask '/save' | Out-Null
         Next-Game
         Check-Stage (Keep) $n "stage $n loaded"
-        if ($n -in 1, 4) { Picture-Castle "loaded$n" @('air', 'court') }
+        if ($n -in 1, 4) { Picture-Castle "loaded$n" @('air', 'roofs') }
     }
-    # In by the gate and the keep's door, on foot from the fire.
+    # In by the gate, on foot from the fire.
     Ask "/rest?n=$mine&look=1" | Out-Null
-    $g = Ask "/goto?x=$x&y=$($y - 1)&speed=0.05&seconds=60"
+    $g = Ask "/goto?x=$x&y=$($y + $half + 1)&speed=0.05&seconds=60"
     $c.walkedToDoor = $g.arrived
-    Note $g.arrived 'could not walk through the open gate to the keep''s door'
+    Note $g.arrived 'could not walk up to the open gate'
     Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=1' | Out-Null
     $in = Wait-Level $false
     $lord = Ask '/boss'
@@ -1450,7 +1458,7 @@ try {
     Ask '/leave' | Out-Null
     $o = Wait-Level $true
     $c.cameOut = $o.player
-    Note ([Math]::Abs($o.player[0] - $x - 0.5) -lt 0.6 -and $o.player[1] -gt $y - 1 -and $o.player[1] -lt $y + 3) "came out at $($o.player), not before the keep's door"
+    Note ([Math]::Abs($o.player[0] - $x - 0.5) -lt 0.6 -and $o.player[1] -gt $y + $half + 1.5 -and $o.player[1] -lt $y + $half + 3.5) "came out at $($o.player), not before the gate"
     Check-Stage (Keep) 4 'come back out'
     Ask "/shot?name=ow$Seed-castle-out&frames=90" | Out-Null
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null; $Settings = $given }
@@ -1588,25 +1596,25 @@ try {
     Ask "/shot?name=ow$Seed-store-story&frames=60" | Out-Null
     Ask '/questlog?shut=1' | Out-Null
     $s.page = (Ask '/story').page
-    # The ending: one in the castle's court too, onto the same store.
+    # The ending: one before the castle's gate too, onto the same store.
     $c = Store '?put=all'
     $kept = @($c.stored)
     Ask '/story?end=1' | Out-Null
-    for ($i = 0; $i -lt 30 -and -not (Store).court; $i++) { Start-Sleep 1 }
+    for ($i = 0; $i -lt 30 -and -not (Store).castle; $i++) { Start-Sleep 1 }
     Start-Sleep 8   # the card read and gone
     Clear-Screens
-    $c = Store '?look=court'
-    Ask "/shot?name=ow$Seed-store-court&frames=90" | Out-Null
+    $c = Store '?look=castle'
+    Ask "/shot?name=ow$Seed-store-castle&frames=90" | Out-Null
     Store '?open=1' | Out-Null
-    Ask "/shot?name=ow$Seed-store-court-window&frames=60" | Out-Null
+    Ask "/shot?name=ow$Seed-store-castle-window&frames=60" | Out-Null
     $c = Store '?shut=1'
-    Say ($c.court -and $c.square -and $c.parts -eq 12 -and (Same-Things $c.stored $kept) -and $c.gold -eq (Store).gold) "the court's strongbox: court $($c.court), $($c.parts) parts, $(@($c.stored).Count) stored of $($kept.Count)"
+    Say ($c.castle -and $c.square -and $c.parts -eq 12 -and (Same-Things $c.stored $kept) -and $c.gold -eq (Store).gold) "the castle's strongbox: at $($c.castle), $($c.parts) parts, $(@($c.stored).Count) stored of $($kept.Count)"
     Ask '/monsters?on=1' | Out-Null
     Ask '/questsave' | Out-Null
     Restart
     $c = Store
-    $s.after = "$(@($c.stored).Count) stored, $($c.places) places, $($c.parts) parts, court $($c.court)"
-    Say ($c.court -and $c.parts -eq 12 -and (Same-Things $c.stored $kept) -and $c.places -eq $places + 5) "after the ending, saved and started again: $($s.after)"
+    $s.after = "$(@($c.stored).Count) stored, $($c.places) places, $($c.parts) parts, the castle's at $($c.castle)"
+    Say ($c.castle -and $c.parts -eq 12 -and (Same-Things $c.stored $kept) -and $c.places -eq $places + 5) "after the ending, saved and started again: $($s.after)"
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
 }   # store
 $r.screensCleared = $script:screensCleared

@@ -15,7 +15,7 @@
 #   safe     Safe Return: woken by the town's fire (none rested at) with everything, and what was killed still dead.
 #   castle   the story's castle: a fall at the bottom of it with the elder's last task in hand; woken by the fire at its
 #            gate, the task still in hand, what was killed there back; its lord slain, a rest: none is back, twice; the story
-#            ended, and a fall in the land after a rest in the castle's court: woken by the fire there.
+#            ended, and a fall in the land after the ending: woken by the fire before the castle's gate, among the folk there.
 #   one      One Life: no fires, and a death ends the game and deletes its save, as before there was a choice.
 #
 # Figures go to test\shots\death-<seed>.json, pictures beside it (death<seed>-*.png). A passing run is the figures, no
@@ -359,18 +359,18 @@ try {
             Check ($m -le $slain -and $said -like 'laid to rest: none brought back*' -and -not @((Ask '/boss').bosses | Where-Object { $_.active -and $_.hp -gt 0 }).Count) "castle: the dead are back with their lord slain ($slain left, $m now, $said)"
             Out-Again
             # The second time the elder has been told: the story has ended.
-            if ($time -eq 1) { $t = Ask '/talk'; Start-Sleep 3; Ask '/overlays?clear=1' | Out-Null; Check ((Ask '/story').ended -and $t.said -match 'fire in its court') 'castle: the story did not end, or no fire was told of' }
+            if ($time -eq 1) { $t = Ask '/talk'; Start-Sleep 3; Ask '/overlays?clear=1' | Out-Null; Check ((Ask '/story').ended -and $t.said -match 'fire before its gate') 'castle: the story did not end, or no fire was told of' }
         }
-        # The fire in its court: rested by, and woken by.
-        Ask "/rest?n=$(Fire 'dfo-fire-court')" | Out-Null
+        # The fire before its gate, with the castle the town's: rested by, and woken by.
+        Ask "/rest?n=$(Fire 'dfo-fire-castle')" | Out-Null
         Start-Sleep 1
-        Ask "/shot?name=death$Seed-court-rest&frames=60" | Out-Null
+        Ask "/shot?name=death$Seed-gate-rest&frames=60" | Out-Null
         Ask '/place?floor=0&x=120.5&y=40.5' | Out-Null
         Start-Sleep 1
         $d = Fall 9 0
-        Check-Woken $d 'dfo-fire-court' 'the court'
-        Ask "/shot?name=death$Seed-court-woken&frames=60" | Out-Null
-        $r.castle.court = [ordered]@{ rested = $d.rested; at = (Ask '/overworld').player }
+        Check-Woken $d 'dfo-fire-castle' 'the gate'
+        Ask "/shot?name=death$Seed-gate-woken&frames=60" | Out-Null
+        $r.castle.gate = [ordered]@{ rested = $d.rested; at = (Ask '/overworld').player }
         Stop-Game
     }
     if ('one' -in $want) {
