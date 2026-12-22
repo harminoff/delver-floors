@@ -475,8 +475,8 @@ its depth.
 
 ## A maze in thin layers: the plan (2026-12-20)
 
-What the layers test proved, made into the maze: `Settings.maze` 6, a new way of laying it, the old ways kept for
-games saved with them. This section is the plan and the record of each step; `MAZE-LAYERS.md` is the maze as it stands
+What the layers test proved, made into the maze: `Settings.maze` 6, a new way of laying it, beside the
+others. This section is the plan and the record of each step; `MAZE-LAYERS.md` is the maze as it stands
 now and what is left.
 
 ### What it gives

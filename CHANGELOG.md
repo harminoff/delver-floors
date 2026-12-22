@@ -68,6 +68,8 @@
 - **On trial too: bridges across rooms and galleries along their walls** (`maze=5`): a bridge spans a hall with the room
   below it, and a gallery climbs inside a room to a balcony that leads out through the far wall or ends at a cache.
 - While the orb is carried, the undead no longer wait in a room because a monster rests at the edge of its doorway.
+- A maze or a castle saved with an older version of the mod is no longer kept as it was, an Adventure's mazes among them:
+  begin a new one.
 - An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
   kill of a kind whose mod has since been switched off takes any monster, and says so.
 

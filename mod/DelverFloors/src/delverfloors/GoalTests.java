@@ -152,7 +152,7 @@ final class GoalTests {
             return room >= 0 && castle.floor[f].rooms.get(room).what == CastlePlan.HANDMADE;
         }
         int k = l.storeyOf(f);   // a maze laid the fourth way has two parts a floor
-        return maze != null && maze.floor[k].shape != null && maze.floor[k].shape.kindAt(x - l.originX[f], y - l.originY[f]) == MazeShape.PIECE;
+        return maze != null && maze.floor[k].shape.kindAt(x - l.originX[f], y - l.originY[f]) == MazeShape.PIECE;
     }
 
     private static String at(Layout l, int f, int x, int y) {

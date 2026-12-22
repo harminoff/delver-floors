@@ -372,7 +372,7 @@ final class CastleSets extends MazeSets {
             scatter(n, "Clutter", "Lantern", 1, false);
             lamps(b, up, 0.9f, 0.6f, 0.3f, 5f);
         } else super.room(n);
-        if (p.grid && (q.what == CastlePlan.LANDING || q.what == CastlePlan.START)) between(n, set);
+        if (q.what == CastlePlan.LANDING || q.what == CastlePlan.START) between(n, set);
     }
 
     /** What stands between the pillars of a room as big as its place: tables where people sat, or goods stacked. */
@@ -432,7 +432,7 @@ final class CastleSets extends MazeSets {
             if (box(q.id) == null) continue;
             if (q.secret) hidden |= spot(GenInfo.Markers.secret, q.id);
             if (q.what == CastlePlan.CLOSET && (furthest == null || q.far > furthest.far)) furthest = q;
-            if (q.what == CastlePlan.PLAIN || q.what == CastlePlan.TURRET || q.what == CastlePlan.LANDING || q.what == CastlePlan.HALL) all.add(q);
+            if (q.what == CastlePlan.PLAIN || q.what == CastlePlan.LANDING || q.what == CastlePlan.HALL) all.add(q);
         }
         if (!hidden && furthest != null) spot(GenInfo.Markers.secret, furthest.id);
         Collections.shuffle(all, r);

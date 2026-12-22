@@ -182,8 +182,8 @@ final class CastleRooms {
         MazeLayersBuild.shallow(piece, before, low);
         before = MazeLayersBuild.floors(piece, 0f);
         MazeLayersBuild.stepped(piece);
-        float high = c.plan.grid ? 1f : Maze.DOORWAY;   // as the plan's doorways are
-        if (c.plan.grid) for (int[] d : doors) sill(piece, before, walk, d);
+        float high = 1f;   // as the plan's doorways are
+        for (int[] d : doors) sill(piece, before, walk, d);
         Level t = Finishing.blank(AROUND, AROUND);
         t.paste(piece, 1, 1);
         // Its ring is wall, but for the doors; each door goes through to a square of ground outside.
@@ -204,7 +204,7 @@ final class CastleRooms {
         System.arraycopy(door, 0, p.used, 0, 4);
         MazePieces.unstick(AROUND, p, t);
         if (!MazePieces.joins(AROUND, p, t)) return null;
-        if (c.plan.grid) for (int[] d : doors) if (!headroom(t, d, walk + high)) return null;
+        for (int[] d : doors) if (!headroom(t, d, walk + high)) return null;
         int walked = 0;
         for (int s = 0; s < 4 && walked == 0; s++) if (door[s]) for (boolean b : MazePieces.walkFrom(AROUND, t, p, s, true)) if (b) walked++;
         if (walked < LEAST) return null;
