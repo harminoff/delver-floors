@@ -32,6 +32,16 @@ import java.util.Random;
  *   slay   slay the guardian at the bottom of a named level of floors (the orb's boss, one of the game's BOSS kind)
  *   fetch  bring back the thing carried off into a named place (the first quests of this trial, kept as the biggest)
  *
+ * In a land made with the story (STORY.md) the chain begins with five small jobs of the quiet town, before any lair, which
+ * teach the game and arm the player: wild apples gathered for bread, logs felled in the woodlot for a sword, a parcel
+ * carried to the hermit for two potions, the pond's slimes cleared for a shortbow and its arrows, and a walk up to the hill
+ * to look, for gold (OverworldWood.chores). They are the board's gather and deliver given by the elder, a clear of the
+ * pond's own lair, and one new kind:
+ *
+ *   visit  go to a place and come back (OverworldQuestWatch counts it within reach of the place)
+ *
+ * When the last of them is paid the story is told (OverworldStory.choresDone). A land without the story has none of them.
+ *
  * The chain begins outdoors: the three lairs of creatures nearest the town on foot (of different kinds where it can, and
  * never of fliers, which a dagger can't fight: OverworldCreatures.first), to be cleared, nearest first. Then every entrance has one small task (the nearest always a kill; the other three a kill, a deep and a slay in an order from
  * the seed) and its fetch. They are given in order of ring, a fetch counted a ring and a half further out than its small
@@ -49,7 +59,7 @@ import java.util.Random;
  */
 final class OverworldQuests {
     static final String ELDER = "dfo-elder", MARK = "dfo-quest-placed", SHOP = "dfo-shop-";
-    static final String KILL = "kill", DEEP = "deep", SLAY = "slay", FETCH = "fetch", CLEAR = "clear";
+    static final String KILL = "kill", DEEP = "deep", SLAY = "slay", FETCH = "fetch", CLEAR = "clear", VISIT = "visit";
     /** The town's keepsakes, carried off below, to fetch: name, picture in the game's items, what it says of itself, why the town wants it. */
     static final String[][] THINGS = {
         {"Elder's Lantern", "78", "An old brass lantern. The elder wants it back.", "It hung at the town's gate for a hundred years, and the beasts kept back from its light. Since it was taken they come closer every night."},
@@ -153,6 +163,11 @@ final class OverworldQuests {
         java.util.Collections.shuffle(small, new Random(Dungeon.mix(o.seed, 75, 0)));
         List<Quest> all = new ArrayList<Quest>();
         List<Float> order = new ArrayList<Float>();
+        // In a land with the story, the first jobs of the quiet town come before everything (none in any other land).
+        for (Quest chore : OverworldWood.chores(o)) {
+            order.add(-20f + all.size());
+            all.add(chore);
+        }
         // First the lairs nearest the town, cleared outdoors: three, of different kinds where there are, and none of
         // fliers (OverworldCreatures.first, which put their creatures in at level 1).
         if (o.creatures != null) {
@@ -315,8 +330,8 @@ final class OverworldQuests {
      * the player of the board, which opens then. His chain goes on beside it.
      *
      * In a land with the story (OverworldStory) what he says goes by the act. In the first he gives the jobs of a quiet
-     * town; when none of those is left the ground splits (OverworldStory.choresDone), and until the looters in the square
-     * are seen off he gives nothing. Then he tells what has happened, and the chain goes on as above, but for the board,
+     * town; as the last of those is paid the ground splits (told, OverworldStory.choresDone), and until the looters in the
+     * square are seen off he gives nothing. Then he tells what has happened, and the chain goes on as above, but for the board,
      * which the day itself has opened; and as both his tasks in a place by the town are paid he says it is laid to rest.
      */
     static List<String> talk(Game g, Trigger elder) {
@@ -397,10 +412,7 @@ final class OverworldQuests {
             boolean first = true;
             for (Quest q : all) first &= q == next || q.state == 0;
             if (told) said.add("\"We begin with what is closest to the town.\"");
-            else if (first && was != OverworldStory.NONE) {
-                said.add(QUIET_WORDS);
-                if (OverworldDeath.wakes(p)) said.add(FIRE_WORDS);
-            } else if (first) {
+            else if (first) {
                 said.add("\"Traveller. Since the ground split and the old ways under the hills opened again, beasts have come up out of them, and the town's keepsakes were carried down with them.\"");
                 said.add("\"I keep what is left of this town's memory. Help us, and we will see you armed. Start with something small.\"");
             } else said.add(said.isEmpty() ? "\"I have something else for you.\"" : "\"There is more.\"");
@@ -416,11 +428,12 @@ final class OverworldQuests {
             said.add("\"" + (FETCH.equals(next.type) ? "Bring it back" : "Do it") + " and you shall have " + pays(next) + ".\"");
             hint = OverworldLog.given(p, OverworldQuestWatch.HELD, next, why != null ? why : ask(g, next) + (reason(next) != null ? " " + reason(next) : ""));
         } else {
-            said.add("\"All the keepsakes are home, and the town remembers itself, thanks to you. " + (was == OverworldStory.CASTLE && !OverworldStory.ended(p) ? "The castle's gate stands open. " : "") + "The board will always want hands; and the ways below go deeper than my map shows.\"");
+            said.add("\"All the keepsakes are home, and the town remembers itself, thanks to you. " + (was == OverworldStory.CASTLE && !OverworldStory.ended(p) && OverworldCastle.record(g.level) != null ? "The castle's gate stands open. " : "") + "The board will always want hands; and the ways below go deeper than my map shows.\"");
         }
         if (hint != null) said.add(hint);
         write(elder, all);
         OverworldLog.elderSays(p, all);
+        told(g, all, said);   // the first jobs (OverworldWood): their words, a lost parcel given again, the story told when the last is paid
         lastSaid = String.join(" ", said);
         Main.log("the elder: " + lastSaid);
         if (Main.PLAY) {
@@ -438,31 +451,27 @@ final class OverworldQuests {
         return said;
     }
 
-    /** The elder's first words in a quiet town, and of the fire, where the land has fires to wake by. */
-    private static final String QUIET_WORDS = "\"A new face! This is a quiet town, Traveller, and nothing much happens here. But there are always odd jobs, and I give them out.\"",
-            FIRE_WORDS = "\"There is a fire here in the square. Rest by it when you are tired: if it goes badly for you out there, it is by the last fire you rested at that you will wake.\"";
-
     /** Whether a quest belongs to the time after the ground split: anything but the first act's jobs (its lair, the pond's, among them). */
     private static boolean uproar(Quest q) {
         return KILL.equals(q.type) || DEEP.equals(q.type) || SLAY.equals(q.type) || FETCH.equals(q.type) || CLEAR.equals(q.type) && !q.key.startsWith(OverworldCreatures.POND);
     }
 
     /**
-     * What the elder says of the story itself, in a land that has one, and what comes of it: the first jobs done, the
-     * ground splits; the looters seen off, he tells what has happened; both his tasks in a place by the town paid, it is
-     * laid to rest. Whether he has a task to give (or remind of) now.
+     * What the elder says of the story itself, in a land that has one, and what comes of it: the first jobs done, he feels
+     * the ground shake (told begins the day itself, once his record is written); the looters seen off, he tells what has
+     * happened, and where the castle stands; both his tasks in a place by the town paid, it is laid to rest. Whether he
+     * has a task to give (or remind of) now. A land with no hill for a castle (about one in 140) has none: there he
+     * speaks of the four places alone.
      */
     private static boolean story(Game g, List<Quest> all, Quest asked, Quest next, List<String> said) {
-        if (OverworldStory.act(g) == OverworldStory.QUIET && asked == null && (next == null || uproar(next))) {
-            // None of the quiet's jobs is left: the day itself.
-            boolean first = true;
-            for (Quest q : all) first &= q.state == 0;
-            if (first) {
-                said.add(QUIET_WORDS);
-                if (OverworldDeath.wakes(g.player)) said.add(FIRE_WORDS);
-            }
-            OverworldStory.choresDone(g);
+        if (OverworldStory.act(g) == OverworldStory.QUIET) {
+            if (asked != null || next != null && !uproar(next)) return true;
+            // None of the quiet's jobs is left: the day itself, begun as this talk ends.
+            said.add("\"Wait. Do you feel that? The ground...\"");
+            return false;
         }
+        OverworldCastle.Record castle = OverworldCastle.record(g.level);
+        String hill = castle == null ? "" : corner(g, castle.x + 0.5f, castle.y + 0.5f);
         if (OverworldStory.act(g) == OverworldStory.SPLIT) {
             int step = OverworldStory.step(g.level), looters = OverworldStory.looting(g.level);
             if (step == OverworldStory.SHAKING) {
@@ -478,18 +487,21 @@ final class OverworldQuests {
                 return false;
             }
             said.add("\"You saw them off. Good. I have never seen a day like it.\"");
-            said.add("\"The ground split, and the old ways under the hills opened. Beasts came up out of them into the land, and while we hid, the looters carried the town's keepsakes down into the dark. And out of the hill rose a castle.\"");
-            said.add("\"The old tales tell of it. Four wards hold it shut, one for each of the four places by the town. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest, and its ward breaks. Break all four, and we shall see who sits in that castle.\"");
+            said.add("\"The ground split, and the old ways under the hills opened. Beasts came up out of them into the land, and while we hid, the looters carried the town's keepsakes down into the dark." + (castle == null ? "" : " And out of the hill to the " + hill + ", where the old stones stood, rose a castle. Look for its towers over the roofs.") + "\"");
+            if (castle == null) said.add("\"The old tales tell of four places by the town that kept the dark shut in. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest. Lay all four to rest, and the land may sleep again.\"");
+            else said.add("\"The old tales tell of it. Four wards hold it shut, one for each of the four places by the town. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest, and its ward breaks. Break all four, and we shall see who sits in that castle.\"");
             said.add("\"The townsfolk have put their own troubles on the board in the square, and each pays in what they make: blades, armour, potions and more. Choose the work that pays in what you need.\"");
             OverworldStory.setAct(g, OverworldStory.UPROAR);
         }
         if (OverworldStory.act(g) >= OverworldStory.UPROAR) for (String[] place : OverworldStory.toRest(g, all)) {
             int stage = OverworldStory.rested(g, place[0]);
             if (stage == 0) continue;
-            String[] left = {"none is left", "one is left", "two are left", "three are left"};
-            said.add("\"" + place[1] + " is laid to rest. What you have slain there stays down now. " + (stage < OverworldStory.WARDS
+            String[] left = {"none is left", "one is left", "two are left", "three are left"}, places = {"", "One place is left.", "Two places are left.", "Three places are left."};
+            said.add("\"" + place[1] + " is laid to rest. What you have slain there stays down now. " + (castle == null
+                    ? (stage < OverworldStory.WARDS ? places[OverworldStory.WARDS - stage] : "That was the last of the four. The town will sleep easier.") + "\""
+                    : stage < OverworldStory.WARDS
                     ? "And a ward of the castle is broken: " + left[OverworldStory.WARDS - stage] + ".\""
-                    : "That was the last of the four, and the last ward is broken. The castle's gate is open.\""));
+                    : "That was the last of the four, and the last ward is broken. The castle's gate is open, on the hill to the " + hill + ".\""));
         }
         return true;
     }
@@ -497,15 +509,69 @@ final class OverworldQuests {
     /** "40 gold and a Steel shortsword": what a quest pays, as said. */
     static String pays(Quest q) {
         OverworldRewards.Reward r = q.reward();
-        return q.reward + " gold" + (r == null ? "" : " and " + OverworldRewards.name(r));
+        return q.reward + " gold" + (r == null ? "" : " and " + called(r, OverworldRewards.name(r)));
     }
+
+    /** A reward as the elder says it: a bow's arrows named with it. */
+    private static String called(OverworldRewards.Reward r, String name) {
+        if (name.isEmpty()) return name;
+        if (OverworldRewards.make(r) instanceof com.interrupt.dungeoneer.entities.items.Bow) return name + " with ten arrows";
+        return name;
+    }
+
+    /** The first job paid in the elder's talk now going on, for told(). */
+    private static Quest chorePaid;
 
     /** Pays a quest: its gold, and its item into the pack (at the player's feet if it is full). */
     static void pay(Player p, Quest q, List<String> said) {
+        // What was gathered for him is handed over.
+        if (OverworldBoard.GATHER.equals(q.type)) OverworldBoard.take(p, q.what, q.need);
+        if (OverworldWood.chore(q)) chorePaid = q;
         p.gold += q.reward;
         OverworldRewards.Reward r = q.reward();
         String given = r == null ? "" : OverworldRewards.give(p, r);
-        said.add("The elder gives you " + q.reward + " gold" + (given.isEmpty() ? "" : " and " + given) + ".");
+        said.add("The elder gives you " + q.reward + " gold" + (given.isEmpty() ? "" : " and " + called(r, given)) + ".");
+    }
+
+    /**
+     * After the elder has spoken, for the first jobs of a land with the story: his opening words are a quiet town's (with a
+     * word on the fires, where the land has them to rest by), a parcel lost on the way is given again, what a job in hand
+     * needs in the land is seen to, and when the last of the jobs has just been paid the story is told so
+     * (OverworldStory.choresDone), once his record is written.
+     */
+    static void told(Game g, List<Quest> all, List<String> said) {
+        Quest paid = chorePaid;
+        chorePaid = null;
+        Quest asked = null;
+        int left = 0, chores = 0, begun = 0;
+        for (Quest q : all) {
+            if (q.state > 0) begun++;
+            if (!OverworldWood.chore(q)) continue;
+            chores++;
+            if (q.state < 2) left++;
+            if (q.state == 1) asked = q;
+        }
+        if (chores == 0) return;
+        if (asked != null) {
+            // The first thing he ever says, in a quiet town: nothing has come up out of the ground yet.
+            for (int i = 0; begun == 1 && i + 1 < said.size(); i++) {
+                if (!said.get(i).startsWith("\"Traveller. Since the ground split")) continue;
+                said.set(i, "\"A new face. Welcome. It is a quiet town, and there is always work for a willing pair of hands.\"");
+                said.set(i + 1, !OverworldDeath.wakes(g.player) ? "\"Start with something small, and we will see you fed and armed.\""
+                        : "\"Start with something small, and we will see you fed and armed. If you are hurt or weary, rest by the fire in the square: it is where you will wake, should the worst happen.\"");
+                break;
+            }
+            OverworldQuestWatch.Task held = OverworldQuestWatch.held(g.player);
+            if (asked.same(held)) {
+                String again = OverworldQuestWatch.seeTo(g, held);
+                if (again != null) said.add(again);
+            }
+        }
+        if (paid != null && left == 0) {
+            OverworldWood.done++;
+            Main.log("the elder's first jobs are all paid: the story is told (OverworldStory.choresDone)");
+            OverworldStory.choresDone(g);
+        }
     }
 
     /**
@@ -515,14 +581,14 @@ final class OverworldQuests {
      * the player has better than the level gives, the gold is doubled instead.
      */
     static void offer(Player p, List<Quest> all, Quest q, long seed) {
-        if (!q.item.isEmpty()) return;
+        if (!q.item.isEmpty() || OverworldWood.chore(q)) return;   // a first job pays what it was written with (a visit, gold alone)
         Random dice = new Random(Dungeon.mix(seed, 76, all.indexOf(q) * 131 + q.key.hashCode()));
         boolean bigger = SLAY.equals(q.type) || FETCH.equals(q.type);
         int level = OverworldRewards.level(p, q.ring, bigger);
         OverworldRewards.Reward r;
         int clear = -1, k = 0;
         for (Quest each : all) {
-            if (!CLEAR.equals(each.type)) continue;
+            if (!CLEAR.equals(each.type) || OverworldWood.chore(each)) continue;
             if (each == q) clear = k;
             k++;
         }
@@ -542,9 +608,16 @@ final class OverworldQuests {
 
     /** The elder's word with a starter gift, as he hands it over. */
     private static String gift(List<Quest> all, Quest q) {
+        if (OverworldWood.chore(q)) {
+            if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? "Bran the smith made this with the last of his charcoal. Put that dagger away: this bites twice as deep."
+                    : "The baker sends a loaf. Food mends you slowly, so eat it after a fight and not in one.";
+            if (OverworldBoard.DELIVER.equals(q.type)) return "Sabine the apothecary sends these for your trouble. A potion mends you at once: keep them for when it goes badly.";
+            if (CLEAR.equals(q.type)) return "Odo the fletcher strung this for you. Some things are better met at a distance.";
+            return null;
+        }
         int k = 0;
         for (Quest each : all) {
-            if (!CLEAR.equals(each.type)) continue;
+            if (!CLEAR.equals(each.type) || OverworldWood.chore(each)) continue;
             if (each == q) break;
             k++;
         }
@@ -561,6 +634,10 @@ final class OverworldQuests {
 
     /** Why the elder asks for a task, beyond the asking. */
     static String reason(Quest q) {
+        if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? "The smith's forge is cold for want of charcoal. Any blade will fell a tree, if you keep at it. Pick up what it leaves."
+                : "The baker wants them for the feast day. They lie in the grass under the trees. Pick them up as you find them.";
+        if (OverworldBoard.DELIVER.equals(q.type)) return "Follow the road while it goes your way. They are no friend of company, but they will not turn away what the town sends.";
+        if (VISIT.equals(q.type)) return "Shepherds say the ground hums there at night. I am too old for the climb: look, and come and tell me what you see.";
         if (CLEAR.equals(q.type)) {
             String name = what(q.what);
             if ("SPIDER".equals(name)) return "They take the sheep from the high fields, and the shepherds will not go up.";
@@ -595,8 +672,27 @@ final class OverworldQuests {
 
     /** What the elder asks: "Kill 4 skeletons in The Old Cellars, to the south-east." */
     static String ask(Game g, Quest q) {
+        if (OverworldBoard.GATHER.equals(q.type)) {
+            int[] c = OverworldBoard.groundAt(q.key);
+            String way = c == null ? "" : " " + wayTo(g, c[0] + 0.5f, c[1] + 0.5f);
+            if (OverworldWood.LOG.equals(q.what)) return "There is a woodlot just outside the town," + way.replace(" of the town", "") + ". Fell its trees, and bring me " + q.need + " logs.";
+            return capital(OverworldBoard.plural(q.what, 2)) + " grow in the wood" + way + ". Bring me " + q.need + ".";
+        }
+        if (OverworldBoard.DELIVER.equals(q.type)) {
+            OverworldBoard.Record r = OverworldBoard.record(g.level);
+            String[] h = r == null ? null : r.hermit;
+            return "Take this " + q.what.toLowerCase(Locale.ROOT) + " to the hermit" + (h == null ? "." : ", who lives by a campfire in " + h[2] + " " + wayTo(g, Main.number(h[0], 0) + 0.5f, Main.number(h[1], 0) + 0.5f) + ".");
+        }
+        if (VISIT.equals(q.type)) {
+            float[] at = OverworldWood.visitAt(g.level, q.key);
+            return "Go up to " + OverworldWood.visitName(g.level, q.key) + (at == null ? "" : ", " + wayTo(g, at[0], at[1])) + ", and look.";
+        }
         String place = where(g, q.key);
         if (KILL.equals(q.type)) return "Kill " + q.need + " " + kindName(q.what, q.need) + " in " + place + ".";
+        if (CLEAR.equals(q.type) && OverworldWood.chore(q)) {
+            Object[] pond = OverworldCreatures.where(q.key);
+            return capital(kindName(q.what, 2)) + " have got into the pond" + (pond == null ? "" : " at the " + corner(g, (Integer) pond[0] + 0.5f, (Integer) pond[1] + 0.5f) + " corner of the town") + ". Kill all " + q.need + " of them.";
+        }
         if (CLEAR.equals(q.type)) {
             String name = what(q.what);
             String home = "SPIDER".equals(name) ? "nest" : name.endsWith("BAT") ? "roost" : "lair";
@@ -611,12 +707,19 @@ final class OverworldQuests {
     /** How far the task in hand has gone, in the elder's words. */
     static String progress(Quest q, OverworldQuestWatch.Task t) {
         int c = t == null ? 0 : t.count;
+        if (OverworldBoard.GATHER.equals(q.type)) return c == 0 ? "You have brought none yet." : "You have " + c + " of " + q.need + ".";
+        if (OverworldBoard.DELIVER.equals(q.type)) return "The hermit has not had it yet.";
+        if (VISIT.equals(q.type)) return "You have not been up there yet.";
         if (KILL.equals(q.type) || CLEAR.equals(q.type)) return c == 0 ? "You have killed none of them yet." : "You have killed " + c + " of them; " + (q.need - c) + " to go.";
         if (DEEP.equals(q.type)) return c <= 1 ? "You have not gone below the first floor yet." : "You have been down to the " + ordinal(c) + " floor.";
         return "It still lives.";
     }
 
     private static String thanks(Quest q) {
+        if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? capital(number(q.need)) + " good logs. Bran's forge will burn tonight."
+                : capital(number(q.need)) + " " + OverworldBoard.plural(q.what, q.need) + ", and not a worm in them. The baker will be glad.";
+        if (OverworldBoard.DELIVER.equals(q.type)) return "So the hermit still keeps that fire. Good. Now you know the road, and how far the land goes.";
+        if (VISIT.equals(q.type)) return "You went all the way up? Then you have seen more of that place than I have in ten years. So it hums. I hoped the shepherds were drunk.";
         if (KILL.equals(q.type)) return capital(number(q.need)) + " " + kindName(q.what, q.need) + " fewer. Well done.";
         if (CLEAR.equals(q.type)) {
             Object[] w = OverworldCreatures.where(q.key);
@@ -761,6 +864,16 @@ final class OverworldQuests {
         }
         if (key.equals(g.player.getCurrentTravelKey()) && g.level != null && g.level.levelName != null) return g.level.levelName.startsWith("Custom Game") ? "this place" : g.level.levelName;
         return "the dark";
+    }
+
+    /** "to the north-east of the town": the way to a place from the elder. */
+    static String wayTo(Game g, float x, float y) {
+        return "to the " + corner(g, x, y) + " of the town";
+    }
+
+    private static String corner(Game g, float x, float y) {
+        Trigger elder = elder(g.level);
+        return way(x - (elder == null ? g.player.x : elder.x), y - (elder == null ? g.player.y : elder.y));
     }
 
     /** The way from the town, in the words of the map (north at the top, at -y). */

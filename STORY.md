@@ -1,6 +1,6 @@
 # The Adventure's story: a plan (2026-12-21)
 
-A plan, not yet built. It answers a first play of the Adventure: the elder's first quest was to kill bats, and the
+A plan, all built but its last branch, the finale. It answers a first play of the Adventure: the elder's first quest was to kill bats, and the
 only wand in the pack was a greater fire wand. What follows is what is wrong today, the story asked for, what the game
 and the mod allow (read from the code, nothing run), and how to cut the work into branches.
 
@@ -114,6 +114,10 @@ from it:
 
 ## What keeps old games safe
 
+**Decided by the user (2026-12-21): the mod is in beta, and an Adventure saved with an older build need not keep working.** The
+handling below (`Settings.story` 0 and the like) is still in the code and is to be taken out by the finale's branch; nothing
+new is written or tested for it.
+
 An Adventure's land is saved by the game and never made again from its seed, and its quests are text in hidden
 triggers. So:
 
@@ -161,6 +165,30 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
 - The chain of a story-1 land: the five jobs, then today's chain (`OverworldQuests.begin`), with what each pays.
 - Owns: `OverworldWood`, `OverworldQuestWatch`, the kinds' words in `OverworldQuests` (`begin`, `ask`, `reason`,
   `progress`, `thanks`, `offer`), `OverworldBoard.hermit`, `OverworldLog.progress`. Test part: `chores`.
+- **Agreed with the castle and event threads**, who could not see this branch (done so, all of it):
+  - When the fifth job is paid, `OverworldStory.choresDone(game)` is called, once, and nothing else is done for the
+    event. It is called from `OverworldQuests.told`, itself one line in `talk`, **after** the payment is made and the
+    next quest (the first lair) is given: what the elder says next is the event thread's to change.
+  - The fifth job's place is a hidden `Trigger` with the id `dfo-castle-site`, which the castle thread puts where the
+    player should stand on the hill. With none in the level it is the nearest place of interest 30 squares' walk or more
+    from the town. It is looked for once each time the land is come into, so it must be put in as the land is made, not
+    later in play. Within 5 squares of it counts.
+  - The pond's lair is filled from the start; every other lair the event thread leaves empty until the event. The pond's
+    is told by its id, `pond` in place of the lair's number: `dfo-lair-pond-at-X-Y-PLACE`.
+  - The log's name (`OverworldWood.LOG`) is in the list of gathered things (`OverworldBoard.LYING`), which
+    `OverworldDeath.quest` reads, so it is not lost for good by a death.
+  - In `OverworldCreatures` one condition was added (`apart`: no lair within 24 squares of the woodlot), and in the flow of
+    `OverworldQuests.talk` one line.
+- **Done** (2026-12-21; `OVERWORLD.md`, fourteenth step, has what was found and what is weak). What the other threads
+  should know:
+  - The elder's chain is 16 quests in a story-1 land: the five jobs (`OverworldWood.chore(q)` is true of them), then the
+    eleven as before. In a story-0 land it is the eleven.
+  - The three starter gifts and "the board opens after his lairs" still go by the first three lairs, the pond left out.
+  - **The jobs count as quests done**; the far entrances' count begins at the event, so they open none sooner.
+  - `test-overworld.ps1`: `event` and `chain` do the jobs first, in short, when `chores` was not run (`Do-Chores $false`), all but
+    handing in the last (`Hand-In-Last`), which begins the event. The first lair is asked for once the looters are gone. `$chain` there is the eleven, `$choreKeys` the five. `Make-Room` keeps the pack from
+    filling up (the test's player uses nothing). Put monsters back (`/monsters?on=1`) before the elder gives a clear: held
+    out of the level, a lair counts as cleared at once.
 
 ### 2. `feat/adventure-castle` (the castle outdoors)
 
@@ -170,6 +198,23 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
   ground changes.
 - Owns: `OverworldCastle`, one call in `OverworldLand`, one line in `Overworld`, a way into `SightLines`. Test part:
   `castle` (pictures before and after each stage, a walk through the gate and back out, save and load at each stage).
+- **Agreed with branches 1 and 3**, and kept by what was built:
+  - `OverworldCastle.stage(game, n)` is the only way in from the story. 0: the event, the castle rises now. 1 to 3: that
+    many wards are broken. 4: the last ward breaks and the gate opens. It is called outdoors, the player in the town. Asked
+    twice for the same number nothing more happens, a later number does the earlier ones at once, and a game loaded at any
+    stage (part-way up, too) has the castle that stage has. In a land with no castle it does nothing.
+  - A hidden trigger `dfo-castle-site` stands on open ground before the stones, walked to from the town: where act 1's last
+    job sends the player.
+  - A fire burns by the gate where the land has fires (`dfo-fire-castle`: "the old stones", then "the castle gate"), and
+    what the player lost on ground that is about to change is moved beside it (`OverworldDeath.moveLost`).
+  - The rise makes only what is at the castle itself. The sky, the fog, the shaking, the sounds, the dust and the looters
+    are branch 3's. The rise takes 5 seconds, so what is shown of it should last as long.
+  - Behind the gate is a castle of 6 floors with its lich, as the Custom Game's: its floors, theme, monsters and lord are
+    branch 4's to choose (`OverworldCastle.FLOORS` and the travel key made in `site`, `Overworld.behind`). Its orb is there,
+    too, and does nothing outdoors.
+- **Done** (2026-12-21; `OVERWORLD.md`, "The castle outdoors", has what was found and what is weak). It rises in steps:
+  there was no need of the white flash. For branch 3: the far view of it from the town is over the roofs and only from
+  some squares, so the elder should say where to look; `/keep?stage=N` asks for a stage as the story will.
 
 ### 3. `feat/adventure-event` (acts 2 and 3)
 
@@ -181,7 +226,7 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
   page. Test parts: `event`, and `chain` made over for the new order.
 - **Agreed with the other two** (2026-12-21), as the three were built side by side:
   - The chores thread calls `OverworldStory.choresDone(game)` when the last of act 1's five jobs is paid, at the elder and
-    in the town. Until it does, the first talk with the elder begins the event. Tests begin it with `/story?event=1`
+    in the town, and that is what begins the event. Tests can begin it with `/story?event=1`
     too (`event=2`: at once, with none of the shaking).
   - The castle is behind `OverworldCastle.stage(game, n)`: `stage(game, 0)` once, in the event, when it should rise, and
     `stage(game, n)` as the places laid to rest become n (1 to 4, the fourth opening its own gate). Called only
@@ -190,7 +235,7 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
     filled, out of the record of lairs that wait.
   - The looters must not end a One Life game unfairly: three, at level 1, no enemies until struck or come near to, and
     not before the elder has said to arm.
-- **Done** (2026-12-21; `OVERWORLD.md`, fourteenth step). What the finale builds on:
+- **Done** (2026-12-21; `OVERWORLD.md`, sixteenth step), and joined with the first jobs and the castle. What the finale builds on:
   - `OverworldStory.ending(game)` clears the sky and marks the story ended (the record's last field, on the player too:
     `OverworldStory.ended`). Nothing calls it but `/story?end=1`: when, and what else comes of it, is the finale's.
   - The record is `story 1|act|rested|stage`, and from the event on `|step` (1 the ground shakes, 2 it has split, 3 the
@@ -198,6 +243,9 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
     done, to 4 at the fourth place laid to rest.
   - The far entrances' count of quests begins at the event (`OverworldOpenings`' record, `from`): the chores before it do
     not count.
+  - In a land with no hill for a castle (about one in 140) `stage` does nothing, and the elder and the Story page leave the castle
+    out (`OverworldCastle.record(level)` null; on the player, `OverworldStory.NO_CASTLE`). What the story comes to there after the
+    fourth place is the finale's to settle.
 
 ### 4. `feat/adventure-finale` (after 1 to 3 are merged)
 
@@ -226,6 +274,9 @@ Read from T3 Code's docs (t3.codes/docs: threads, `t3.json`, subagents, source c
 - **Threads run at Full access** (T3 Code's default for new threads). The work is building, starting the game and
   asking it things, over and over; any other mode stops for each command. A thread delegating to a subagent can give it
   no more than it has itself.
+- **Threads run on Claude Opus 5.6 at high effort** (`claude-opus-5-6`; asked for by the user, 2026-12-21). Its own
+  effort is medium unless set, so it is set when the thread is made. A thread begun on Fable 5.2 keeps what it has
+  read when it is moved to this one. Nothing in `CLAUDE.md` was written round an older model, and none of it changed.
 - **A port a thread.** T3 Code hands out none, and two games on one port answer each other's tests (CLAUDE.md, "Several
   tests at once"). 47830 is the tests' own in the main checkout, 47831 the user's play copy, 47811 and 47842 Delver HD's:
 
@@ -256,7 +307,12 @@ Read from T3 Code's docs (t3.codes/docs: threads, `t3.json`, subagents, source c
 "Read `STORY.md` and `CLAUDE.md`. You are the *N* thread: do the branch `feat/adventure-N` as the plan sets it out,
 with port *P* for every game you start. Keep to the files the plan says are yours; where you must change another's,
 make it one line. Prove it with your part of `test-overworld.ps1` on seeds 9 and 1, look at every picture, and say
-plainly what was not tried. Commit as CLAUDE.md says, open a pull request, and ask before merging."
+plainly what was not tried. You are asked to commit on your branch as you go, push that branch and open a pull
+request: that is the asking CLAUDE.md's rule 6 wants, for your branch alone. Never merge, push `master` or upload to
+Steam; those are asked of the user. Work through to the pull request without stopping to ask."
+
+The paragraph says outright what a thread may do by itself. Told only to "commit as CLAUDE.md says", a thread reading
+rule 6 to the letter stops before its first push.
 
 ## Decided (2026-12-21)
 

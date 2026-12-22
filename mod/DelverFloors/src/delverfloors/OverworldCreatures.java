@@ -233,7 +233,7 @@ final class OverworldCreatures {
 
     /** Far enough from the town, the entrances, the ruins (but for the eyes'), the roads and the other lairs. */
     private boolean apart(int x, int y) {
-        if (Math.hypot(x - l.townX, y - l.townY) < 24) return false;
+        if (Math.hypot(x - l.townX, y - l.townY) < 24 || OverworldWood.near(l, x, y)) return false;
         for (Overworld.Entrance e : l.o.entrances) if (Math.hypot(x - e.x, y - e.y) < 12) return false;
         for (Lair o : lairs) if (Math.hypot(x - o.x, y - o.y) < 20) return false;
         for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) {

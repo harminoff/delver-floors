@@ -23,6 +23,9 @@
 #
 #   land      the land, the new player's kit and the story's record, the lairs (the fliers' heights), the ruins and
 #             places pictured, the walks to the entrances, the sealed entrances shut
+#   chores    the story's first jobs (OverworldWood), a land with the story only: apples picked up, trees felled by blows of
+#             the blade in hand and their logs picked up, a parcel lost, given again and taken by the hermit on foot, the
+#             pond's slimes, a walk to the hill; each paid, two of them saved and started again half done
 #   event     the story's day the ground splits (OverworldStory), in a land made with it: the quiet before (no beasts, the
 #             four mouths by the town shut and walked into, the board shut), saved and started again; the shaking, the
 #             flash and the sky's turn, read and pictured as they go; the same from a save made as the ground shook, and
@@ -33,7 +36,12 @@
 #   board     the notice board, its window, every kind of notice, and the quest log
 #   save      into the maze, saved there, the game started again and left from the loaded save
 #   openings  the sealed entrances let go, the first gone into, and all of it over a save outdoors
+#   castle    the story's castle, in games of its own from a new save: the hill walked to, the castle risen (saved
+#             part-way up), its wards broken one by one, each stage asked for twice, saved, loaded and pictured with
+#             everything drawn beside it; in by its gate, a fall and a waking by its fire, and out
 #
+# (The day comes with the last of the first jobs, and the chain after it: run without the part "chores", "event" and "chain"
+# do the jobs in short first.)
 # A part run without those before it makes its own start where it has to, and leaves out what rests on them: in a land
 # with the story the day the ground splits is hurried through by hand; in one without it the board is opened by hand
 # (the elder opens it there after his lairs); a save without the chain finds the maze new, its thing lying;
@@ -57,7 +65,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
-$known = 'land', 'event', 'chain', 'board', 'save', 'openings'
+$known = 'land', 'chores', 'event', 'chain', 'board', 'save', 'openings', 'castle'
 # (Run with powershell -File, a list arrives as one string: split here.)
 $want = @($Parts -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
 foreach ($p in $want) { if ($p -notin $known) { throw "no such part: $p (the parts are $($known -join ', '))" } }
@@ -107,6 +115,13 @@ function Walk-At($at) {
     $k = Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=4'
     [double]($k.end -replace '^\(([^,]+), ([^,]+),.*$', '$2')
 }
+# A view of the castle, dx and dy squares from its middle and h over its ground (0: standing on the ground).
+$views = [ordered]@{ air = 16, 24, 9, 235, -12; front = 0, 21, 3, 270, 2; gate = 0, 'r+4.5', 0, 270, 0; court = 0, 3, 0, 90, 5; keep = 0, 2, 0, 270, 8; back = '-r-6', '-r-6', 8, 45, -10 }
+function Stand-To($k, $v) {
+    $at = @(foreach ($d in $v[0], $v[1]) { if ("$d" -match '^(-?)r([+-][\d.]+)$') { [double]"$($Matches[1])$($k.half)" + [double]$Matches[2] } else { [double]$d } })
+    $h = if ($v[2]) { "&feet=$($k.ground + $v[2])&hold=1" } else { '' }
+    Ask "/place?floor=A&x=$($k.at[0] + 0.5 + $at[0])&y=$($k.at[1] + 0.5 + $at[1])&bearing=$($v[3])&pitch=$($v[4])$h" | Out-Null
+}
 $slotDir = Join-Path $root "test\game\save\$Slot"
 if (Test-Path $slotDir) { Remove-Item -Recurse -Force $slotDir }   # the test copy's own save, never the real game's
 # Whether the slot's tutorial has been seen is kept beside the slots (save\game_<slot>.dat), and says which player the
@@ -126,11 +141,12 @@ $qlog = $null
 $Lairs = {
     # The beasts outdoors (OverworldCreatures): lairs of the game's creatures, no people, the game's spawner off.
     $beasts = $w.beasts
-    $r.lairs = @($beasts.lairs | Select-Object kind, place, at, alive)
+    $lairs = @($beasts.lairs | Where-Object { $_.id -notlike 'dfo-lair-pond*' })   # the pond's is cleared with the first jobs
+    $r.lairs = @($lairs | Select-Object kind, place, at, alive)
     $r.otherMonsters = $beasts.otherMonsters
     $people = @($beasts.lairs | Where-Object { $_.kind -notin 'SPIDER', 'SLIME', 'BAT', 'WORM', 'EYE', 'VAMPIRE BAT' })
-    if (@($beasts.lairs).Count -lt 6 -or $beasts.otherMonsters -ne 0 -or $people.Count -or $beasts.spawnMonsters) { $fail += 'the creatures outdoors are not the lairs of beasts alone' }
-    foreach ($lair in $beasts.lairs) {
+    if ($lairs.Count -lt 6 -or $beasts.otherMonsters -ne 0 -or $people.Count -or $beasts.spawnMonsters) { $fail += 'the creatures outdoors are not the lairs of beasts alone' }
+    foreach ($lair in $lairs) {
         if ($lair.alive -lt 2 -or $lair.alive -ne $lair.inLevel) { $fail += "the lair $($lair.id) has $($lair.alive) of $($lair.inLevel) alive" }
     }
     Ask "/monsters?on=0" | Out-Null   # held out of the level while looking and walking, so none stands in the way
@@ -139,7 +155,7 @@ $Lairs = {
         Ask "/shot?name=ow$Seed-$($ruin.kind)&frames=90" | Out-Null
     }
     Ask "/monsters?on=1" | Out-Null
-    foreach ($lair in $beasts.lairs) {
+    foreach ($lair in $lairs) {
         $o = $lair.one
         Ask "/place?floor=A&x=$($o[0])&y=$($o[1] + 3)&bearing=270&pitch=-6" | Out-Null
         Ask "/shot?name=ow$Seed-lair-$($lair.kind -replace ' ', '')-$($lair.at[0])&frames=60" | Out-Null
@@ -215,6 +231,188 @@ $Openings = {
     Ask '/save' | Out-Null
 }
 
+# The story's first jobs (OverworldWood.chores), the elder's before his first lair: done whole and pictured for the part
+# "chores"; in short (stood at each place, a tree felled by one blow, nothing saved between) where the day or the chain
+# needs them done. The last is left to be handed in (Hand-In-Last): that begins the day the ground splits.
+$script:choreFail = @()
+function Pack { @((Ask '/quests').pack) }
+# Saved where the player stands, the game started again: what was had of the job in hand must be the same after.
+# (The monsters held out of the level are put back first, or it is saved without them.)
+function Save-Again($what, $before) {
+    Ask '/monsters?on=1' | Out-Null
+    Ask '/questsave' | Out-Null
+    & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null
+    Start-Game
+    do { Start-Sleep 2; $l = Ask '/layout' } while ($l.fade -gt 0)
+    Start-Sleep 1
+    $c = Ask '/chores'
+    $after = [ordered]@{ count = (Ask '/quests').held.count; trees = $c.trees; apples = "$($c.applesCarried) carried, $($c.applesLying) lying"; logs = "$($c.logsCarried) carried, $($c.logsLying) lying" }
+    if (($after | ConvertTo-Json -Compress) -ne ($before | ConvertTo-Json -Compress)) { $script:choreFail += "$what were not the same over a save and a start again: $($before | ConvertTo-Json -Compress), then $($after | ConvertTo-Json -Compress)" }
+    $after
+}
+function Chore-State { $c = Ask '/chores'; [ordered]@{ count = (Ask '/quests').held.count; trees = $c.trees; apples = "$($c.applesCarried) carried, $($c.applesLying) lying"; logs = "$($c.logsCarried) carried, $($c.logsLying) lying" } }
+# The elder paid for the job in hand: its gold, what he gives in the pack, and the next job asked.
+function Chore-Paid($job, $gives, $row) {
+    Clear-Screens
+    $t = Ask '/talk'
+    $pack = Pack
+    $row.paid = $t.paid; $row.given = $t.given; $row.said = $t.said; $row.next = $t.held.type
+    if ($t.paid -ne $job.reward) { $script:choreFail += "the $($job.type) of $($job.what) paid $($t.paid), not $($job.reward)" }
+    foreach ($g in $gives) { if (@($pack | Where-Object { $_ -match $g }).Count -lt 1) { $script:choreFail += "the $($job.type) of $($job.what) gave no $g (the pack: $($pack -join ', '))" } }
+    $row
+}
+# The test's player drinks, eats and drops nothing, so the elder's jobs, the quests and the notices fill the pack's 23
+# places: before each, some of the potions and food they would have used by then is taken out when fewer than 4 are free.
+# Each time is counted (the results' roomMade), and a pack still full after it is a failure of its own, told as that.
+$r.roomMade = @()
+function Make-Room($for) {
+    $free = (Ask '/quests').packFree
+    if ($free -ge 4) { return }
+    $used = (Ask '/chores?room=6').used
+    $now = (Ask '/quests').packFree
+    $script:r.roomMade += "before ${for}: $free places free, $used things used, $now free"
+    if ($now -lt 2) { $script:fail += "no room could be made in the pack before ${for}: $now places free, $used things used" }
+}
+function Do-Chores([bool]$full) {
+    $script:choreFail = @()
+    $out = [ordered]@{}
+    $c = Ask '/chores'
+    # Held out of the level while the player walks and fells (and put back before the elder asks for the pond's slimes: he
+    # counts those living).
+    Ask '/monsters?on=0' | Out-Null
+    $jobs = @($c.chores)
+    $out.begun = $c | Select-Object woodlot, trees, apples, pond, slimes, hill, hillName, castleSite
+    $out.jobs = @($jobs | ForEach-Object { "$($_.type) $($_.need) $($_.what) ($($_.key)): $($_.pays)" })
+    if (($jobs.type -join ',') -ne 'gather,gather,deliver,clear,visit') { $script:choreFail += "the first jobs are $($jobs.type -join ', ')" }
+    if ($c.trees -lt 12 -or $c.trees -gt 25 -or $c.slimes -ne 3) { $script:choreFail += "$($c.trees) trees in the woodlot, $($c.slimes) slimes at the pond" }
+
+    # 1. Apples: lying in their wood once asked for, used one by one as a player picks them up.
+    $t = Ask '/talk'
+    $row = [ordered]@{ asked = $t.said; lying = (Ask '/chores').applesLying }
+    if ($t.said -notmatch 'quiet town' -or $t.said -match 'ground split') { $script:choreFail += "the elder's first words are not a quiet town's: $($t.said)" }
+    if ($row.lying -lt $jobs[0].need) { $script:choreFail += "$($row.lying) apples lying, for $($jobs[0].need)" }
+    if ($full) { Ask '/chores?stand=apple' | Out-Null; Ask "/shot?name=ow$Seed-chore-apple&frames=60" | Out-Null; $row.onScreen = (Ask '/questtrack').lines }
+    for ($i = 1; $i -le $jobs[0].need; $i++) {
+        $p = Ask '/chores?stand=apple'; Start-Sleep -Milliseconds 400
+        $p = Ask '/chores?pick=1'; Start-Sleep -Milliseconds 400
+        if ($full -and $i -eq 2) { Start-Sleep 1; $row.saved = Save-Again 'the apples' (Chore-State); Ask '/monsters?on=0' | Out-Null }
+    }
+    Start-Sleep 1
+    $row.carried = (Ask '/chores').applesCarried; $row.count = (Ask '/quests').held.count; $row.news = (Ask '/quests').watch.lastNews
+    if ($row.count -ne $jobs[0].need) { $script:choreFail += "$($row.count) apples counted of $($row.carried) carried" }
+    $out.apples = Chore-Paid $jobs[0] @('Bread') $row
+    if ((Ask '/chores').applesCarried -ne $row.carried - $jobs[0].need) { $script:choreFail += 'the apples were not handed over' }
+
+    # 2. Logs: trees felled by blows of the blade in hand, each leaving a log where it stood.
+    $row = [ordered]@{ inHand = (Ask '/exp').inHand; blows = @(); trees = (Ask '/chores').trees }
+    if ($full) { Ask '/chores?stand=lot' | Out-Null; Ask "/shot?name=ow$Seed-chore-woodlot&frames=60" | Out-Null }
+    for ($i = 1; $i -le $jobs[1].need; $i++) {
+        $s = Ask $(if ($full) { '/chores?stand=tree' } else { '/chores?stand=tree&hp=1' })
+        Start-Sleep -Milliseconds 500
+        if ($full -and $i -eq 1) { Ask "/shot?name=ow$Seed-chore-tree&frames=60" | Out-Null }
+        $blows = 0
+        while ((Ask '/chores').trees -eq $s.trees -and $blows -lt 12) { Ask '/exp?swing=1' | Out-Null; $blows++; Start-Sleep -Milliseconds 900 }
+        $row.blows += $blows
+        $down = Ask '/chores'
+        if ($down.trees -ne $s.trees - 1 -or $down.logsLying -ne 1) { $script:choreFail += "tree ${i}: $($down.trees) of $($s.trees) standing after $blows blows, $($down.logsLying) logs lying" }
+        if ($full -and $i -eq 1) {
+            Ask "/shot?name=ow$Seed-chore-felled&frames=10" | Out-Null
+            Start-Sleep 6   # the splinters gone, the log in view
+            Ask "/place?floor=A&x=$($s.tree[0])&y=$($s.tree[1] + 1.2)&bearing=270&pitch=-28" | Out-Null
+            Ask "/shot?name=ow$Seed-chore-log&frames=60" | Out-Null
+            Ask "/place?floor=A&x=$($s.tree[0] - 1.2)&y=$($s.tree[1])&bearing=0&pitch=-28" | Out-Null
+            Ask "/shot?name=ow$Seed-chore-log-side&frames=60" | Out-Null
+        }
+        Ask '/chores?stand=log' | Out-Null; Start-Sleep -Milliseconds 400
+        Ask '/chores?pick=1' | Out-Null; Start-Sleep -Milliseconds 600
+        if ($full -and $i -eq 2) { $row.saved = Save-Again 'the logs' (Chore-State); Ask '/monsters?on=0' | Out-Null }
+    }
+    $row.carried = (Ask '/chores').logsCarried; $row.count = (Ask '/quests').held.count
+    if ($full) { Ask '/chores?stand=lot' | Out-Null; Ask "/shot?name=ow$Seed-chore-woodlot-after&frames=60" | Out-Null }
+    if ($row.count -ne $jobs[1].need) { $script:choreFail += "$($row.count) logs counted of $($row.carried) carried" }
+    $out.logs = Chore-Paid $jobs[1] @('sword') $row
+    if ((Ask '/chores').logsCarried -ne 0) { $script:choreFail += 'the logs were not handed over' }
+
+    # 3. The parcel: in the pack as it is asked for, once; lost, given again; taken by the hermit; paid by the elder.
+    $what = $jobs[2].what
+    $row = [ordered]@{ parcel = @(Pack | Where-Object { $_ -eq $what }).Count }
+    Ask '/talk' | Out-Null
+    $row.afterAsking = @(Pack | Where-Object { $_ -eq $what }).Count
+    if ($full) {
+        Ask '/chores?lose=1' | Out-Null
+        $row.lost = @(Pack | Where-Object { $_ -eq $what }).Count
+        $row.givenAgain = (Ask '/talk').said
+        $h = (Ask '/board').hermit.at
+        $g = Ask "/goto?x=$($h[0])&y=$($h[1] + 1)&speed=0.08&seconds=115"
+        if (-not $g.arrived) { $g = Ask "/goto?x=$($h[0])&y=$($h[1] + 1)&speed=0.08&seconds=115" }
+        $row.walked = $g.arrived
+        if (-not $g.arrived) { $script:choreFail += 'the hermit could not be walked to' }
+        if ($row.lost -ne 0 -or $row.givenAgain -notmatch 'another') { $script:choreFail += 'a parcel lost was not given again' }
+    }
+    if ($row.parcel -ne 1 -or $row.afterAsking -ne 1 -or @(Pack | Where-Object { $_ -eq $what }).Count -ne 1) { $script:choreFail += "the parcel was in the pack $($row.parcel) times, $($row.afterAsking) after asking again" }
+    Ask '/chores?stand=hermit' | Out-Null
+    if ($full) { Ask "/shot?name=ow$Seed-chore-hermit&frames=60" | Out-Null }
+    $hm = Ask '/hermit'
+    Start-Sleep 1   # the lines on screen are made anew now and then
+    $row.hermit = $hm.said; $row.hermitPaid = $hm.paid; $row.count = (Ask '/quests').held.count; $row.onScreen = (Ask '/questtrack').lines
+    if ($hm.paid -ne 0 -or $row.count -ne 1 -or @(Pack | Where-Object { $_ -eq $what }).Count -ne 0) { $script:choreFail += "the hermit did not take the elder's parcel ($($hm.said))" }
+    if ("$($row.onScreen)" -notmatch 'Back to the elder') { $script:choreFail += "the lines on screen after the parcel was taken: $($row.onScreen -join ' / ')" }
+    Ask '/monsters?on=1' | Out-Null
+    Start-Sleep 1
+    $out.parcel = Chore-Paid $jobs[2] @('[Pp]otion') $row
+
+    # 4. The pond's slimes, a lair of their own, at level 1.
+    Ask '/chores?stand=pond' | Out-Null
+    $row = [ordered]@{ levels = @(((Ask '/overworld').beasts.lairs | Where-Object { $_.id -eq $jobs[3].key }).levels) }
+    if ($full) { Ask "/shot?name=ow$Seed-chore-pond&frames=60" | Out-Null }
+    Start-Sleep 1
+    $k = Ask '/questkill?n=3'
+    $row.killed = $k.names; $row.count = $k.count; $row.news = (Ask '/quests').watch.lastNews
+    if ($k.count -ne $jobs[3].need -or $k.killed -ne 3 -or $row.levels[1] -ne 1) { $script:choreFail += "$($k.count) of the pond's slimes killed, of levels $($row.levels -join ' to ')" }
+    $out.pond = Chore-Paid $jobs[3] @('Shortbow', 'Arrows') $row
+
+    # 5. The hill: nothing counted in the town; walked up to, seen; the last job paid, the story told once.
+    Ask '/monsters?on=0' | Out-Null
+    $row = [ordered]@{ before = (Ask '/quests').held.count }
+    $hill = (Ask '/chores').hill
+    if ($full) {
+        $row.toldBefore = (Ask '/chores').choresDone
+        # On foot from where a new game starts; the walk ends within reach of the place, whatever stands at its middle.
+        Ask "/place?floor=A&x=$($town[0] + 0.5)&y=$($town[1] + 6.5)&bearing=270&pitch=0" | Out-Null
+        $g = Ask "/goto?x=$([Math]::Floor($hill[0]))&y=$([Math]::Floor($hill[1]) + 3)&speed=0.08&seconds=115"
+        Start-Sleep 1
+        $row.walked = (Ask '/quests').held.count -eq 1
+        $row.walk = $g | Select-Object arrived, player, error
+        if (-not $row.walked) { $script:choreFail += "the hill could not be walked to: $($g.error) $($g.player)" }
+    }
+    if (-not $row.walked) { Ask '/chores?stand=hill&off=4' | Out-Null }
+    Start-Sleep 1
+    $row.count = (Ask '/quests').held.count; $row.news = (Ask '/quests').watch.lastNews
+    if ($full) { Ask "/place?floor=A&x=$($hill[0])&y=$($hill[1] + 7)&bearing=270&pitch=0" | Out-Null; Ask "/shot?name=ow$Seed-chore-hill&frames=60" | Out-Null }
+    if ($row.before -ne 0 -or $row.count -ne 1) { $script:choreFail += "the hill was counted $($row.before) in the town, $($row.count) on it" }
+    # The beasts back before he asks for the first lair, or he finds it empty and pays for it at once.
+    Ask '/monsters?on=1' | Out-Null; Start-Sleep 1
+    $out.hill = $row
+    $script:last = [ordered]@{ job = $jobs[4]; row = $row; out = $out }
+    $out
+}
+# The last of them paid: the elder feels the ground shake and gives no task, and the story is told, once, which begins the day.
+function Hand-In-Last {
+    $l = $script:last
+    Chore-Paid $l.job @() $l.row | Out-Null
+    $c = Ask '/chores'
+    $l.out.told = $c.choresDone
+    if ($c.choresDone -ne 1 -or $c.left -ne 0 -or $l.row.toldBefore) { $script:choreFail += "the story was told $($c.choresDone) times, with $($c.left) of the first jobs left" }
+    if ($l.row.next -or $l.row.said -notmatch 'Do you feel that' -or (Ask '/board').open) { $script:choreFail += "after the first jobs came a $($l.row.next), the board open: $((Ask '/board').open)" }
+}
+
+# A run that stops on an error keeps the figures it had, with why it stopped among its failures.
+trap {
+    $r.stopped = "$_ (line $($_.InvocationInfo.ScriptLineNumber))"
+    $r.failed = @($fail) + "stopped: $($r.stopped)"
+    $r | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $root "test\shots\overworld-$Seed-stopped.json")
+    break
+}
 Start-Game
 try {
     do { Start-Sleep 2; $l = Ask '/layout' } while ($l.fade -gt 0)
@@ -293,7 +491,7 @@ try {
         Ask "/shot?name=ow$Seed-entrance&frames=90" | Out-Null
     }
     }   # land
-    # ------------------------------------------------------------------------------------------------------ event
+    # ------------------------------------------------------------------------------------- event: the quiet before it
     if ((Want 'event') -and -not $story) {
         # No story in this land: asked for the event, for a place laid to rest and for the ending, nothing changes.
         $was = @((Ask '/overworld'), (Ask '/openings'))
@@ -338,15 +536,38 @@ try {
     $o1 = Ask '/openings'
     $quiet1 = (Ask '/overworld').beasts
     if ($q1.record -ne $q0.record -or $q1.sky.picture -ne 'sky2.png' -or $q1.sky.drawn -ne 'sky2.png' -or $o1.nearOpen -or @($o1.near | Where-Object { $_.warp -or -not $_.blocked }).Count -or @($quiet1.waiting).Count -ne @($quiet.waiting).Count) { $fail += 'the quiet was not as it was over a save' }
-    # The day: begun as the elder's last job is handed in (by hand, where he still has jobs of the quiet's to give).
+    }   # event, as far as the quiet
+    # ---------------------------------------------------------------------------------------------------- chores
+    # Whole for the part "chores", in short where the day or the chain needs them done; the last left to be handed in where
+    # the day itself is watched, as that begins it.
+    if ($story -and ((Want 'chores') -or (Want 'event') -or (Want 'chain'))) {
+        $did = Do-Chores (Want 'chores')
+        if (Want 'chores') { $r.chores = $did } else { $r.choresInShort = $did }
+        if (-not (Want 'event')) { Hand-In-Last; $r.choresLog = @((Ask '/questlog').done) }
+        $fail += $script:choreFail
+        $script:choreFail = @()
+    } elseif (Want 'chores') {
+        # A land without the story is left alone: no woodlot, no pond, none of the five jobs.
+        $c = Ask '/chores'
+        $r.chores = $c
+        if (@($c.chores).Count -or $c.trees -or $c.slimes -or $c.pond) { $fail += "a land without the story has $(@($c.chores).Count) first jobs, $($c.trees) trees to fell, $($c.slimes) slimes at a pond" }
+    }
+    # -------------------------------------------------------------------------------------------- event: the day itself
+    if ((Want 'event') -and $story) {
+    # Begun by the elder as he pays the last of his first jobs, and by nothing before it.
     function By-The-Elder { Ask "/place?floor=A&x=$($town[0] + 0.5)&y=$($town[1] + 5.5)&bearing=270&pitch=8" | Out-Null }
     By-The-Elder
     Ask "/shot?name=ow$Seed-ev-sky-before&frames=60" | Out-Null
-    $t = Ask '/talk'
-    $ev.saidAtFirst = $t.said
+    $q2 = Ask '/story'
+    $k0 = Ask '/keep'
+    $quiet2 = (Ask '/overworld').beasts
+    $ev.stillQuiet = [ordered]@{ record = $q2.record; nearOpen = (Ask '/openings').nearOpen; castle = $k0.stage; waiting = @($quiet2.waiting).Count; lairs = @($quiet2.lairs | ForEach-Object { "$($_.id): $($_.alive) alive" }) }
+    if ($q2.act -ne 1 -or $q2.step -ne 0 -or $ev.stillQuiet.nearOpen -or $k0.stage -ne -1 -or @($quiet2.waiting).Count -ne @($quiet.waiting).Count -or $quiet2.woken) { $fail += 'the land was not quiet still with four of the five jobs paid' }
+    Hand-In-Last
+    $fail += $script:choreFail
     $s1 = Ask '/story'
     $ev.begunByTheElder = $s1.step -eq 1
-    if (-not $ev.begunByTheElder) { $s1 = Ask '/story?event=1' }
+    if (-not $ev.begunByTheElder) { $fail += 'the last of the first jobs paid did not begin the day'; $s1 = Ask '/story?event=1' }
     if ($s1.step -ne 1 -or $s1.act -ne 2) { $fail += 'the ground did not begin to shake' }
     Start-Sleep 2
     Ask '/questsave' | Out-Null
@@ -371,8 +592,29 @@ try {
     Start-Sleep 1
     By-The-Elder
     Ask "/shot?name=ow$Seed-ev-sky-after&frames=60" | Out-Null
-    # The same from the save made as the ground shook: it goes on from there, once.
+    $r.choresLog = @((Ask '/questlog').done)
+    # The castle, called for by the split: risen, whole, its gate shut; and the far entrances counted from this day.
+    $k1 = Ask '/keep'
+    $ev.castle = $k1 | Select-Object kind, at, stage, stands, wardsAlight, wardFires, gateRocks, gateBlocked, warp, walkToSite, walkToDoor
+    if ($k1.stage -ne 0 -or -not $k1.stands -or $k1.wardsAlight -ne 4 -or -not $k1.gateBlocked -or $k1.warp) { $fail += "the castle did not rise with the ground's splitting: $($ev.castle | ConvertTo-Json -Compress)" }
+    $ev.farFrom = (Ask '/openings') | Select-Object done, from, opened
+    if ($ev.farFrom.done -ne 5 -or $ev.farFrom.from -ne 5 -or $ev.farFrom.opened -ne 0) { $fail += "the far entrances do not count from the day the ground split: $($ev.farFrom | ConvertTo-Json -Compress)" }
+    # Seen from the town, the way the elder says to look.
+    $dx = $k1.at[0] - $town[0]; $dy = $k1.at[1] - $town[1]
+    Ask "/place?floor=A&x=$($town[0] + 0.5)&y=$($town[1] + 6.5)&bearing=$([int](([Math]::Atan2($dy, $dx) * 180 / [Math]::PI + 360) % 360))&pitch=6" | Out-Null
+    Ask "/shot?name=ow$Seed-ev-castle-from-town&frames=60" | Out-Null
+    # The same from the save made as the ground shook: it goes on from there, once. Watched from before the hill this time.
     Restart
+    Stand-To (Ask '/keep') $views.air
+    $ev.rise = @()
+    for ($i = 0; $i -lt 30; $i++) {
+        $s2 = Ask '/story'; $k2 = Ask '/keep'
+        $ev.rise += "step $($s2.step) at $($s2.clock) s: stage $($k2.stage), $($k2.risen) up, shake $($s2.shake)"
+        Ask "/shot?name=ow$Seed-ev-rise-$('{0:d2}' -f $i)&frames=2" | Out-Null
+        if ($k2.stage -ge 0 -and -not $k2.rising) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if ($k2.stage -ne 0 -or -not $k2.stands) { $fail += 'the castle did not rise from a save made as the ground shook' }
     for ($i = 0; $i -lt 40; $i++) { $s2 = Ask '/story'; if ($s2.step -ge 3) { break }; Start-Sleep -Milliseconds 500 }
     $ev.fromShaking = [ordered]@{ step = $s2.step; act = $s2.act; looters = @($s2.looters).Count; said = $s2.said; nearOpen = (Ask '/openings').nearOpen }
     if ($savedAt.step -ne 1 -or $s2.step -lt 3 -or $s2.act -ne 2 -or @($s2.looters).Count -ne 3 -or -not $ev.fromShaking.nearOpen) { $fail += 'the day did not go on from a save made as the ground shook' }
@@ -411,7 +653,7 @@ try {
     $ev.heldBack = [ordered]@{ lairs = @($heldNow | ForEach-Object { "$($_.kind) at $($_.at -join ','): $($_.held) of $($_.alive)" }); afterTheTelling = $heldAfter }
     if (@($heldNow | Where-Object { $_.held -ne $_.alive }).Count -or $heldAfter) { $fail += "the beasts near the town were not held back and let go ($($heldNow.Count) lairs, $heldAfter after)" }
     $ev.told = [ordered]@{ said = $t.said; held = $t.held; act = $s5.act; page = $s5.page; boardOpen = $b5.open; papers = $b5.papersShown }
-    if ($s5.act -ne 3 -or $t.held.type -ne 'clear' -or $t.said -notmatch 'ground split' -or $t.said -notmatch 'castle' -or $t.said -notmatch 'board' -or -not $b5.open -or $b5.papersShown -ne 3) { $fail += 'the elder did not tell of the day and give his first task, or the board was not open' }
+    if ($s5.act -ne 3 -or $t.held.type -ne 'clear' -or $t.said -notmatch 'ground split' -or $t.said -notmatch 'castle\. Look for its towers' -or $t.said -notmatch 'board' -or -not $b5.open -or $b5.papersShown -ne 3) { $fail += 'the elder did not tell of the day and give his first task, or the board was not open' }
     # The mouths open, walked to, and gone into one after another; the land and its lairs after.
     Out-There 'after'
     Ask '/limit?fps=0' | Out-Null
@@ -422,7 +664,7 @@ try {
     if (-not $o6.nearOpen -or @($o6.near | Where-Object { $_.rocks -ne 0 -or $_.blocked -or -not $_.warp }).Count -or ($keys -join ',') -ne (@($o6.near | ForEach-Object { $_.key }) -join ',')) { $fail += 'the four mouths by the town did not all open' }
     if (@($o6.sites | Where-Object { $_.open -or $_.warp }).Count) { $fail += 'a mouth far out opened with those by the town' }
     . $Lairs
-    if (@($w.beasts.waiting).Count -or -not $w.beasts.woken -or @($w.beasts.lairs).Count -lt @($quiet.waiting).Count) { $fail += "the lairs did not all fill ($(@($w.beasts.lairs).Count) of $(@($quiet.waiting).Count))" }
+    if (@($w.beasts.waiting).Count -or -not $w.beasts.woken -or @($lairs).Count -lt @($quiet.waiting).Count) { $fail += "the lairs did not all fill ($(@($lairs).Count) of $(@($quiet.waiting).Count))" }
     Ask "/monsters?on=0" | Out-Null
     $ev.mouths = @()
     for ($n = 0; $n -lt 4; $n++) {
@@ -451,7 +693,7 @@ try {
     $kept = Ask '/story'
     # By hand, and not kept: the four places laid to rest one after another, then the ending, and the sky clear again.
     $ev.byHand = @()
-    for ($n = 0; $n -lt 4; $n++) { $s7 = Ask "/story?rest=$n"; $ev.byHand += "$($s7.did), act $($s7.act), $($s7.record)" }
+    for ($n = 0; $n -lt 4; $n++) { $s7 = Ask "/story?rest=$n"; $k7 = Ask '/keep'; $ev.byHand += "$($s7.did), act $($s7.act), $($s7.record); the castle at $($k7.stage), $($k7.wardsAlight) wards alight, warp $($k7.warp)"; if ($k7.stage -ne $n + 1 -or $k7.warp -ne ($n -eq 3)) { $fail += "the castle is at stage $($k7.stage) with $($n + 1) places laid to rest" } }
     if ($s7.stage -ne 4 -or $s7.act -ne 4 -or @($s7.restedPlaces).Count -ne 4 -or (Ask '/story?rest=0').stage -ne 4) { $fail += 'four places laid to rest did not make stage 4 and act 4' }
     Ask '/questlog?open=1&tab=story' | Out-Null
     Ask "/shot?name=ow$Seed-ev-log&frames=60" | Out-Null
@@ -475,7 +717,7 @@ try {
     # A land with the story and its day not run through above: hurried, and its looters killed, for the parts that follow.
     elseif ($story -and @($want | Where-Object { $_ -ne 'land' }).Count) {
         Ask '/story?event=2' | Out-Null
-        Start-Sleep 1
+        for ($i = 0; $i -lt 20 -and (Ask '/keep').rising; $i++) { Start-Sleep -Milliseconds 500 }
         $r.hurried = (Ask '/story?looters=kill').did
         Clear-Screens
     }
@@ -496,7 +738,8 @@ try {
     if ($rw.sweep.broken -ne 0 -or $rw.sweep.given -lt 60) { $fail += "the rewards did not scale: $($rw.sweep.broken) of $($rw.sweep.given) broke the rule" }
     $first = Ask '/talk'
     $r.firstWord = $first.said
-    $chain = @((Ask '/quests').quests)
+    $choreKeys = @((Ask '/chores').chores | ForEach-Object { $_.key })
+    $chain = @((Ask '/quests').quests | Where-Object { $choreKeys -notcontains $_.key })
     $r.chainAsBegun = $chain | Select-Object type, key, ring, need, reward
     $clears = @($chain | Where-Object { $_.type -eq 'clear' }).Count
     if ($chain.Count -ne 8 + $clears -or $clears -ne 3) { $fail += "the chain has $($chain.Count) quests, $clears of them lairs, not 3 and 8" }
@@ -525,10 +768,12 @@ try {
     $firstKill = $true
     $firstClear = $true
     $clearsDone = 0
+    $rests = 0
     $r.elderItems = @()
     for ($step = 0; $step -lt $chain.Count; $step++) {
         $held = (Ask '/quests').held
         if (-not $held) { $fail += "step ${step}: the elder gave no task"; break }
+        Make-Room "step $step of the chain"
         # What it pays was chosen as it was asked (an item, or the gold doubled): read now, not from the chain as begun.
         $quest = @((Ask '/quests').quests) | Where-Object { $_.type -eq $held.type -and $_.key -eq $held.key } | Select-Object -First 1
         if ($held.type -eq 'clear') {
@@ -664,6 +909,15 @@ try {
         $row.item = $quest.item
         $row.given = $t.given
         $r.elderItems += "$($held.type) $($held.key): $($quest.item)"
+        if ($story -and "$($t.said)" -match 'laid to rest') {
+            # A ward of the castle breaks with each; pictured from the air.
+            $rests++
+            $kp = Ask '/keep'
+            $row.castle = "stage $($kp.stage), $($kp.wardsAlight) wards alight, gate blocked $($kp.gateBlocked), warp $($kp.warp), walk to its door $($kp.walkToDoor)"
+            if ($kp.stage -ne $rests -or -not $kp.stands -or $kp.wardsAlight -ne 4 - $rests -or $kp.gateBlocked -ne ($rests -lt 4) -or $kp.warp -ne ($rests -eq 4) -or ($kp.walkToDoor -gt 0) -ne ($rests -eq 4)) { $fail += "step ${step}: with $rests places laid to rest the castle is at $($row.castle)" }
+            Stand-To $kp $views.air
+            Ask "/shot?name=ow$Seed-q$step-castle-$rests&frames=60" | Out-Null
+        }
         if ($quest.item -and @($t.given).Count -lt 1) { $fail += "step ${step}: the $($held.type) promised $($quest.item) and gave nothing" }
         $paidAll += $t.paid
         $after = @((Ask '/quests').quests) | Where-Object { $_.type -eq $held.type -and $_.key -eq $held.key }
@@ -672,7 +926,7 @@ try {
     }
     $q = Ask '/quests'
     $r.quests = $q.quests | Select-Object type, key, state, need, reward, what; $r.gold = $q.gold; $r.paid = $paidAll
-    $sum = ($q.quests | Measure-Object reward -Sum).Sum
+    $sum = ($q.quests | Where-Object { $choreKeys -notcontains $_.key } | Measure-Object reward -Sum).Sum   # the first jobs were paid before
     if ($q.gold -ne $goldBefore + $sum -or @($q.quests | Where-Object { $_.state -ne 2 }).Count -or $q.held) { $fail += "the chain was not all done and paid for ($($q.gold) gold, wanted $($goldBefore + $sum))" }
     $r.lastWord = (Ask '/talk').said
     if ($story) {
@@ -743,6 +997,7 @@ try {
         if ($k -lt 0) { $k = $round % 3 }
         $q = $b.notices[$k]
         $row = [ordered]@{ round = $round; slot = $k; type = $q.type; key = $q.key; need = $q.need; what = $q.what; reward = $q.gold; from = $q.from; pays = $q.pays; brief = $q.brief }
+        Make-Room "round $round of the board"
         $row.packFree = (Ask '/quests').packFree
         if ($q.state -eq 0) { $row.asked = (Ask "/boardtake?n=$k").said }
         Start-Sleep 2   # the watch sees the beasts alive before any is killed
@@ -818,7 +1073,9 @@ try {
     }
     $b = Ask '/board'
     Start-Sleep 1
-    if ((Ask '/questtrack').visible) { $fail += 'tasks on screen with none in hand' }
+    # (The elder's own may be: after the first jobs without the chain, his first lair is in hand.)
+    $tr = Ask '/questtrack'
+    if ($tr.visible -and (-not (Ask '/quests').held -or @($tr.lines | Where-Object { $_ -like 'Notice: *' }).Count)) { $fail += "tasks on screen with none in hand: $($tr.lines -join ' / ')" }
     $r.boardEnd = [ordered]@{ kindsDone = @($done.Keys); posted = $b.posted; paid = $b.paid; townsfolk = $b.townsfolk; gold = $b.gold; boardPaid = $boardPaid }
     foreach ($kind in 'clear', 'kill', 'deep', 'gather', 'rescue', 'deliver') { if (-not $done.ContainsKey($kind)) { $fail += "the board never gave a $kind" } }
     if ($done.ContainsKey('rescue') -and $b.townsfolk -lt 1) { $fail += 'no one rescued is in the town' }
@@ -839,6 +1096,8 @@ try {
     $r.questLog = [ordered]@{ done = @($qlog.done).Count; figures = $qlog.figures; elder = $qlog.elder; notice = $qlog.notice; newest = @($qlog.done | Select-Object -First 3) }
     if (@($qlog.done).Count -ne $eldersDone.Count + $b.paid -or $qlog.figures."Elder's quests" -notin $eldersSaid, "0 of $($eldersAll.Count)" -or [int]$qlog.figures.'Notices done' -ne $b.paid -or [int]$qlog.figures.'Gold from quests' -ne $elderGold + $boardPaid -or [int]$qlog.figures.'Townsfolk rescued' -ne $b.townsfolk) { $fail += 'the quest log does not tally with the quests paid' }
     # Its pages (the story's only in a land with it), each pictured; the window turned to each by the page's name.
+    # (The last notice's kill can gain a level, and the game's window for that keeps the log from opening.)
+    Clear-Screens
     Ask '/questlog?open=1&tab=current' | Out-Null
     foreach ($page in @('current', 'done', 'deeds') + @(if ($story) { 'story' })) {
         $shown = Ask "/questlog?tab=$page"
@@ -856,6 +1115,7 @@ try {
     $r.gold = (Ask '/overworld').gold
     $questsBefore = @((Ask '/quests').quests | ForEach-Object { "$($_.type) $($_.key) $($_.state)" }) -join '; '
     $storyBefore = Ask '/story'
+    $keepBefore = Ask '/keep'
     Clear-Screens
     Ask '/enter?n=1' | Out-Null
     $again = Wait-Level $false
@@ -884,10 +1144,15 @@ try {
     $storyOut = Ask '/story'
     $r.storyAfterLoad = [ordered]@{ inside = $storyIn | Select-Object outdoors, act, player; outdoors = $storyOut | Select-Object outdoors, story, act, record, player, madeWith }
     if ($storyIn.act -ne $storyBefore.act -or $storyOut.act -ne $storyBefore.act -or $storyOut.record -ne $storyBefore.record -or $storyOut.madeWith -ne $storyBefore.madeWith -or $storyOut.player -ne $storyBefore.player) { $fail += "the story's record was not as it was over the save: $($r.storyAfterLoad | ConvertTo-Json -Compress -Depth 4)" }
+    if ($story) {
+        $kp = Ask '/keep'
+        $r.castleAfterLoad = [ordered]@{ record = $kp.record; stands = $kp.stands; warp = $kp.warp }
+        if ($kp.record -ne $keepBefore.record -or -not $kp.stands -or $kp.warp -ne $keepBefore.warp) { $fail += "the castle was not as it was over the save: $($r.castleAfterLoad | ConvertTo-Json -Compress)" }
+    }
     $ql = Ask '/quests'
     $r.questsAfterLoad = $ql.quests
     if ((@($ql.quests | ForEach-Object { "$($_.type) $($_.key) $($_.state)" }) -join '; ') -ne $questsBefore) { $fail += 'the elder forgot the quests over the save' }
-    if ((Want 'chain') -and (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count)) { $fail += 'the elder forgot the quests over the save' }
+    if ((Want 'chain') -and (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count + $choreKeys.Count)) { $fail += 'the elder forgot the quests over the save' }
     $qa = Ask '/questlog'
     $r.questLogAfterLoad = [ordered]@{ done = @($qa.done).Count; figures = $qa.figures }
     foreach ($f in "Elder's quests", 'Notices done', 'Gold from quests', 'Townsfolk rescued', 'Places explored') { if ($qa.figures.$f -ne $qlog.figures.$f) { $fail += "the quest log's $f was not as it was over the save" } }
@@ -909,6 +1174,197 @@ try {
     if (($warpsLoaded -join ',') -ne ($warpsAfter -join ',')) { $fail += "the ways down were not as they were over the save: $($warpsLoaded -join ', ')" }
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
 }   # openings, over a save
+if (Want 'castle') {
+# The story's castle outdoors (OverworldCastle), in games of its own from a new save, with fires to rest by.
+$given = $Settings
+$Settings = (@($given, 'death=found') | Where-Object { $_ }) -join ';'
+if (Test-Path $slotDir) { Remove-Item -Recurse -Force $slotDir }
+$c = [ordered]@{ pictures = @(); stages = @() }
+$r.castle = $c
+function Keep($path = '') { Ask "/keep$path" }
+function Next-Game { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null; Start-Game; do { Start-Sleep 2; $l = Ask '/layout' } while ($l.fade -gt 0); Ask '/monsters?on=0' | Out-Null }
+# Each view pictured with only what can be seen drawn (the picture kept) and with everything drawn: they must be the same.
+function Picture-Castle($tag, $only) {
+    $k = Keep
+    Ask '/clock?scale=0' | Out-Null
+    foreach ($n in $views.Keys) {
+        if ($only -and $n -notin $only) { continue }
+        Stand-To $k $views[$n]
+        Start-Sleep -Milliseconds 1200   # come to rest on the ground, and what was said gone or still
+        Same-Drawn "$tag-$n" 10 -Again
+    }
+    Ask '/clock?scale=1' | Out-Null
+}
+# The picture just taken against the same with everything drawn (Again: taken here, and up to three times: the player may still be moving).
+function Same-Drawn($name, $frames, [switch]$Again) {
+    for ($try = 0; $try -lt $(if ($Again) { 3 } else { 1 }); $try++) {
+        if ($Again) { Ask "/shot?name=ow$Seed-castle-$name&frames=60" | Out-Null }
+        Ask '/cut?on=0' | Out-Null
+        Ask "/shot?name=ow$Seed-castle-all&frames=$frames" | Out-Null
+        Ask '/cut?on=1' | Out-Null
+        $d = Ask "/diff?a=ow$Seed-castle-$name&b=ow$Seed-castle-all"
+        $by = [double]($d.pixelsDiffering -replace '%', '')
+        if ($by -le 0.05) { break }
+    }
+    $c.pictures += "${name}: $($d.pixelsDiffering) differ with everything drawn$(if ($try) { ", taken $($try + 1) times" })"
+    if ($by -gt 0.05) { $script:fail += "castle: $name is not the same with everything drawn ($($d.pixelsDiffering))" }
+}
+function Note($ok, $said) { if (-not $ok) { $script:fail += "castle: $said" } }
+# What stands at a stage: the squares as planned, the wards' fires, the gate's rock or its warp, the ways in on foot.
+function Check-Stage($k, $n, $when) {
+    $c.stages += "${when}: stage $($k.stage), stands $($k.stands), $($k.wardsAlight) wards alight with $($k.wardFires) fires, $($k.gateRocks) rocks in the gate, blocked $($k.gateBlocked), warp $($k.warp), $($k.torches) torches, $($k.otherRocks) fallen stones, walk to site $($k.walkToSite), court $($k.walkToCourt), door $($k.walkToDoor)"
+    Note ($k.stage -eq $n -and $k.stands -and -not $k.rising) "${when}: not standing at stage $n ($($k.record))"
+    if ($n -lt 0) { Note (-not $k.wardsAlight -and -not $k.gateBlocked -and -not $k.warp) "${when}: something of the castle is there before its day"; return }
+    Note ($k.wardsAlight -eq 4 - $n -and $k.wardFires -eq 4 - $n) "${when}: $($k.wardsAlight) wards alight"
+    $open = $n -eq 4
+    Note ($k.gateBlocked -ne $open -and ($k.gateRocks -eq 0) -eq $open -and $k.warp -eq $open -and ($k.torches -eq 4) -eq $open) "${when}: the gate is not as it should be"
+    Note ($k.walkToSite -gt 0 -and ($k.walkToCourt -gt 0) -eq $open -and ($k.walkToDoor -gt 0) -eq $open) "${when}: the ways in on foot are wrong ($($k.walkToSite), $($k.walkToCourt), $($k.walkToDoor))"
+    Note ($k.thingsInStone -eq 0) "${when}: $($k.thingsInStone) things in its stone"
+}
+# Asked for a stage twice: the second time nothing changes.
+function Twice($n) {
+    Keep "?stage=$n&now=1" | Out-Null
+    $a = Keep; Start-Sleep 1
+    $b = Keep "?stage=$n"
+    Start-Sleep 1
+    $b = Keep
+    $same = { param($k) "$($k.record) $($k.wardsAlight) $($k.wardFires) $($k.gateRocks) $($k.otherRocks) $($k.torches) $($k.warp) $($k.rising)" }
+    Note ((& $same $a) -eq (& $same $b)) "stage $n asked for twice: $(& $same $a), then $(& $same $b)"
+    $b
+}
+function Fall-Here {
+    Ask '/overlays?clear=1' | Out-Null
+    Ask '/die?gold=77' | Out-Null
+    for ($i = 0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; try { Ask '/overlays?clear=1' | Out-Null; $d = Ask '/death'; if ($d.falls -and -not $d.fallen) { Start-Sleep 1; return (Ask '/death') } } catch { } }
+    throw 'the player never woke'
+}
+# A walk straight at a square, from outside: where it ended.
+function Walk-At($x, $y, $dx, $dy) {
+    Ask "/place?floor=A&x=$x&y=$y&bearing=0&pitch=0" | Out-Null
+    $w = Ask "/walk?dx=$dx&dy=$dy&speed=0.05&seconds=3"
+    , @([double]($w.end -replace '^\(([^,]+), ([^,]+),.*$', '$1'), [double]($w.end -replace '^\(([^,]+), ([^,]+),.*$', '$2'))
+}
+try {
+    Next-Game
+    $k = Keep
+    if ($given -match '(^|;)\s*story=0') {
+        $c.none = -not $k.castle
+        Note (-not $k.castle) 'a land without the story has a castle'
+    } else {
+    $x = $k.at[0]; $y = $k.at[1]; $half = $k.half
+    $c.site = $k | Select-Object at, half, kind, ground, walkAtSite, walkToSite, key, site, fire
+    Note ($k.castle -and $k.site -and $k.fire) 'no hill, no place to stand or no fire'
+    Check-Stage $k (-1) 'before'
+    # On foot from the town to where the stones are looked at.
+    Ask "/place?floor=A&x=$($town[0] + 0.5)&y=$($town[1] + 6.5)&bearing=270&pitch=0" | Out-Null
+    $g = Ask "/goto?x=$([Math]::Floor($k.site[0]))&y=$([Math]::Floor($k.site[1]))&speed=0.08&seconds=150"
+    $c.walkedToSite = $g.arrived
+    Note $g.arrived 'the stones could not be walked to from the town'
+    Picture-Castle 'before' @('air', 'front', 'gate', 'back')
+    # Rested by the fire at the stones, then fallen where the castle's east wall will be: what is lost lies on ground that changes.
+    $fires = @((Ask '/death').fires)
+    $mine = [array]::IndexOf(@($fires | ForEach-Object { $_.id }), 'dfo-fire-castle')
+    Ask "/rest?n=$mine" | Out-Null
+    Start-Sleep 1
+    Ask "/place?floor=A&x=$($x + $half - 0.5)&y=$($y + 0.5)&bearing=0&pitch=0" | Out-Null
+    Start-Sleep 1
+    $d = Fall-Here
+    $c.fellBefore = [ordered]@{ lost = $d.lost.at; wokeBy = ($d.fires | Where-Object { $_.id -eq $d.rested }).place }
+    Note ($d.lost.gold -eq 77 -and [Math]::Abs($d.lost.at[0] - $x - $half + 0.5) -lt 1 -and $c.fellBefore.wokeBy -eq 'the old stones') "the fall on the hill: lost at $($d.lost.at), woke by $($c.fellBefore.wokeBy)"
+    # The day: it rises. Pictured as it comes, saved part-way (the save the next game starts from), and left to stand.
+    Start-Sleep 9   # what is said on waking is gone, or it goes between two pictures
+    Stand-To $k $views.air
+    Ask "/shot?name=ow$Seed-castle-rise-0&frames=60" | Out-Null
+    Keep '?stage=0' | Out-Null
+    $c.risen = @()
+    for ($i = 1; $i -le 4; $i++) {
+        Start-Sleep -Milliseconds 700
+        $m = Keep
+        $c.risen += $m.risen
+        Ask "/shot?name=ow$Seed-castle-rise-$i&frames=3" | Out-Null
+        if ($i -eq 3) { Note ($m.rising -and $m.risen -gt 0.1 -and $m.risen -lt 1) "not part-way up when saved ($($m.risen))"; Ask '/save' | Out-Null }
+    }
+    for ($i = 0; $i -lt 20 -and (Keep).rising; $i++) { Start-Sleep -Milliseconds 500 }
+    Ask '/clock?scale=0' | Out-Null
+    Ask "/shot?name=ow$Seed-castle-stood&frames=4" | Out-Null
+    Same-Drawn 'stood' 4
+    Ask '/clock?scale=1' | Out-Null
+    $k = Keep
+    $c.rise = $k.lastRise
+    Check-Stage $k 0 'risen'
+    $d = Ask '/death'
+    $c.lostMovedTo = $d.lost.at
+    Note ([Math]::Max([Math]::Abs($d.lost.at[0] - $x - 0.5), [Math]::Abs($d.lost.at[1] - $y - 0.5)) -gt $half + 0.5 -and $d.shownHere -eq 3) "what was lost is still in the stone, or not shown ($($d.lost.at), $($d.shownHere))"
+    # The save made part-way: the castle stands when it is loaded, with everything on it.
+    Next-Game
+    Check-Stage (Keep) 0 'saved as it rose, loaded'
+    Check-Stage (Twice 0) 0 'asked twice'
+    Picture-Castle 'risen'
+    $before = Ask '/death'
+    Ask '/lost?off=0' | Out-Null
+    Start-Sleep 1
+    $d = Ask '/death'
+    Note (-not $d.lost -and $d.gold -ge 77) 'what was lost could not be taken back from beside the castle'
+    # The wards, one a game: the first picture is taken a few frames after the wall fell, before the slow reading of the whole land comes round.
+    foreach ($n in 1..4) {
+        if ($n -eq 4) {
+            Ask "/rest?n=$mine" | Out-Null
+            Start-Sleep 1
+            $k = Keep
+            # Through the gate's rock or over the rubble there is no way in.
+            $c.triedTheWalls = @()
+            foreach ($off in 0, -1, 1) { $e = Walk-At ($x + 0.5 + $off) ($y + $half + 3.5) 0 -1; $c.triedTheWalls += "gate $($e -join ', ')"; Note ($e[1] -gt $y + $half + 0.2) "walked into the shut gate to $($e -join ', ')" }
+            foreach ($off in 4..($half - 3)) { $e = Walk-At ($x + 0.5 - $off) ($y + $half + 2.5) 0 -1; $c.triedTheWalls += "front $($e -join ', ')"; Note ($e[1] -gt $y + $half - 0.2) "walked over the fallen front wall to $($e -join ', ')" }
+            foreach ($off in ($half - 3), ($half - 4), ($half - 5)) { $e = Walk-At ($x - $half - 1.5) ($y + 0.5 + $off) 1 0; $c.triedTheWalls += "side $($e -join ', ')"; Note ($e[0] -lt $x - $half + 1.2) "walked over the fallen side wall to $($e -join ', ')" }
+        }
+        Stand-To (Keep) $views.air
+        Ask '/clock?scale=0' | Out-Null
+        Ask "/shot?name=ow$Seed-castle-all&frames=30" | Out-Null
+        Keep "?stage=$n" | Out-Null
+        Ask "/shot?name=ow$Seed-castle-broke$n&frames=6" | Out-Null
+        Same-Drawn "broke$n" 6
+        Ask '/clock?scale=1' | Out-Null
+        Check-Stage (Twice $n) $n "ward $n broken"
+        Picture-Castle "stage$n"
+        Ask '/save' | Out-Null
+        Next-Game
+        Check-Stage (Keep) $n "stage $n loaded"
+        if ($n -in 1, 4) { Picture-Castle "loaded$n" @('air', 'court') }
+    }
+    # In by the gate and the keep's door, on foot from the fire.
+    Ask "/rest?n=$mine&look=1" | Out-Null
+    $g = Ask "/goto?x=$x&y=$($y - 1)&speed=0.05&seconds=60"
+    $c.walkedToDoor = $g.arrived
+    Note $g.arrived 'could not walk through the open gate to the keep''s door'
+    Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=1' | Out-Null
+    $in = Wait-Level $false
+    $lord = Ask '/boss'
+    $c.inside = [ordered]@{ level = $in.level; kind = $in.kind; floors = $in.floors; key = $in.travelKey; monsters = $in.monsters; lord = @($lord.bosses | ForEach-Object { "$($_.name) of level $($_.level) on floor $($_.floor)" }); loadingMs = [int]((Select-String -Path $log -Pattern 'loading: (\d+) ms' | Select-Object -Last 1).Matches[0].Groups[1].Value) }
+    Note ($in.kind -eq 'castle' -and $in.floors -eq 6 -and $in.travelKey -eq $k.key -and @($lord.bosses).Count -eq 1) "behind the gate: $($c.inside | ConvertTo-Json -Compress)"
+    Ask "/shot?name=ow$Seed-castle-inside&frames=90" | Out-Null
+    # Saved inside, the game started again; fallen there: awake by the gate's fire, the pack left below; in again and out.
+    Ask '/save' | Out-Null
+    Next-Game
+    $in = Ask '/overworld'
+    Note ($in.kind -eq 'castle' -and $in.travelKey -eq $k.key) "the save made inside the castle did not load as it was ($($in.kind))"
+    $d = Fall-Here
+    $by = $d.fires | Where-Object { $_.id -eq 'dfo-fire-castle' }
+    $o = Ask '/overworld'
+    $c.fellInside = [ordered]@{ lost = $d.lost.place; wokeBy = $by.place; at = $o.player; stand = $by.stand }
+    Note ($o.outdoors -and $by.place -eq 'the castle gate' -and [Math]::Abs($o.player[0] - $by.stand[0]) + [Math]::Abs($o.player[1] - $by.stand[1]) -lt 0.8 -and $d.lost.place -eq 'The Risen Castle') "fallen in the castle: $($c.fellInside | ConvertTo-Json -Compress)"
+    Ask "/shot?name=ow$Seed-castle-woken&frames=60" | Out-Null
+    Ask "/enter?n=$((Keep).entrance)" | Out-Null
+    $in = Wait-Level $false
+    Note ((Ask '/death').shownHere -eq 3) 'what was lost in the castle is not shown there'
+    Ask '/leave' | Out-Null
+    $o = Wait-Level $true
+    $c.cameOut = $o.player
+    Note ([Math]::Abs($o.player[0] - $x - 0.5) -lt 0.6 -and $o.player[1] -gt $y - 1 -and $o.player[1] -lt $y + 3) "came out at $($o.player), not before the keep's door"
+    Check-Stage (Keep) 4 'come back out'
+    Ask "/shot?name=ow$Seed-castle-out&frames=90" | Out-Null
+    }
+} finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null; $Settings = $given }
+}   # castle
 $r.screensCleared = $script:screensCleared
 $r.exceptions = $script:exceptions + @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count
 if ($r.exceptions -gt 0) { $fail += 'exceptions in test\game.log' }

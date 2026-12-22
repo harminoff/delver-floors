@@ -48,14 +48,15 @@
   - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves. An Adventure begun before
     this stays One Life.
 - **The Adventure's story begins.** A new Adventure starts on a quiet evening: no beasts in the land, the cave mouths by the
-  town shut with fallen rock and the notice board empty. Then the ground splits. It shakes, the sky turns, the four mouths
+  town shut with fallen rock and the notice board empty. As the last of the elder's first jobs is done, the ground splits. It shakes, the sky turns, the four mouths
   burst open together, the beasts come up, and looters run into the town. See them off, and the elder tells what must be
   done.
   - A place whose two quests are both done is **laid to rest**: what you have slain there stays down for good.
   - The quest log has a fourth page, **Story**: what has happened, and which places are laid to rest.
   - Waking in the town while the looters are about, you have a moment before they are on you again, and what had followed you
     there from its lair has gone home.
-  - The castle the elder speaks of is not in the land yet. An Adventure begun before this goes on as it was.
+  - **A castle rises out of the hill** as the ground splits, a cold fire on each of its four towers. Each place laid to rest
+    puts one out and brings down a length of its wall, and the fourth opens its gate. What waits below is not finished yet.
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
   again, or another kind of game if the player had died below.
 - **An Adventure's mazes are Layered Mazes**: each maze entrance not yet gone into. One already gone into stays as it was.
@@ -65,12 +66,20 @@
 - **Bats, vampire bats and floating eyes outdoors keep near the ground**, within reach of a blade, where they flew as high as
   the sky. In an Adventure already begun too.
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
+- **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
+  hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay a loaf, an iron
+  sword, health potions, a shortbow with arrows, and gold, before the ground splits. A woodlot by the town has trees
+  that any blade will fell. An Adventure already begun is as it was.
+- **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
+  they are, the day the ground splits tells.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
   the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.
 - **On trial too: bridges across rooms and galleries along their walls** (`maze=5`): a bridge spans a hall with the room
   below it, and a gallery climbs inside a room to a balcony that leads out through the far wall or ends at a cache.
 - While the orb is carried, the undead no longer wait in a room because a monster rests at the edge of its doorway.
+- A maze or a castle saved with an older version of the mod is no longer kept as it was, an Adventure's mazes among them:
+  begin a new one.
 - An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
   kill of a kind whose mod has since been switched off takes any monster, and says so.
 

@@ -3,6 +3,8 @@
 #   own      Lost and Found in one of the game's own dungeons: a fire rested by, monsters killed, a death; woken by that
 #            fire whole, the pack, gold and experience lying where the player fell and nothing else gone, the save still
 #            there; in again, the monsters killed are back; saved there, the game started again, and all of it taken back.
+#            A log of the story's woodlot (OverworldWood) is felled for it first and lost with the rest; then two deaths
+#            outdoors, the second before the first's things are fetched: the log, the elder's, is still there to fetch.
 #            Then the place laid to rest (the story's, OverworldStory): what is killed there stays dead after a rest.
 #   floors   first a death at the looters' hands in the square, the day the ground splits: woken by the town's fire, they
 #            leave the player be at first; then Lost and Found in a maze, a pit and a stacked dungeon of ours, on a floor below the first, with the elder's
@@ -95,6 +97,15 @@ try {
         $b = Ask '/death'
         Check ($b.rested -eq 'dfo-fire-1' -and $b.turn -eq 1 -and $b.fires.Count -ge 5) 'the fire was not rested by'
         Ask "/shot?name=death$Seed-rest&frames=60" | Out-Null
+        # A tree of the woodlot felled by the blade in hand, and its log picked up.
+        Ask '/monsters?on=0' | Out-Null
+        Ask '/chores?stand=tree&hp=1' | Out-Null
+        Start-Sleep 1
+        for ($i = 0; $i -lt 6 -and (Ask '/chores').logsLying -eq 0; $i++) { Ask '/exp?swing=1' | Out-Null; Start-Sleep 1 }
+        Ask '/chores?stand=log' | Out-Null; Start-Sleep 1
+        Ask '/chores?pick=1' | Out-Null; Start-Sleep 1
+        Ask '/monsters?on=1' | Out-Null
+        Check ("$((Ask '/death').pack -join ';')" -match ':Log x1') 'own: no log was felled and picked up'
         $in = Go-In 0
         $d0 = Ask '/death'
         $k = Ask '/questkill?n=4&kind=any'
@@ -124,17 +135,31 @@ try {
         Start-Sleep 1
         $d4 = Ask '/death'
         Check (-not $d4.lost -and $d4.shownHere -eq 0 -and $d4.gold -eq 123 -and $d4.exp -ge $before.exp + 5 -and (Same $d4.pack $before.pack)) 'own: not everything was taken back as it was'
+        Check ($d.lost.things -contains 'Log' -and "$($d4.pack -join ';')" -match ':Log x1') 'own: the log was not lost and taken back with the rest'
+        Ask '/overlays?clear=1' | Out-Null
+        Ask '/leave' | Out-Null
+        Start-Sleep 3
+        $one = Fall 7 0
+        Ask '/place?floor=0&x=99.5&y=92.5' | Out-Null
+        Start-Sleep 1
+        $two = Fall 5 0
+        $r.log = [ordered]@{ first = $one.lost.things; second = $two.lost.things; gold = $two.lost.gold }
+        Check ($one.lost.things -contains 'Log' -and $two.lost.things -contains 'Log' -and $two.lost.things.Count -lt $one.lost.things.Count) "own: the log was not kept through a second death ($($one.lost.things -join ', ') / $($two.lost.things -join ', '))"
         $r.own = [ordered]@{ place = $d.lost.place; monsters = $in.monsters; written = $d0.monsters; afterKills = $after; back = $d2.monsters; monstersAgain = $in2.monsters; lost = $d.lost; packBefore = $before.pack; packAfter = $d4.pack; expBefore = $before.exp; expAfter = $d4.exp }
         # Laid to rest: monsters killed, the place left and laid to rest, a rest by the fire; in again, none is back, twice.
-        Ask '/questkill?n=3&kind=any' | Out-Null
+        # The deaths with the log leave the player outdoors, so in again first: killed there, they would be a lair's.
+        $full = (Go-In 0).monsters
+        $k = Ask '/questkill?n=3&kind=any'
         Start-Sleep 1
         Ask '/overlays?clear=1' | Out-Null
-        $left = (Ask '/overworld').monsters
+        $o = Ask '/overworld'
+        $left = $o.monsters
+        Check (-not $o.outdoors -and $k.killed -eq 3) "at rest: three were not killed in the place ($($k.killed), outdoors $($o.outdoors))"
         Ask '/leave' | Out-Null
         for ($i = 0; $i -lt 60 -and -not (Ask '/overworld').outdoors; $i++) { Start-Sleep -Milliseconds 500 }
         Start-Sleep 1
         $laid = Ask '/story?rest=0'
-        $r.atRest = [ordered]@{ laid = $laid.did; left = $left; again = @() }
+        $r.atRest = [ordered]@{ laid = $laid.did; full = $full; killed = $k.killed; left = $left; again = @() }
         foreach ($time in 1, 2) {
             $turn = (Ask '/rest?n=1').turn
             Start-Sleep 1

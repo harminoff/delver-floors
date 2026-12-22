@@ -57,14 +57,14 @@ final class Settings {
     /** The maze: how many rooms, its own and the game's (0 few, 1 some, 2 many). The castle: how many of its rooms are the game's hand-made ones. */
     int chambers = 1;
     /**
-     * Which way a maze is laid: 1 the first, of plain passages, which games saved with it must go on being; 2 with rooms;
-     * 3 now, with our caverns (PitCaverns) reaching through the floors above and below; 4, on trial, with passages over
-     * and under each other (CROSSOVER.md: each floor two parts, its decks over its own); 5, on trial, with bridges across
-     * rooms and galleries along their walls as well; 6, on trial, laid in thin layers, two a floor (MazeLayers,
-     * MazeLayersBuild; MAZE-LAYERS.md): the Custom Game window's Layered Maze, and the Adventure's mazes.
+     * Which way a maze is laid: 3 now, with rooms, and our caverns (PitCaverns) reaching through the floors above and
+     * below; 4, on trial, with passages over and under each other (CROSSOVER.md: each floor two parts, its decks over its
+     * own); 5, on trial, with bridges across rooms and galleries along their walls as well; 6, on trial, laid in thin
+     * layers, two a floor (MazeLayers, MazeLayersBuild; MAZE-LAYERS.md): the Custom Game window's Layered Maze, and the
+     * Adventure's mazes. 1 and 2, the first ways, are gone: read as 3.
      */
     int maze = 3;
-    /** Which way a castle is laid: 1 the first, all of our own rooms, which games saved with it go on being; 2 with the game's hand-made rooms among them (CastleRooms), about a third of a floor; 3 most of its rooms the game's, side by side (CastlePlan.grid). */
+    /** Which way a castle is laid: 3, most of its rooms the game's hand-made ones (CastleRooms), side by side (CastlePlan). 1 and 2, the first ways, are gone: read as 3. */
     int castle = 3;
     /** The way a Layered Maze is laid (Settings.maze): in thin layers. */
     static final int LAYERED = 6;
@@ -144,7 +144,6 @@ final class Settings {
         tangle = Math.max(0, Math.min(2, tangle));
         wells = Math.max(0, Math.min(2, wells));
         chambers = Math.max(0, Math.min(2, chambers));
-        castle = Math.max(1, Math.min(3, castle));
         boolean known = false;
         for (String t : THEMES) known |= t.equals(theme);
         if (!known) theme = "all";
@@ -159,14 +158,11 @@ final class Settings {
 
     /** Takes in what write wrote; a line that makes no sense is left out. */
     void read(String text) {
-        boolean castles = false, way = false;   // a castle written down before there were two ways to lay one is of the first
         for (String line : text.split("[\\r\\n]+")) {
             int eq = line.indexOf('=');
             if (eq < 0) continue;
             String key = line.substring(0, eq).trim(), value = line.substring(eq + 1).trim();
             try {
-                castles |= key.equals("style") && value.equals(CASTLE);
-                way |= key.equals("castle");
                 if (key.equals("style")) style = value;
                 else if (key.equals("floors")) floors = Integer.parseInt(value);
                 else if (key.equals("seed")) seed = Long.parseLong(value);
@@ -180,8 +176,8 @@ final class Settings {
                 else if (key.equals("tangle")) tangle = Integer.parseInt(value);
                 else if (key.equals("wells")) wells = Integer.parseInt(value);
                 else if (key.equals("chambers")) chambers = Integer.parseInt(value);
-                else if (key.equals("maze")) maze = Integer.parseInt(value);
-                else if (key.equals("castle")) castle = Integer.parseInt(value);
+                else if (key.equals("maze")) maze = Math.max(3, Integer.parseInt(value));
+                else if (key.equals("castle")) castle = Math.max(3, Integer.parseInt(value));
                 else if (key.equals("rooms")) rooms = Boolean.parseBoolean(value);
                 else if (key.equals("death")) death = value;
                 else if (key.equals("story")) story = Integer.parseInt(value);
@@ -189,7 +185,6 @@ final class Settings {
                 Main.log("settings: left out " + line);
             }
         }
-        if (castles && !way) castle = 1;
     }
 
     // ---- the menu's file
@@ -222,7 +217,6 @@ final class Settings {
         if (!(PIT.equals(s.style) || MAZE.equals(s.style) || CASTLE.equals(s.style) || DUNGEON.equals(s.style))) s.style = PIT;
         s.tidy();
         s.floors = Math.min(MOST, s.floors);
-        s.castle = new Settings().castle;   // a new game's castle is always laid the newest way
         menu = s;
     }
 

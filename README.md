@@ -645,8 +645,8 @@ lacked was plain:
 - `MazePieces.java` puts in the game's rooms: turned to meet the passages, kept between the floors above and below, pits
   made shallow, and any place raised that could be dropped into and not left.
 
-A maze saved before this was made the old way, and still is (`maze=1` in its settings), as its plan is worked out again
-from its settings.
+A maze's plan is worked out again from its settings, and the first ways of laying one (`maze` 1 and 2) are gone: a maze
+saved with one of them is not kept as it was.
 
 **What was proved** (`test-styles.ps1`, 2026-12-16), with no failures and no exceptions:
 

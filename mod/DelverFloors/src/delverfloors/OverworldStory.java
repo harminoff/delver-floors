@@ -60,8 +60,8 @@ import java.util.Locale;
  * ("1|act[|key~name,key~name|ended]"); the record is the one that counts, and outdoors the player's line is kept the same.
  */
 final class OverworldStory {
-    /** The record's trigger in the outdoor level, and the line on the player; the looters' id. */
-    static final String STORY = "dfo-story", LOOTER = "dfo-looter";
+    /** The record's trigger in the outdoor level, and the line on the player; the looters' id; a land with no castle, on the player. */
+    static final String STORY = "dfo-story", LOOTER = "dfo-looter", NO_CASTLE = "dfo-story-no-castle";
     static final int NONE = 0, QUIET = 1, SPLIT = 2, UPROAR = 3, CASTLE = 4;
     /** The castle's wards: a place laid to rest breaks one. */
     static final int WARDS = 4;
@@ -176,6 +176,8 @@ final class OverworldStory {
             line.append('|').append(r.ended ? 1 : 0);
         }
         g.player.seenMessages.put(STORY, line.toString());
+        // A land with no hill for a castle: noted for the quest log's page, which is read inside a place too.
+        if (r.act >= SPLIT && OverworldCastle.record(g.level) == null) g.player.seenMessages.put(NO_CASTLE, "1");
     }
 
     /** The name of a place by the town, by its entrance's travel path as the land was made. */
@@ -295,14 +297,25 @@ final class OverworldStory {
                     Audio.playSound("break/earthquake1.mp3", 0.5f + 0.5f * k, 0.9f + 0.2f * k);
                 }
                 if (clock >= SHAKE) split(g);
-            } else if (r.step == SPLIT_DONE) {
-                if (dt > 0f) g.player.shake(2.5f * Math.max(0f, 1f - (clock - SHAKE) / TO_RAID));
-                if (clock >= SHAKE + TO_RAID) raid(g);
-            } else if (clock >= SHAKE + SETTLE) {
-                Record now = changing(g.level);
-                now.step = OVER;
-                write(g, now);
-                Main.log("the day the ground split: over");
+            } else {
+                // It shakes on for as long as the castle rises, less and less, and once more as the castle comes to stand.
+                float up = (clock - SHAKE) / OverworldCastle.RISE;
+                if (dt > 0f && up < 1f) g.player.shake(0.5f + 2f * (1f - up));
+                if (up >= 1f && rumbled < SHAKE + OverworldCastle.RISE) {
+                    rumbled = clock;
+                    if (OverworldCastle.record(g.level) != null) {
+                        g.player.shake(4f);
+                        Audio.playSound("break/earthquake1.mp3", 0.8f, 0.8f);
+                    }
+                }
+                if (r.step == SPLIT_DONE) {
+                    if (clock >= SHAKE + TO_RAID) raid(g);
+                } else if (clock >= SHAKE + SETTLE) {
+                    Record now = changing(g.level);
+                    now.step = OVER;
+                    write(g, now);
+                    Main.log("the day the ground split: over");
+                }
             }
         }
         r = record(g.level);
@@ -366,7 +379,7 @@ final class OverworldStory {
         r.step = SPLIT_DONE;
         write(g, r);
         clock = Math.max(clock, SHAKE);
-        // The castle rises now (the castle's own: nothing of it is made here).
+        // The castle rises now, over some seconds (its own turn: nothing of it is made here); in a land with no hill, none does.
         OverworldCastle.stage(g, 0);
         Game.ShowMessage("The ground splits.", 4f, 1f);
         Main.log("the day the ground split: " + opened.size() + " mouths by the town opened (" + String.join(", ", opened) + "), " + woke[1] + " creatures come up in " + woke[0] + " lairs (" + held + " near the town held back), the sky turned");
@@ -385,7 +398,9 @@ final class OverworldStory {
         write(g, r);
         truce = Math.max(truce, WARNING);   // the shout is heard before any of them turns
         // On screen and not in a window: the looters are about, and the elder's own window may still be open.
-        said = "The old ways under the hills have opened.\n" + (put > 0 ? "The elder shouts: \"Looters! In the square! Arm yourself!\"" : "The elder shouts: \"Arm yourself! Nothing will be as it was.\"");
+        OverworldCastle.Record castle = OverworldCastle.record(g.level);
+        String rising = castle == null ? "" : "A castle rises to the " + OverworldQuests.way(castle.x - trigger(g.level).x, castle.y - trigger(g.level).y) + ".\n";
+        said = "The old ways under the hills have opened.\n" + rising + (put > 0 ? "The elder shouts: \"Looters! In the square! Arm yourself!\"" : "The elder shouts: \"Arm yourself! Nothing will be as it was.\"");
         Game.ShowMessage(said, 8f, 1f);
         Main.log("the day the ground split: " + put + " looters in the town, the board " + (board ? "opened" : "as it was") + "; told: " + said.replace('\n', ' '));
     }
@@ -403,9 +418,10 @@ final class OverworldStory {
         if (r.stage >= WARDS) r.act = CASTLE;
         write(g, r);
         String name = name(g.level, key);
-        Main.log("laid to rest: " + name + " (" + key + "), " + r.stage + " of " + WARDS + (r.stage >= WARDS ? "; the castle's gate is open" : ""));
+        boolean castle = OverworldCastle.record(g.level) != null;
+        Main.log("laid to rest: " + name + " (" + key + "), " + r.stage + " of " + WARDS + (r.stage >= WARDS && castle ? "; the castle's gate is open" : ""));
         OverworldCastle.stage(g, r.stage);
-        Game.ShowMessage(name + " is laid to rest.\n" + (r.stage >= WARDS ? "The castle's gate is open." : r.stage + " of " + WARDS + "."), 6f, 1f);
+        Game.ShowMessage(name + " is laid to rest.\n" + (r.stage >= WARDS && castle ? "The castle's gate is open." : r.stage + " of " + WARDS + "."), 6f, 1f);
         return r.stage;
     }
 
@@ -679,8 +695,10 @@ final class OverworldStory {
         if (ended(p)) return new String[] {"The Sky Clears", "The lord of the castle is slain, and the sky over the town is clear again."};
         if (act <= QUIET) return new String[] {"A Quiet Town", "You came to this town a stranger, looking for work. It is a quiet place: the elder in the square has odd jobs for a newcomer, and nothing has troubled anyone here in years."};
         if (act == SPLIT) return new String[] {"The Day the Ground Split", "The ground shook and split. The old ways under the hills are open, the sky has turned, and looters came into the town in the uproar. See them off, and speak to the elder."};
-        if (act == UPROAR) return new String[] {"The Uproar", "The old ways under the hills are open. Beasts have come up into the land, and the town's keepsakes were carried down. A castle has risen out of the hill, held shut by four wards. "
-                + "Each of the four places by the town is laid to rest when both of the elder's tasks there are done, and each one laid to rest breaks a ward."};
+        boolean castle = !p.seenMessages.containsKey(NO_CASTLE);
+        if (act == UPROAR) return new String[] {"The Uproar", "The old ways under the hills are open. Beasts have come up into the land, and the town's keepsakes were carried down. " + (castle ? "A castle has risen out of the hill, held shut by four wards. " : "")
+                + "Each of the four places by the town is laid to rest when both of the elder's tasks there are done" + (castle ? ", and each one laid to rest breaks a ward." : ".")};
+        if (!castle) return new String[] {"The Four Places", "All four places by the town are laid to rest, and what was slain there stays down."};
         return new String[] {"The Castle", "All four places by the town are laid to rest. The last ward is broken, and the castle's gate stands open."};
     }
 
