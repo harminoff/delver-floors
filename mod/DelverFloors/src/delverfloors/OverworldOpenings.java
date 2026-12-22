@@ -31,6 +31,14 @@ import java.util.Locale;
  *   openings 1|opened|reformed
  *   site key|name|x|y|ring|ground|kind          one line for each sealed entrance, nearest first
  *   news text                                   what the elder will say of the last opening, until he says it
+ *
+ * In a land with the story (OverworldStory) the four cave mouths near the town are shut as well, in the same way (shut,
+ * with the land), until the day the ground splits, when they open together (openNear, from the story's event); and the
+ * quests that open the far ones are counted from that day, not from the first job done in the quiet before it. Such a
+ * land's record has more:
+ *
+ *   openings 1|opened|reformed|from|near        from: the quests done when the near mouths opened; near: 1 once they have
+ *   near key|name|x|y|ring|ground|kind          one line for each mouth near the town, nearest first
  */
 final class OverworldOpenings {
     static final String OPENINGS = "dfo-openings";
@@ -44,10 +52,16 @@ final class OverworldOpenings {
         int opened, reformed;
         final List<String[]> sites = new ArrayList<String[]>();
         String news = "";
+        /** A land with the story: the mouths near the town, whether they have opened, and the quests done by then. */
+        final List<String[]> near = new ArrayList<String[]>();
+        boolean nearOpen;
+        int from;
 
         String write() {
             StringBuilder out = new StringBuilder("openings 1|").append(opened).append('|').append(reformed);
+            if (!near.isEmpty()) out.append('|').append(from).append('|').append(nearOpen ? 1 : 0);
             for (String[] s : sites) out.append("\nsite ").append(String.join("|", s));
+            for (String[] s : near) out.append("\nnear ").append(String.join("|", s));
             if (!news.isEmpty()) out.append("\nnews ").append(news.replace('\n', ' '));
             return out.toString();
         }
@@ -60,17 +74,24 @@ final class OverworldOpenings {
                     String[] p = line.substring(9).split("\\|", -1);
                     r.opened = Main.number(p[1], 0);
                     r.reformed = p.length > 2 ? Main.number(p[2], 0) : 0;
-                } else if (line.startsWith("site ")) {
+                    r.from = p.length > 4 ? Main.number(p[3], 0) : 0;
+                    r.nearOpen = p.length > 4 && "1".equals(p[4]);
+                } else if (line.startsWith("site ") || line.startsWith("near ")) {
                     String[] p = line.substring(5).split("\\|", -1);
-                    if (p.length == 7) r.sites.add(p);
+                    if (p.length == 7) (line.startsWith("site ") ? r.sites : r.near).add(p);
                 } else if (line.startsWith("news ")) r.news = line.substring(5);
             }
             return r;
         }
 
-        /** The quests done for the next opening, or -1 when all are open. */
+        /** The quests done for the next opening (since the day the ground split, in a land with the story), or -1 when all are open. */
         int due() {
             return opened >= sites.size() ? -1 : FIRST + EVERY * opened;
+        }
+
+        /** Whether the mouths near the town are shut still: a land with the story, before the ground splits. */
+        boolean quiet() {
+            return !near.isEmpty() && !nearOpen;
         }
     }
 
@@ -93,6 +114,30 @@ final class OverworldOpenings {
         t.z = l.townGround - 50f;
         t.triggerValue = r.write();
         l.level.entities.add(t);
+    }
+
+    /**
+     * With a land that has the story (OverworldStory.build, last of all): the four mouths near the town shut as the far
+     * ones are. Each one's warp and torches are taken out again and its mouth filled with fallen rock, and it is written
+     * in the record, to be opened on the day the ground splits.
+     */
+    static void shut(OverworldLand l) {
+        Record r = record(l.level);
+        if (r == null) return;
+        for (Overworld.Entrance e : l.o.entrances) {
+            if (e.sealed) continue;
+            for (int i = l.level.entities.size - 1; i >= 0; i--) {
+                Entity x = l.level.entities.get(i);
+                boolean warp = x instanceof TriggeredWarp && e.key.equals(((TriggeredWarp) x).travelPath);
+                boolean torch = x instanceof com.interrupt.dungeoneer.entities.Light && Math.abs(x.y - (e.y + 3.06f)) < 0.01f && (Math.abs(x.x - (e.x - 1.5f)) < 0.01f || Math.abs(x.x - (e.x + 2.5f)) < 0.01f);
+                if (warp || torch) l.level.entities.removeIndex(i);
+            }
+            l.seal(e);
+            r.near.add(new String[] {e.key, e.name, String.valueOf(e.x), String.valueOf(e.y), String.valueOf(e.ring), String.valueOf(e.ground), e.kind});
+        }
+        r.near.sort((a, b) -> Integer.compare(Main.number(a[4], 0), Main.number(b[4], 0)));
+        write(l.level, r);
+        Main.log("the mouths near the town: " + r.near.size() + " shut until the ground splits");
     }
 
     static Trigger trigger(Level level) {
@@ -131,9 +176,60 @@ final class OverworldOpenings {
     static void everyFrame(Game g) {
         if (held || ++frames % 30 != 0 || g.player == null) return;
         Record r = record(g.level);
-        if (r == null) return;
+        if (r == null || r.quiet()) return;   // nothing opens in the quiet before the ground first splits
         int due = r.due();
-        if (due >= 0 && done(g.player) >= due) open(g, r);
+        if (due >= 0 && done(g.player) - r.from >= due) open(g, r);
+    }
+
+    /**
+     * A mouth unsealed: its fallen rock taken away (and only rock, of a mouth near the town: bones lie in some of those),
+     * the game's warp put in its tunnel and its torches lit. How many things were taken away. The caller sees to the
+     * game's index of solid things and the pieces of the map (after, once for however many mouths).
+     */
+    private static int unseal(Level level, Overworld.Entrance e, boolean rockOnly) {
+        int taken = 0;
+        for (Array<Entity> list : Dungeon.lists(level)) {
+            for (int i = list.size - 1; i >= 0; i--) {
+                Entity x = list.get(i);
+                boolean rock = x instanceof com.interrupt.dungeoneer.entities.Model && OverworldLand.inSeal(e, x.x, x.y)
+                        && (!rockOnly || String.valueOf(((com.interrupt.dungeoneer.entities.Model) x).meshFile).contains("debris"));
+                if (x.id != null && x.id.equals(OverworldLand.SEAL + e.key) || rock) {
+                    x.isActive = false;
+                    list.removeIndex(i);
+                    taken++;
+                }
+            }
+        }
+        level.SpawnEntity(OverworldLand.warp(e));
+        Color warm = new Color(1f, 0.62f, 0.3f, 1f);
+        level.SpawnEntity(Pit.torch(e.x - 1.5f, e.y + 3.06f, e.ground + 1.25f, warm));
+        level.SpawnEntity(Pit.torch(e.x + 2.5f, e.y + 3.06f, e.ground + 1.25f, warm));
+        return taken;
+    }
+
+    /**
+     * The day the ground splits (OverworldStory's event): the mouths near the town open together, and the quests that
+     * open the far ones are counted from now. Their names, nearest first; none where there is nothing to open.
+     */
+    static List<String> openNear(Game g) {
+        List<String> names = new ArrayList<String>();
+        Record r = record(g.level);
+        if (r == null || !r.quiet()) return names;
+        Level level = g.level;
+        int taken = 0;
+        for (String[] s : r.near) {
+            taken += unseal(level, entrance(s), true);
+            names.add(s[1]);
+        }
+        level.updateStaticSpatialHash();
+        level.isDirty = true;
+        level.rendererDirty = true;
+        level.needsSaving = true;
+        r.nearOpen = true;
+        r.from = done(g.player);
+        write(level, r);
+        Main.log("the ground splits: the " + names.size() + " mouths near the town opened together, " + taken + " rocks taken away; the far ones count from " + r.from + " quests done");
+        return names;
     }
 
     /** Opens the next sealed entrance; what is said of it. */
@@ -143,26 +239,12 @@ final class OverworldOpenings {
         Level level = g.level;
         Overworld.Entrance e = entrance(s);
         // The fallen rock taken away, the warp and the torches put in.
-        int taken = 0;
-        for (Array<Entity> list : Dungeon.lists(level)) {
-            for (int i = list.size - 1; i >= 0; i--) {
-                Entity x = list.get(i);
-                if (x.id != null && x.id.equals(OverworldLand.SEAL + e.key) || x instanceof com.interrupt.dungeoneer.entities.Model && OverworldLand.inSeal(e, x.x, x.y)) {
-                    x.isActive = false;
-                    list.removeIndex(i);
-                    taken++;
-                }
-            }
-        }
+        int taken = unseal(level, e, false);
         // The game's index of solid things that stand still still has the rocks: made again without them.
         level.updateStaticSpatialHash();
         // The pieces of the map were built with the rocks' pictures in them: built again.
         level.isDirty = true;
         level.rendererDirty = true;
-        level.SpawnEntity(OverworldLand.warp(e));
-        Color warm = new Color(1f, 0.62f, 0.3f, 1f);
-        level.SpawnEntity(Pit.torch(e.x - 1.5f, e.y + 3.06f, e.ground + 1.25f, warm));
-        level.SpawnEntity(Pit.torch(e.x + 2.5f, e.y + 3.06f, e.ground + 1.25f, warm));
         level.needsSaving = true;
         r.opened++;
         // The board can send the player there.
@@ -270,7 +352,11 @@ final class OverworldOpenings {
 
     // ---- dev
 
-    /** /openings[?open=1][&hold=0|1]: the sealed entrances, how many are open, the quests done and due; with open=1, the next opened now. */
+    /**
+     * /openings[?open=1][&hold=0|1]: the sealed entrances, how many are open, the quests done and due; with open=1, the next
+     * opened now. In a land with the story, the mouths near the town as well (near), whether they are open, and the quests
+     * done when they opened (from), which the far ones' count begins at.
+     */
     static String info(Game g, boolean openNow, int hold) {
         if (hold >= 0) held = hold > 0;
         Record r = record(g.level);
@@ -288,6 +374,20 @@ final class OverworldOpenings {
             for (TriggeredWarp w : Overworld.warps(g.level)) warp |= s[0].equals(w.travelPath);
             out.append(i > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"key\":%s,\"name\":%s,\"at\":[%s,%s],\"ring\":%s,\"kind\":%s,\"open\":%b,\"rocks\":%d,\"warp\":%b}",
                     DevServer.quote(s[0]), DevServer.quote(s[1]), s[2], s[3], s[4], DevServer.quote(s[6]), i < r.opened, rocks, warp));
+        }
+        out.append("],\"from\":").append(r.from).append(",\"nearOpen\":").append(r.nearOpen).append(",\"near\":[");
+        for (int i = 0; i < r.near.size(); i++) {
+            String[] s = r.near.get(i);
+            int rocks = 0;
+            boolean blocked = false, warp = false;
+            Overworld.Entrance e = entrance(s);
+            for (Array<Entity> list : Dungeon.lists(g.level)) for (Entity x : list) {
+                if (x instanceof com.interrupt.dungeoneer.entities.Model && OverworldLand.inSeal(e, x.x, x.y) && String.valueOf(((com.interrupt.dungeoneer.entities.Model) x).meshFile).contains("debris")) rocks++;
+                blocked |= (OverworldLand.SEAL + e.key).equals(x.id);
+            }
+            for (TriggeredWarp w : Overworld.warps(g.level)) warp |= Math.abs(w.x - (e.x + 0.5f)) < 0.1f && Math.abs(w.y - (e.y - 0.5f)) < 0.1f;
+            out.append(i > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"key\":%s,\"name\":%s,\"at\":[%s,%s],\"ring\":%s,\"kind\":%s,\"rocks\":%d,\"blocked\":%b,\"warp\":%b}",
+                    DevServer.quote(s[0]), DevServer.quote(s[1]), s[2], s[3], s[4], DevServer.quote(s[6]), rocks, blocked, warp));
         }
         out.append("],\"warps\":[");
         int n = 0;

@@ -966,7 +966,7 @@ in a land made with the story (`Settings.story` 1). A land without it has none o
   are topped up (new apples lie, a felled wood is no dead end), and with no hermit in the land the parcel's job is let go.
 - **A visit** is a new kind of quest: within 5 squares of the place, outdoors (`OverworldQuestWatch.reached`).
 - **The elder** opens with a quiet town, says at the first talk that the fire is where the player will wake (only in a land
-  with fires), and calls `OverworldStory.choresDone` once, when the fifth is paid. It is empty here.
+  with fires), and calls `OverworldStory.choresDone` once, when the fifth is paid. It begins the day the ground splits (the sixteenth step).
 - **The hermit** takes the elder's parcel before looking at the board's notice, and pays nothing: the elder does.
 - **Requests**: `/chores` (trees standing, logs and apples lying and carried, slimes, the hill, the jobs, how often
   `choresDone` was called; `stand=` puts the player by any of them, `pick=1` uses what lies in reach, `lose=1` loses the
@@ -995,9 +995,6 @@ short lines.
 
 - **Nobody has played it.** Whether five errands are a pleasant start or a slow one is for a person to say.
 - **The third job is long**: the hermit's camp was placed for the board's notices, 113 to 149 squares' walk each way.
-- **The quiet town is not quiet yet**: until the event's branch the lairs are filled and the cave mouths open from the
-  first step, so the elder's words and the land disagree, and the way to the hermit can pass beasts.
-- **The jobs count towards the far entrances** (one opens after 10 quests done), until the event's branch moves that count.
 - **A parcel can be doubled**: drop it, ask again, pick the first up. It sells for nothing and one is taken.
 - **The pack fills**: a player who drinks, eats and drops nothing has no room for the last keepsake (23 places; the jobs add
   six things). The test met it on seed 1 and now makes room; a player has to drop something, and is told so by the game.
@@ -1009,7 +1006,7 @@ short lines.
 ## The castle outdoors: the hill, the rise, the wards and the gate (2026-12-21, fifteenth step)
 
 The story's third branch, `feat/adventure-castle` (`STORY.md`). A new Adventure's land keeps a hill for the castle that comes
-up at the second act; until then old stones stand on it. Nothing in play calls for the castle yet: the third branch does.
+up at the second act; until then old stones stand on it. The day the ground splits (the next step) calls for it.
 All of it is `OverworldCastle`. A land made without the story is left as it was.
 
 ### What it is
@@ -1067,24 +1064,134 @@ not found); the rise was timed again alone.
 
 With the first jobs merged in, the two branches together were proved in four parts of the test on seed 9 only (`land`, `chores`,
 `castle`, `board`; the fifth job leads to the old stones, is walked to and paid there), and on 14 lands the woodlot and the
-pond keep off the hill and its track. The whole pass is left for after the event's branch, and with it the board's room
-in the pack: without the elder's chain the pack never filled (7 places free at the least), so the test has not yet had to make any.
+pond keep off the hill and its track. The whole pass came with the event (the next step).
 
 ### What is not done, and what is weak
 
-- **Nothing in play raises it.** `/keep?stage=N` does. The sky, shaking, sounds and looters are the event's branch's, and the
-  castle's monsters, lord and orb behind the gate the finale's: it is the Custom Game's castle as it is, its orb of no use outdoors.
+- **What is behind the gate is the finale's**: it is the Custom Game's castle as it is, its orb of no use outdoors.
 - **Nobody has played it.** Whether the rise is worth watching, whether the stones make a player wonder, is for a person to say.
 - **About one land in 140 has no hill**, and there `stage` does nothing: the finale would have no castle. The town being shut
   off in those is the thing to mend, as such a land can't be played at all.
 - **One frame of about a tenth of a second as it comes to stand**, when the paths over the whole land are made again. It falls
-  at the end of the rise, where the event may want its last shake.
+  at the end of the rise, under the event's last shake.
 - **A new land isn't the land it was without the story**: the hill keeps other things off it. On seed 9 a slimes' lair is by
   the shore and not in the marsh.
 - **A quest can be left that can't be done**, seen once and not of this branch's making: a kill in the game's own dungeon
   whose monsters found no place to be put (`OverworldQuestWatch.putIn`, 0 of 3 mages in The Old Cellars, seed 9 with
   `story=0`). The elder's chain stops there for good, and a player could meet it: the game's dungeon differs from start to start.
-- **From the town it is seen over the roofs**, from some squares and not from others, so the elder should say where to look.
+- **From the town it is seen over the roofs**, from some squares and not from others; the elder says which way to look.
 - **A keep's hill has few stones**, and they are low. The castle within is far bigger than the one outdoors and not its shape.
 - **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), Delver HD, a controller, co-op (which has no Adventure), a person's
   own eyes on the rise, and a small keep but by hand, on seed 23.
+
+## The day the ground split (2026-12-21, sixteenth step)
+
+The fourth branch of `STORY.md`, `feat/adventure-event`: acts 2 and 3, joined with the first jobs and the castle. The Adventure told of a split that had already
+happened; now a new one begins before it, and the player sees it. Only a land made with the story (`Settings.story` 1) has
+any of this. All of it is the game's own monsters, skies and sounds.
+
+### What it is
+
+- **The quiet** (act 1, made with the land). The four cave mouths by the town are filled with rock as the far ones are
+  (`OverworldOpenings.shut`), the lairs are chosen and written down but empty (`OverworldCreatures.Plan`, a hidden trigger
+  `dfo-lairs`), the board is shut, and the sky is the game's evening one (`sky2.png`, blue over red) with a lighter ground.
+- **The event** (`OverworldStory`). `choresDone(game)` begins it, called as the elder pays the last of his first jobs. It goes a step at a time, each kept in the record, and stops while a window holds the game:
+
+  | Seconds | Step | What happens |
+  |---|---|---|
+  | 0 to 6 | 1 | The ground shakes harder and harder, the sky dims and the fog closes in from 58 squares to 24 |
+  | 6 | 2 | A white flash, the earthquake's sound. The four mouths open together, the lairs fill, the sky and its light become the night every Adventure had, `OverworldCastle.stage(game, 0)`; act 2 |
+  | 6 to 11 | 2, 3 | The castle rises on its hill, the ground shaking less and less; one more shake as it comes to stand |
+  | 8.5 | 3 | Three looters in the town (the game's thieves, level 1), the elder shouts to arm, the board opens |
+  | 15 | 4 | The sky and fog are clear again |
+
+- **The looters** are put 7 squares or more from the player, no enemies at first. They turn on the player, all three,
+  when one is struck or the player is within 5.5 squares, but never in the first 4 seconds. The elder gives no task while they
+  are about. The beasts of the lairs within 40 squares of the town leave the player be until he has told of the day.
+- **The telling** (act 3): what happened, which way to look over the roofs for the castle, its four wards, the board, and then the first of today's chain.
+- **Laid to rest.** When both of the elder's quests in a place by the town are paid, `OverworldStory.rested` counts it,
+  the elder and the screen say so, `OverworldCastle.stage` is called with the count (a ward breaks, at the fourth the gate opens), and with Lost and Found its monsters
+  are no longer brought back by a rest (`OverworldDeath.roster` lets its list go). The fourth begins act 4: he says that
+  the castle's gate is open, and gives no task there yet (the finale's).
+- **A Story page** in the quest log, the fourth, only in a land with the story: what has happened, and the places laid to rest.
+- **The far entrances** count quests from the event on, so the first act's jobs do not open one.
+- **A land with no hill** (about one in 140) has no castle, and nothing waits for one: the day comes as in any other, the fifth job
+  goes to the nearest place of interest, the elder speaks of four places to be laid to rest and of no castle or wards, each place at rest is
+  told as so many of four, and the Story page leaves the castle out. After the fourth there is nothing more: what the finale does there is its to settle.
+- **Waking in the raid** (`OverworldStory.calm`, called as the player wakes): the looters are no enemies again for 8 seconds
+  at least and are put back 7 squares off, and beasts that had followed the player from a lair go back to it.
+- **The ending** (`OverworldStory.ending`) turns the sky back to the evening's. Nothing calls it but `/story?end=1`.
+- **Requests**: `/story?event=1` (begin it), `event=2` (all of it at once), `looters=kill` or `turn`, `rest=K` (lay place K
+  to rest), `end=1`. `/openings` lists the near mouths, `/overworld` the lairs waiting and how many of each are held back.
+
+### What was found
+
+**The three branches together**: the first jobs, the castle and this day, merged, were proved by one whole run of `test-overworld.ps1` on seed 9
+and by `test-death.ps1 -Parts own` on seed 9 (2026-12-21): both passed with no exceptions, and every picture was looked at. Seed 1, the other
+parts of the death test and Delver HD were not run on the three together. An earlier whole run stopped at the castle's part on a fault of the
+test's own, and the death test failed twice before it passed, each time in its own steps (it had killed the three monsters outdoors, not in the
+place laid to rest; then it asked for three fewer in the place and
+found 33 and 32, two more having come from somewhere: not found where, and 38 and 35, 31 and 28, 20 and 17 in other runs). The game's code was not changed for either.
+
+- **The day.** Begun by the elder paying the fifth job; the castle rose while the ground shook, 0 to whole in the 5 seconds after the split, from a
+  save made 2 seconds into the shaking too. Three looters, no far entrance opened early, the five jobs not counted.
+- **The chain.** All 16 quests paid (5 jobs, 11 of the elder's); places laid to rest at the 5th, 7th, 9th and 10th of the 11, each breaking a
+  ward (3, 2, 1, 0 left), the fourth opening the gate; the same after a save and a load. The castle behind the gate gone into: 229 monsters.
+- **Frame rate** from one spot in the town with no other Delver running: 485 a second before the day, 424 after.
+- **Room in the pack.** The test made room 7 times (2 in the chain, 5 on the board) and nothing went wrong, but in the board's last rounds
+  there was nothing left to use up, with 3 places free where it needs 2: a longer run would fill it.
+- **Weak:** seen from before the elder, on seed 9, the words on screen lie over the castle as it rises.
+
+What follows is the branch by itself, before the first jobs and the castle were merged in (the elder's first talk began the day
+then, and no castle rose). One PC, without Delver HD unless said. The chores and castle threads were running games of their own, so **the frame rates
+don't count**: 524 a second before and 493 after on seed 9, 545 and 490 on seed 1. Every picture was looked at.
+
+| | Seed 9 | Seed 1 |
+|---|---|---|
+| `test-overworld.ps1`, whole | Passed, no exceptions | Passed, no exceptions |
+| The mouths shut | 18 rocks in each; a walk at each stopped 1.3 squares before its face | The same |
+| The lairs | 9 waiting, none alive; 35 creatures after, 14 of them held back till the telling | 9; 37, 15 held back |
+| The shaking and the fog | The fog's end moved at most 9 squares a second | 8 |
+| Saved 2.1 s into the shaking and loaded | Went on: looters, mouths open, once | The same |
+| Saved in the raid and loaded | Three looters still, no enemies; all three turned on a player come near | The same |
+| The mouths open | Each led to its own place: 29, 111, 103 and 89 monsters. The maze's walked into, the others by request | 41, 118, 122, 82 |
+| The elder's chain | 11 quests paid; places laid to rest at the 5th, 7th, 9th and 10th; act 4 | The same |
+| Quests in all, far mouths opened, places fallen in | 18, 2, 2 | 17, 2, 2 |
+| Bats' height | 0.69 on average, 0.81 at most | 0.68, 0.90 |
+| `test-death.ps1 -Parts own,floors` | Passed: 4 of 4 brought back; in a place laid to rest 46 monsters after each of two rests, none brought back. Dead in the raid after 4 s, woken by the town's fire, whole 5 s later, the looters 6 to 8.5 squares off and no enemies | Passed: 4 of 4; 26 and 26, none brought back; dead after 4 s, whole 5 s later, looters 5.8 to 8 off and no enemies |
+| `test-overworld.ps1 -Settings 'story=0'`, whole | Passed, no exceptions | Passed, no exceptions |
+
+- **Which build.** The lairs near the town were held back last of all. The whole tests with the story and the deaths on seed 1 were
+  run after that; the deaths on seed 9 and the runs without the story just before it, with everything else in. In a land
+  without the story nothing calls it.
+- **A land without the story is as it was.** Made by this build and by the base's (`e8a35b7`), seeds 9 and 1: `/overworld`,
+  `/board`, `/fliers`, `/squares`, `/questlog` and `/landcheck` the same but for times; `/quests` but for the kit's potions and food, the
+  game's dice; `/things` but for the times and one of the fire's sparks; `/openings` but for three new names, all empty.
+- **A player killed in the raid was killed again and again at the fire.** The first run of the death test met it: woken with
+  life, 4 of 8 gone within 5 seconds, though no looter was an enemy. Left alone it went on for 30 deaths. The debugger said who
+  struck: a spider of the lair 20 squares south, which had seen the player in the square and come in, while a thief stood
+  in the very spot they woke on. Hence the calm on waking and the lairs near the town held back.
+- **A player who stands still through the raid** (a play copy, seed 9, 8 health): the looters turned at 12 seconds, the
+  first blow at 20, dead at 26. After each waking there were 12 to 18 seconds before the next blow.
+- **In a play copy** the elder's telling comes in the game's own window a paragraph to a page, nine pages after his name.
+  It was opened and pictured at its first page, and its later pages were not turned.
+- **With Delver HD** (its built mod, once, seed 9): the sky dims, flashes and turns as without it, no exceptions. The clear
+  sky at the ending was not seen with it: that picture is red from a looter's blow.
+
+### What is not done, and what is weak
+
+- **Nobody has played it.** Whether three thieves are fair to a One Life player with 8 health is for a person to say: a
+  thief takes one health a second once beside them.
+- **A land with no hill was not run with the event**: what is said of it above is read from the code.
+- **Joined, seed 9 alone was run**, and with Delver HD not at all.
+- **The shaking** was read as a figure, not seen: the test holds the view still, and a picture doesn't show it. The sounds
+  were not heard (tests are mute).
+- **A looter that wanders off** more than 24 squares from the town is no longer waited for, and is still about.
+- **Beasts held back** are held for as long as the elder is not spoken to: a player who walks off first finds the lairs near
+  the town tame until one of their beasts is struck.
+- **Followers are sent home only on a waking**, and only in a land with the story. A lair near the town still sees a
+  player in the square after the telling, as it did before.
+- **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), a controller, One Life through the raid with a person playing,
+  Safe Return in the raid. Co-op has no Adventure.
+- The "GFX ERROR" square behind the pack left in the game's own dungeon was the elder's Blue Gem: its picture number, and the
+  Silver Candlestick's, were 8 too high (a row of the game's items), so one was a blank and the other a shield. Mended (93 and 90).

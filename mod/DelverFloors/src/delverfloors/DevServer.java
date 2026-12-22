@@ -179,10 +179,15 @@ import java.util.concurrent.TimeUnit;
  *   /rest?n=K[&look=1]                       rests by fire K as the player's use of it does (look: only stood by it)
  *   /lost?off=N | far=1                      stands the player N squares from what they lost here (0: on it, taking it);
  *                                            far: at the farthest square walked to from where they are, to fall there
- *   /story[?act=N]                           whether this Adventure has the story and where it is (OverworldStory: the
- *                                            land's record, the line on the player, what the land was made with), and
- *                                            the kit this run's new Adventure was given (OverworldKit); act=N sets the
- *                                            act (1 to 4) first, outdoors; answered anywhere
+ *   /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]
+ *                                            whether this Adventure has the story and where it is (OverworldStory: the
+ *                                            land's record, the line on the player, what the land was made with, the
+ *                                            event's step, its looters, the sky and the fog, the quest log's page), and
+ *                                            the kit this run's new Adventure was given (OverworldKit); first, outdoors:
+ *                                            act=N sets the act (1 to 4), event=1 begins the day the ground splits as the
+ *                                            last job handed in does, event=2 does all of it at once, looters=kill or
+ *                                            turn kills them or turns them on the player, rest=K lays the K-th place by
+ *                                            the town to rest, end=1 clears the sky; answered anywhere
  *   /chores[?stand=S&pick=1]                 the story's first jobs (OverworldWood): the woodlot's trees standing, logs and
  *                                            apples lying and carried, the pond's slimes, the hill, the elder's five; stand
  *                                            = tree, lot, log, apple, pond, hill, hermit, elder: the player stood there;
@@ -1082,7 +1087,7 @@ final class DevServer {
             Job job = new Job(ask) {
                 boolean step(Game game) {
                     Game g = Main.playing();
-                    body = g == null || g.player == null ? "{\"playing\":false}" : OverworldStory.info(g, (int) f("act", 0f));
+                    body = g == null || g.player == null ? "{\"playing\":false}" : OverworldStory.info(g, (int) f("act", 0f), (int) f("event", 0f), s("looters", ""), (int) f("rest", -1f), f("end", 0f) > 0f);
                     return true;
                 }
             };

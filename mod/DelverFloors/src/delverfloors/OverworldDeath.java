@@ -640,6 +640,7 @@ final class OverworldDeath {
         if (FOUND.equals(rule(p))) turn(p);
         safeIn = null;
         markedIn = null;
+        OverworldStory.calm(g);
         Game.RefreshUI();
         Game.flash(Color.BLACK, 120);
         String saved = save(main, g);
@@ -856,6 +857,17 @@ final class OverworldDeath {
             Entity e = list.get(i);
             if (e instanceof Trigger && ROSTER.equals(e.id)) mark = (Trigger) e;
             if (e instanceof Monster && e.isActive && ((Monster) e).hp > 0 && !bosses.contains(((Monster) e).name)) living.add((Monster) e);
+        }
+        if (OverworldStory.atRest(g.player, g.player.getCurrentTravelKey())) {
+            // A place laid to rest (the story's): its monsters stay dead, and the list of them is let go.
+            if (mark != null) {
+                mark.isActive = false;
+                for (Array<Entity> list : Dungeon.lists(level)) list.removeValue(mark, true);
+                level.needsSaving = true;
+            }
+            rosterSaid = "laid to rest: none brought back" + (mark == null ? "" : ", its list let go");
+            Main.log("the monsters of this place: " + rosterSaid);
+            return;
         }
         if (mark == null) {
             StringBuilder out = new StringBuilder().append(turn).append('|');

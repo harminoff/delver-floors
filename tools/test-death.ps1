@@ -5,7 +5,9 @@
 #            there; in again, the monsters killed are back; saved there, the game started again, and all of it taken back.
 #            A log of the story's woodlot (OverworldWood) is felled for it first and lost with the rest; then two deaths
 #            outdoors, the second before the first's things are fetched: the log, the elder's, is still there to fetch.
-#   floors   Lost and Found in a maze, a pit and a stacked dungeon of ours, on a floor below the first, with the elder's
+#            Then the place laid to rest (the story's, OverworldStory): what is killed there stays dead after a rest.
+#   floors   first a death at the looters' hands in the square, the day the ground splits: woken by the town's fire, they
+#            leave the player be at first; then Lost and Found in a maze, a pit and a stacked dungeon of ours, on a floor below the first, with the elder's
 #            thing in the pack; then a second death outdoors before it is fetched: the thing goes with the player's new
 #            things, the rest is gone.
 #   dying    the game saved and closed while the player lies dying: started again, they wake by the fire, nothing taken twice.
@@ -52,6 +54,8 @@ function Start-Game($rule, [switch]$Fresh) {
     }
     throw 'the game did not come up'
 }
+# The land is quiet at first and its ways down shut (OverworldStory): the day the ground splits hurried through, its looters killed.
+function Day-Done { Ask '/story?event=2' | Out-Null; Start-Sleep 1; Ask '/story?looters=kill' | Out-Null; Start-Sleep 1; Ask '/overlays?clear=1' | Out-Null }
 function Stop-Game { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
 function Go-In($n) {
     Ask "/enter?n=$n" | Out-Null
@@ -87,6 +91,7 @@ function Check-Woken($d, $fire, $what) {
 try {
     if ('own' -in $want) {
         Start-Game 'found' -Fresh
+        Day-Done
         $b = Ask '/rest?n=1'
         Start-Sleep 1
         $b = Ask '/death'
@@ -141,10 +146,61 @@ try {
         $r.log = [ordered]@{ first = $one.lost.things; second = $two.lost.things; gold = $two.lost.gold }
         Check ($one.lost.things -contains 'Log' -and $two.lost.things -contains 'Log' -and $two.lost.things.Count -lt $one.lost.things.Count) "own: the log was not kept through a second death ($($one.lost.things -join ', ') / $($two.lost.things -join ', '))"
         $r.own = [ordered]@{ place = $d.lost.place; monsters = $in.monsters; written = $d0.monsters; afterKills = $after; back = $d2.monsters; monstersAgain = $in2.monsters; lost = $d.lost; packBefore = $before.pack; packAfter = $d4.pack; expBefore = $before.exp; expAfter = $d4.exp }
+        # Laid to rest: monsters killed, the place left and laid to rest, a rest by the fire; in again, none is back, twice.
+        # The deaths with the log leave the player outdoors, so in again first: killed there, they would be a lair's.
+        $full = (Go-In 0).monsters
+        $k = Ask '/questkill?n=3&kind=any'
+        Start-Sleep 1
+        Ask '/overlays?clear=1' | Out-Null
+        $o = Ask '/overworld'
+        $left = $o.monsters
+        Check (-not $o.outdoors -and $k.killed -eq 3) "at rest: three were not killed in the place ($($k.killed), outdoors $($o.outdoors))"
+        Ask '/leave' | Out-Null
+        for ($i = 0; $i -lt 60 -and -not (Ask '/overworld').outdoors; $i++) { Start-Sleep -Milliseconds 500 }
+        Start-Sleep 1
+        $laid = Ask '/story?rest=0'
+        $r.atRest = [ordered]@{ laid = $laid.did; full = $full; killed = $k.killed; left = $left; again = @() }
+        foreach ($time in 1, 2) {
+            $turn = (Ask '/rest?n=1').turn
+            Start-Sleep 1
+            $in3 = Go-In 0
+            $d5 = Ask '/death'
+            $r.atRest.again += "turn $((Ask '/death').turn): $($in3.monsters) monsters, $($d5.monsters)"
+            Check ($in3.monsters -le $left -and $d5.monsters -like 'laid to rest: none brought back*') "at rest: monsters came back to a place laid to rest ($left left, $($in3.monsters) now, $($d5.monsters))"
+            Ask '/leave' | Out-Null
+            for ($i = 0; $i -lt 60 -and -not (Ask '/overworld').outdoors; $i++) { Start-Sleep -Milliseconds 500 }
+            Start-Sleep 1
+        }
         Stop-Game
     }
     if ('floors' -in $want) {
         Start-Game 'found' -Fresh
+        # The raid: the day the ground splits as it goes, the looters come to by a player with one point of life left, and
+        # their blow, not the test's, the death. No fire was rested by: woken by the town's, a few squares from them.
+        Ask '/story?event=1' | Out-Null
+        for ($i = 0; $i -lt 60; $i++) { $s = Ask '/story'; if ($s.step -ge 4) { break }; Start-Sleep -Milliseconds 500 }
+        $lo = $s.looters[0]
+        Ask '/overlays?clear=1' | Out-Null
+        Ask "/place?floor=0&x=$($lo.at[0])&y=$($lo.at[1] + 2)&bearing=270" | Out-Null
+        Ask '/god?on=0' | Out-Null
+        Ask '/die?hp=1' | Out-Null
+        $fell = $null
+        for ($i = 0; $i -lt 120; $i++) { Start-Sleep -Milliseconds 250; $d = Ask '/death'; if ($d.fallen -or $d.dead) { $fell = $i * 0.25 }; if ($d.falls -and -not $d.fallen) { break } }
+        $s1 = Ask '/story'
+        Check ($d.falls -eq 1) 'the raid: the looters did not kill a player with one point of life left'
+        Check-Woken (Ask '/death') 'dfo-fire-0' 'the raid'
+        Start-Sleep 5
+        $s2 = Ask '/story'
+        $after = Ask '/death'
+        Check (@($s2.looters).Count -eq 3 -and $s2.act -eq 2 -and @($s2.looters | Where-Object { $_.enemy }).Count -eq 0 -and $after.hp -eq $after.maxHp) "the raid: the looters did not leave a woken player be (act $($s2.act), $(@($s2.looters).Count) looters, $(@($s2.looters | Where-Object { $_.enemy }).Count) enemies, $($after.hp) of $($after.maxHp) life)"
+        Ask '/god?on=1' | Out-Null
+        Ask "/shot?name=death$Seed-raid-woken&frames=30" | Out-Null
+        $t = Ask '/talk'
+        $r.raid = [ordered]@{ fellAfter = $fell; wokenAt = $s1.looters; after5s = $s2.looters; lost = $d.lost; elder = $t.said }
+        Day-Done
+        Ask '/lost?off=0' | Out-Null
+        Start-Sleep 1
+        Check (-not (Ask '/death').lost) 'the raid: what was lost in the square was not taken back'
         Ask '/rest?n=0' | Out-Null
         $r.floors = @()
         foreach ($n in 1, 2, 3) {
@@ -217,6 +273,7 @@ try {
     }
     if ('safe' -in $want) {
         Start-Game 'safe' -Fresh
+        Day-Done
         $in = Go-In 1
         Ask '/questkill?n=4&kind=any' | Out-Null
         Start-Sleep 1

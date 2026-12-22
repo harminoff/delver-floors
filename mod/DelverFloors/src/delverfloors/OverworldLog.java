@@ -31,7 +31,8 @@ import java.util.Map;
  * The player's quest log, opened with a key (J) in the outdoor level and behind its entrances: the elder's task in hand
  * and the board's notice in hand, each with what it asks in full and how far it has gone; the quests done, newest first;
  * and what the player has done (quests, gold from them, lairs cleared, townsfolk rescued, the deepest floor, places gone
- * into) beside the game's own figures (monsters killed, level, gold, secrets).
+ * into) beside the game's own figures (monsters killed, level, gold, secrets). In an Adventure with the story
+ * (OverworldStory) there is a page more: where the story is, and the places laid to rest.
  *
  * Its record is kept on the player, as the tasks in hand are (OverworldQuestWatch): in the game's record of notes read
  * (Player.seenMessages), under names no note of the game's has, so it goes with the player through the warps and is saved
@@ -50,13 +51,18 @@ final class OverworldLog {
     private static final int KEEP = 50;
     /** How many of the quests done the window shows. */
     private static final int SHOWN = 12;
-    /** The log's pages, and the one open (kept from one opening to the next). */
-    static final String[] TABS = {"Current", "Done", "Deeds"};
+    /** The log's pages (the last only with the story: tabs), and the one open (kept from one opening to the next). */
+    static final String[] TABS = {"Current", "Done", "Deeds", "Story"};
     static int tab = 0;
     /** How wide a page of the log is drawn. */
     private static final float WIDE = 420f;
 
     private OverworldLog() {
+    }
+
+    /** How many pages this player's log has: the story's only in an Adventure that has one. */
+    private static int tabs(Player p) {
+        return OverworldStory.story(p) > 0 ? TABS.length : TABS.length - 1;
     }
 
     // ---- the record
@@ -314,6 +320,7 @@ final class OverworldLog {
     /** What to say when nothing is in hand under a slot. */
     static String none(Player p, boolean board) {
         if (board) return "No notice in hand. The board stands in the town's square.";
+        if (OverworldStory.act(p) == OverworldStory.SPLIT) return "Looters are in the town. See them off, then speak to the elder.";
         Map<String, Integer> c = counts(p);
         int all = c.getOrDefault("elderAll", 0);
         if (all > 0 && c.getOrDefault("elder", 0) >= all) return "You have done all the elder asked.";
@@ -381,9 +388,9 @@ final class OverworldLog {
                 @Override
                 public boolean keyDown(InputEvent event, int keycode) {
                     if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) OverlayManager.instance.remove(me);
-                    else if (keycode == Input.Keys.LEFT || keycode == Input.Keys.A) show(tab + TABS.length - 1);
+                    else if (keycode == Input.Keys.LEFT || keycode == Input.Keys.A) show(tab + tabs(game.player) - 1);
                     else if (keycode == Input.Keys.RIGHT || keycode == Input.Keys.D || keycode == Input.Keys.TAB) show(tab + 1);
-                    else if (keycode >= Input.Keys.NUM_1 && keycode < Input.Keys.NUM_1 + TABS.length) show(keycode - Input.Keys.NUM_1);
+                    else if (keycode >= Input.Keys.NUM_1 && keycode < Input.Keys.NUM_1 + tabs(game.player)) show(keycode - Input.Keys.NUM_1);
                     return false;
                 }
             });
@@ -391,7 +398,8 @@ final class OverworldLog {
 
         /** Turns to another page of the log and draws the window again. */
         void show(int which) {
-            tab = (which % TABS.length + TABS.length) % TABS.length;
+            int n = tabs(game.player);
+            tab = (which % n + n) % n;
             makeLayout();
         }
 
@@ -399,12 +407,14 @@ final class OverworldLog {
         public Table makeContent() {
             Skin skin = UiSkin.getSkin();
             Player p = game.player;
+            int n = tabs(p);
+            if (tab >= n) tab = 0;   // the story's page left open in another Adventure
             Table content = new Table();
             content.add(label(skin, "Quest Log", 1f, Color.WHITE, false)).padBottom(4f);
             content.row();
-            // The tabs: the page open in the heading's colour, the others dim; a click, left and right, Tab or 1 to 3 turn.
+            // The tabs: the page open in the heading's colour, the others dim; a click, left and right, Tab or a number turn.
             Table tabs = new Table();
-            for (int i = 0; i < TABS.length; i++) {
+            for (int i = 0; i < n; i++) {
                 final int which = i;
                 TextButton b = new TextButton(" " + TABS[i] + " ", skin.get(i == tab ? "gamepad-selected" : "default", TextButtonStyle.class));
                 b.getLabel().setFontScale(0.7f);
@@ -420,7 +430,7 @@ final class OverworldLog {
             content.add(tabs).padBottom(6f);
             content.row();
             // Every page is drawn the same size, the tallest of them, so the window doesn't jump as it turns.
-            Table[] pages = {current(skin, p), done(skin, p), deeds(skin, p)};
+            Table[] pages = n > 3 ? new Table[] {current(skin, p), done(skin, p), deeds(skin, p), story(skin, p)} : new Table[] {current(skin, p), done(skin, p), deeds(skin, p)};
             float tall = 0f;
             for (Table page : pages) {
                 // A wrapped line knows its height only once it has its width: lay the page out once, then ask.
@@ -432,7 +442,7 @@ final class OverworldLog {
             }
             content.add(pages[tab]).width(WIDE).height(tall).top().left();
             content.row();
-            content.add(label(skin, "Left, right or 1 to 3: pages.   " + keyName() + " or Esc: close", 0.55f, DIM, false)).padTop(6f);
+            content.add(label(skin, "Left, right or 1 to " + n + ": pages.   " + keyName() + " or Esc: close", 0.55f, DIM, false)).padTop(6f);
             return content;
         }
 
@@ -506,6 +516,30 @@ final class OverworldLog {
             return page;
         }
 
+        /** Where the story is, told; and the places by the town laid to rest. */
+        private static Table story(Skin skin, Player p) {
+            Table page = new Table();
+            page.top().left();
+            String[] told = OverworldStory.page(p);
+            page.add(label(skin, told[0], 0.75f, HEADING, false)).left().padBottom(3f);
+            page.row();
+            page.add(label(skin, told[1], 0.62f, Color.WHITE, true)).width(WIDE).left().padBottom(6f);
+            page.row();
+            if (OverworldStory.act(p) < OverworldStory.UPROAR) return page;
+            List<String[]> rested = OverworldStory.restedPlaces(p);
+            page.add(label(skin, "Laid to Rest (" + rested.size() + " of " + OverworldStory.WARDS + ")", 0.75f, HEADING, false)).left().padBottom(2f);
+            page.row();
+            if (rested.isEmpty()) {
+                page.add(label(skin, "None yet.", 0.62f, DIM, false)).left();
+                page.row();
+            }
+            for (String[] place : rested) {
+                page.add(label(skin, place[1], 0.62f, GOOD, false)).left().padBottom(1f);
+                page.row();
+            }
+            return page;
+        }
+
         private static void task(Skin skin, Table to, String name, Shown s, String none) {
             to.add(label(skin, name, 0.75f, HEADING, false)).left().padBottom(2f);
             to.row();
@@ -541,7 +575,7 @@ final class OverworldLog {
         Overlay up = OverlayManager.instance.current();
         if (shut && up instanceof Window) OverlayManager.instance.remove(up);
         if (open && up == null) open(g);
-        for (int i = 0; page != null && i < TABS.length; i++) {
+        for (int i = 0; page != null && i < tabs(g.player); i++) {
             if (!TABS[i].equalsIgnoreCase(page)) continue;
             if (OverlayManager.instance.current() instanceof Window) ((Window) OverlayManager.instance.current()).show(i);
             else tab = i;

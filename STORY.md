@@ -1,6 +1,6 @@
 # The Adventure's story: a plan (2026-12-21)
 
-A plan, not yet built. It answers a first play of the Adventure: the elder's first quest was to kill bats, and the
+A plan, all built but its last branch, the finale. It answers a first play of the Adventure: the elder's first quest was to kill bats, and the
 only wand in the pack was a greater fire wand. What follows is what is wrong today, the story asked for, what the game
 and the mod allow (read from the code, nothing run), and how to cut the work into branches.
 
@@ -114,6 +114,10 @@ from it:
 
 ## What keeps old games safe
 
+**Decided by the user (2026-12-21): the mod is in beta, and an Adventure saved with an older build need not keep working.** The
+handling below (`Settings.story` 0 and the like) is still in the code and is to be taken out by the finale's branch; nothing
+new is written or tested for it.
+
 An Adventure's land is saved by the game and never made again from its seed, and its quests are text in hidden
 triggers. So:
 
@@ -180,11 +184,9 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
   - The elder's chain is 16 quests in a story-1 land: the five jobs (`OverworldWood.chore(q)` is true of them), then the
     eleven as before. In a story-0 land it is the eleven.
   - The three starter gifts and "the board opens after his lairs" still go by the first three lairs, the pond left out.
-  - **The jobs count as quests done**, so the first far entrance opens five quests sooner (`OverworldOpenings`: after 10
-    done). The event thread's "far entrances' count begun at the event" puts that right.
-  - Until the event branch is merged the lairs are filled and the near ways open while the jobs are done.
-  - `test-overworld.ps1`: `chain` does the jobs first, in short, when `chores` was not run (`Do-Chores $false`). After it
-    the first lair is asked for. `$chain` there is the eleven, `$choreKeys` the five. `Make-Room` keeps the pack from
+  - **The jobs count as quests done**; the far entrances' count begins at the event, so they open none sooner.
+  - `test-overworld.ps1`: `event` and `chain` do the jobs first, in short, when `chores` was not run (`Do-Chores $false`), all but
+    handing in the last (`Hand-In-Last`), which begins the event. The first lair is asked for once the looters are gone. `$chain` there is the eleven, `$choreKeys` the five. `Make-Room` keeps the pack from
     filling up (the test's player uses nothing). Put monsters back (`/monsters?on=1`) before the elder gives a clear: held
     out of the level, a lair counts as cleared at once.
 
@@ -222,6 +224,28 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
   `OverworldCastle.stage`; the far entrances' count begun at the event.
 - Owns: `OverworldStory`, `OverworldOpenings`, `OverworldCreatures`, the flow of `OverworldQuests.talk`, the log's new
   page. Test parts: `event`, and `chain` made over for the new order.
+- **Agreed with the other two** (2026-12-21), as the three were built side by side:
+  - The chores thread calls `OverworldStory.choresDone(game)` when the last of act 1's five jobs is paid, at the elder and
+    in the town, and that is what begins the event. Tests can begin it with `/story?event=1`
+    too (`event=2`: at once, with none of the shaking).
+  - The castle is behind `OverworldCastle.stage(game, n)`: `stage(game, 0)` once, in the event, when it should rise, and
+    `stage(game, n)` as the places laid to rest become n (1 to 4, the fourth opening its own gate). Called only
+    outdoors. The elder's last task (the castle's lord) is the finale's: at 4 he says only that the gate is open.
+  - The pond's lair is the chores thread's and filled from the start: any lair whose id begins `dfo-lair-pond` is left
+    filled, out of the record of lairs that wait.
+  - The looters must not end a One Life game unfairly: three, at level 1, no enemies until struck or come near to, and
+    not before the elder has said to arm.
+- **Done** (2026-12-21; `OVERWORLD.md`, sixteenth step), and joined with the first jobs and the castle. What the finale builds on:
+  - `OverworldStory.ending(game)` clears the sky and marks the story ended (the record's last field, on the player too:
+    `OverworldStory.ended`). Nothing calls it but `/story?end=1`: when, and what else comes of it, is the finale's.
+  - The record is `story 1|act|rested|stage`, and from the event on `|step` (1 the ground shakes, 2 it has split, 3 the
+    looters are about, 4 over), then `|ended`. The act goes to 2 at the event, to 3 when the elder has told what must be
+    done, to 4 at the fourth place laid to rest.
+  - The far entrances' count of quests begins at the event (`OverworldOpenings`' record, `from`): the chores before it do
+    not count.
+  - In a land with no hill for a castle (about one in 140) `stage` does nothing, and the elder and the Story page leave the castle
+    out (`OverworldCastle.record(level)` null; on the player, `OverworldStory.NO_CASTLE`). What the story comes to there after the
+    fourth place is the finale's to settle.
 
 ### 4. `feat/adventure-finale` (after 1 to 3 are merged)
 

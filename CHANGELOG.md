@@ -34,6 +34,8 @@
 - **Every custom game runs faster**: only what can be seen from where you stand is drawn, not what is behind walls, floors and
   shut doors. Mazes run two to three times as fast, the pit and the stacked dungeon half as fast again, and games already
   saved gain too.
+- Two of the town's keepsakes in an Adventure are drawn as what they are: the Blue Gem was a pink square that said GFX
+  ERROR, and the Silver Candlestick a shield.
 - Furniture in a maze no longer comes out red and yellow when furniture on another floor is in view.
 - **The Layered Maze's map** washes the ground you have walked in red, apart from what you have only seen, and numbers
   each ramp and stair with the layer it leads to.
@@ -47,6 +49,16 @@
   - **Safe Return**: you wake at the last fire you rested by with everything you had, and what you killed stays dead.
   - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves. An Adventure begun before
     this stays One Life.
+- **The Adventure's story begins.** A new Adventure starts on a quiet evening: no beasts in the land, the cave mouths by the
+  town shut with fallen rock and the notice board empty. As the last of the elder's first jobs is done, the ground splits. It shakes, the sky turns, the four mouths
+  burst open together, the beasts come up, and looters run into the town. See them off, and the elder tells what must be
+  done.
+  - A place whose two quests are both done is **laid to rest**: what you have slain there stays down for good.
+  - The quest log has a fourth page, **Story**: what has happened, and which places are laid to rest.
+  - Waking in the town while the looters are about, you have a moment before they are on you again, and what had followed you
+    there from its lair has gone home.
+  - **A castle rises out of the hill** as the ground splits, a cold fire on each of its four towers. Each place laid to rest
+    puts one out and brings down a length of its wall, and the fourth opens its gate. What waits below is not finished yet.
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
   again, or another kind of game if the player had died below.
 - **An Adventure's mazes are Layered Mazes**: each maze entrance not yet gone into. One already gone into stays as it was.
@@ -58,10 +70,10 @@
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
 - **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
   hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay a loaf, an iron
-  sword, health potions, a shortbow with arrows, and gold, before he sends you to the lairs. A woodlot by the town has trees
+  sword, health potions, a shortbow with arrows, and gold, before the ground splits. A woodlot by the town has trees
   that any blade will fell. An Adventure already begun is as it was.
 - **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
-  they are is for the story to tell (not in yet: nothing in play raises the castle under them).
+  they are, the day the ground splits tells.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
   the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.
