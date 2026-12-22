@@ -55,7 +55,7 @@ final class OverworldStore {
     private static final String KEPT = "dfo-store-kept", BOUGHT = "dfo-store-bought", POCKETS = "dfo-store-pockets";
     /**
      * What the smith asks: more than a new player has as the ground splits (40 to begin with and 55 for the five jobs), and
-     * no more than that with the elder's next two tasks paid.
+     * less than they have with the elder's next two tasks paid (11 to 13 gold each), if they buy nothing.
      */
     static final int PRICE = 110;
     /** How many places the strongbox has: more than the pack at its biggest in the story (28), so all of one goes in at one stop. */

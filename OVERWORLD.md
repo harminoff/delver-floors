@@ -993,7 +993,7 @@ short lines.
 - **Nobody has played it.** Whether five errands are a pleasant start or a slow one is for a person to say.
 - **The third job is long**: the hermit's camp was placed for the board's notices, 113 to 149 squares' walk each way.
 - **A parcel can be doubled** (mended in the seventeenth step): drop it, ask again, pick the first up.
-- **The pack fills**: a player who drinks, eats and drops nothing has no room for the last keepsake (23 places; the jobs add
+- **The pack fills** (room made for it in the eighteenth step): a player who drinks, eats and drops nothing has no room for the last keepsake (23 places; the jobs add
   six things). The test met it on seed 1 and now makes room; a player has to drop something, and is told so by the game.
 - **The log's picture in the pack** is the nearest the game has, not a log.
 - **The castle's place for the fifth job** (`dfo-castle-site`) was tried once the castle was in (the next step's end).
@@ -1276,8 +1276,70 @@ the town's folk about it.
 - **The castle outside and inside are not one shape**, and its people stay in the court: the floors below stay empty.
 - **For a person to judge**: the hermit's camp is 113 to 149 squares' walk from the town; and a player with 8 health who stood still
   died 14 seconds after the looters turned, which may be unfair in One Life.
-- **The pack still fills** for a player who uses and drops nothing. The last task adds nothing to it but its reward.
 - **The town shut off by its river** in a few of the lands with no hill was not mended. On seed 161 the three places could all be walked to.
 - **The elder's window opens on a page with only his name**, as it has since it was made, and his first telling is seven pages.
 - **Not tried**: a person playing it, seed 1 whole, Delver HD, a controller, co-op (which has no Adventure), the ending in
   Safe Return (the outdoor test's Adventures are One Life, the death test's Lost and Found), and a castle's keep of the small kind with its court lit.
+
+## Room for what is found (2026-12-21, eighteenth step)
+
+On the same branch, `feat/adventure-finale`. The user, reading what the last step left weak: there is no storage, and would it be
+possible in the story to unlock a chest? The game has none to open: no container, no window for one, no model of one. It has a way
+to a bigger pack. Both are here now, in `OverworldStore`.
+
+### What it is
+
+- **A pack that grows.** One place more as the elder tells what must be done after the ground split ("the saddler has sewn a
+  pocket onto your pack"), and one for each of the castle's wards broken: 23 places to 28 by the time its gate opens, in a land
+  with three places by the town too. The elder says so, the screen says so ("Your pack holds one thing more: 24 in all."), and the
+  Story page says how many. They are given by the game's `Player.addInventorySlot`, to this player alone. The game's own item for it
+  (`BagUpgrade`) can write to `Game.progression`, which outlives the game being played: it is not used.
+- **A strongbox, for 110 gold.** Bran the smith stands in the square. On the quiet evening he has nothing to offer. Once the looters
+  are seen off and the elder has told of the day, he does: "There was not a lock in the town worth the name." Without the gold he says
+  what it costs; with it, his words come in a window with two buttons, so that talking to him never takes gold by itself.
+  **The price**: a new player has 40 gold and the five jobs pay 55, so 95 as the ground splits; the elder's next tasks pay 11 to 13 each.
+  One is not enough and two are, for a player who buys nothing.
+- **Where**: beside the town's fire, or by the elder in One Life, which has none. The spot is found as the land is made
+  (`build`): off the streets, clear of everything standing, and only where the smith and the box shut no ground off.
+- **What it looks like**: the game's crate with the iron-bound plate of its floor traps on four sides and for a lid. They are plain
+  models, so nothing breaks or pushes them; what is used, and walked into, is one trigger round them.
+- **The window** (`OverworldStoreWindow`): the strongbox on the left, the pack on the right, a click moves a thing across, and what is
+  under the pointer is named at the foot. A stack goes as a stack and joins its own kind. It **holds 30**: more than the pack at its
+  biggest, so all of a pack goes in at one stop, and as much as the window shows with no scrolling.
+- **A second one**, free, by the fire in the castle's court after the ending, onto the same things.
+- **Kept on the player** (`seenMessages`), a line to a thing, as the pack a fallen player leaves is. A thing is read back as it goes in and
+  refused if it would not come out the same.
+- **The rules of death**: Lost and Found leaves the strongbox and the pack's places alone, Safe Return changes nothing, and in One Life all
+  of it goes with the save. The window that asks for the rule says so.
+- **Things a quest asks for** are not carried while they are stored: the count goes down as they go in and up as they come out.
+  The elder and the board look in the strongbox before giving a parcel again or scattering more to gather, and say where it is; so do the
+  quest log and the tasks on screen. A notice pinned back up takes its parcel out of the strongbox too.
+- The keepsake that was called the Iron Strongbox is the **Iron Coffer**.
+
+### What was found
+
+Seed 9, one PC, no exceptions in any run, every picture looked at.
+
+| | What was seen |
+|---|---|
+| `test-overworld.ps1 -Parts store` | Passed. Nothing offered before the day or among the looters; refused at 109 gold; sold for 110, once. 11 things put in (a plain dagger, a mace with two enchantments, a wand with 2 charges, potions, 7 arrows), saved, started again, taken out: each the same to the letter. Arrows 7 and 7 made 14 stored, and 21 carried. Five apples counted 5, 0 while stored, 0 after asking, 5 taken out; no more scattered. One parcel, never two. The pack's places 23, 24, 25, 26, 27, 28, and the game's lasting upgrade untouched. After the ending the court's strongbox had the same 17 things, and again after a save |
+| `test-death.ps1 -Parts own` | Passed. A mace, a wand and arrows in the strongbox and the pack's 24 places the same after a death, a save and a start again, and two more deaths |
+| `test-overworld.ps1 -Parts ending`, `board`, `event` | Passed, each by itself |
+| Safe Return, by hand | Fallen and woken: the strongbox's arrows and the 24 places as they were |
+| Every item of the game's (`/store?sweep=1`) | 144 items and 66 enchantments come back as they went in. The first try refused a wand or two at random: the game deals each missile a count to its next spark by chance as it is made, which is left out of the comparison now |
+| Frames a second in the town | 425 to 444 before, 413 to 430 after, with the smith and the strongbox there: within what two runs differ by, or 2 to 3% |
+
+The pictures: the smith and his strongbox by the fire, the box in the castle's court by its fire, the offer, the window full and empty, the
+Story page, the message as a place is laid to rest, and the window that asks for the rule of death, its words within it.
+
+### What is not done, and what is weak
+
+- **Nobody has played it**: whether 110 gold is the right wait is for a person to say.
+- **The pack can still fill**, far from the town: five places and a strongbox put it off, and the strongbox has to be walked to.
+- **The strongbox can fill too**, at 30 things, and nothing sells from it.
+- **Rewards look at what is carried, not at what is stored**: a player who locks their best blade away and then hands in a quest may be paid
+  a lesser one.
+- **A weapon taken out goes to the pack**, not back into the hand it was in.
+- **The smith is the game's townsman in the purple coat**, as one of the traders is: there are only so many.
+- **In One Life the strongbox is by the elder**, with no fire near it.
+- **Not tried**: a person playing it, any seed but 9, a controller, Delver HD, a player's copy with it.

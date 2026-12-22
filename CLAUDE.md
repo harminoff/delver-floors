@@ -127,13 +127,16 @@ was proved with what figures, how to build and run, and what is not done. Read i
   first jobs paid begins the day (`OverworldStory.choresDone`): shaking, a flash, the sky and fog turned, the castle risen, the
   mouths open, the lairs filled, three looters in the town. Then the elder tells what must be done, and a place whose quests are
   both paid is laid to rest (its monsters stay dead) and breaks a ward of the castle, the fourth opening its gate.
-- **The lord of the castle, and the ending** (2026-12-21, `feat/adventure-finale`, not on Steam yet; `OVERWORLD.md`, seventeenth step):
+- **The lord of the castle, and the ending** (2026-12-21, `feat/adventure-finale`, not on Steam yet; `OVERWORLD.md`, seventeenth and eighteenth steps):
   the gate open, the elder's last task is to slay the castle's lord, the game's lich with twice his life, under 4 small floors of
   the game's undead (`Settings.dead`). With the lord slain and the elder told, the sky clears, a card is shown, and the castle is the
   town's: lit, with four of its folk and a fire to rest by in its court. The game goes on. In a land with no hill the story ends with the last place
   laid to rest, and a land with three places by the town counts three. A kill that can't be made up no longer stops the
   elder's quests. Proved by one whole run of `test-overworld.ps1` on seed 9, its part `ending` on seed 1, and
   `test-death.ps1 -Parts castle` and `own` on seed 9.
+  **Room for what is found** (`OverworldStore`): the pack's five new places, one as the elder tells of the day and one for each ward
+  broken (never by `Game.progression`, which outlives the game), and a strongbox bought from the smith after the looters for 110 gold, by the
+  town's fire or the elder, holding 30, a second in the castle's court after the ending. Proved by `test-overworld.ps1 -Parts store` on seed 9.
 - **Custom Game**, one of the kinds of new game on the game's main menu (`play.ps1` with nothing given), chooses the kind of
   level and its settings: the pit, a downward maze (`Maze`), a castle (`Castle`) or the stacked dungeon. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -201,6 +204,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the elder's first three lairs chosen here (the nearest that don't fly, at level 1); fliers kept within a blade's reach of the ground (`keepLow`); the game's spawner off; `/fliers`. The lairs are chosen with the land and filled at the event (`Plan`, `wake`), those near the town held back until the elder has told of it (`hold`). |
 | `OverworldStory.java` | The Adventure's story (`STORY.md`): its record in a hidden trigger (`story 1|act|rested|stage`) and on the player, `act()`; the day the ground splits (`choresDone`, `event`, `split`, `raid`: shaking, sky, fog, looters), a step at a time and kept in the record; places laid to rest (`rested`); the looters (`watchLooters`, `calm` on a waking); the ending (`ending`: the sky cleared, the card, the castle ours; called as the last task, or with no castle the last place, is paid for), how many places the land has (`places`); `/story` (`event=1` or `2`, `looters=kill`, `rest=K`, `end=1`). |
 | `OverworldKit.java` | What a new Adventure is begun with, seen to in code: the game's random wand swapped for a lesser missile wand, and a dagger, armour, a health potion and bread there, for a player the game made bare too. |
+| `OverworldStore.java`, `OverworldStoreWindow.java` | Room for what is found: the pack's places as the story goes (`pockets`), Bran the smith and his price, the strongboxes in the square and the court (the game's crate and trap plates), what is stored (kept on the player as text, each thing checked to come back the same), what a quest asks of it (`holds`, `count`); and its window, a click to move a thing; `/store` |
 | `OverworldWood.java` | The story's first jobs in the land: the woodlot (the game's `Breakable` as trees that leave a log), the pond and its slimes (`dfo-lair-pond-at-...`), the five jobs put before the elder's chain (`chores`, `chore(q)`), the place to go and look at (`site`: `dfo-castle-site`, or the nearest place of interest 30 squares' walk off); `/chores`. |
 | `OverworldCastle.java` | The castle outdoors: its hill (found, cut flat and kept clear; `main` sweeps seeds outside the game), the old stones, what stands at each stage worked out from its record alone, the rise, the wards, the gate and the warp to the castle behind it; `stage(game, n)` for the story; its lord and his guard (`lord`), and the castle ours after the ending (`ours`, `furnish`, `folkSpeak`); its record in a hidden trigger; `/keep`. |
 | `OverworldBoard.java`, `OverworldBoardWindow.java` | The town's notice board: three notices at a time, a new one for each paid (clear, kill, deep, gather, rescue, deliver), each with its poster, reason and item; shut until the elder opens it; its record in a hidden trigger; the hermit's camp, the gathering grounds, the lost townsfolk; and its window in play; `/board`, `/boardtake`, `/boardwindow`, `/hermit`, `/questgather`, `/questfind`. |
@@ -219,7 +223,7 @@ Elsewhere in the repository:
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
 | `MAZE-LAYERS.md` | The maze in thin layers (`Settings.maze` 6): what it is, how to run it, the code, what is proved, what is weak and what is left. Start there before touching `MazeLayers*`. |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
-| `STORY.md` | The Adventure's story: its four acts and ending, the first jobs, lands that lack something, how it is built and what the rules of death ask of it. What was found building it is in `OVERWORLD.md`, thirteenth to seventeenth steps. |
+| `STORY.md` | The Adventure's story: its four acts and ending, the first jobs, lands that lack something, how it is built and what the rules of death ask of it. What was found building it is in `OVERWORLD.md`, thirteenth to eighteenth steps. |
 | `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
 | `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-death.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
@@ -288,7 +292,7 @@ somewhere else.
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
 .\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
-.\tools\test-overworld.ps1 -Seed S [-Parts land,chores,event,chain,ending,board,save,openings,castle] [-Settings 'death=safe'] [-Player bare]  # the outdoor level, its town, quests and entrances (20 minutes whole): starts and stops its own games
+.\tools\test-overworld.ps1 -Seed S [-Parts land,chores,event,chain,ending,board,save,openings,castle,store] [-Settings 'death=safe'] [-Player bare]  # the outdoor level, its town, quests and entrances (20 minutes whole): starts and stops its own games
 .\tools\test-death.ps1 -Seed S [-Parts own,floors,castle,dying,safe,one] # an Adventure's rules of death (a minute or two a part): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
@@ -311,7 +315,7 @@ somewhere else.
   | The map (`FloorsMap`, `FloorsMapPage`) | `-Parts map` of `test-styles` (a maze, a pit, a dungeon), `test-crossover` and `test-maze-layers` |
   | Water, lava, particles | `test-water.ps1` |
   | Saving (`ThingsSave`) | `test-things.ps1 -Parts save` |
-  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `chores`, `event`, `chain`, `ending`, `board`, `save`, `openings`, `castle`: the last 10 minutes by itself) |
+  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `chores`, `event`, `chain`, `ending`, `board`, `save`, `openings`, `castle`, `store`: `castle` 10 minutes by itself) |
   | What a death is (`OverworldDeath`) | `test-death.ps1` |
   | The menu, the pause menu, a player's copy | `/menu`, and a player's copy as in the lessons |
 
@@ -524,10 +528,15 @@ Levels:
 - Things put in a level after it is set going go in by `Level.SpawnEntity`, which sets them going too.
 - One of the game's models made by `EntityManager.getEntity` and put straight in the level's list was not drawn; put in
   by a `Prefab` it is. What a prefab makes does not keep the prefab's id, so find it again by place (`OverworldLand.inSeal`).
-- The pack has 23 places, the quick slots among them. The game's `ItemStack` (its arrows) takes one place for many: a stack picked up joins one of the
+- The pack has 23 places, the quick slots among them (an Adventure's story adds five, `OverworldStore.pockets`). The game's `ItemStack` (its arrows) takes one place for many: a stack picked up joins one of the
   same `stackType` (`Player.addToInventory`). Things gathered for a notice are stacks (`OverworldBoard.gathered`).
 - A solid thing that stands still is in the level's index of them (`staticSpatialhash`) as well as its lists: taken
   out of the lists it still blocks until `Level.updateStaticSpatialHash()` is called.
+- The game's things as text (`JsonUtil.toJson`) leave out what is as the game makes it, and a missile's `trailTimer` is made by chance:
+  two copies of one wand differ in it, so leave it out when comparing (`OverworldStore.json`).
+- A game window has about 500 by 281 units to fill on a wide screen, however sharp (about 420 wide by `WindowOverlay`'s sums at 4:3): the
+  strongbox's five rows of 27 with a line or two fill its height.
+- With everything taken out of the pack and put back, nothing is in the hand, and a test's `/exp?swing=1` fells no tree.
 - The game's items are found by name with `ItemManager.FindItem(name, condition)` (a copy), from its lists by tier
   (`melee`, `ranged`, `armor`; `Weapon.getBaseDamage`, `getRandDamage`, `Armor.GetArmor`). A potion's kind has a colour
   of its own in each game (`Player.shuffledPotions`, dealt out on the first `GetRandomPotion`). The game's font has no

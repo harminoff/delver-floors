@@ -2,7 +2,7 @@
 
 What the story of an Adventure is, and how it is built. It was a plan first (2026-12-21), written after a first play in
 which the elder's first quest was to kill bats and the only wand in the pack was a greater fire wand; all of the plan is
-built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to seventeenth steps. Nobody has
+built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to eighteenth steps. Nobody has
 played it from start to end yet.
 
 ## The story
@@ -14,16 +14,18 @@ Four acts and an ending. Every Adventure has it.
    traders, one easy fight.
 2. **The day the ground split.** Handing in the last job starts it: the ground shakes, the sky turns, the four cave
    mouths burst open, a broken castle rises out of the hill the player was sent to look at, beasts come up into the
-   land, and looters run into the square. The board opens. With the looters seen off, the elder tells what must be done.
+   land, and looters run into the square. The board opens. With the looters seen off, the elder tells what must be done,
+   the saddler sews a pocket onto the player's pack, and the smith, whose town was just robbed, has a strongbox to sell (110 gold).
 3. **The uproar.** Eleven tasks from the elder: three lairs to clear, then a small task and a keepsake to fetch in each of the
    four places. A place whose two tasks are both paid is *laid to rest*: what was slain there stays down, and one of the
-   castle's four wards breaks (a tower's fire goes out and a length of its wall falls). The fourth opens its gate.
+   castle's four wards breaks (a tower's fire goes out and a length of its wall falls), and the player's
+   pack is given another place, five more than at the start by the end of it. The fourth opens its gate.
 4. **The castle.** The elder's last task: go in and slay its lord. Behind the gate are four small floors of the dead, the
    gatehouse, the lord's chambers, the cisterns and the crypts, with the lich at the bottom, four of his dead about him.
 
 **The ending.** The lord slain and the elder told, the sky clears and a card tells what came of it. The castle is the town's
 and the player's: fires on its towers again, torches round its court, four of the town's folk in it, and a fire to rest by
-and wake at (none in a One Life land). What fell in the castle stays down. The game goes on: the elder has a word for the player, and
+and wake at (none in a One Life land), and a second strongbox that opens on the same things as the first. What fell in the castle stays down. The game goes on: the elder has a word for the player, and
 the board, the traders and the far entrances work as before.
 
 **Who the enemy is.** Only the game's own monsters, under the names the mod gives them; no art of ours. The
@@ -58,6 +60,7 @@ After these the player has a sword, a bow, potions and some gold.
 |------|-------|
 | Which act it is, the day the ground splits, places laid to rest, the ending and its card, the Story page | `OverworldStory` |
 | The kit a new Adventure begins with | `OverworldKit` |
+| The pack's new places, the smith, the strongboxes in the square and the court | `OverworldStore`, `OverworldStoreWindow` |
 | The woodlot, the pond, the first jobs | `OverworldWood` |
 | The elder's tasks and words; how far they have gone, and what mends one that can't be done | `OverworldQuests`, `OverworldQuestWatch` |
 | The castle outdoors: hill, stones, rise, wards, gate, lord and guard, and the court when it is ours | `OverworldCastle` |
@@ -72,8 +75,8 @@ After these the player has a sword, a bow, potions and some gold.
   calls `rested`, which calls `OverworldCastle.stage(game, n)`. Paying the last task (or, with no castle, the last place) calls `ending`.
 - **The castle is one task and one way down like any other**, so the log, the tasks on screen, the save, the map and the
   rules of death treat it as they do the rest.
-- **To try a part of it**: `/story` (`event=1`, `rest=K`, `end=1`), `/keep?stage=N`, `/chores`; the parts `chores`, `event`, `chain`,
-  `ending` and `castle` of `test-overworld.ps1`, and `own`, `floors` and `castle` of `test-death.ps1`.
+- **To try a part of it**: `/story` (`event=1`, `rest=K`, `end=1`), `/keep?stage=N`, `/chores`, `/store`; the parts `chores`, `event`, `chain`,
+  `ending`, `store` and `castle` of `test-overworld.ps1`, and `own`, `floors` and `castle` of `test-death.ps1`.
 
 ## The rules of death in it
 
@@ -83,6 +86,8 @@ What a death is (`OverworldDeath`, `Settings.death`) is chosen as an Adventure i
   the sword, the bow and the potions, three of them at level 1, no enemies until struck or come near to.
 - **The elder's first words tell of the fire**, where the land has them: rest there, and it is where you wake.
 - **Things asked for are kept through a death** only if `OverworldDeath.quest` knows their names.
+- **What is in the strongbox is not lost** with the pack, and the pack's places stay; in One Life they go with the save. A thing a quest
+  asks for that is locked away is not carried, and is never given twice.
 - **Laid to rest means its monsters stay dead.** With Lost and Found a place's monsters come back at each rest, until it
   is laid to rest. The castle's do until its lord is slain; the lord himself never comes back.
 - **No fire below.** A death at the bottom of the castle is the whole way down again from the fire at its gate, so it has
@@ -105,5 +110,4 @@ last, `feat/adventure-finale`.
 
 ## Not in it
 
-Houses that can be gone into, trade (selling), co-op in an Adventure, Delver HD's look outdoors, a chest that keeps
-things, and the castle seen from outside matching the one inside.
+Houses that can be gone into, trade (selling), co-op in an Adventure, Delver HD's look outdoors, and the castle seen from outside matching the one inside.

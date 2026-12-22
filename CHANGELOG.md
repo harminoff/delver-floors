@@ -63,6 +63,11 @@
   - **An ending.** With the lord slain and the elder told, the sky clears and the castle is the town's, and yours: its towers
     and court are lit, some of the townsfolk have moved in, and, where death is not the end, there is a fire to rest and wake
     by. The game goes on: the board, the traders and the ways far out are there as before.
+  - **A bigger pack.** It is given one more place when the elder tells what must be done, and one for each place laid to rest:
+    28 in all, from 23.
+  - **A strongbox.** After the looters have been, Bran the smith makes you one for 110 gold and stands it in the square, by the
+    fire where there is one. It holds 30 things, and a death doesn't empty it (but in One Life, which ends all). When the castle is
+    yours a second stands in its court, free, with the same things in it.
   - In the rare land with no hill for a castle, the story ends with the last place laid to rest.
 - **A kill the elder or the board asks for can always be done.** Where the monsters it named could not be found or got to, the
   quest, and all the elder's after it, stopped for good. Now others count, or fewer.
