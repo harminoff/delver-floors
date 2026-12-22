@@ -373,6 +373,15 @@ final class SightLines {
         }
     }
 
+    /** Squares of the level's map whose heights changed at once (the castle outdoors, risen: OverworldCastle), read again now and not a few a frame. */
+    static void changed(Level level, int x0, int y0, int x1, int y1) {
+        if (of == null || in != level) return;   // nothing read yet: it will be, as it is
+        for (int k = 0; k < floors; k++) for (int y = Math.max(0, y0 - of.originY[k]); y <= Math.min(deep - 1, y1 - of.originY[k]); y++)
+            for (int x = Math.max(0, x0 - of.originX[k]); x <= Math.min(wide - 1, x1 - of.originX[k]); x++) again(of, level, x + y * wide);
+        nearKnown = false;
+        frames = 0;
+    }
+
     private static void again(Layout layout, Level level, int i) {
         column(layout, level, i);
         boolean any = false;

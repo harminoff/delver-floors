@@ -1002,6 +1002,89 @@ short lines.
 - **The pack fills**: a player who drinks, eats and drops nothing has no room for the last keepsake (23 places; the jobs add
   six things). The test met it on seed 1 and now makes room; a player has to drop something, and is told so by the game.
 - **The log's picture in the pack** is the nearest the game has, not a log.
-- **The castle's place for the fifth job** (`dfo-castle-site`) was not tried: nothing on this branch puts one in.
+- **The castle's place for the fifth job** (`dfo-castle-site`) was tried once the castle was in (the next step's end).
 - **Not tried**: a person playing, a player's copy (no `DELVERFLOORS_TEST`), Delver HD, a controller, felling with the sword,
   a bow or a wand, a tree on fire, and an Adventure saved by an older build (a land made with `story=0` stands in for one).
+
+## The castle outdoors: the hill, the rise, the wards and the gate (2026-12-21, fifteenth step)
+
+The story's third branch, `feat/adventure-castle` (`STORY.md`). A new Adventure's land keeps a hill for the castle that comes
+up at the second act; until then old stones stand on it. Nothing in play calls for the castle yet: the third branch does.
+All of it is `OverworldCastle`. A land made without the story is left as it was.
+
+### What it is
+
+- **The hill** (`site`, `find`, `cut`). 35 to 60 squares' walk from the town, on high ground, with room for a castle 23
+  squares a side and 3 of flat ground round it (`BIG`), or for a keep of 17 (`SMALL`) where no hill has that. It is levelled
+  at its top, crags and all; where that would lift a river's bed or the town through the slope of the land round it
+  (`limit`), it is cut down to a height that does not; where neither will do, the search goes out to 90. Roads,
+  lairs, places and plants keep off it. A track leads up from the nearest road.
+- **The old stones**: stumps of the walls and towers to come, 0.3 to 1.25 high, a hidden trigger `dfo-castle-site` to stand
+  at, and, but for One Life, a fire to rest by ("the old stones"; "the castle gate" once it has risen).
+- **`stage(game, n)`**, the only thing the story calls. 0: it rises. 1 to 3: that many wards are broken. 4: the last breaks
+  and the gate opens. It may be asked twice, or for a later stage at once. What stands at each stage is worked out from
+  the record alone (`plan`), so a repeat, a skipped stage and a game loaded at any stage all come to the same castle.
+- **The rise is in steps**, 30 a second for 5 seconds, not at once behind a white flash: the game can build the few pieces
+  of the map it is in again each step, as it does for its own lifts, and no step shows. The towers' tops come first,
+  their stone moving with them. A game saved while it rises has it standing when loaded.
+- **The castle**: walls 4 high with towers of 6 at the corners, a gatehouse in the south side, a court, a keep against the
+  north wall. On each tower burns a ward, a violet fire. **A ward breaks** and its fire goes out, the tower's top falls in and
+  a length of wall beside it comes down to rubble, never lower than 1.45, so none can be climbed. In order: south-west,
+  north-east, north-west, south-east. The two in the south take some of the front with them, to be seen from the track.
+- **The gate** is filled with rock until the fourth. Then the way is clear through the court to the keep's door, the
+  game's warp, and behind it a castle of ours (`Settings.CASTLE`, 6 floors, from the land's seed) called The Risen Castle.
+  Coming out puts the player before the keep's door.
+- **What else knows of it**: `SightLines.changed` reads the squares again (it kept what it had read of the ground), the
+  paths and the game's map are made again, and what the player lost on ground that changes is moved beside it
+  (`OverworldDeath.moveLost`).
+- **The record**: a hidden trigger `dfo-castle`, `castle 1|x|y|half|ground|sky|stage|walk|key`.
+- **Requests**: `/keep` (where it is, its stage, the last rise's times; `stage=N` as the story asks; `stepped=0` puts it up
+  at once, to compare; `now=1` skips the 5 seconds). `java -cp <classes>;<the game's jar> delverfloors.OverworldCastle 1 50` sweeps seeds.
+- **`-Parts castle`** of `test-overworld.ps1`, in games of its own, as Lost and Found.
+
+### What was found
+
+One PC, no frame cap, without Delver HD. Every picture was looked at. Other test games ran beside these, so the times in the
+tests' own figures don't count (two whole runs stood at 60 frames a second, seeds 9 and 1, where others gave 446 and 458; why was
+not found); the rise was timed again alone.
+
+| | What was seen |
+|---|---|
+| A hill, seeds 1 to 50 | All 50: 42 castles and 8 keeps (seeds 3, 5, 12, 19, 21, 22, 23, 34), 37 to 89 squares' walk, one further than 60 |
+| A hill, seeds 51 to 1000 | 721 castles, 222 keeps, 8 further than 60, **7 with none** (161, 242, 497, 566, 640, 739, 987). In the four looked into (the first four) the town itself is shut off, 53 to 1,400 squares to be walked to from it. That is an old fault of the land and not looked into further |
+| The castle's part, seeds 9 and 1 | Passed on both, no exceptions. Seed 9: the hill at (108, 40), 52 squares' walk from the town, 43 steps on foot to the stones. Seed 1: (82, 114), 60 and 57. At every stage from the stones to the open gate the wards alight, the rock in the gate, the torches, the warp and the walks were as they should be, the same asked twice and the same loaded from a save. Saved as it rose (0.65 and 0.67 up), it stood when loaded |
+| Pictures | 43 a seed the same with everything drawn as with only what can be seen (0.000% of dots different). No step in the rise, no gap at the foot of a wall, nothing hung in the air |
+| Getting in before the gate opens | Walked at the shut gate, the fallen front wall and the fallen side wall, 11 tries a seed with three wards broken: never in |
+| In by the gate, seeds 9 and 1 | On foot from the fire to the keep's door and in: a castle of 6 floors, 229 and 237 monsters, one lich (level 13, level 11) on the bottom floor, loading 1.7 and 1.8 s. Saved inside and loaded. Out again before the keep's door |
+| Falling there (Lost and Found) | What was lost where the east wall would stand, moved to beside it as the castle rose and taken back, on both seeds. Fallen inside: awake by the fire at the castle gate, the pack left in The Risen Castle and shown there |
+| One Life and Safe Return, seed 9, by hand | One Life: no fire, the rest as it should be. Safe Return: fallen in the court and inside the castle, awake by the castle gate both times, the pack whole |
+| The player on the hill as it rises, seed 9, by hand | Stood in the court, in the keep, on the south-east tower and in the gate: put beside the walls each time, and from there on foot to the stones |
+| A small keep, seed 23, by hand | Rises and opens, seen over the town's roofs, on the map with its fire, no exceptions |
+| The rise, seed 9, looking at it from the town, **no other Delver running** | 145 steps in 4.99 s; the mod's own work 0.18 ms a step, 0.74 at most; the longest frame while it rises 15 ms. 461 frames a second before, 441 while it rises, 518 after, 520 with the gate open; 733 before the open gate. As it comes to stand, one frame of 117 ms |
+| The other parts, whole runs | Seed 1 passed (17 quests done, no exceptions). Seed 9 had one fault each of two times, and not the castle's: the pack was full by the board's sixth or eighth notice ("Your pack is full. Make room for the sack of flour."), and the test didn't make room (it does now, `Make-Room`, counted as `roomMade`); `-Parts board` by itself passed. With `story=0` seed 9 failed once and passed the next time: in the first, no square could be found in the game's own dungeon to put the elder's three mages in, and none were there |
+| `test-death.ps1`, seed 9, all its parts | Passed, no exceptions. The first run failed: the castle's fire, first in the land, was fire 0 and moved the others' numbers on. It is listed last now |
+| A land made without the story (`story=0`), seeds 9 and 1, beside a build of the commit before this branch | The same places, openings, fires, figures and log, and the same picture of the land from above. The count of things on seed 9 is 11,263 or 11,264 from one start to the next on both builds. `/keep` says there is no castle |
+
+With the first jobs merged in, the two branches together were proved in four parts of the test on seed 9 only (`land`, `chores`,
+`castle`, `board`; the fifth job leads to the old stones, is walked to and paid there), and on 14 lands the woodlot and the
+pond keep off the hill and its track. The whole pass is left for after the event's branch, and with it the board's room
+in the pack: without the elder's chain the pack never filled (7 places free at the least), so the test has not yet had to make any.
+
+### What is not done, and what is weak
+
+- **Nothing in play raises it.** `/keep?stage=N` does. The sky, shaking, sounds and looters are the event's branch's, and the
+  castle's monsters, lord and orb behind the gate the finale's: it is the Custom Game's castle as it is, its orb of no use outdoors.
+- **Nobody has played it.** Whether the rise is worth watching, whether the stones make a player wonder, is for a person to say.
+- **About one land in 140 has no hill**, and there `stage` does nothing: the finale would have no castle. The town being shut
+  off in those is the thing to mend, as such a land can't be played at all.
+- **One frame of about a tenth of a second as it comes to stand**, when the paths over the whole land are made again. It falls
+  at the end of the rise, where the event may want its last shake.
+- **A new land isn't the land it was without the story**: the hill keeps other things off it. On seed 9 a slimes' lair is by
+  the shore and not in the marsh.
+- **A quest can be left that can't be done**, seen once and not of this branch's making: a kill in the game's own dungeon
+  whose monsters found no place to be put (`OverworldQuestWatch.putIn`, 0 of 3 mages in The Old Cellars, seed 9 with
+  `story=0`). The elder's chain stops there for good, and a player could meet it: the game's dungeon differs from start to start.
+- **From the town it is seen over the roofs**, from some squares and not from others, so the elder should say where to look.
+- **A keep's hill has few stones**, and they are low. The castle within is far bigger than the one outdoors and not its shape.
+- **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), Delver HD, a controller, co-op (which has no Adventure), a person's
+  own eyes on the rise, and a small keep but by hand, on seed 23.

@@ -196,6 +196,23 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
   ground changes.
 - Owns: `OverworldCastle`, one call in `OverworldLand`, one line in `Overworld`, a way into `SightLines`. Test part:
   `castle` (pictures before and after each stage, a walk through the gate and back out, save and load at each stage).
+- **Agreed with branches 1 and 3**, and kept by what was built:
+  - `OverworldCastle.stage(game, n)` is the only way in from the story. 0: the event, the castle rises now. 1 to 3: that
+    many wards are broken. 4: the last ward breaks and the gate opens. It is called outdoors, the player in the town. Asked
+    twice for the same number nothing more happens, a later number does the earlier ones at once, and a game loaded at any
+    stage (part-way up, too) has the castle that stage has. In a land with no castle it does nothing.
+  - A hidden trigger `dfo-castle-site` stands on open ground before the stones, walked to from the town: where act 1's last
+    job sends the player.
+  - A fire burns by the gate where the land has fires (`dfo-fire-castle`: "the old stones", then "the castle gate"), and
+    what the player lost on ground that is about to change is moved beside it (`OverworldDeath.moveLost`).
+  - The rise makes only what is at the castle itself. The sky, the fog, the shaking, the sounds, the dust and the looters
+    are branch 3's. The rise takes 5 seconds, so what is shown of it should last as long.
+  - Behind the gate is a castle of 6 floors with its lich, as the Custom Game's: its floors, theme, monsters and lord are
+    branch 4's to choose (`OverworldCastle.FLOORS` and the travel key made in `site`, `Overworld.behind`). Its orb is there,
+    too, and does nothing outdoors.
+- **Done** (2026-12-21; `OVERWORLD.md`, "The castle outdoors", has what was found and what is weak). It rises in steps:
+  there was no need of the white flash. For branch 3: the far view of it from the town is over the roofs and only from
+  some squares, so the elder should say where to look; `/keep?stage=N` asks for a stage as the story will.
 
 ### 3. `feat/adventure-event` (acts 2 and 3)
 

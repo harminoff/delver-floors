@@ -60,6 +60,8 @@
   hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay a loaf, an iron
   sword, health potions, a shortbow with arrows, and gold, before he sends you to the lairs. A woodlot by the town has trees
   that any blade will fell. An Adventure already begun is as it was.
+- **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
+  they are is for the story to tell (not in yet: nothing in play raises the castle under them).
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
   a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
   the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.

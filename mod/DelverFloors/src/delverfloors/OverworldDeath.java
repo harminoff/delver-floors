@@ -285,6 +285,10 @@ final class OverworldDeath {
             }
             fires.add(f);
         }
+        for (int i = 0; i < fires.size(); i++) if (OverworldCastle.FIRE.equals(fires.get(i).trigger.id)) {
+            fires.add(fires.remove(i));   // last, though it was put in first: the others keep the numbers they had
+            break;
+        }
         return fires;
     }
 
@@ -734,6 +738,22 @@ final class OverworldDeath {
         motes.particleEndScale = 0.05f;
         g.level.SpawnEntity(motes);
         Main.log(String.format(Locale.ROOT, "what was lost lies here at (%.1f, %.1f, %.2f): %s", l.x, l.y, l.z, l.summary()));
+    }
+
+    /** What was lost, outdoors, moved: the ground it lay on is about to change (OverworldCastle). */
+    static void moveLost(Game g, float x, float y, float z) {
+        Lost l = lostHere(g.player);
+        if (l == null) return;
+        l.x = x;
+        l.y = y;
+        l.z = z;
+        g.player.seenMessages.put(LOST, l.write());
+        markedIn = null;   // shown where it is now from the next frame
+    }
+
+    /** The land's fires are read again: one of them is by something new. */
+    static void forgetFires() {
+        firesIn = null;
     }
 
     private static void unmark(Level level) {
