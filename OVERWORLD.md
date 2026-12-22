@@ -936,9 +936,79 @@ One PC, no frame cap, without Delver HD. Every picture was looked at.
   can't be hurt (the first lair's picture is taken among its spiders), and a place is come into facing a wall. The
   plain red picture the twelfth step could not explain may have been the same.
 
-## The castle outdoors: the hill, the rise, the wards and the gate (2026-12-21, fourteenth step)
+## The first jobs: apples, logs, a parcel, the pond and the hill (2026-12-21, fourteenth step)
 
-The story's second branch, `feat/adventure-castle` (`STORY.md`). A new Adventure's land keeps a hill for the castle that comes
+The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five small jobs from the elder before his chain,
+in a land made with the story (`Settings.story` 1). A land without it has none of what follows and keeps its chain.
+
+### What it is
+
+- **The woodlot** (`OverworldWood.plant`, `lot`, `tree`): one stand of 16 to 22 leafy trees in a patch of 9 by 9 squares, 21 to
+  36 squares from the town on the side of the nearest wood, 2 squares apart so it reads as a place and can be walked
+  through. Each is the game's own `Breakable` with the game's tree for its model, 6 hit points, and a log in what it
+  leaves (`spawns`). Any blade fells one; the splinters are the game's, fewer and shorter-lived than a crate's, whose
+  hid the log for half a minute. Every other tree in the land is a plain model as before. No axe and no stump: the game has neither.
+- **The log**: a gathered thing (`OverworldBoard.LYING`, third in the list), a stack in the pack, lying as the game's own
+  log model where the tree stood. No notice of the board asks for it.
+- **The pond** (`pond`): a pool a few squares across in a free corner of the town's level ground, a little below its banks,
+  with a lair of three slimes at level 1, `dfo-lair-pond-at-X-Y-the_pond`.
+- **The five jobs**, put before the chain by `OverworldQuests.begin` (`OverworldWood.chores`):
+
+  | # | Job | Kind | Pays |
+  |---|---|---|---|
+  | 1 | 5 wild apples from the wood by the town | gather | 6 gold, bread |
+  | 2 | 4 logs from the woodlot | gather | 10 gold, an iron sword |
+  | 3 | A parcel to the hermit (which of the board's, by the seed) | deliver | 12 gold, 2 health potions |
+  | 4 | The pond's 3 slimes | clear | 12 gold, a shortbow and ten arrows |
+  | 5 | Up to the old stones (tower, cairn or camp) and look | visit | 15 gold |
+
+  Gathered things are handed over as they are paid for. A parcel lost is given again on asking, apples and logs run short
+  are topped up (new apples lie, a felled wood is no dead end), and with no hermit in the land the parcel's job is let go.
+- **A visit** is a new kind of quest: within 5 squares of the place, outdoors (`OverworldQuestWatch.reached`).
+- **The elder** opens with a quiet town, says at the first talk that the fire is where the player will wake (only in a land
+  with fires), and calls `OverworldStory.choresDone` once, when the fifth is paid. It is empty here.
+- **The hermit** takes the elder's parcel before looking at the board's notice, and pays nothing: the elder does.
+- **Requests**: `/chores` (trees standing, logs and apples lying and carried, slimes, the hill, the jobs, how often
+  `choresDone` was called; `stand=` puts the player by any of them, `pick=1` uses what lies in reach, `lose=1` loses the
+  parcel, `hp=N`, `room=N` empties the pack of spare potions and food).
+
+### What was found
+
+One PC, without Delver HD, two other threads' games running beside it, so **no frame rate here counts** but where it says so.
+
+| | What was seen |
+|---|---|
+| Fourteen lands (seeds 1 to 12, 47, 123), made and read | Every one has all five jobs, 16 to 22 trees, three slimes, ten lairs with the pond's, no water above its banks, no exceptions. By walking from the town: the woodlot 24 to 37 squares, the apples 26 to 70, the hill 30 to 50, the hermit 113 to 149. Read before the log's look, the splinters and some words were last changed; the land's making was not changed after |
+| `-Parts chores`, seeds 9 and 1 | Passed. A tree falls to 3 blows of the kit's dagger (once to 2), with one log each time. Saved and started again with 2 or 3 apples of 5, and 2 logs of 4 with two trees down: all as it was. The parcel lost, given again once, walked to the hermit's camp and taken; nothing counted on the hill from the town, counted within reach on foot. `choresDone` once, the board still shut, the first lair next |
+| The whole test, seeds 9 and 1 | Passed, no exceptions: 23 and 22 quests done (16 for the elder, all paid and kept over a save inside the maze; 7 and 6 for the board), three sealed ways opened on each, where without the jobs it is two. The first time through, two of the test's own checks failed (it counted the elder's quests without the five, and a level gained stood as a window over the log); put right, and all of it run again |
+| The whole test without the story (`story=0`), seeds 9 and 1 | Passed, no exceptions: 18 and 17 quests done, eleven for the elder, two sealed ways, no jobs, no trees to fell, no pond |
+| A land without the story beside `master`'s own (its code built and run in the same test copy), seeds 9 and 1 | The same: the picture of the land to the last dot, every place, lair and count, the elder's first words, his chain, the board's notices. Only the time to build it and what the game's dice put in the pack differ |
+| `test-death.ps1 -Parts own`, seeds 9 and 1, a log felled first | Passed. The log lies with the rest of the pack where the player fell and is taken back with it. Then two deaths outdoors, the second before the first's things were fetched: six things left the first time, only the log the second |
+| Frame rate, seed 9, lands made new, the other threads' games running, three seconds a figure | From the woodlot's south side looking at its 21 trees: 472, 474, 477 and 454 a second; the same place without the story: 463 and 489. Looking away: 601 and 607, without 589. At the start 489 to 501, without 460 to 487. No cost to be seen, but it was never measured alone. Several other runs stood at 60 exactly, with the story and without it: a cap came on in the middle of a game with the story off, from outside the game |
+| The pictures | The woodlot reads as a stand of trees with the town behind it; after four are felled there is a gap to the sky. The log lies as a log, seen from its end and its side. On seed 1 a rock stands before the camera in both woodlot pictures. White chips lie round a felled tree for some seconds: the game's own, from any plain blade on anything that breaks |
+
+Found on the way: an animal's lair near the woodlot sent spiders among the trees, so lairs keep 24 squares from it; the
+game's font has no semicolon and a long message runs off both sides of the screen, so what is told on screen is
+short lines.
+
+### What is not done, and what is weak
+
+- **Nobody has played it.** Whether five errands are a pleasant start or a slow one is for a person to say.
+- **The third job is long**: the hermit's camp was placed for the board's notices, 113 to 149 squares' walk each way.
+- **The quiet town is not quiet yet**: until the event's branch the lairs are filled and the cave mouths open from the
+  first step, so the elder's words and the land disagree, and the way to the hermit can pass beasts.
+- **The jobs count towards the far entrances** (one opens after 10 quests done), until the event's branch moves that count.
+- **A parcel can be doubled**: drop it, ask again, pick the first up. It sells for nothing and one is taken.
+- **The pack fills**: a player who drinks, eats and drops nothing has no room for the last keepsake (23 places; the jobs add
+  six things). The test met it on seed 1 and now makes room; a player has to drop something, and is told so by the game.
+- **The log's picture in the pack** is the nearest the game has, not a log.
+- **The castle's place for the fifth job** (`dfo-castle-site`) was tried once the castle was in (the next step's end).
+- **Not tried**: a person playing, a player's copy (no `DELVERFLOORS_TEST`), Delver HD, a controller, felling with the sword,
+  a bow or a wand, a tree on fire, and an Adventure saved by an older build (a land made with `story=0` stands in for one).
+
+## The castle outdoors: the hill, the rise, the wards and the gate (2026-12-21, fifteenth step)
+
+The story's third branch, `feat/adventure-castle` (`STORY.md`). A new Adventure's land keeps a hill for the castle that comes
 up at the second act; until then old stones stand on it. Nothing in play calls for the castle yet: the third branch does.
 All of it is `OverworldCastle`. A land made without the story is left as it was.
 
@@ -991,9 +1061,14 @@ not found); the rise was timed again alone.
 | The player on the hill as it rises, seed 9, by hand | Stood in the court, in the keep, on the south-east tower and in the gate: put beside the walls each time, and from there on foot to the stones |
 | A small keep, seed 23, by hand | Rises and opens, seen over the town's roofs, on the map with its fire, no exceptions |
 | The rise, seed 9, looking at it from the town, **no other Delver running** | 145 steps in 4.99 s; the mod's own work 0.18 ms a step, 0.74 at most; the longest frame while it rises 15 ms. 461 frames a second before, 441 while it rises, 518 after, 520 with the gate open; 733 before the open gate. As it comes to stand, one frame of 117 ms |
-| The other parts, whole runs | Seed 1 passed (17 quests done, no exceptions). Seed 9 had one fault each of two times, and not the castle's: the pack was full by the board's sixth or eighth notice ("Your pack is full. Make room for the sack of flour."), and the test doesn't make room; `-Parts board` by itself passed. With `story=0` seed 9 failed once and passed the next time: in the first, no square could be found in the game's own dungeon to put the elder's three mages in, and none were there |
+| The other parts, whole runs | Seed 1 passed (17 quests done, no exceptions). Seed 9 had one fault each of two times, and not the castle's: the pack was full by the board's sixth or eighth notice ("Your pack is full. Make room for the sack of flour."), and the test didn't make room (it does now, `Make-Room`, counted as `roomMade`); `-Parts board` by itself passed. With `story=0` seed 9 failed once and passed the next time: in the first, no square could be found in the game's own dungeon to put the elder's three mages in, and none were there |
 | `test-death.ps1`, seed 9, all its parts | Passed, no exceptions. The first run failed: the castle's fire, first in the land, was fire 0 and moved the others' numbers on. It is listed last now |
 | A land made without the story (`story=0`), seeds 9 and 1, beside a build of the commit before this branch | The same places, openings, fires, figures and log, and the same picture of the land from above. The count of things on seed 9 is 11,263 or 11,264 from one start to the next on both builds. `/keep` says there is no castle |
+
+With the first jobs merged in, the two branches together were proved in four parts of the test on seed 9 only (`land`, `chores`,
+`castle`, `board`; the fifth job leads to the old stones, is walked to and paid there), and on 14 lands the woodlot and the
+pond keep off the hill and its track. The whole pass is left for after the event's branch, and with it the board's room
+in the pack: without the elder's chain the pack never filled (7 places free at the least), so the test has not yet had to make any.
 
 ### What is not done, and what is weak
 
@@ -1007,8 +1082,8 @@ not found); the rise was timed again alone.
 - **A new land isn't the land it was without the story**: the hill keeps other things off it. On seed 9 a slimes' lair is by
   the shore and not in the marsh.
 - **A quest can be left that can't be done**, seen once and not of this branch's making: a kill in the game's own dungeon
-  whose monsters found no place to be put (`OverworldQuestWatch.putIn`, 0 of 3). The elder's chain stops there for good.
-- **The board's test doesn't empty the pack**, so seed 9 fails now and then on a full one.
+  whose monsters found no place to be put (`OverworldQuestWatch.putIn`, 0 of 3 mages in The Old Cellars, seed 9 with
+  `story=0`). The elder's chain stops there for good, and a player could meet it: the game's dungeon differs from start to start.
 - **From the town it is seen over the roofs**, from some squares and not from others, so the elder should say where to look.
 - **A keep's hill has few stones**, and they are low. The castle within is far bigger than the one outdoors and not its shape.
 - **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), Delver HD, a controller, co-op (which has no Adventure), a person's

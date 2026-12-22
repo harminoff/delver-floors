@@ -183,6 +183,10 @@ import java.util.concurrent.TimeUnit;
  *                                            land's record, the line on the player, what the land was made with), and
  *                                            the kit this run's new Adventure was given (OverworldKit); act=N sets the
  *                                            act (1 to 4) first, outdoors; answered anywhere
+ *   /chores[?stand=S&pick=1]                 the story's first jobs (OverworldWood): the woodlot's trees standing, logs and
+ *                                            apples lying and carried, the pond's slimes, the hill, the elder's five; stand
+ *                                            = tree, lot, log, apple, pond, hill, hermit, elder: the player stood there;
+ *                                            pick=1: uses each log and apple in reach; hp=N: each tree's hit points
  *   /keep[?stage=N][&stepped=0|1][&now=1]    the story's castle outdoors (OverworldCastle): its record, whether it stands as
  *                                            that says, its wards, gate, warp and fire, the walk there from the town, where
  *                                            to look at it from, and the last rise's figures; stage=N asks for a stage (0:
@@ -1063,6 +1067,17 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/chores")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null || g.player == null ? "{\"playing\":false}" : OverworldWood.info(g, ask);
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
         if (path.equals("/story")) {
             Job job = new Job(ask) {
                 boolean step(Game game) {

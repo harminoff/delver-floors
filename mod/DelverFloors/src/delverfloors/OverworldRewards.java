@@ -384,6 +384,7 @@ final class OverworldRewards {
             String word = "maxhealth".equals(type) ? "greater health" : type;
             return r.count + " " + word + " potion" + (r.count == 1 ? "" : "s");
         }
+        if ("Bread".equals(r.name)) return r.count == 1 ? "a loaf of bread" : r.count + " loaves of bread";
         Item it = make(r);
         String n = it == null ? r.name : it.GetName();
         if (r.count > 1) return r.count + " " + (n.startsWith("Scroll of") ? "Scrolls" + n.substring(6) : n.endsWith("s") ? n : n + "s");
