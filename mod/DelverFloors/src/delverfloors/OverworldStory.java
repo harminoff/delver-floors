@@ -230,11 +230,21 @@ final class OverworldStory {
         if (r == null) return false;
         r.act = Math.max(QUIET, Math.min(CASTLE, act));
         write(g, r);
+        pockets(g, r);
         if (act >= UPROAR) {
             int freed = OverworldCreatures.hold(g.level, false);
             if (freed > 0) Main.log("the uproar: " + freed + " beasts near the town held back no longer");
         }
         return true;
+    }
+
+    /**
+     * The pack's places that go with how far the story is (OverworldStore.pockets): one once the elder has told of the
+     * day, and one for each ward broken, so five with the gate open, in a land with three places too. What to say of
+     * those given now.
+     */
+    private static String pockets(Game g, Record r) {
+        return OverworldStore.more(g.player, OverworldStore.pockets(g.player, (r.act >= UPROAR ? 1 : 0) + r.stage));
     }
 
     /** The places laid to rest, by what is written on the player: each its entrance's travel path and its name. */
@@ -445,7 +455,8 @@ final class OverworldStory {
         boolean castle = OverworldCastle.record(g.level) != null;
         Main.log("laid to rest: " + name + " (" + key + "), " + r.rested.size() + " of " + places + (r.stage >= WARDS && castle ? "; the castle's gate is open" : ""));
         OverworldCastle.stage(g, r.stage);
-        Game.ShowMessage(name + " is laid to rest.\n" + (r.stage >= WARDS && castle ? "The castle's gate is open." : r.rested.size() + " of " + places + "."), 6f, 1f);
+        String more = pockets(g, r);
+        Game.ShowMessage(name + " is laid to rest.\n" + (r.stage >= WARDS && castle ? "The castle's gate is open." : r.rested.size() + " of " + places + ".") + (more.isEmpty() ? "" : "\n" + more), 7f, 1f);
         return r.stage;
     }
 
@@ -755,6 +766,12 @@ final class OverworldStory {
 
     /** The story so far, for the quest log's page: a heading and what to tell under it. Read from the player, so anywhere. */
     static String[] page(Player p) {
+        String[] page = told(p);
+        page[1] += OverworldStore.page(p);
+        return page;
+    }
+
+    private static String[] told(Player p) {
         int act = act(p);
         if (ended(p)) return new String[] {"The Sky Clears", p.seenMessages.containsKey(NO_CASTLE) ? "All the places by the town are laid to rest. The ground is still, and the sky over the town is clear again."
                 : "The lord of the castle is slain, and the sky over the town is clear again. The castle on the hill is the town's now, and yours. " + (OverworldDeath.wakes(p) ? "A fire burns in its court to rest by." : "Its torches are lit.")};

@@ -283,19 +283,22 @@ final class OverworldLog {
             if (OverworldQuests.VISIT.equals(t.type)) return t.done() ? "Seen. " + back : "Go there and look.";
             if (OverworldQuests.FETCH.equals(t.type)) {
                 int thing = OverworldQuests.thingOf(t.key);
-                return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "Found. " + back : thing >= 0 && OverworldDeath.holdsThing(p, OverworldQuests.THINGS[thing][0]) ? "Found, and left where you fell." : "Not found yet.";
+                return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "Found. " + back : thing >= 0 && OverworldDeath.holdsThing(p, OverworldQuests.THINGS[thing][0]) ? "Found, and left where you fell." : thing >= 0 && OverworldStore.holds(p, OverworldQuests.THINGS[thing][0]) ? "Found. It is in your strongbox." : "Not found yet.";
             }
-            if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "Take it to the hermit." : OverworldDeath.holdsThing(p, t.what) ? "Left where you fell." : "Lost on the way.";
+            if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "Take it to the hermit." : OverworldDeath.holdsThing(p, t.what) ? "Left where you fell." : OverworldStore.holds(p, t.what) ? "It is in your strongbox." : "Lost on the way.";
             if (OverworldBoard.GATHER.equals(t.type)) return t.count + " of " + t.need + (t.done() ? ". " + back : " gathered.");
             if (t.done()) return (OverworldBoard.RESCUE.equals(t.type) ? "Found. " : "Done. ") + back;
             if (OverworldQuests.DEEP.equals(t.type)) return t.count <= 1 ? "Floor 1 of " + t.need + "." : "Floor " + t.count + " of " + t.need + ".";
         }
         if (OverworldQuests.FETCH.equals(t.type)) {
             int thing = OverworldQuests.thingOf(t.key);
-            return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "You have it. Take it back to the elder." : thing >= 0 && OverworldDeath.holdsThing(p, OverworldQuests.THINGS[thing][0]) ? "You found it. It lies where you fell." : "Not found yet. It lies at the far end.";
+            return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "You have it. Take it back to the elder." : thing >= 0 && OverworldDeath.holdsThing(p, OverworldQuests.THINGS[thing][0]) ? "You found it. It lies where you fell." : thing >= 0 && OverworldStore.holds(p, OverworldQuests.THINGS[thing][0]) ? "You found it. It is in your strongbox." : "Not found yet. It lies at the far end.";
         }
-        if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "You carry it. The hermit's camp is out in the land." : OverworldDeath.holdsThing(p, t.what) ? "It lies where you fell." : board ? "You have lost it." : "You have lost it. Ask the elder for another.";
-        if (OverworldBoard.GATHER.equals(t.type)) return t.count + " of " + t.need + " in your pack." + (t.done() ? " " + back : "");
+        if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "You carry it. The hermit's camp is out in the land." : OverworldDeath.holdsThing(p, t.what) ? "It lies where you fell." : OverworldStore.holds(p, t.what) ? "It is in your strongbox." : board ? "You have lost it." : "You have lost it. Ask the elder for another.";
+        if (OverworldBoard.GATHER.equals(t.type)) {
+            int stored = t.done() ? 0 : OverworldStore.count(p, t.what);
+            return t.count + " of " + t.need + " in your pack" + (stored > 0 ? ", and " + stored + " in your strongbox." : ".") + (t.done() ? " " + back : "");
+        }
         if (OverworldQuests.VISIT.equals(t.type)) return t.done() ? "You have seen it. " + back : "Not been there yet.";
         if (t.done()) return (OverworldBoard.RESCUE.equals(t.type) ? "Found, and gone home ahead of you. " : "Done. ") + back;
         if (OverworldQuests.KILL.equals(t.type) || OverworldQuests.CLEAR.equals(t.type)) return "Killed " + t.count + " of " + t.need + ".";

@@ -68,7 +68,7 @@ final class OverworldQuests {
         {"Faded Map", "61", "A map of the land, older than the town.", "It shows where the old ways run beneath us. We need to know how deep they go, and where they come up."},
         {"Blue Gem", "93", "Cold to the touch. The elder knows its worth.", "It was set in the town's founding stone. The stone has been cold and dark since it was prised out."},
         {"Sealed Scroll", "72", "The seal is the town's. It has not been opened.", "The founders' charter. What it says of the ways below, only the founders knew; the seal must come back whole."},
-        {"Iron Strongbox", "57", "Heavy, and something shifts inside.", "The town's purse, taken in the night. Without it we cannot pay the smith, and without the smith we cannot arm the likes of you."},
+        {"Iron Coffer", "57", "Heavy, and something shifts inside.", "The town's purse, taken in the night. Without it we cannot pay the smith, and without the smith we cannot arm the likes of you."},
     };
     /** The gold for each ring of entrances' fetch, nearest first. */
     static final int[] REWARD = {40, 80, 120, 160};
@@ -381,6 +381,7 @@ final class OverworldQuests {
             said.add("\"" + ask(g, asked) + "\"");
             hint = OverworldLog.given(p, OverworldQuestWatch.HELD, asked, ask(g, asked));
             if (!FETCH.equals(asked.type)) said.add("\"" + progress(asked, held) + "\"");
+            else if (thingOf(asked.key) >= 0 && OverworldStore.holds(p, THINGS[thingOf(asked.key)][0])) said.add("\"You have it locked away? Take it out of your strongbox, and bring it here to me.\"");
         } else if (next != null) {
             next.state = 1;
             if (KILL.equals(next.type) && next.what.isEmpty()) next.what = chooseKind(next);
@@ -498,10 +499,16 @@ final class OverworldQuests {
             if (castle == null) said.add("\"The old tales tell of " + places + " places by the town that kept the dark shut in. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest. Lay all " + places + " to rest, and the land may sleep again.\"");
             else said.add("\"The old tales tell of it. Four wards hold it shut, and they are bound to the " + places + " places by the town. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest, and a ward breaks. Break them all, and we shall see who sits in that castle.\"");
             said.add("\"The townsfolk have put their own troubles on the board in the square, and each pays in what they make: blades, armour, potions and more. Choose the work that pays in what you need.\"");
+            int had = g.player.inventorySize;
             OverworldStory.setAct(g, OverworldStory.UPROAR);
+            if (g.player.inventorySize > had) {
+                said.add("\"You will be carrying more than you came with. The saddler has sewn a pocket onto your pack, and will sew on another for each " + (castle == null ? "place you lay to rest" : "ward you break") + ".\"");
+                said.add(OverworldStore.more(g.player, g.player.inventorySize - had));
+            }
+            said.add("\"And have a word with Bran the smith, " + (OverworldDeath.wakes(g.player) ? "by the fire" : "here in the square") + ". After today we shall all be wanting locks.\"");
         }
         if (OverworldStory.act(g) >= OverworldStory.UPROAR) for (String[] place : OverworldStory.toRest(g, all)) {
-            int stage = OverworldStory.rested(g, place[0]);
+            int had = g.player.inventorySize, stage = OverworldStory.rested(g, place[0]);
             if (stage == 0) continue;
             String[] left = {"none is left", "one is left", "two are left", "three are left"}, places = {"", "One place is left.", "Two places are left.", "Three places are left."};
             said.add("\"" + place[1] + " is laid to rest. What you have slain there stays down now. " + (castle == null
@@ -509,6 +516,7 @@ final class OverworldQuests {
                     : stage < OverworldStory.WARDS
                     ? "And a ward of the castle is broken: " + left[OverworldStory.WARDS - stage] + ".\""
                     : "That was the last of them, and the last ward is broken. The castle's gate is open, on the hill to the " + hill + ".\""));
+            if (g.player.inventorySize > had) said.add(OverworldStore.more(g.player, g.player.inventorySize - had));
         }
         if (OverworldStory.act(g) < OverworldStory.CASTLE || OverworldStory.ended(g.player)) return true;
         if (castle == null) {

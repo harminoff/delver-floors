@@ -231,6 +231,8 @@ final class OverworldLand {
         OverworldOpenings.build(this);
         // Where a death is not the end, fires to rest by (OverworldDeath); the land without them is as it always was.
         OverworldDeath.build(this, o.death);
+        // The smith, and room beside him for the strongbox he will offer, by the town's fire (OverworldStore).
+        OverworldStore.build(this);
         decorate();
 
         level.skybox = new DrawableMesh("meshes/sky.obj", "sky.png");

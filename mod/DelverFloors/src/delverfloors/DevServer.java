@@ -189,6 +189,16 @@ import java.util.concurrent.TimeUnit;
  *                                            last job handed in does, event=2 does all of it at once, looters=kill or
  *                                            turn kills them or turns them on the player, rest=K lays the K-th place by
  *                                            the town to rest, end=1 clears the sky; answered anywhere
+ *   /store[?smith=1][&buy=1][&gold=N][&give=1][&put=NAME|all][&take=NAME|all]
+ *         [&open=1|offer=1|shut=1][&over=box:N|pack:N][&click=box:N|pack:N][&look=square|court|smith][&sweep=1]
+ *                                            the smith, the strongboxes, what is stored and carried, and the pack's places
+ *                                            (OverworldStore); smith=1 speaks to him, buy=1 pays him if he would be paid,
+ *                                            gold=N gives the player that much, give=1 puts an enchanted blade, a wand with
+ *                                            two charges, a potion and seven arrows in the pack, put and take move a thing
+ *                                            by the game's name for it, open, offer and shut are the window, over and click
+ *                                            put the pointer on a place in it and press there, look stands the player
+ *                                            before one of them, sweep=1 tries every item of the game for
+ *                                            coming back as it went in; answered anywhere
  *   /chores[?stand=S&pick=1]                 the story's first jobs (OverworldWood): the woodlot's trees standing, logs and
  *                                            apples lying and carried, the pond's slimes, the hill, the elder's five; stand
  *                                            = tree, lot, log, apple, pond, hill, hermit, elder: the player stood there;
@@ -1079,6 +1089,17 @@ final class DevServer {
                 boolean step(Game game) {
                     Game g = Main.playing();
                     body = g == null || g.player == null ? "{\"playing\":false}" : OverworldWood.info(g, ask);
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/store")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null || g.player == null ? "{\"playing\":false}" : OverworldStore.info(main, g, ask);
                     return true;
                 }
             };

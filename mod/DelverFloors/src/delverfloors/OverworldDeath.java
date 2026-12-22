@@ -50,7 +50,7 @@ import java.util.zip.InflaterInputStream;
  *   one     One Life: the game's own way. A death ends the Adventure and its save.
  *   found   Lost and Found: the player wakes by the fire they last rested at. The pack, the gold and the experience won
  *           since the last level stay where they fell, to be fetched; falling again first loses them for good. What is
- *           worn, the weapon in hand (and its arrows) and the keys are kept. Resting, and a death, bring back the
+ *           worn, the weapon in hand (and its arrows), the keys and what is in the strongbox (OverworldStore) are kept. Resting, and a death, bring back the
  *           monsters killed in the places behind the entrances (never a guardian).
  *   safe    Safe Return: the player wakes by that fire with everything they had, and what is killed stays dead.
  *
@@ -190,7 +190,7 @@ final class OverworldDeath {
     }
 
     /** Whether a fire could burn on a square, or the player stand on it. */
-    private static boolean free(OverworldLand l, int x, int y, boolean town) {
+    static boolean free(OverworldLand l, int x, int y, boolean town) {
         if (!l.inside(x, y, 2)) return false;
         int i = l.sq(x, y);
         byte b = l.biome[i];
@@ -464,7 +464,7 @@ final class OverworldDeath {
     }
 
     /** An item as text, or null if it would not come back as it was. */
-    private static String pack(Item it) {
+    static String pack(Item it) {
         try {
             String json = JsonUtil.toJson(it, Item.class);
             Item back = JsonUtil.fromJson(Item.class, json);
@@ -481,7 +481,7 @@ final class OverworldDeath {
         }
     }
 
-    private static Item unpack(String data) throws Exception {
+    static Item unpack(String data) throws Exception {
         InflaterInputStream in = new InflaterInputStream(new ByteArrayInputStream(Base64Coder.decode(data)));
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         byte[] some = new byte[4096];

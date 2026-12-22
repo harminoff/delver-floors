@@ -1071,7 +1071,7 @@ final class OverworldBoard {
             } else if (DELIVER.equals(q.type)) {
                 said.add("\"" + ask(g, r, q) + "\"");
                 OverworldLog.given(p, OverworldQuestWatch.JOB, q, ask(g, r, q));
-                said.add(carried(p, q.what).isEmpty() ? "You have lost the " + q.what.toLowerCase(Locale.ROOT) + "." : "You carry the " + q.what.toLowerCase(Locale.ROOT) + ".");
+                said.add(OverworldStore.holds(p, q.what) ? "The " + q.what.toLowerCase(Locale.ROOT) + " is in your strongbox." : carried(p, q.what).isEmpty() ? "You have lost the " + q.what.toLowerCase(Locale.ROOT) + "." : "You carry the " + q.what.toLowerCase(Locale.ROOT) + ".");
             } else if (held.done()) {
                 handIn(g, r, k, q, said);
             } else {
@@ -1091,7 +1091,11 @@ final class OverworldBoard {
             }
             if (mine >= 0) {
                 r.notices[mine].state = 0;
-                if (DELIVER.equals(r.notices[mine].type)) for (Item it : carried(p, r.notices[mine].what)) p.removeFromInventory(it);
+                if (DELIVER.equals(r.notices[mine].type)) {
+                    // The parcel goes back with it, out of the strongbox too: another is given with the notice.
+                    for (Item it : carried(p, r.notices[mine].what)) p.removeFromInventory(it);
+                    OverworldStore.remove(p, r.notices[mine].what);
+                }
                 said.add("You pin your notice back up.");
             }
             OverworldQuestWatch.drop(p, OverworldQuestWatch.JOB);

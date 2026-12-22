@@ -974,6 +974,7 @@ final class OverworldCastle {
         prop(level, "Generator", "Campfire", fx, fy, g + 0.5f);
         if (OverworldDeath.wakes(Game.instance.player)) level.SpawnEntity(restFire(COURT_FIRE, "the castle's court", fx, fy, fx - 1f, fy, g));
         prop(level, "Misc Meshes", "Log", fx + 0.1f, fy + 1.1f, g + 0.5f);
+        OverworldStore.court(level, fx + 0.9f, fy - 1.3f, g);
         prop(level, "Breakables", "Crate", mx - 5f, my + 3f, g + 0.5f);
         prop(level, "Breakables", "Barrel", mx - 5.2f, my + 5f, g + 0.5f);
         // Old Tam has left the square for the court.

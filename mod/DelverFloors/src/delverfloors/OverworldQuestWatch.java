@@ -126,9 +126,11 @@ final class OverworldQuestWatch {
         Player p = g.player;
         if (OverworldBoard.GATHER.equals(t.type)) {
             int carried = OverworldBoard.count(p, t.what), there = OverworldWood.lying(g.level, t.what) + (OverworldWood.LOG.equals(t.what) ? OverworldWood.standing(g.level).size() : 0);
+            int stored = OverworldStore.count(p, t.what);   // to be had by taking them out
+            there += stored;
             if (carried + there < t.need) OverworldBoard.scatter(g.level, t.key, t.what, t.need + 2 - carried - there, Dungeon.mix(OverworldBoard.seedOf(g), 93, carried + there));
             keep(p, t, Math.min(t.need, carried));
-            return null;
+            return stored > 0 && carried < t.need ? "\"Some of them are in your strongbox. Take them out, and bring them here to me.\"" : null;
         }
         if (!OverworldBoard.DELIVER.equals(t.type) || t.done()) return null;
         OverworldBoard.Record r = OverworldBoard.record(g.level);
@@ -144,6 +146,7 @@ final class OverworldQuestWatch {
                 return Math.hypot(e.x - p.x, e.y - p.y) < 6 ? "\"You have put it down. It lies there, by you.\"" : "\"You put it down on the way? It lies there still, " + OverworldQuests.wayTo(g, e.x, e.y) + ".\"";
         }
         if (OverworldDeath.holdsThing(p, t.what)) return "\"It lies where you fell. Fetch it, and take it on.\"";
+        if (OverworldStore.holds(p, t.what)) return "\"It is in your strongbox. Take it out, and take it on.\"";
         com.interrupt.dungeoneer.entities.Item parcel = OverworldBoard.make(t.what, p.x, p.y, p.z);
         boolean room = p.addToInventory(parcel, false);
         if (!room) g.level.SpawnEntity(parcel);
@@ -256,6 +259,14 @@ final class OverworldQuestWatch {
         String name = OverworldWood.visitName(g.level, t.key);
         news(g, capital(name) + ".\nThe ground hums under your feet.\n" + back(t));
         Main.log(String.format(Locale.ROOT, "the elder's visit: %s looked at from (%.1f, %.1f)", name, g.player.x, g.player.y));
+    }
+
+    /** What is gathered for the tasks in hand counted again by what the pack holds now: things have gone into the strongbox, or come out. */
+    static void recount(Player p) {
+        for (String slot : SLOTS) {
+            Task t = held(p, slot);
+            if (t != null && OverworldBoard.GATHER.equals(t.type)) keep(p, t, Math.min(t.need, OverworldBoard.count(p, t.what)));
+        }
     }
 
     /** A gather: how many of the things the pack holds. */

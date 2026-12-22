@@ -362,9 +362,9 @@ final class FloorsMenu {
         @Override
         public Table makeContent() {
             Table content = titled("A new Adventure: when you fall...");
-            rule(content, OverworldDeath.ONE, "It is over. The Adventure ends there, and its save with it.");
+            rule(content, OverworldDeath.ONE, "It is over. The Adventure ends there, and its save with it, and all you have stored.");
             rule(content, OverworldDeath.FOUND, "You wake at the last fire you rested by. Your pack, gold and experience since your last level stay where you fell: "
-                    + "fetch them before you fall again. Resting brings the monsters below back.");
+                    + "fetch them before you fall again. What you have stored in the town is safe. Resting brings the monsters below back.");
             rule(content, OverworldDeath.SAFE, "You wake at the last fire you rested by, with everything you had. What you killed stays dead.");
             back(content);
             return content;
