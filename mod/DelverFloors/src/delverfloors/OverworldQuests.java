@@ -467,7 +467,7 @@ final class OverworldQuests {
      * the ground shake (told begins the day itself, once his record is written); the looters seen off, he tells what has
      * happened, and where the castle stands; both his tasks in a place by the town paid, it is laid to rest. Whether he
      * has a task to give (or remind of) now. A land with no hill for a castle (about one in 140) has none: there he
-     * speaks of the four places alone.
+     * speaks of the places by the town alone.
      */
     private static boolean story(Game g, List<Quest> all, Quest asked, Quest next, List<String> said) {
         if (OverworldStory.act(g) == OverworldStory.QUIET) {
@@ -494,8 +494,9 @@ final class OverworldQuests {
             }
             said.add("\"You saw them off. Good. I have never seen a day like it.\"");
             said.add("\"The ground split, and the old ways under the hills opened. Beasts came up out of them into the land, and while we hid, the looters carried the town's keepsakes down into the dark." + (castle == null ? "" : " And out of the hill to the " + hill + ", where the old stones stood, rose a castle. Look for its towers over the roofs.") + "\"");
-            if (castle == null) said.add("\"The old tales tell of four places by the town that kept the dark shut in. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest. Lay all four to rest, and the land may sleep again.\"");
-            else said.add("\"The old tales tell of it. Four wards hold it shut, one for each of the four places by the town. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest, and its ward breaks. Break all four, and we shall see who sits in that castle.\"");
+            String places = number(OverworldStory.places(g.level));
+            if (castle == null) said.add("\"The old tales tell of " + places + " places by the town that kept the dark shut in. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest. Lay all " + places + " to rest, and the land may sleep again.\"");
+            else said.add("\"The old tales tell of it. Four wards hold it shut, and they are bound to the " + places + " places by the town. Do what I ask of you in a place and bring home what was carried there, and it is laid to rest, and a ward breaks. Break them all, and we shall see who sits in that castle.\"");
             said.add("\"The townsfolk have put their own troubles on the board in the square, and each pays in what they make: blades, armour, potions and more. Choose the work that pays in what you need.\"");
             OverworldStory.setAct(g, OverworldStory.UPROAR);
         }
@@ -504,14 +505,14 @@ final class OverworldQuests {
             if (stage == 0) continue;
             String[] left = {"none is left", "one is left", "two are left", "three are left"}, places = {"", "One place is left.", "Two places are left.", "Three places are left."};
             said.add("\"" + place[1] + " is laid to rest. What you have slain there stays down now. " + (castle == null
-                    ? (stage < OverworldStory.WARDS ? places[OverworldStory.WARDS - stage] : "That was the last of the four. The town will sleep easier.") + "\""
+                    ? (stage < OverworldStory.WARDS ? places[OverworldStory.WARDS - stage] : "That was the last of them. The town will sleep easier.") + "\""
                     : stage < OverworldStory.WARDS
                     ? "And a ward of the castle is broken: " + left[OverworldStory.WARDS - stage] + ".\""
-                    : "That was the last of the four, and the last ward is broken. The castle's gate is open, on the hill to the " + hill + ".\""));
+                    : "That was the last of them, and the last ward is broken. The castle's gate is open, on the hill to the " + hill + ".\""));
         }
         if (OverworldStory.act(g) < OverworldStory.CASTLE || OverworldStory.ended(g.player)) return true;
         if (castle == null) {
-            // A land with no hill, so no castle and no lord: with the four at rest it is over.
+            // A land with no hill, so no castle and no lord: with them all at rest it is over.
             said.add("\"Listen. Do you hear? Nothing. The ground is still. The old tales had a castle in them, that would come up out of the hills if the ways were left open. None has, and now none will.\"");
             said.add("\"Look up. The sky is clearing. I had forgotten the colour of it.\"");
             OverworldStory.ending(g);

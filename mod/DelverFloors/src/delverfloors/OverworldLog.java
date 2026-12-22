@@ -521,7 +521,7 @@ final class OverworldLog {
             page.row();
             if (OverworldStory.act(p) < OverworldStory.UPROAR) return page;
             List<String[]> rested = OverworldStory.restedPlaces(p);
-            page.add(label(skin, "Laid to Rest (" + rested.size() + " of " + OverworldStory.WARDS + ")", 0.75f, HEADING, false)).left().padBottom(2f);
+            page.add(label(skin, "Laid to Rest (" + rested.size() + " of " + OverworldStory.places(p) + ")", 0.75f, HEADING, false)).left().padBottom(2f);
             page.row();
             if (rested.isEmpty()) {
                 page.add(label(skin, "None yet.", 0.62f, DIM, false)).left();

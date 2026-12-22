@@ -178,7 +178,7 @@ final class OverworldStory {
         if (!r.rested.isEmpty() || r.ended) {
             line.append('|');
             for (int i = 0; i < r.rested.size(); i++) line.append(i > 0 ? "," : "").append(r.rested.get(i)).append('~').append(name(g.level, r.rested.get(i)));
-            line.append('|').append(r.ended ? 1 : 0);
+            line.append('|').append(r.ended ? 1 : 0).append('|').append(places(g.level));
         }
         g.player.seenMessages.put(STORY, line.toString());
         // A land with no hill for a castle: noted for the quest log's page, which is read inside a place too.
@@ -246,6 +246,12 @@ final class OverworldStory {
             if (kn.length == 2 && !kn[0].isEmpty()) out.add(kn);
         }
         return out;
+    }
+
+    /** How many places there are to lay to rest, by what is written on the player. */
+    static int places(Player p) {
+        String[] f = line(p);
+        return f.length >= 5 ? Main.number(f[4], WARDS) : WARDS;
     }
 
     /** Whether a place (its entrance's travel path) is laid to rest: asked anywhere, of the player. */
@@ -414,22 +420,32 @@ final class OverworldStory {
     }
 
     /**
+     * How many places by the town there are to lay to rest: four, but for the odd land (one in a few hundred) where one of
+     * its ways down had no room, and there are three.
+     */
+    static int places(Level level) {
+        OverworldOpenings.Record o = OverworldOpenings.record(level);
+        return o == null || o.near.isEmpty() ? WARDS : Math.min(WARDS, o.near.size());
+    }
+
+    /**
      * A place has been laid to rest: both of its quests are paid (key: its entrance's travel path as the land was made).
-     * It is counted, one more of the castle's wards breaks (OverworldCastle.stage), and at the fourth the castle's gate
-     * is open and the last act begins. Outdoors (the elder's, as he pays). The stage it made, or 0 if it was at rest already.
+     * It is counted, one more of the castle's wards breaks (OverworldCastle.stage; with fewer places than wards, the first
+     * breaks what the missing ones would have), and at the last the castle's gate is open and the last act begins. Outdoors (the elder's, as he pays). The stage it made, or 0 if it was at rest already.
      */
     static int rested(Game g, String key) {
         Record r = g == null ? null : changing(g.level);
         if (r == null || key == null || r.rested.contains(key) || r.rested.size() >= WARDS) return 0;
         r.rested.add(key);
-        r.stage = Math.min(WARDS, r.rested.size());
+        int places = places(g.level);
+        r.stage = Math.min(WARDS, r.rested.size() + WARDS - places);
         if (r.stage >= WARDS) r.act = CASTLE;
         write(g, r);
         String name = name(g.level, key);
         boolean castle = OverworldCastle.record(g.level) != null;
-        Main.log("laid to rest: " + name + " (" + key + "), " + r.stage + " of " + WARDS + (r.stage >= WARDS && castle ? "; the castle's gate is open" : ""));
+        Main.log("laid to rest: " + name + " (" + key + "), " + r.rested.size() + " of " + places + (r.stage >= WARDS && castle ? "; the castle's gate is open" : ""));
         OverworldCastle.stage(g, r.stage);
-        Game.ShowMessage(name + " is laid to rest.\n" + (r.stage >= WARDS && castle ? "The castle's gate is open." : r.stage + " of " + WARDS + "."), 6f, 1f);
+        Game.ShowMessage(name + " is laid to rest.\n" + (r.stage >= WARDS && castle ? "The castle's gate is open." : r.rested.size() + " of " + places + "."), 6f, 1f);
         return r.stage;
     }
 
@@ -470,7 +486,7 @@ final class OverworldStory {
         int quests = c.getOrDefault("elder", 0) + c.getOrDefault("board", 0), falls = c.getOrDefault("falls", 0);
         Array<String> lines = new Array<String>();
         lines.add("The Sky Clears\n" + (castle ? "The lord of the castle is slain, and his dead lie down. The ground is still, for the first time since the day it split."
-                : "The four old places are laid to rest, and nothing rose from the hills. The ground is still, for the first time since the day it split."));
+                : "The old places by the town are laid to rest, and nothing rose from the hills. The ground is still, for the first time since the day it split."));
         lines.add((castle ? "In the town they take the shutters down. Some go up the hill with torches, and by nightfall there are lights in the castle." : "In the town they take the shutters down, and the lantern is lit at the gate.")
                 + " You came here a stranger, looking for work.");
         lines.add(quests + " quests done" + (falls > 0 ? ", and " + (falls == 1 ? "one fall" : falls + " falls") + " got up from" : "") + ". They will tell of it here for a hundred years.");
@@ -740,15 +756,15 @@ final class OverworldStory {
     /** The story so far, for the quest log's page: a heading and what to tell under it. Read from the player, so anywhere. */
     static String[] page(Player p) {
         int act = act(p);
-        if (ended(p)) return new String[] {"The Sky Clears", p.seenMessages.containsKey(NO_CASTLE) ? "All four places by the town are laid to rest. The ground is still, and the sky over the town is clear again."
+        if (ended(p)) return new String[] {"The Sky Clears", p.seenMessages.containsKey(NO_CASTLE) ? "All the places by the town are laid to rest. The ground is still, and the sky over the town is clear again."
                 : "The lord of the castle is slain, and the sky over the town is clear again. The castle on the hill is the town's now, and yours. " + (OverworldDeath.wakes(p) ? "A fire burns in its court to rest by." : "Its torches are lit.")};
         if (act <= QUIET) return new String[] {"A Quiet Town", "You came to this town a stranger, looking for work. It is a quiet place: the elder in the square has odd jobs for a newcomer, and nothing has troubled anyone here in years."};
         if (act == SPLIT) return new String[] {"The Day the Ground Split", "The ground shook and split. The old ways under the hills are open, the sky has turned, and looters came into the town in the uproar. See them off, and speak to the elder."};
         boolean castle = !p.seenMessages.containsKey(NO_CASTLE);
         if (act == UPROAR) return new String[] {"The Uproar", "The old ways under the hills are open. Beasts have come up into the land, and the town's keepsakes were carried down. " + (castle ? "A castle has risen out of the hill, held shut by four wards. " : "")
-                + "Each of the four places by the town is laid to rest when both of the elder's tasks there are done" + (castle ? ", and each one laid to rest breaks a ward." : ".")};
-        if (!castle) return new String[] {"The Four Places", "All four places by the town are laid to rest, and what was slain there stays down."};
-        return new String[] {"The Castle", "All four places by the town are laid to rest. The last ward is broken, and the castle's gate stands open. "
+                + "Each of the places by the town is laid to rest when both of the elder's tasks there are done" + (castle ? ", and each one laid to rest breaks a ward." : ".")};
+        if (!castle) return new String[] {"The Old Places", "All the places by the town are laid to rest, and what was slain there stays down."};
+        return new String[] {"The Castle", "All the places by the town are laid to rest. The last ward is broken, and the castle's gate stands open. "
                 + (lordSlain(p) ? "Its lord is slain, and what fell there stays down. Tell the elder." : "Its lord sits at the bottom of it, among his dead: the elder has asked you to slay him.")};
     }
 
