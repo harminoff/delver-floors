@@ -34,6 +34,8 @@
 - **Every custom game runs faster**: only what can be seen from where you stand is drawn, not what is behind walls, floors and
   shut doors. Mazes run two to three times as fast, the pit and the stacked dungeon half as fast again, and games already
   saved gain too.
+- Two of the town's keepsakes in an Adventure are drawn as what they are: the Blue Gem was a pink square that said GFX
+  ERROR, and the Silver Candlestick a shield.
 - Furniture in a maze no longer comes out red and yellow when furniture on another floor is in view.
 - **The Layered Maze's map** washes the ground you have walked in red, apart from what you have only seen, and numbers
   each ramp and stair with the layer it leads to.

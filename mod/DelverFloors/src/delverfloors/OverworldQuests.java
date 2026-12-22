@@ -63,9 +63,9 @@ final class OverworldQuests {
     /** The town's keepsakes, carried off below, to fetch: name, picture in the game's items, what it says of itself, why the town wants it. */
     static final String[][] THINGS = {
         {"Elder's Lantern", "78", "An old brass lantern. The elder wants it back.", "It hung at the town's gate for a hundred years, and the beasts kept back from its light. Since it was taken they come closer every night."},
-        {"Silver Candlestick", "98", "From the town's chapel, before it fell.", "Father Aldo cannot bless the dead without it, and we have buried too many unblessed this year."},
+        {"Silver Candlestick", "90", "From the town's chapel, before it fell.", "Father Aldo cannot bless the dead without it, and we have buried too many unblessed this year."},
         {"Faded Map", "61", "A map of the land, older than the town.", "It shows where the old ways run beneath us. We need to know how deep they go, and where they come up."},
-        {"Blue Gem", "101", "Cold to the touch. The elder knows its worth.", "It was set in the town's founding stone. The stone has been cold and dark since it was prised out."},
+        {"Blue Gem", "93", "Cold to the touch. The elder knows its worth.", "It was set in the town's founding stone. The stone has been cold and dark since it was prised out."},
         {"Sealed Scroll", "72", "The seal is the town's. It has not been opened.", "The founders' charter. What it says of the ways below, only the founders knew; the seal must come back whole."},
         {"Iron Strongbox", "57", "Heavy, and something shifts inside.", "The town's purse, taken in the night. Without it we cannot pay the smith, and without the smith we cannot arm the likes of you."},
     };
