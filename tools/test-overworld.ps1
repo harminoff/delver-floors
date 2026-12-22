@@ -69,8 +69,8 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
 $known = 'land', 'chores', 'event', 'chain', 'ending', 'board', 'save', 'openings', 'castle'
-# (Run with powershell -File, a list arrives as one string: split here.)
-$want = @($Parts -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
+# (A list arrives as one string, with commas from powershell -File and with spaces from a prompt: split here.)
+$want = @($Parts -split '[,\s]+' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
 foreach ($p in $want) { if ($p -notin $known) { throw "no such part: $p (the parts are $($known -join ', '))" } }
 $whole = $want.Count -eq 0
 if ($whole) { $want = $known }
@@ -1047,7 +1047,8 @@ try {
     Clear-Screens
     $b = Ask '/board'
     $r.boardAtStart = [ordered]@{ notices = @($b.notices | Select-Object type, key, need, reward, brief); grounds = $b.grounds; hermit = $b.hermit; papers = $b.papersShown }
-    if (@($b.notices | Where-Object { $_ }).Count -ne 3 -or $b.papersShown -ne 3 -or -not $b.hermit -or @($b.grounds).Count -lt 3) { $fail += 'the board has not three notices up, the hermit and the grounds' }
+    $up = 3 - [int][bool]$b.held.key   # the one the ending's part took is in hand, its paper down
+    if (@($b.notices | Where-Object { $_ }).Count -ne 3 -or $b.papersShown -ne $up -or -not $b.hermit -or @($b.grounds).Count -lt 3) { $fail += 'the board has not three notices up, the hermit and the grounds' }
     Ask "/place?floor=A&x=$($b.board[0])&y=$($b.board[1] + 2.4)&bearing=270&pitch=-4" | Out-Null
     Ask "/shot?name=ow$Seed-board&frames=60" | Out-Null
     # The board's window (OverworldBoardWindow): every notice's poster, reason and reward side by side.

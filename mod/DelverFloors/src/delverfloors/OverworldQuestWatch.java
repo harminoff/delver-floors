@@ -384,7 +384,7 @@ final class OverworldQuestWatch {
         }
         if (OverworldBoard.RESCUE.equals(t.type)) {
             String put = OverworldBoard.putLost(main, g, t.what);
-            news(g, whose(t) + ": find " + t.what + ", somewhere at the far end of this place.");
+            news(g, whose(t) + ": find " + t.what + ",\nsomewhere at the far end of this place.");
             Main.log("the notice's rescue: " + put);
             return;
         }

@@ -32,7 +32,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
 $slotDir = Join-Path $root "test\game\save\$Slot"
-$want = $Parts -split ','
+$want = @($Parts -split '[,\s]+' | Where-Object { $_ })
 $r = [ordered]@{ seed = $Seed }
 $fail = @()
 $script:exceptions = 0
