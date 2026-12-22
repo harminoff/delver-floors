@@ -1191,7 +1191,6 @@ don't count**: 524 a second before and 493 after on seed 9, 545 and 490 on seed 
   the town tame until one of their beasts is struck.
 - **Followers are sent home only on a waking**, and only in a land with the story. A lair near the town still sees a
   player in the square after the telling, as it did before.
-- **An Adventure begun on the base's build** (a record at act 1, open mouths, full lairs) was not tried.
 - **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), a controller, One Life through the raid with a person playing,
   Safe Return in the raid. Co-op has no Adventure.
 - The "GFX ERROR" square behind the pack left in the game's own dungeon was the elder's Blue Gem: its picture number, and the
