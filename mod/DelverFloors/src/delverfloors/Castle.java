@@ -11,6 +11,7 @@ import com.interrupt.dungeoneer.entities.Item;
 import com.interrupt.dungeoneer.entities.Light;
 import com.interrupt.dungeoneer.entities.Monster;
 import com.interrupt.dungeoneer.entities.Stairs;
+import com.interrupt.dungeoneer.game.Game;
 import com.interrupt.dungeoneer.game.Level;
 import com.interrupt.dungeoneer.generator.DungeonGenerator;
 import com.interrupt.dungeoneer.generator.GenInfo;
@@ -423,6 +424,7 @@ final class Castle {
             for (Array<Entity> list : Dungeon.lists(w)) for (Entity e : list) own.add(e);
         });
         Dungeon.removeAll(w, Stairs.class, -1, -1, 0, 0);
+        if (settings.dead) theDead(w, new Random(Dungeon.mix(plan.seed, 10, k)), k);
         CastlePlan.Room in = f.rooms.get(f.in);
         steps.keepClear.add(new Vector2(ox + (in.x0 + in.x1) / 2f, oy + (in.y0 + in.y1) / 2f));
         if (k == 0) steps.keepClear.add(new Vector2(ox + startX, oy + startY));
@@ -468,6 +470,55 @@ final class Castle {
         }
         w.editorMarkers.clear();
         return w;
+    }
+
+    /**
+     * The people of the story's castle: in the place of each monster the game chose, one of its undead (never of the boss),
+     * the casters of them seldom, and none on the first floor. No more of them than DEAD and two for each floor down: the
+     * game chooses 20 to 40 for a floor of this size, and there is no fire to rest by on the way to the lord.
+     */
+    private static final int DEAD = 9;
+
+    private static void theDead(Level w, Random dice, int k) {
+        com.interrupt.managers.MonsterManager mm = Game.GetMonsterManager();
+        Array<Monster> kinds = mm == null || mm.monsters == null ? null : mm.monsters.get("UNDEAD");
+        if (kinds == null || kinds.size == 0) return;
+        List<String> bosses = OverworldQuests.bossNames();
+        int player = Game.instance == null || Game.instance.player == null ? 1 : Game.instance.player.level, put = 0, out = 0;
+        int here = 0;
+        for (Array<Entity> list : Dungeon.lists(w)) for (Entity e : list) if (e instanceof Monster && !bosses.contains(((Monster) e).name)) here++;
+        int leave = Math.min(here, DEAD + 2 * k);
+        for (Array<Entity> list : Dungeon.lists(w)) {
+            for (int i = list.size - 1; i >= 0; i--) {
+                Entity e = list.get(i);
+                if (e instanceof com.interrupt.dungeoneer.entities.MonsterSpawner) {
+                    ((com.interrupt.dungeoneer.entities.MonsterSpawner) e).monsterTheme = "UNDEAD";
+                    ((com.interrupt.dungeoneer.entities.MonsterSpawner) e).monsterName = "";
+                }
+                if (!(e instanceof Monster) || bosses.contains(((Monster) e).name)) continue;
+                list.removeIndex(i);
+                e.isActive = false;   // the level's index of solid things has it still, and nothing would fit where it was
+                boolean stays = dice.nextInt(here--) < leave;
+                if (!stays) continue;
+                leave--;
+                boolean stands = false;
+                for (int tries = 0; tries < 6 && !stands; tries++) {
+                    Monster kind = kinds.get(dice.nextInt(kinds.size));
+                    if (String.valueOf(kind.name).contains("MAGE") && (k == 0 || dice.nextInt(3) > 0)) continue;
+                    Monster m = mm.Copy(Monster.class, kind);
+                    m.x = e.x;
+                    m.y = e.y;
+                    m.z = e.z;
+                    m.Init(w, player);
+                    if (!m.isActive) continue;
+                    list.add(m);
+                    stands = true;
+                }
+                if (stands) put++;
+                else out++;
+            }
+        }
+        Main.log("floor " + Layout.name(k) + ": the castle's people are the dead, " + put + " of them" + (out > 0 ? " (" + out + " did not fit)" : ""));
     }
 
     /**

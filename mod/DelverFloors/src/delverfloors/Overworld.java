@@ -94,6 +94,11 @@ final class Overworld {
         s.chase = 0;   // the orb is something to bring back, not the end of the game
         // A maze is laid in thin layers.
         if (Settings.MAZE.equals(s.style)) s.maze = Settings.LAYERED;
+        // The story's castle: small floors, so its lord is not too long a walk from the gate, and the dead for its people.
+        if (OverworldCastle.key(g.player.getCurrentTravelKey())) {
+            s.size = 3;
+            s.dead = true;
+        }
         s.tidy();
         return s;
     }

@@ -335,6 +335,13 @@ function Do-Chores([bool]$full) {
     Ask '/talk' | Out-Null
     $row.afterAsking = @(Pack | Where-Object { $_ -eq $what }).Count
     if ($full) {
+        # Put down and asked about, no second one is given: the elder says where it lies.
+        Ask '/chores?drop=1' | Out-Null
+        Start-Sleep 1
+        $row.putDown = (Ask '/talk').said
+        $two = @(Pack | Where-Object { $_ -eq $what }).Count
+        $picked = (Ask '/chores?pick=1').picked
+        if ($two -ne 0 -or $row.putDown -notmatch 'put it down' -or $picked -ne 1) { $script:choreFail += "a parcel put down was doubled ($two more given, $picked picked up again): $($row.putDown)" }
         Ask '/chores?lose=1' | Out-Null
         $row.lost = @(Pack | Where-Object { $_ -eq $what }).Count
         $row.givenAgain = (Ask '/talk').said

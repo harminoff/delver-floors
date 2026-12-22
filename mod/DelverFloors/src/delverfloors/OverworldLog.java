@@ -254,7 +254,8 @@ final class OverworldLog {
             s.title = said[3];
             s.full = said[4];
             s.item = said.length == 6 ? said[5] : "";
-            if (OverworldQuests.gone(t.what)) {
+            if (OverworldQuests.KILL.equals(t.type) && t.what.isEmpty()) s.title = s.full = title(q);   // too few of its kind were to be had: any will do
+            else if (OverworldQuests.gone(t.what)) {
                 // A kind gone from the game since (its mod switched off): any monster counts now, and the words say so.
                 String was = OverworldQuests.named(t.what, t.need), now = OverworldQuests.kindName(t.what, t.need);
                 s.title = s.title.replace(was, now);
@@ -299,7 +300,7 @@ final class OverworldLog {
         if (t.done()) return (OverworldBoard.RESCUE.equals(t.type) ? "Found, and gone home ahead of you. " : "Done. ") + back;
         if (OverworldQuests.KILL.equals(t.type) || OverworldQuests.CLEAR.equals(t.type)) return "Killed " + t.count + " of " + t.need + ".";
         if (OverworldQuests.DEEP.equals(t.type)) return t.count <= 1 ? "Not below the first floor yet, of " + t.need + "." : "Down to floor " + t.count + " of " + t.need + ".";
-        if (OverworldQuests.SLAY.equals(t.type)) return "It still lives.";
+        if (OverworldQuests.SLAY.equals(t.type)) return OverworldCastle.key(t.key) ? "He sits at the bottom of it still." : "It still lives.";
         if (OverworldBoard.RESCUE.equals(t.type)) return "Still missing.";
         return t.count + " of " + t.need + ".";
     }

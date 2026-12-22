@@ -18,6 +18,7 @@ import com.interrupt.dungeoneer.game.Game;
 import com.interrupt.dungeoneer.game.Level;
 import com.interrupt.dungeoneer.gfx.WorldChunk;
 import com.interrupt.dungeoneer.tiles.Tile;
+import com.interrupt.managers.EntityManager;
 import com.interrupt.managers.TileManager;
 
 import java.util.ArrayDeque;
@@ -43,9 +44,16 @@ import java.util.Locale;
  * length of the wall beside it falls to rubble (never low enough to climb). With the fourth, the rock that fills the
  * gate is taken away and the game's warp is put in the keep's door, to a castle of ours (Overworld.behind).
  *
+ * Behind the gate is a castle of FLOORS small floors, whose people are the game's dead (Settings.dead), and at the bottom of
+ * it its lord (lord): the game's one boss, with twice his life, and four of his dead about him. No orb is kept there
+ * (arrived). With him slain and the story ended the castle is the town's (ours): fires burn on its towers where the wards
+ * were, there are torches on the walls of its court, some of the town's folk are in it, and a fire to rest by where a
+ * death is not the end.
+ *
  * Its record is a hidden trigger of its own (CASTLE), saved with the outdoor level:
  *
- *   castle 1|x|y|half|ground|sky|stage|walk|key      stage: -1 not risen, 0 risen, 1 to 4 that many wards broken
+ *   castle 1|x|y|half|ground|sky|stage|walk|key|ours      stage: -1 not risen, 0 risen, 1 to 4 that many wards broken;
+ *                                                         ours: 1 once it is the town's
  *
  * What stands at each stage is worked out from the record alone (plan), so a game loaded at any stage, and stage asked
  * for twice, or for a later one before an earlier, all come to the same castle. A game saved while it was rising is
@@ -54,12 +62,12 @@ import java.util.Locale;
 final class OverworldCastle {
     /** The record's trigger, where to stand to look, the gate's blocker, the wards' lights, the torches of the open gate, and the fire by it. */
     static final String CASTLE = "dfo-castle", SITE = "dfo-castle-site", GATE = "dfo-castle-gate", WARD = "dfo-castle-ward-", TORCH = "dfo-castle-torch",
-            FIRE = OverworldDeath.FIRE + "castle";
+            FIRE = OverworldDeath.FIRE + "castle", COURT_FIRE = OverworldDeath.FIRE + "court", COURT_LIT = "dfo-castle-court", FOLK = "dfo-castle-folk-", LORD = "dfo-castle-lord";
     static final String NAME = "The Risen Castle";
     /** Half the castle's width (the squares from -half to half): the castle, and the keep for a hill too small for it. */
     static final int BIG = 11, SMALL = 8;
     /** How much flat ground lies round its walls, the walk from the town it is looked for at (FURTHEST only where there is none by FAR), and the floors behind its gate. */
-    static final int APRON = 3, FLOORS = 6;
+    static final int APRON = 3, FLOORS = 4;
     static final float NEAR = 35f, FAR = 60f, FURTHEST = 90f;
     /** The most the ground of its hill may differ before it is made flat. */
     static final float STEEPEST = 6f;
@@ -78,15 +86,21 @@ final class OverworldCastle {
     private OverworldCastle() {
     }
 
+    /** Whether a travel path is the castle's: no other way down leads to one. */
+    static boolean key(String travelPath) {
+        return travelPath != null && travelPath.startsWith(Overworld.KEY + Settings.CASTLE + "-");
+    }
+
     // ------------------------------------------------------------------------------------------------ the record
 
     static final class Record {
         int x, y, r, stage = -1;
         float ground, sky, walk;
         String key = "";
+        boolean ours;
 
         String write() {
-            return "castle 1|" + x + '|' + y + '|' + r + '|' + ground + '|' + sky + '|' + stage + '|' + walk + '|' + key;
+            return "castle 1|" + x + '|' + y + '|' + r + '|' + ground + '|' + sky + '|' + stage + '|' + walk + '|' + key + '|' + (ours ? 1 : 0);
         }
 
         static Record read(String text) {
@@ -103,6 +117,7 @@ final class OverworldCastle {
                 c.stage = Math.max(-1, Math.min(WARDS, Integer.parseInt(p[6])));
                 c.walk = Float.parseFloat(p[7]);
                 c.key = p[8];
+                c.ours = p.length > 9 && "1".equals(p[9]);
             } catch (NumberFormatException wrong) {
                 Main.log("the castle's record can't be read: " + wrong);
                 return null;
@@ -338,18 +353,23 @@ final class OverworldCastle {
             float fx = c.x + 4.5f, fy = c.y + r + 2.5f;
             l.prop("Generator", "Campfire", fx, fy, c.ground, 0f, true);
             level.entities.add(new Light(fx, fy, c.ground + 0.9f, new Color(1f, 0.6f, 0.3f, 1f), 5f, false, false));
-            Trigger fire = hidden(FIRE, fx, fy, c.ground + 0.5f, "the old stones" + '|' + (fx - 1f) + '|' + fy);
-            fire.triggerType = Trigger.TriggerType.USE;
-            fire.useVerb = "Rest by the fire";
-            fire.triggerResets = true;
-            fire.triggerResetTime = 0.4f;
-            fire.isSolid = true;
-            fire.collision.set(0.3f, 0.3f, 0.9f);
-            level.entities.add(fire);
+            level.entities.add(restFire(FIRE, "the old stones", fx, fy, fx - 1f, fy, c.ground));
             for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) l.clean[l.sq((int) fx + dx, (int) fy + dy)] = true;
         }
         Main.log(String.format(Locale.ROOT, "the story's castle: a hill for a %s at (%d, %d), ground %.1f, %.0f squares' walk from the town, behind its gate %s",
                 r >= BIG ? "castle" : "keep", c.x, c.y, c.ground, c.walk, c.key));
+    }
+
+    /** A fire's trigger to rest by (OverworldDeath): what it is by, and where to stand. */
+    private static Trigger restFire(String id, String by, float fx, float fy, float standX, float standY, float ground) {
+        Trigger fire = hidden(id, fx, fy, ground + 0.5f, by + '|' + standX + '|' + standY);
+        fire.triggerType = Trigger.TriggerType.USE;
+        fire.useVerb = "Rest by the fire";
+        fire.triggerResets = true;
+        fire.triggerResetTime = 0.4f;
+        fire.isSolid = true;
+        fire.collision.set(0.3f, 0.3f, 0.9f);
+        return fire;
     }
 
     private static Trigger hidden(String id, float x, float y, float z, String value) {
@@ -731,6 +751,7 @@ final class OverworldCastle {
             step(g);
             return;
         }
+        if (folkIn != g.level || !folkHere.isEmpty()) folkSpeak(g);
         if (settled == g.level) return;
         settled = g.level;
         Record c = record(g.level);
@@ -893,10 +914,183 @@ final class OverworldCastle {
             }
             lights = true;
         }
+        if (c.ours && byId(level, COURT_LIT) == null) {
+            furnish(level, c);
+            lights = solids = true;
+        }
         if (solids) level.updateStaticSpatialHash();
         if (lights) level.updateLights(Level.Source.LEVEL_LOAD);
         if (lights || solids) level.needsSaving = true;
     }
+
+    /** The story ended: the castle is the town's, and stands so from now on. Outdoors, once. */
+    static void ours(Game g) {
+        Record c = g == null ? null : record(g.level);
+        if (c == null || c.ours) return;
+        if (c.stage < WARDS) stage(g, WARDS);
+        c = record(g.level);
+        c.ours = true;
+        write(g.level, c);
+        things(g.level, c);
+        told(g.level, c);
+        OverworldDeath.forgetFires();
+        Main.log("the castle is the town's: its court lit, " + folk.length + " of the town's folk in it" + (byId(g.level, COURT_FIRE) == null ? "" : ", a fire to rest by"));
+    }
+
+    /** Who of the town is in the castle once it is ours: the game's person, where round the castle's middle, what to use them by, and what they say. */
+    private static final String[][] folk = {
+        {"Guitar", "5.6", "3.6", "Listen", "Old Tam plays on. \"This one is about you. I have not found the rhyme for it yet.\""},
+        {"Jeff", "-1.9", "0.4", "Talk to the watch", "\"Nobody goes in and nothing comes out, but you. It is quiet down there. I listen at the door.\""},
+        {"Joff", "-4.4", "4.2", "Talk to the mason", "\"We will have those walls up again by spring. Good stone, whoever raised it.\""},
+        {"Samson", "2.6", "4.3", "Talk to the traveller", "\"They carried me up out of the dark. I said I would see this place with its lights lit, and here I sit.\""},
+    };
+
+    /**
+     * The court lit and lived in: a fire on each tower, where its ward burned, torches down both side walls where they
+     * stand whole, the town's folk with a few of their goods, and in the middle of them a fire (one to rest by; in a
+     * One Life land a camp's, as the hermit's is there).
+     */
+    private static void furnish(Level level, Record c) {
+        float g = c.ground, mx = c.x + 0.5f, my = c.y + 0.5f;
+        Color warm = new Color(1f, 0.6f, 0.3f, 1f);
+        for (int w = 1; w <= WARDS; w++) {
+            float[] at = c.ward(w);
+            Tile top = level.getTileOrNull((int) at[0], (int) at[1]);
+            float z = top == null ? at[2] : top.getFloorHeight(at[0], at[1]) + 0.5f;
+            prop(level, "Generator", "Campfire", at[0], at[1], z);
+            level.SpawnEntity(new Light(at[3], at[4], at[5], new Color(1f, 0.55f, 0.25f, 1f), 7f, false, false));
+        }
+        int in = c.r - 2;   // the court's outermost square each way: the side walls stand on the next
+        for (int side = -1; side <= 1; side += 2) for (int v = 0; v <= (c.r >= BIG ? 4 : 2); v += c.r >= BIG ? 4 : 2) {
+            Entity torch = Pit.torch(mx + side * (in + 0.44f), my + v, g + 1.25f, warm);
+            torch.id = TORCH;
+            level.SpawnEntity(torch);
+        }
+        float fx = mx + 4f, fy = my + 3f;
+        Light glow = new Light(fx, fy, g + 0.9f, new Color(1f, 0.6f, 0.3f, 1f), 7f, false, false);
+        glow.id = COURT_LIT;
+        level.SpawnEntity(glow);
+        prop(level, "Misc Meshes", "Campfire", fx, fy, g + 0.5f);
+        prop(level, "Generator", "Campfire", fx, fy, g + 0.5f);
+        if (OverworldDeath.wakes(Game.instance.player)) level.SpawnEntity(restFire(COURT_FIRE, "the castle's court", fx, fy, fx - 1f, fy, g));
+        prop(level, "Misc Meshes", "Log", fx + 0.1f, fy + 1.1f, g + 0.5f);
+        prop(level, "Breakables", "Crate", mx - 5f, my + 3f, g + 0.5f);
+        prop(level, "Breakables", "Barrel", mx - 5.2f, my + 5f, g + 0.5f);
+        // Old Tam has left the square for the court.
+        for (Array<Entity> list : Dungeon.lists(level)) for (int i = list.size - 1; i >= 0; i--) if (OverworldTown.MUSICIAN.equals(list.get(i).id)) list.removeIndex(i);
+        for (int i = 0; i < folk.length; i++) {
+            String[] f = folk[i];
+            float x = mx + Float.parseFloat(f[1]), y = my + Float.parseFloat(f[2]);
+            Entity person = EntityManager.instance == null ? null : EntityManager.instance.getEntity("NPCs", f[0]);
+            if (person == null) continue;
+            person.x = x;
+            person.y = y;
+            person.z = g + 0.5f;
+            level.SpawnEntity(person);
+            Trigger talk = hidden(FOLK + i, x, y, g + 0.5f, "");
+            talk.triggerType = Trigger.TriggerType.USE;
+            talk.useVerb = f[3];
+            talk.triggerResets = true;
+            talk.triggerResetTime = 0.4f;
+            talk.isSolid = true;
+            talk.collision.set(0.3f, 0.3f, 0.9f);
+            level.SpawnEntity(talk);
+        }
+        folkIn = null;
+    }
+
+    private static void prop(Level level, String category, String name, float x, float y, float z) {
+        Prefab p = new Prefab(category, name);
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        level.SpawnEntity(p);
+    }
+
+    private static Level folkIn;
+    private static final List<Trigger> folkHere = new ArrayList<Trigger>();
+    private static Trigger spoken;
+
+    /** Once a frame outdoors, with the castle ours: whoever of the court is spoken to says their word. */
+    private static void folkSpeak(Game g) {
+        if (folkIn != g.level) {
+            folkIn = g.level;
+            folkHere.clear();
+            spoken = null;
+            for (int i = 0; i < folk.length; i++) {
+                Entity e = byId(g.level, FOLK + i);
+                if (e instanceof Trigger) folkHere.add((Trigger) e);
+            }
+        }
+        for (Trigger t : folkHere) {
+            boolean waiting = t.getTriggerStatus() == Trigger.TriggerStatus.WAITING;
+            if (waiting && spoken == t) spoken = null;
+            if (waiting || spoken == t) continue;
+            spoken = t;
+            Game.ShowMessage(folk[Main.number(t.id.substring(FOLK.length()), 0)][4].replace(". \"", ".\n\""), 5f, 1f);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ behind the gate
+
+    /** The castle behind the gate has been made or loaded: the orb the game's boss keeps is not this one's, and goes. What was done, for the log. */
+    static String arrived(Level level) {
+        int orbs = 0;
+        for (Array<Entity> list : Dungeon.lists(level)) for (int i = list.size - 1; i >= 0; i--) if (list.get(i) instanceof com.interrupt.dungeoneer.entities.items.QuestItem) {
+            list.get(i).isActive = false;
+            list.removeIndex(i);
+            orbs++;
+        }
+        if (orbs > 0) {
+            level.needsSaving = true;
+            Main.log("behind the castle's gate: no orb is kept here (" + orbs + " taken out)");
+        }
+        return orbs > 0 ? "the orb taken out" : null;
+    }
+
+    /**
+     * The castle's lord, seen to as the player comes in with the elder's word against him: the boss by the orb's place (one
+     * was put there if none stood) is given twice his life, once, and four of the game's dead stand about him.
+     */
+    static void lord(Game g, List<Monster> bosses) {
+        for (Monster m : bosses) if (LORD.equals(m.id)) return;
+        if (bosses.isEmpty()) return;
+        Monster lord = bosses.get(0);
+        lord.id = LORD;
+        lord.maxHp *= 2;
+        lord.hp = lord.maxHp;
+        Level level = g.level;
+        Layout l = Layout.now;
+        com.interrupt.managers.MonsterManager mm = Game.GetMonsterManager();
+        int k = l == null ? -1 : l.floorAt(lord.x, lord.y), put = 0;
+        if (k >= 0 && mm != null) {
+            int ox = l.originX[k], oy = l.originY[k], w = l.width[k];
+            int[] steps = Goal.steps(level, ox, oy, w, l.depth[k], (int) Math.floor(lord.x) - ox, (int) Math.floor(lord.y) - oy, 6);
+            String[] guard = {"SKELETON", "SKELETON MAGE", "SKELETON", "SKELETON MINION"};
+            for (int far = 2; far <= 6 && put < guard.length; far++) for (int i = 0; i < steps.length && put < guard.length; i++) {
+                if (steps[i] != far) continue;
+                Monster m = mm.GetMonster("UNDEAD", guard[put]);
+                if (m == null) break;
+                m.x = ox + i % w + 0.5f;
+                m.y = oy + i / w + 0.5f;
+                m.z = level.getTile((int) m.x, (int) m.y).getFloorHeight(m.x, m.y) + 0.5f;
+                boolean near = false;
+                for (Entity e : stood) near |= Math.hypot(e.x - m.x, e.y - m.y) < 1.8;
+                if (near) continue;
+                m.Init(level, g.player.level);
+                if (!m.isActive) continue;
+                level.SpawnEntity(m);
+                stood.add(m);
+                put++;
+            }
+            stood.clear();
+        }
+        level.needsSaving = true;
+        Main.log(String.format(Locale.ROOT, "the castle's lord: a %s of level %d with %d life at (%.1f, %.1f), %d of his dead about him", lord.name, lord.level + 1, lord.hp, lord.x, lord.y, put));
+    }
+
+    /** The guard as it is put in, to stand apart. */
+    private static final List<Entity> stood = new ArrayList<Entity>();
 
     private static Entity byId(Level level, String id) {
         for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) if (id.equals(list.get(i).id)) return list.get(i);
@@ -1091,7 +1285,12 @@ final class OverworldCastle {
         StringBuilder out = new StringBuilder("{\"castle\":true");
         out.append(String.format(Locale.ROOT, ",\"at\":[%d,%d],\"half\":%d,\"kind\":\"%s\",\"ground\":%.2f,\"sky\":%.2f,\"stage\":%d,\"was\":%d,\"walkAtSite\":%.1f,\"key\":%s",
                 c.x, c.y, r, r >= BIG ? "castle" : "keep", c.ground, c.sky, c.stage, before, c.walk, DevServer.quote(c.key)));
-        out.append(",\"record\":").append(DevServer.quote(c.write()));
+        out.append(",\"record\":").append(DevServer.quote(c.write())).append(",\"ours\":").append(c.ours);
+        int here = 0;
+        for (int i = 0; i < folk.length; i++) if (byId(level, FOLK + i) != null) here++;
+        Entity court = byId(level, COURT_FIRE);
+        out.append(",\"folk\":").append(here).append(",\"courtLit\":").append(byId(level, COURT_LIT) != null).append(",\"courtFire\":")
+                .append(court == null ? "null" : DevServer.quote(String.valueOf(((Trigger) court).triggerValue)));
         out.append(",\"rising\":").append(rising != null).append(String.format(Locale.ROOT, ",\"risen\":%.3f", rising == null ? (c.stage >= 0 ? 1f : 0f) : rising.done));
         out.append(",\"stands\":").append(rising == null && stands(level, c, plan(c, c.stage)));
         int alight = 0, fires = 0, rocks = 0, stones = 0, torches = 0;

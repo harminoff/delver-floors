@@ -22,6 +22,9 @@ import java.util.Random;
  * sky down to any roof that is lower than the sky (OVERWORLD.md).
  */
 final class OverworldTown {
+    /** The one who plays in the square, until the castle is the town's: then they play in its court (OverworldCastle). */
+    static final String MUSICIAN = "dfo-musician";
+
     /** Squares out from the middle to the end of each street, and to the side of the square. */
     static final int STREET = 14, SQUARE = 4;
 
@@ -86,7 +89,8 @@ final class OverworldTown {
         trader("Jeff", TriggeredShop.ShopType.armor, "Armour", "Mail and plate, for gold.", tx + SQUARE + 0.5f, ty + 3.5f, "Breakables", "Crate");
         trader("Magi", TriggeredShop.ShopType.potions, "Potions", "Draughts of every colour.", tx - SQUARE + 0.5f, ty - 2.5f, "Breakables", "Pot");
         trader("Hoody", TriggeredShop.ShopType.scrolls, "Scrolls", "Words that do things.", tx - SQUARE + 0.5f, ty + 3.5f, "Furniture", "Table");
-        person("Guitar", tx - 1.5f, ty + 1.5f);
+        Entity musician = person("Guitar", tx - 1.5f, ty + 1.5f);
+        if (musician != null) musician.id = MUSICIAN;
         land.prop("Furniture", "Stool", tx - 2.5f, ty + 1.5f, g, 0f, false);
         // Light: lamps over the square, and posts with lamps at the ends of the streets.
         for (int i = 0; i < 4; i++) {

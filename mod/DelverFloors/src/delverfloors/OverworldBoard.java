@@ -702,6 +702,7 @@ final class OverworldBoard {
             Level out = named != null ? named : Overworld.game == null ? null : Overworld.game.level;
             return "Go up to " + OverworldWood.visitName(out, q.key) + " and look: " + q.reward + " gold";
         }
+        if (OverworldQuests.SLAY.equals(q.type) && OverworldCastle.key(q.key)) return "Slay the lord of the castle: " + q.reward + " gold";
         if (OverworldQuests.SLAY.equals(q.type)) return "Slay the guardian of " + place + ": " + q.reward + " gold";
         if (OverworldQuests.FETCH.equals(q.type)) {
             int thing = OverworldQuests.thingOf(q.key);

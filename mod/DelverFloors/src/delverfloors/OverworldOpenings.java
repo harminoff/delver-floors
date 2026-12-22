@@ -305,7 +305,7 @@ final class OverworldOpenings {
         int pickRing = Integer.MAX_VALUE;
         for (TriggeredWarp w : Overworld.warps(level)) {
             String key = w.travelPath;
-            if (key == null) continue;
+            if (key == null || OverworldCastle.key(key)) continue;   // the castle never falls in
             boolean asked = false, busy = false;
             for (OverworldQuests.Quest q : chain) if (key.equals(q.key)) {
                 asked = true;

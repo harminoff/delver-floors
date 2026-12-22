@@ -342,10 +342,10 @@ final class Goal {
                 if (e instanceof Monster && e.isActive && names.contains(((Monster) e).name)) return;
             }
             int ox = layout.originX[orbFloor], oy = layout.originY[orbFloor], w = layout.width[orbFloor], d = layout.depth[orbFloor];
-            int[] steps = steps(level, ox, oy, w, d, (int) orbX, (int) orbY, 12);
+            int[] steps = steps(level, ox, oy, w, d, (int) orbX, (int) orbY, 60);
             // Each kind of boss in turn, from one by the game's dice: a smaller one may fit where the first doesn't.
             int first = Game.rand.nextInt(bosses.size);
-            for (int far = 0; far <= 12; far++) {
+            for (int far = 0; far <= 60; far++) {   // the nearest that fits, further off only where none does by the orb
                 for (int n = 0; n < bosses.size; n++) {
                     Monster kind = bosses.get((first + n) % bosses.size);
                     for (int i = 0; i < steps.length; i++) {

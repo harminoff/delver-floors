@@ -520,6 +520,7 @@ final class OverworldWood {
      *   stand=log     ... on the nearest log lying (apple, pond, hill, hermit, elder the same)
      *   pick=1        every log and apple within reach used, as the player's use of it picks it up
      *   lose=1        the elder's parcel taken out of the pack, as if lost on the way
+     *   drop=1        the elder's parcel put down where the player stands (pick=1 picks it up again)
      *   room=N        spare potions and food taken out until N places of the pack are free, as if used (a test's player uses none)
      *   hp=N          every standing tree's hit points set (a test's fell by fewer blows)
      */
@@ -587,6 +588,10 @@ final class OverworldWood {
         }
         OverworldQuestWatch.Task held = OverworldQuestWatch.held(p);
         if (ask.containsKey("lose") && held != null && OverworldBoard.DELIVER.equals(held.type)) for (Item it : OverworldBoard.carried(p, held.what)) p.removeFromInventory(it);
+        if (ask.containsKey("drop") && held != null && OverworldBoard.DELIVER.equals(held.type)) for (Item it : OverworldBoard.carried(p, held.what)) {
+            p.removeFromInventory(it);
+            p.dropItem(it, level, 0f);
+        }
         if (ask.containsKey("room")) out.append("\"used\":").append(makeRoom(p, Main.number(ask.get("room"), 3))).append(',');
         if (ask.containsKey("hp")) for (Breakable t : trees) t.hp = Math.max(1, Main.number(ask.get("hp"), HITS));
         if (ask.containsKey("pick")) {
@@ -594,7 +599,7 @@ final class OverworldWood {
             List<Item> near = new ArrayList<Item>();
             for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) {
                 Entity e = list.get(i);
-                if (e instanceof Item && e.isActive && (LOG.equals(((Item) e).name) || OverworldBoard.LYING[0][0].equals(((Item) e).name)) && Math.hypot(e.x - p.x, e.y - p.y) <= 1.1) near.add((Item) e);
+                if (e instanceof Item && e.isActive && (LOG.equals(((Item) e).name) || held != null && held.what.equals(((Item) e).name) || OverworldBoard.LYING[0][0].equals(((Item) e).name)) && Math.hypot(e.x - p.x, e.y - p.y) <= 1.1) near.add((Item) e);
             }
             for (Item it : near) {
                 it.use(p, 0f, 0f);

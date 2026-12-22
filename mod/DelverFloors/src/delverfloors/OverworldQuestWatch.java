@@ -34,7 +34,9 @@ import java.util.Random;
  *
  * Arriving in the place a kill names, the monsters of that kind short of what is still to kill are put in (the elder's word
  * makes it so, as the fetch's thing is put in); arriving where a slay is asked with no boss alive, the orb's boss is seen to
- * (Goal.seeToBoss).
+ * (Goal.seeToBoss). A task that can't be made up is never left undone for it: with too few of a kind to be had, any monster
+ * counts, then fewer will do, and a place with no guardian is done with. What is alive but was not come at on a first visit
+ * is not counted on again: more are put in where they can be walked to.
  *
  * The player can carry two tasks at once: the elder's (HELD) and a notice taken from the town's board (JOB, OverworldBoard),
  * each under its own name in the record, both watched. A notice may also ask to gather things (counted in the pack, the
@@ -136,6 +138,11 @@ final class OverworldQuestWatch {
             return "\"But no: the hermit has moved on, the shepherds say. Leave it with me.\"";
         }
         if (OverworldBoard.count(p, t.what) > 0) return null;
+        for (int i = 0; i < g.level.entities.size; i++) {   // put down somewhere: that one, and not a second
+            Entity e = g.level.entities.get(i);
+            if (e.isActive && e instanceof com.interrupt.dungeoneer.entities.Item && t.what.equals(((com.interrupt.dungeoneer.entities.Item) e).name))
+                return Math.hypot(e.x - p.x, e.y - p.y) < 6 ? "\"You have put it down. It lies there, by you.\"" : "\"You put it down on the way? It lies there still, " + OverworldQuests.wayTo(g, e.x, e.y) + ".\"";
+        }
         if (OverworldDeath.holdsThing(p, t.what)) return "\"It lies where you fell. Fetch it, and take it on.\"";
         com.interrupt.dungeoneer.entities.Item parcel = OverworldBoard.make(t.what, p.x, p.y, p.z);
         boolean room = p.addToInventory(parcel, false);
@@ -211,6 +218,7 @@ final class OverworldQuestWatch {
             if (prepared.contains(name)) continue;
             prepared.add(name);
             if (!t.done()) prepare(main, g, t);
+            prepared.add(t.slot + '|' + t.type + '|' + t.key + '|' + t.what);   // (what it asks for may have been changed)
         }
         if (frames % 15 != 0) return;
         for (Task t : tasks) {
@@ -327,7 +335,8 @@ final class OverworldQuestWatch {
                 }
                 t.count++;
                 keep(g.player, t);
-                if (slay) news(g, "The guardian is slain. " + back(t));
+                if (slay && OverworldCastle.key(t.key)) news(g, "The lord of the castle is slain.\nHis dead will not rise again.\n" + back(t));
+                else if (slay) news(g, "The guardian is slain. " + back(t));
                 else news(g, t.done() ? "That is " + t.need + " " + OverworldQuests.kindName(t.what, t.need) + ". " + back(t)
                         : capital(OverworldQuests.kindName(t.what, 2)) + " killed for " + (HELD.equals(t.slot) ? "the elder" : "the notice") + ": " + t.count + " of " + t.need + ".");
             }
@@ -357,15 +366,16 @@ final class OverworldQuestWatch {
     private static void prepare(Main main, Game g, Task t) {
         Level level = g.level;
         if (OverworldQuests.SLAY.equals(t.type)) {
-            List<String> bosses = OverworldQuests.bossNames();
-            int living = 0;
-            for (int i = 0; i < level.entities.size; i++) {
-                Entity e = level.entities.get(i);
-                if (e instanceof Monster && e.isActive && ((Monster) e).hp > 0 && bosses.contains(((Monster) e).name)) living++;
-            }
+            int living = bosses(level).size();
             if (living == 0 && main.tower == level && Layout.now != null && Layout.now.goal != null) Layout.now.goal.seeToBoss(level, Layout.now);
-            news(g, whose(t) + ": slay the guardian at the bottom.");
-            Main.log("the elder's slay: " + living + " of the game's bosses alive here on arriving");
+            boolean castle = OverworldCastle.key(t.key);
+            if (castle) OverworldCastle.lord(g, bosses(level));
+            Main.log("the elder's slay: " + living + " of the game's bosses alive here on arriving, " + bosses(level).size() + " now");
+            if (bosses(level).isEmpty()) {
+                // Nowhere for one to stand: nothing to ask of the player.
+                keep(g.player, t, t.need);
+                news(g, "Whatever guarded this place is gone.\n" + back(t));
+            } else news(g, whose(t) + (castle ? ": slay the lord of the castle.\nHe sits at the bottom of it." : ": slay the guardian at the bottom."));
             return;
         }
         if (OverworldQuests.DEEP.equals(t.type)) {
@@ -385,32 +395,81 @@ final class OverworldQuestWatch {
             Entity e = level.entities.get(i);
             if (e instanceof Monster && e.isActive && ((Monster) e).hp > 0 && matches(t, (Monster) e)) living++;
         }
-        int short_ = t.need - t.count - living;
-        if (short_ > 0 && !name.isEmpty()) putIn = putIn(main, g, theme, name, short_, t.key);
+        // Come back to with none more killed: those alive may be where the player can't get at them, so only the ones
+        // walked to from here are counted on.
+        String tried = t.key + '|' + t.count;
+        boolean again = tried.equals(g.player.seenMessages.put(TRIED + t.slot, tried));
+        int alive = living;
+        if (again) living = walkedTo(main, g, t);
+        int short_ = t.need - t.count - living, before = putIn;
+        if (short_ > 0 && !name.isEmpty()) {
+            putIn += putIn(main, g, theme, name, short_, t.key);
+            short_ -= putIn - before;
+        }
+        if (short_ > 0) {
+            // None or too few of them could be had. Any monster of the place will do, then, and if those are too few, fewer.
+            int any = 0;
+            for (int i = 0; i < level.entities.size; i++) {
+                Entity e = level.entities.get(i);
+                if (e instanceof Monster && e.isActive && ((Monster) e).hp > 0) any++;
+            }
+            if (!name.isEmpty()) t.what = "";
+            t.need = Math.min(t.need, t.count + any);
+            keep(g.player, t);
+            Main.log("the kill can't be made up of " + (name.isEmpty() ? "monsters" : name) + ": now any " + (t.need - t.count) + " of the " + any + " alive here");
+            if (t.done()) {
+                news(g, "Nothing is left alive here.\n" + back(t));
+                return;
+            }
+        }
         news(g, whose(t) + ": kill " + (t.need - t.count) + " " + OverworldQuests.kindName(t.what, t.need - t.count) + " here.");
-        Main.log(String.format(Locale.ROOT, "the elder's kill: %d %s alive here on arriving, %d still to kill, %d put in", living, name, t.need - t.count, putIn));
+        Main.log(String.format(Locale.ROOT, "the elder's kill: %d %s alive here on arriving%s, %d still to kill, %d put in", alive, name, again ? ", " + living + " of them walked to (nothing killed the last time)" : "", t.need - t.count, putIn));
     }
 
-    /** Puts n monsters of a kind on ground walked to from the player, 8 to 40 steps off and apart from each other. */
-    private static int putIn(Main main, Game g, String theme, String name, int n, String key) {
-        MonsterManager mm = Game.GetMonsterManager();
-        if (mm == null) return 0;
+    /** What the player remembers of the last visit for a kill: the place and how many were killed, to know a visit that got nowhere. */
+    private static final String TRIED = "dfo-tried-";
+
+    /** The game's bosses alive in a level. */
+    private static List<Monster> bosses(Level level) {
+        List<String> names = OverworldQuests.bossNames();
+        List<Monster> out = new ArrayList<Monster>();
+        for (int i = 0; i < level.entities.size; i++) {
+            Entity e = level.entities.get(i);
+            if (e instanceof Monster && e.isActive && ((Monster) e).hp > 0 && names.contains(((Monster) e).name)) out.add((Monster) e);
+        }
+        return out;
+    }
+
+    /** How many monsters a kill counts stand on ground walked to from the player, on their own floor. */
+    private static int walkedTo(Main main, Game g, Task t) {
+        int[] steps = steps(main, g, Integer.MAX_VALUE, 0.9f);
+        int n = 0;
+        for (int i = 0; steps != null && i < g.level.entities.size; i++) {
+            Entity e = g.level.entities.get(i);
+            if (!(e instanceof Monster) || !e.isActive || ((Monster) e).hp <= 0 || !matches(t, (Monster) e)) continue;
+            int x = (int) Math.floor(e.x), y = (int) Math.floor(e.y);
+            if (x >= 0 && y >= 0 && x < g.level.width && y < g.level.height && steps[x + y * g.level.width] >= 0) n++;
+        }
+        return n;
+    }
+
+    /** Squares' walk from the player over their own floor's dry ground, to `most` of them, with so much room over it; -1 where there is no way. */
+    private static int[] steps(Main main, Game g, int most, float room) {
         Level level = g.level;
         int w = level.width, h = level.height, sx = (int) Math.floor(g.player.x), sy = (int) Math.floor(g.player.y);
         Layout l = main.tower == level ? Layout.now : null;
         int ownFloor = l == null ? -1 : l.floorAt(g.player.x, g.player.y);
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) return null;
         int[] steps = new int[w * h];
         Arrays.fill(steps, -1);
-        if (sx < 0 || sy < 0 || sx >= w || sy >= h) return 0;
         ArrayDeque<Integer> open = new ArrayDeque<Integer>();
         steps[sx + sy * w] = 0;
         open.add(sx + sy * w);
-        List<Integer> fit = new ArrayList<Integer>();
         int[] dx = {1, -1, 0, 0}, dy = {0, 0, 1, -1};
         while (!open.isEmpty()) {
             int i = open.poll(), x = i % w, y = i / w;
             Tile here = level.getTileOrNull(x, y);
-            if (here == null || steps[i] >= 40) continue;
+            if (here == null || steps[i] >= most) continue;
             float hh = here.getFloorHeight(x + 0.5f, y + 0.5f);
             for (int k = 0; k < 4; k++) {
                 int nx = x + dx[k], ny = y + dy[k];
@@ -419,34 +478,55 @@ final class OverworldQuestWatch {
                 Tile t = level.getTileOrNull(nx, ny);
                 if (t == null || t.blockMotion || t.renderSolid || t.IsSolid() || t.data != null && (t.data.isWater || t.data.isLava)) continue;
                 float th = t.getFloorHeight(nx + 0.5f, ny + 0.5f);
-                if (Math.abs(th - hh) > 0.6f || t.getCeilHeight(nx + 0.5f, ny + 0.5f) - th < 0.9f) continue;
+                if (Math.abs(th - hh) > 0.6f || t.getCeilHeight(nx + 0.5f, ny + 0.5f) - th < room) continue;
                 steps[nx + ny * w] = steps[i] + 1;
                 open.add(nx + ny * w);
-                if (steps[nx + ny * w] >= 8 && t.CanSpawnHere()) fit.add(nx + ny * w);
             }
         }
-        java.util.Collections.shuffle(fit, new Random(key.hashCode()));
+        return steps;
+    }
+
+    /**
+     * Puts n monsters of a kind on ground walked to from the player: 8 to 40 steps off and 4 apart where there is room, then
+     * anywhere on the floor, closer together, and at last on any ground that will hold one.
+     */
+    private static int putIn(Main main, Game g, String theme, String name, int n, String key) {
+        MonsterManager mm = Game.GetMonsterManager();
+        if (mm == null || nowhere) return 0;
+        Level level = g.level;
+        int w = level.width, put = 0;
         List<Integer> used = new ArrayList<Integer>();
-        int put = 0;
-        for (int c : fit) {
+        String how = "";
+        // Each try: the furthest and the nearest, how far apart, the room over it, and whether only where the game itself would put one.
+        float[][] tries = {{40, 8, 4, 0.9f, 1}, {Integer.MAX_VALUE, 8, 3, 0.9f, 1}, {Integer.MAX_VALUE, 4, 2, 0.8f, 0}};
+        for (float[] a : tries) {
             if (put >= n) break;
-            int x = c % w, y = c / w;
-            boolean near = false;
-            for (int u : used) near |= Math.abs(u % w - x) + Math.abs(u / w - y) < 4;
-            if (near) continue;
-            Monster m = mm.GetMonster(theme, name);
-            if (m == null) break;
-            Tile t = level.getTile(x, y);
-            m.x = x + 0.5f;
-            m.y = y + 0.5f;
-            m.z = t.getFloorHeight(m.x, m.y) + 0.5f;
-            m.Init(level, g.player.level);
-            if (!m.isActive) continue;   // the game found it doesn't fit there
-            level.SpawnEntity(m);
-            used.add(c);
-            put++;
+            int[] steps = steps(main, g, (int) a[0], a[3]);
+            if (steps == null) break;
+            List<Integer> fit = new ArrayList<Integer>();
+            for (int c = 0; c < steps.length; c++) if (steps[c] >= a[1] && (a[4] == 0 || level.getTile(c % w, c / w).CanSpawnHere())) fit.add(c);
+            java.util.Collections.shuffle(fit, new Random(key.hashCode()));
+            for (int c : fit) {
+                if (put >= n) break;
+                int x = c % w, y = c / w;
+                boolean near = false;
+                for (int u : used) near |= Math.abs(u % w - x) + Math.abs(u / w - y) < a[2];
+                if (near) continue;
+                Monster m = mm.GetMonster(theme, name);
+                if (m == null) return put;
+                Tile t = level.getTile(x, y);
+                m.x = x + 0.5f;
+                m.y = y + 0.5f;
+                m.z = t.getFloorHeight(m.x, m.y) + 0.5f;
+                m.Init(level, g.player.level);
+                if (!m.isActive) continue;   // the game found it doesn't fit there
+                level.SpawnEntity(m);
+                used.add(c);
+                put++;
+            }
+            how += (how.isEmpty() ? "" : ", then ") + fit.size() + " squares to choose from";
         }
-        Main.log("the elder's kill: " + put + " " + name + " put in, of " + n + " wanted (" + fit.size() + " squares to choose from)");
+        Main.log("the elder's kill: " + put + " " + name + " put in, of " + n + " wanted (" + how + ")");
         return put;
     }
 
@@ -485,6 +565,21 @@ final class OverworldQuestWatch {
      * (quest, the default; the game's bosses for a slay; the lair's creatures for a clear), of the notice's in hand (job), of
      * any kind, of any but the elder's task's, or bosses. Answers once the watch has had 20 frames to see them.
      */
+    /** For a test (/questkill?ask=): no monster can be put in, as if none fitted anywhere. */
+    static boolean nowhere;
+
+    /** /questkill?ask=THEME:NAME&key=K&need=N[&nowhere=1]: a kill put in hand by hand, to be made up on arriving in K. */
+    static String ask(Game g, String what, String key, int need, boolean none) {
+        Task t = new Task();
+        t.type = OverworldQuests.KILL;
+        t.key = key;
+        t.what = what;
+        t.need = need;
+        keep(g.player, t);
+        nowhere = none;
+        return heldJson(t);
+    }
+
     static final class Kill {
         int wanted, killed, waited;
         String kind;
@@ -509,7 +604,7 @@ final class OverworldQuestWatch {
             Entity e = g.level.entities.get(i);
             if (!(e instanceof Monster) || !e.isActive || ((Monster) e).hp <= 0) continue;
             Monster m = (Monster) e;
-            boolean ok = "any".equals(kind) ? !bosses.contains(m.name) : "other".equals(kind) ? !bosses.contains(m.name) && (t == null || !matches(t, m)) : "boss".equals(kind) ? bosses.contains(m.name) : t != null && !t.what.isEmpty() && matches(t, m);
+            boolean ok = "any".equals(kind) ? !bosses.contains(m.name) : "other".equals(kind) ? !bosses.contains(m.name) && (t == null || !matches(t, m)) : "boss".equals(kind) ? bosses.contains(m.name) : t != null && (!t.what.isEmpty() || OverworldQuests.KILL.equals(t.type) && !bosses.contains(m.name)) && matches(t, m);
             if (ok) targets.add(m);
         }
         final Player p = g.player;

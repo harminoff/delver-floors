@@ -171,6 +171,8 @@ import java.util.concurrent.TimeUnit;
  *   /questfind[?look=1]                      stands the player where the lost one of the notice in hand is; with
  *                                            look, two squares off facing them, to picture them
  *   (/questkill?kind=job kills the beasts or monsters the notice in hand asks for)
+ *   /questkill?ask=THEME:NAME&key=K&need=3   puts a kill in hand by hand, in the place whose travel path is K, to see it
+ *   [&nowhere=1]                             made up on arriving there (nowhere=1: as if no monster fitted anywhere)
  *   /death                                   what a death is here (OverworldDeath; DELVERFLOORS_SETTINGS="death=found" or
  *                                            safe), the player's life, pack and gold, the fires, what was lost and where,
  *                                            and the monsters brought back on arriving; answered anywhere
@@ -1015,6 +1017,7 @@ final class DevServer {
                     }
                     if (g == null) body = "{\"playing\":false}";
                     else if (path.equals("/questsave")) body = OverworldQuestWatch.save(main, g);
+                    else if (!s("ask", "").isEmpty()) body = OverworldQuestWatch.ask(g, s("ask", ""), s("key", ""), (int) f("need", 3f), f("nowhere", 0f) > 0);
                     else body = OverworldQuestWatch.kill(g, kill);
                     return body != null;
                 }
