@@ -5,7 +5,8 @@
 #            there; in again, the monsters killed are back; saved there, the game started again, and all of it taken back.
 #            A log of the story's woodlot (OverworldWood) is felled for it first and lost with the rest; then two deaths
 #            outdoors, the second before the first's things are fetched: the log, the elder's, is still there to fetch.
-#            Then the place laid to rest (the story's, OverworldStory): what is killed there stays dead after a rest.
+#            A strongbox (OverworldStore) with an enchanted blade, a wand and arrows in it, and the pack's new place, are
+#            as they were after every one of those deaths. Then the place laid to rest (the story's, OverworldStory): what is killed there stays dead after a rest.
 #   floors   first a death at the looters' hands in the square, the day the ground splits: woken by the town's fire, they
 #            leave the player be at first; then Lost and Found in a maze, a pit and a stacked dungeon of ours, on a floor below the first, with the elder's
 #            thing in the pack; then a second death outdoors before it is fetched: the thing goes with the player's new
@@ -80,6 +81,8 @@ function Fall($gold, $exp) {
     throw 'the player never woke'
 }
 function Check($ok, $said) { if (-not $ok) { $script:fail += $said; Write-Host "FAIL: $said" } }
+# What is in the strongbox, each thing with the print of all of it (OverworldStore.info).
+function Stored($s) { (@($s.stored | ForEach-Object { "$($_.name) x$($_.count) $($_.charges) [$($_.enchanted)] $($_.print)" }) | Sort-Object) -join '; ' }
 function Same($a, $b) { ((@($a) | Sort-Object) -join ';') -eq ((@($b) | Sort-Object) -join ';') }
 # Woken by a fire: where they stand, whole, the game not over and its save there.
 function Check-Woken($d, $fire, $what) {
@@ -109,6 +112,13 @@ try {
         Ask '/chores?pick=1' | Out-Null; Start-Sleep 1
         Ask '/monsters?on=1' | Out-Null
         Check ("$((Ask '/death').pack -join ';')" -match ':Log x1') 'own: no log was felled and picked up'
+        # A strongbox (OverworldStore), once the elder has told of the day, with three things in it, and the pack's new place.
+        Ask '/story?act=3' | Out-Null
+        $st = Ask '/store?gold=110&buy=1&give=1'
+        foreach ($thing in 'Steel mace', 'Fire wand', 'Arrows') { $st = Ask "/store?put=$thing" }
+        $kept = Stored $st
+        $places = $st.places
+        Check ($st.bought -and $st.gold -eq 0 -and @($st.stored).Count -eq 3 -and $st.pockets -eq 1) "own: no strongbox to try (bought $($st.bought), $(@($st.stored).Count) stored, $($st.pockets) places given)"
         $in = Go-In 0
         $d0 = Ask '/death'
         $k = Ask '/questkill?n=4&kind=any'
@@ -122,6 +132,9 @@ try {
         Ask "/shot?name=death$Seed-woken&frames=60" | Out-Null
         Check ($d.lost.key -eq $in.travelKey -and $d.lost.gold -eq 123 -and $d.gold -eq 0) 'own: the gold is not where the player fell'
         Check ($before.pack.Count -ge 3 -and $d.lost.things.Count -eq $before.pack.Count - 1 -and $d.pack.Count -eq 1 -and $d.held -eq $before.held -and (Same $d.worn $before.worn)) 'own: not the pack left, and the weapon and what is worn kept'
+        $st = Ask '/store'
+        $r.store = [ordered]@{ stored = $kept; afterTheFall = Stored $st; places = "$places, then $($st.places)" }
+        Check ((Stored $st) -ceq $kept -and $st.places -eq $places -and $st.square) "own: the strongbox or the pack's places were not left alone by a death: $($r.store | ConvertTo-Json -Compress)"
         $in2 = Go-In 0
         $d2 = Ask '/death'
         Check ($d2.shownHere -eq 3) "own: what was lost is not shown ($($d2.shownHere))"
@@ -146,6 +159,9 @@ try {
         Ask '/place?floor=0&x=99.5&y=92.5' | Out-Null
         Start-Sleep 1
         $two = Fall 5 0
+        $st = Ask '/store'
+        $r.store.afterThree = "$(Stored $st) / $($st.places) places"
+        Check ((Stored $st) -ceq $kept -and $st.places -eq $places) "own: the strongbox or the pack's places were not as they were after a save, a start again and two more deaths: $($r.store.afterThree)"
         $r.log = [ordered]@{ first = $one.lost.things; second = $two.lost.things; gold = $two.lost.gold }
         Check ($one.lost.things -contains 'Log' -and $two.lost.things -contains 'Log' -and $two.lost.things.Count -lt $one.lost.things.Count) "own: the log was not kept through a second death ($($one.lost.things -join ', ') / $($two.lost.things -join ', '))"
         $r.own = [ordered]@{ place = $d.lost.place; monsters = $in.monsters; written = $d0.monsters; afterKills = $after; back = $d2.monsters; monstersAgain = $in2.monsters; lost = $d.lost; packBefore = $before.pack; packAfter = $d4.pack; expBefore = $before.exp; expAfter = $d4.exp }

@@ -43,6 +43,12 @@
 #   castle    the story's castle, in games of its own from a new save: the hill walked to, the castle risen (saved
 #             part-way up), its wards broken one by one, each stage asked for twice, saved, loaded and pictured with
 #             everything drawn beside it; in by its gate, a fall and a waking by its fire, and out
+#   store     what an Adventure gives to keep things in (OverworldStore), in games of its own from a new save: the smith
+#             with nothing to offer before the day, his price refused without the gold and paid with it; a plain blade, an
+#             enchanted one, a wand with two charges, a potion and arrows put in, saved, started again and taken out as they
+#             were, the arrows to those already carried; the elder's apples and his parcel locked away (not counted, none
+#             given twice) and taken out; the pack's places, one as the elder has told of the day and one for each place
+#             laid to rest; the story ended, and the strongbox in the castle's court with the same things in it
 #
 # (The day comes with the last of the first jobs, and the chain after it: run without the part "chores", "event" and "chain"
 # do the jobs in short first.)
@@ -68,7 +74,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
-$known = 'land', 'chores', 'event', 'chain', 'ending', 'board', 'save', 'openings', 'castle'
+$known = 'land', 'chores', 'event', 'chain', 'ending', 'board', 'save', 'openings', 'castle', 'store'
 # (A list arrives as one string, with commas from powershell -File and with spaces from a prompt: split here.)
 $want = @($Parts -split '[,\s]+' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
 foreach ($p in $want) { if ($p -notin $known) { throw "no such part: $p (the parts are $($known -join ', '))" } }
@@ -1449,6 +1455,160 @@ try {
     Ask "/shot?name=ow$Seed-castle-out&frames=90" | Out-Null
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null; $Settings = $given }
 }   # castle
+if (Want 'store') {
+if (Test-Path $slotDir) { Remove-Item -Recurse -Force $slotDir }
+$s = [ordered]@{ price = 0 }
+$r.store = $s
+function Store($q = '') { Ask "/store$q" }
+function Say($ok, $said) { if (-not $ok) { $script:fail += "store: $said" } }
+# Things as one line each, in one order: the name, how many, a wand's charges, a potion's kind, what it is enchanted with, its condition and the print of all of it.
+function Lines($things) { @($things | ForEach-Object { "$($_.name) x$($_.count) charges $($_.charges) kind $($_.kind) [$($_.enchanted)] $($_.condition) $($_.print)" } | Sort-Object) }
+function Same-Things($a, $b) { ((Lines $a) -join "`n") -ceq ((Lines $b) -join "`n") }
+Start-Game
+try {
+    Wait-Fade
+    # Before the day: no offer, whatever the gold.
+    $a = Store '?gold=500&smith=1&buy=1'
+    $s.before = [ordered]@{ places = $a.places; said = $a.said; did = $a.did[1] }
+    Say (-not $a.offered -and -not $a.bought -and $a.gold -eq 500 -and -not $a.square -and $a.said -notmatch 'strongbox|gold') "the smith had something to sell on a quiet evening: $($a.said)"
+    Store '?gold=40' | Out-Null
+    $places = $a.places
+    $lasting = $a.lasting
+    # The day hurried through; then the elder tells of it, and sews on the first pocket.
+    Ask '/story?event=2' | Out-Null
+    Start-Sleep 9
+    $a = Store '?smith=1'
+    Say (-not $a.offered) 'the smith made his offer with the looters in the square'
+    Ask '/story?looters=kill' | Out-Null
+    Start-Sleep 1
+    Clear-Screens
+    $t = Ask '/talk'
+    Clear-Screens
+    $a = Store "?gold=$($a.price - 1)&smith=1&buy=1"
+    $s.price = $a.price; $s.holds = $a.holds; $s.refused = $a.did
+    $s.places = @("$places new", "$($a.places) told")
+    Say ($t.said -match 'Your pack holds one thing more' -and $a.places -eq $places + 1) "the elder's first pocket: $places places, then $($a.places)"
+    Say ($a.offered -and -not $a.bought -and $a.gold -eq $a.price - 1 -and -not $a.square -and $a.did[0] -match "costs $($a.price) gold") "a gold piece short: $($a.did -join ' / ')"
+    # In play: his word opens the offer, and the button pays (the window pictured).
+    Store "?gold=$($a.price + 25)&look=smith" | Out-Null
+    Ask "/shot?name=ow$Seed-store-smith&frames=90" | Out-Null
+    $o = Store '?offer=1'
+    Ask "/shot?name=ow$Seed-store-offer&frames=60" | Out-Null
+    Store '?shut=1' | Out-Null
+    $a = Store '?buy=1'
+    Say ($a.bought -and $a.gold -eq 25 -and $a.square -and $a.parts -eq 6 -and $o.window) "not bought: $($a.did -join ' / '), $($a.gold) gold left, $($a.parts) parts"
+    $twice = Store '?gold=500&buy=1'
+    Say ($twice.gold -eq 500 -and $twice.parts -eq 6) 'a second one was sold'
+    Store '?gold=25' | Out-Null
+    # Things a quest asks for: the elder's apples, and his parcel.
+    Ask '/monsters?on=0' | Out-Null
+    for ($i = 0; $i -lt 5; $i++) { Ask '/chores?stand=apple' | Out-Null; Start-Sleep -Milliseconds 400; Ask '/chores?pick=1' | Out-Null; Start-Sleep -Milliseconds 400 }
+    Start-Sleep 1
+    $b = Store
+    $n = @($b.tasks.count)
+    $b = Store '?put=Wild Apple'
+    $n += $b.tasks.count
+    $lying = (Ask '/chores').applesLying
+    $t = Ask '/talk'
+    Clear-Screens
+    $n += (Ask '/quests').held.count
+    $more = (Ask '/chores').applesLying - $lying
+    $b = Store '?take=Wild Apple'
+    $n += $b.tasks.count
+    $s.apples = [ordered]@{ counted = $n; said = $t.said; paidWhileStored = $t.paid; scattered = $more }
+    Say (($n -join ',') -eq '5,0,0,5' -and $t.paid -eq 0 -and $more -eq 0 -and $t.said -match 'strongbox') "the apples: counted $($n -join ', ') (carried, stored, asked, taken out), $($t.paid) paid, $more more scattered: $($t.said)"
+    $t = Ask '/talk'
+    Clear-Screens
+    Say ($t.paid -gt 0) 'the apples taken out were not paid for'
+    for ($i = 0; $i -lt 4; $i++) {
+        $tree = Ask '/chores?stand=tree&hp=1'
+        Start-Sleep -Milliseconds 500
+        for ($k = 0; $k -lt 12 -and (Ask '/chores').trees -eq $tree.trees; $k++) { Ask '/exp?swing=1' | Out-Null; Start-Sleep -Milliseconds 900 }
+        Ask '/chores?stand=log' | Out-Null; Start-Sleep -Milliseconds 400
+        Ask '/chores?pick=1' | Out-Null; Start-Sleep -Milliseconds 600
+    }
+    Make-Room 'the parcel'
+    $t = Ask '/talk'
+    Clear-Screens
+    $what = $t.held.what
+    $b = Store "?put=$what"
+    $t = Ask '/talk'
+    Clear-Screens
+    $page = "$((Ask '/questlog') | ConvertTo-Json -Depth 6 -Compress)"
+    $c = Store
+    $all = @($c.pack; $c.stored | Where-Object { $_ }) | Where-Object { $_.name -eq $what }
+    $s.parcel = [ordered]@{ what = $what; put = $b.did; said = $t.said; inAll = @($all).Count }
+    Say ($t.held.type -eq 'deliver' -and @($all).Count -eq 1 -and @($c.stored).Count -eq 1 -and $t.said -match 'strongbox' -and $page -match 'in your strongbox') "the parcel locked away: $(@($all).Count) of them in all, $($t.said)"
+    $c = Store "?take=$what"
+    Say (@($c.pack | Where-Object { $_.name -eq $what }).Count -eq 1 -and @($c.stored).Count -eq 0) 'the parcel did not come out'
+    # In: everything carried, and what the test gives.
+    $a = Store '?give=1'
+    $had = @($a.pack)
+    $s.things = Lines $had
+    Say (@($had | Where-Object { $_.enchanted }).Count -ge 1 -and @($had | Where-Object { $_.charges -eq 2 }).Count -eq 1 -and @($had | Where-Object { $_.count -eq 7 }).Count -eq 1) "the things to store were not all given: $($a.did -join ', ')"
+    $a = Store '?put=all'
+    Say ((Same-Things $a.stored $had) -and @($a.pack).Count -eq 0) "not everything went in as it was: $($a.did -join ', ')"
+    Store '?look=square' | Out-Null
+    Start-Sleep 5   # what was said gone from the screen
+    Ask "/shot?name=ow$Seed-store-square&frames=90" | Out-Null
+    # Saved and started again: the same store, and the pack's places.
+    Ask '/questsave' | Out-Null
+    Restart
+    Wait-Fade
+    $b = Store
+    $s.loaded = "$(@($b.stored).Count) stored, $($b.places) places, $($b.parts) parts, bought $($b.bought)"
+    Say ((Same-Things $b.stored $had) -and @($b.pack).Count -eq 0 -and $b.places -eq $places + 1 -and $b.square -and $b.parts -eq 6) "not the same over a save and a start again: $($s.loaded)"
+    # Out by the pointer in the window (the first two), pictured, then the rest: all as they were.
+    Store '?look=square' | Out-Null
+    Store '?open=1' | Out-Null
+    Start-Sleep 1
+    Store '?click=box:0' | Out-Null
+    $w1 = Store '?click=box:0'
+    $over = Store '?over=box:3'
+    Ask "/shot?name=ow$Seed-store-window&frames=60" | Out-Null
+    Say ($over.window -and @($w1.pack).Count -eq 2 -and @($w1.stored).Count -eq $had.Count - 2) "the pointer did not move two things out ($(@($w1.pack).Count) carried)"
+    $b = Store '?take=all&shut=1'
+    Say ((Same-Things $b.pack $had) -and @($b.stored).Count -eq 0) "not everything came out as it was: $((Lines $b.pack) -join ' / ')"
+    # A stack to its stack, both ways.
+    Store '?put=Arrows' | Out-Null
+    Store '?give=1' | Out-Null
+    $in = Store '?put=Arrows'
+    $one = @($in.stored | Where-Object { $_.name -eq 'Arrows' })
+    Store '?take=Arrows' | Out-Null
+    Store '?give=1' | Out-Null
+    $b = Store
+    $two = @($b.pack | Where-Object { $_.name -eq 'Arrows' })
+    $s.arrows = "$($one[0].count) in one place stored, $($two[0].count) in one place carried"
+    Say ($one.Count -eq 1 -and $one[0].count -eq 14 -and $two.Count -eq 1 -and $two[0].count -eq 21) "the arrows did not join: $($s.arrows)"
+    # The pack's places, as each place is laid to rest; and never by the game's lasting upgrade.
+    foreach ($k in 0..3) { Ask "/story?rest=$k" | Out-Null; $s.places += "$((Store).places) with $($k + 1) at rest" }
+    $c = Store
+    Say ($c.places -eq $places + 5 -and $c.pockets -eq 5 -and $c.lasting -eq $lasting) "the pack's places: $($s.places -join ', '); lasting upgrades $lasting, then $($c.lasting)"
+    Ask '/questlog?open=1&tab=story' | Out-Null
+    Ask "/shot?name=ow$Seed-store-story&frames=60" | Out-Null
+    Ask '/questlog?shut=1' | Out-Null
+    $s.page = (Ask '/story').page
+    # The ending: one in the castle's court too, onto the same store.
+    $c = Store '?put=all'
+    $kept = @($c.stored)
+    Ask '/story?end=1' | Out-Null
+    for ($i = 0; $i -lt 30 -and -not (Store).court; $i++) { Start-Sleep 1 }
+    Start-Sleep 8   # the card read and gone
+    Clear-Screens
+    $c = Store '?look=court'
+    Ask "/shot?name=ow$Seed-store-court&frames=90" | Out-Null
+    Store '?open=1' | Out-Null
+    Ask "/shot?name=ow$Seed-store-court-window&frames=60" | Out-Null
+    $c = Store '?shut=1'
+    Say ($c.court -and $c.square -and $c.parts -eq 12 -and (Same-Things $c.stored $kept) -and $c.gold -eq (Store).gold) "the court's strongbox: court $($c.court), $($c.parts) parts, $(@($c.stored).Count) stored of $($kept.Count)"
+    Ask '/monsters?on=1' | Out-Null
+    Ask '/questsave' | Out-Null
+    Restart
+    $c = Store
+    $s.after = "$(@($c.stored).Count) stored, $($c.places) places, $($c.parts) parts, court $($c.court)"
+    Say ($c.court -and $c.parts -eq 12 -and (Same-Things $c.stored $kept) -and $c.places -eq $places + 5) "after the ending, saved and started again: $($s.after)"
+} finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
+}   # store
 $r.screensCleared = $script:screensCleared
 $r.exceptions = $script:exceptions + @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count
 if ($r.exceptions -gt 0) { $fail += 'exceptions in test\game.log' }
