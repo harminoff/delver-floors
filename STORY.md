@@ -2,7 +2,7 @@
 
 What the story of an Adventure is, and how it is built. It was a plan first (2026-12-21), written after a first play in
 which the elder's first quest was to kill bats and the only wand in the pack was a greater fire wand; all of the plan is
-built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to eighteenth steps. Nobody has
+built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to nineteenth steps. Nobody has
 played it from start to end yet.
 
 ## The story
@@ -24,8 +24,9 @@ Four acts and an ending. Every Adventure has it.
    gatehouse, the lord's chambers, the cisterns and the crypts, with the lich at the bottom, four of his dead about him.
 
 **The ending.** The lord slain and the elder told, the sky clears and a card tells what came of it. The castle is the town's
-and the player's: fires on its towers again, torches round its court, four of the town's folk in it, and a fire to rest by
-and wake at (none in a One Life land), and a second strongbox that opens on the same things as the first. What fell in the castle stays down. The game goes on: the elder has a word for the player, and
+and the player's: fires on its towers again, and before its gate four of the town's folk, round the fire to rest by and wake
+at that has been there since before the castle rose (none in a One Life land), with a second strongbox that opens on the same
+things as the first. What fell in the castle stays down. The game goes on: the elder has a word for the player, and
 the board, the traders and the far entrances work as before.
 
 **Who the enemy is.** Only the game's own monsters, under the names the mod gives them; no art of ours. The
@@ -60,10 +61,10 @@ After these the player has a sword, a bow, potions and some gold.
 |------|-------|
 | Which act it is, the day the ground splits, places laid to rest, the ending and its card, the Story page | `OverworldStory` |
 | The kit a new Adventure begins with | `OverworldKit` |
-| The pack's new places, the smith, the strongboxes in the square and the court | `OverworldStore`, `OverworldStoreWindow` |
+| The pack's new places, the smith, the strongboxes in the square and before the castle | `OverworldStore`, `OverworldStoreWindow` |
 | The woodlot, the pond, the first jobs | `OverworldWood` |
 | The elder's tasks and words; how far they have gone, and what mends one that can't be done | `OverworldQuests`, `OverworldQuestWatch` |
-| The castle outdoors: hill, stones, rise, wards, gate, lord and guard, and the court when it is ours | `OverworldCastle` |
+| The castle outdoors: hill, stones, rise, wards, gate, lord and guard, and who is before its gate when it is ours | `OverworldCastle` |
 | The castle behind the gate, with the dead in it | `Castle` (`Settings.dead`), asked for by `Overworld.behind` |
 | The mouths shut and opened, the lairs filled, the looters' waking calm | `OverworldOpenings`, `OverworldCreatures`, `OverworldStory` |
 

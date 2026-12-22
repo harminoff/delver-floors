@@ -57,21 +57,22 @@
   - Waking in the town while the looters are about, you have a moment before they are on you again, and what had followed you
     there from its lair has gone home.
   - **A castle rises out of the hill** as the ground splits, a cold fire on each of its four towers. Each place laid to rest
-    puts one out and brings down a length of its wall, and the fourth opens its gate.
+    puts one out and brings down a length of its wall, and the fourth opens its gate: walk into it to go in.
   - **The castle's lord.** With the gate open the elder has a last task: go in and slay him. Four small floors of the dead lie
     under the gate, and the lich sits at the bottom, twice as hard to kill as the game's own, with four of his dead about him.
   - **An ending.** With the lord slain and the elder told, the sky clears and the castle is the town's, and yours: its towers
-    and court are lit, some of the townsfolk have moved in, and, where death is not the end, there is a fire to rest and wake
-    by. The game goes on: the board, the traders and the ways far out are there as before.
+    are lit, and some of the townsfolk have made a camp before its gate, by the fire to rest and wake by there where death is not
+    the end. The game goes on: the board, the traders and the ways far out are there as before.
   - **A bigger pack.** It is given one more place when the elder tells what must be done, and one for each place laid to rest:
     28 in all, from 23.
   - **A strongbox.** After the looters have been, Bran the smith makes you one for 110 gold and stands it in the square, by the
     fire where there is one. It holds 30 things, and a death doesn't empty it (but in One Life, which ends all). When the castle is
-    yours a second stands in its court, free, with the same things in it.
+    yours a second stands before its gate, free, with the same things in it.
   - In the rare land with no hill for a castle, the story ends with the last place laid to rest.
 - **A kill the elder or the board asks for can always be done.** Where the monsters it named could not be found or got to, the
   quest, and all the elder's after it, stopped for good. Now others count, or fewer.
 - A parcel put down is pointed to when you ask for another, where a second one was given.
+- An entrance's name is shown as you come near it, all through an Adventure: it stopped once the game had said anything else.
 - What a rescue notice says on arriving no longer runs off the sides of the screen.
 - With Lost and Found, monsters a quest had put into a place no longer keep others there from coming back after a rest.
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land

@@ -1021,7 +1021,7 @@ All of it is `OverworldCastle`.
 - **The rise is in steps**, 30 a second for 5 seconds, not at once behind a white flash: the game can build the few pieces
   of the map it is in again each step, as it does for its own lifts, and no step shows. The towers' tops come first,
   their stone moving with them. A game saved while it rises has it standing when loaded.
-- **The castle**: walls 4 high with towers of 6 at the corners, a gatehouse in the south side, a court, a keep against the
+- **The castle**: walls 4 high with towers of 6 at the corners, a gatehouse in the south side, a court (gone in the nineteenth step, and the door moved to the gate), a keep against the
   north wall. On each tower burns a ward, a violet fire. **A ward breaks** and its fire goes out, the tower's top falls in and
   a length of wall beside it comes down to rubble, never lower than 1.45, so none can be climbed. In order: south-west,
   north-east, north-west, south-east. The two in the south take some of the front with them, to be seen from the track.
@@ -1215,7 +1215,7 @@ to slay, an ending, and a game that goes on after it. `STORY.md` is the story's 
 - **The castle made ours** (`OverworldCastle.ours`, `furnish`; a tenth field of its record): a fire on each tower where the ward burned, torches down
   the court's side walls, and a fire in the court with a log to sit on, a crate and a barrel; Old Tam, who has left the square for
   it with his guitar, a watch by the keep's door, a mason and a traveller, each with a word to say. But for One Life the fire is one to rest and wake by
-  ("the castle's court"). What was slain in the castle stays dead from the moment its lord falls.
+  ("the castle's court"). All this is before the gate since the nineteenth step, and the court is gone. What was slain in the castle stays dead from the moment its lord falls.
 - **The game goes on.** The elder has words that fit and goes on to give a task in the next far entrance that opens, as he did before
   there was a story; the board, the traders and the sealed ways are untouched.
 - **A land with no hill** (seeds 161 and 242 of the first 300; 7 of seeds 51 to 1000) ends with the last place laid to rest. The
@@ -1306,7 +1306,7 @@ to a bigger pack. Both are here now, in `OverworldStore`.
 - **The window** (`OverworldStoreWindow`): the strongbox on the left, the pack on the right, a click moves a thing across, and what is
   under the pointer is named at the foot. A stack goes as a stack and joins its own kind. It **holds 30**: more than the pack at its
   biggest, so all of a pack goes in at one stop, and as much as the window shows with no scrolling.
-- **A second one**, free, by the fire in the castle's court after the ending, onto the same things.
+- **A second one**, free, by the fire in the castle's court (before its gate since the nineteenth step) after the ending, onto the same things.
 - **Kept on the player** (`seenMessages`), a line to a thing, as the pack a fallen player leaves is. A thing is read back as it goes in and
   refused if it would not come out the same.
 - **The rules of death**: Lost and Found leaves the strongbox and the pack's places alone, Safe Return changes nothing, and in One Life all
@@ -1343,3 +1343,59 @@ Story page, the message as a place is laid to rest, and the window that asks for
 - **The smith is the game's townsman in the purple coat**, as one of the traders is: there are only so many.
 - **In One Life the strongbox is by the elder**, with no fire near it.
 - **Not tried**: a person playing it, any seed but 9, a controller, Delver HD, a player's copy with it.
+
+## The door in the wall (2026-12-22, nineteenth step)
+
+On the same branch. The user played it on seed 9, stood in the court, and wrote: "The outside of the castle looks great, however, the
+inside is a big empty thing with a column in the center. Can you just move the door to the outside, so we dont have the big empty open area?"
+
+### What it is
+
+- **The gate is the way in.** Its arch is one square deep, three wide and two high, with the keep's old door at the back of it and a
+  torch on each side. The game's warp lies under the arch, so walking in anywhere goes in. Coming out puts the player before it, facing away.
+- **Inside the walls there is no open ground.** The keep stands as it was, and the rest is roofed: a hall down each side and one from the
+  keep to the gate, tiled as the town's houses are, eaves at 2.8 and ridges at 4 and 4.4, under the walls' 4 and 4.5. From before the
+  castle none of it shows until a wall falls. Where one does, the edge of the hall behind falls too, 1.8 at its lowest, and the roofs and a hall's
+  broken end are seen past the rubble in place of paving. The walls, towers, keep, wards, rubble and the rock in the gate are as they were.
+- **Boards lie over the gatehouse.** The game gives a square with a way through it no top, so from higher ground there was a
+  hole over the arch. There always had been.
+- **After the ending** the folk are on the flat ground before the gate: the watch and the mason on its left with a crate and a barrel, Old
+  Tam and the traveller on its right with a log and the second strongbox. The track up the middle is left clear. The fire is the one that has
+  burned there since before the castle rose; the court's is gone, as two fires to rest by would have stood 6 squares apart. In One Life there
+  is no fire (the court had one that could not be rested by).
+- **`/keep`**: `walkToGate` in place of `walkToCourt`, `lit` in place of `courtLit`, `courtFire` gone, and `camp` in place of the court's
+  views. Each view is the nearest open ground with nothing solid within a square and no trunk in the way: `far` was in a tree on seed 9.
+  `/store?look=castle` is the second strongbox.
+
+### Mended on the way
+
+- **`/overlays?clear=1` in a game being played** left the keys with a window that was gone when two were up, as the game's own clear shuts them
+  from the bottom. They are shut from the top now, and it says what the keys go to (`keysGoTo`).
+- **An entrance's name** ("The Risen Castle", "The Old Cellars") is shown as the player comes near, but only ever was until the game had said
+  anything at all, as the game keeps its last words after they have faded. It is shown now, and gives way to whatever else is said.
+- **A strip of far land missing** when a cave's mouth or the castle's gate is looked over from above (`SightLines` took what is over a roofed square for
+  rock). Found by the new picture of the roofs. Outdoors such a square is open above now.
+
+### What was found
+
+Seed 9, one PC, no exceptions in any run, every picture looked at.
+
+| | What was seen |
+|---|---|
+| `test-overworld.ps1 -Parts castle` | The first run failed on one thing, the missing strip above, in its seven pictures of the roofs. Mended, it passed: 48 pictures the same with everything drawn (one dot in 20,000 different in one of them); 11 tries at the shut gate and the fallen walls, never in; nobody stuck at any of `/keep`'s 11 views; in by the gate on foot from the fire, out again before it. The rise: 137 steps, 0.20 ms each, 0.84 at most |
+| `-Parts ending`, `-Parts store` | Passed. The castle's front ran at 628 frames a second before the ending and 614 after, the town at 410 and 407 |
+| `test-death.ps1 -Parts castle` | Passed. Woken by the gate's fire before the ending and after it |
+| In `play.ps1`, by hand | The castle's name over its gate, the card, the strongbox and the folk. The pause menu over the quest log, shut: the keys back with the game |
+| A small keep, seed 23, by hand | Risen, open and the town's: roofed the same, no open ground from the air, the folk and the strongbox on its flat ground, in and out by the gate |
+
+The pictures: each stage from the air on all sides, from before the gate and from behind; the rise; the folk and the strongbox by the fire; the
+first room inside; the way out. From no side is there open ground to see inside the walls.
+
+### What is weak, and what was not tried
+
+- **The door is as small as a house's** in so big a gate: the game's picture of one is a square.
+- **The halls can't be gone into**: they are roofs on solid stone, and a fallen wall shows broken stone and no room.
+- **The folk have no fire in One Life**, only the torches and the towers.
+- **What the folk say when spoken to** in a game being played was read and not seen: the keys sent to the window did not reach it.
+- **Not tried**: the test's parts on any seed but 9, Safe Return's words at the ending, Delver HD, a controller, and a whole
+  run of `test-overworld.ps1`, left for when the user asks for no more changes.
