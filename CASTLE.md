@@ -141,4 +141,11 @@ Some of it was proved on castles laid the second way, which is gone; it says whe
 - A flame flickering, or the orb's glow, lights only its own floor's props, as in every style. In a hall two floors high
   that can be seen as a small change on props across the crossing.
 - No roof or battlements: it starts under the ground.
-- It is not behind an Adventure's entrances, and was not tried with Delver HD or in co-op.
+- It was not tried with Delver HD or in co-op.
+
+## In an Adventure
+
+It is the last place of the story, behind the gate of the castle outdoors (`OverworldCastle`, `Overworld.behind`; `OVERWORLD.md`,
+seventeenth step): 4 floors (Gatehouse, Lord's Chambers, Cisterns, Crypts) of size 3, about 1,040 to 1,380 squares each, with
+`Settings.dead`: the game's undead in place of its other monsters, 9 on the first floor and 2 more on each below (`Castle.theDead`), 51 to 54 in all.
+There is no orb; its boss is the castle's lord. Walked from the gate to him and back on seeds 9 and 1.

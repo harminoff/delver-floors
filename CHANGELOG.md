@@ -35,7 +35,7 @@
   shut doors. Mazes run two to three times as fast, the pit and the stacked dungeon half as fast again, and games already
   saved gain too.
 - Two of the town's keepsakes in an Adventure are drawn as what they are: the Blue Gem was a pink square that said GFX
-  ERROR, and the Silver Candlestick a shield.
+  ERROR, and the candlestick a shield. It is brass in its picture, so it is called the Brass Candlestick now.
 - Furniture in a maze no longer comes out red and yellow when furniture on another floor is in view.
 - **The Layered Maze's map** washes the ground you have walked in red, apart from what you have only seen, and numbers
   each ramp and stair with the layer it leads to.
@@ -57,20 +57,31 @@
   - Waking in the town while the looters are about, you have a moment before they are on you again, and what had followed you
     there from its lair has gone home.
   - **A castle rises out of the hill** as the ground splits, a cold fire on each of its four towers. Each place laid to rest
-    puts one out and brings down a length of its wall, and the fourth opens its gate. What waits below is not finished yet.
+    puts one out and brings down a length of its wall, and the fourth opens its gate.
+  - **The castle's lord.** With the gate open the elder has a last task: go in and slay him. Four small floors of the dead lie
+    under the gate, and the lich sits at the bottom, twice as hard to kill as the game's own, with four of his dead about him.
+  - **An ending.** With the lord slain and the elder told, the sky clears and the castle is the town's, and yours: its towers
+    and court are lit, some of the townsfolk have moved in, and, where death is not the end, there is a fire to rest and wake
+    by. The game goes on: the board, the traders and the ways far out are there as before.
+  - In the rare land with no hill for a castle, the story ends with the last place laid to rest.
+- **A kill the elder or the board asks for can always be done.** Where the monsters it named could not be found or got to, the
+  quest, and all the elder's after it, stopped for good. Now others count, or fewer.
+- A parcel put down is pointed to when you ask for another, where a second one was given.
+- What a rescue notice says on arriving no longer runs off the sides of the screen.
+- With Lost and Found, monsters a quest had put into a place no longer keep others there from coming back after a rest.
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
   again, or another kind of game if the player had died below.
-- **An Adventure's mazes are Layered Mazes**: each maze entrance not yet gone into. One already gone into stays as it was.
+- **An Adventure's mazes are Layered Mazes**: every maze entrance.
 - **A new Adventure begins with the same kit every time**: a dagger, leather armour, a lesser missile wand with 20 charges in
   place of whatever wand the game dealt, a health potion you know for one, and bread. A player who never saw the game's
   tutorial, who began with nothing, has it too.
 - **Bats, vampire bats and floating eyes outdoors keep near the ground**, within reach of a blade, where they flew as high as
-  the sky. In an Adventure already begun too.
+  the sky.
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
 - **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
   hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay a loaf, an iron
   sword, health potions, a shortbow with arrows, and gold, before the ground splits. A woodlot by the town has trees
-  that any blade will fell. An Adventure already begun is as it was.
+  that any blade will fell.
 - **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
   they are, the day the ground splits tells.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
