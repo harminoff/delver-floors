@@ -32,7 +32,7 @@ import java.util.Locale;
  *
  * The game's own spawner (Level.spawnMonsters: the level's theme, which outdoors is DUNGEON, so thieves and mages) is off.
  *
- * In a land with the story (Overworld.story) the lairs are chosen with the land and left empty: the first act's land has
+ * The lairs are chosen with the land and left empty (OverworldStory): the first act's land has
  * no beasts in it. Where each creature will stand is tried then as it would be put (so the elder and the board know how
  * many there will be) and written in a hidden trigger (LAIRS), and they are put in, with the signs of them, on the day the
  * ground splits (wake, from OverworldStory's event), from that record alone, as the land itself is gone by then:
@@ -72,7 +72,6 @@ final class OverworldCreatures {
     private final OverworldLand l;
     private final int N;
     final List<Lair> lairs = new ArrayList<Lair>();
-    int creatures, eggs;
 
     OverworldCreatures(OverworldLand l) {
         this.l = l;
@@ -81,8 +80,6 @@ final class OverworldCreatures {
 
     /** Puts the lairs in the new level (after the roads and the trees, before the game's decoration). */
     void place(float[] walk) {
-        // In a land with the story the lairs wait, empty, for the day the ground splits (wake).
-        boolean quiet = l.o.story >= 1;
         float most = 0f;
         for (int i = 0; i < walk.length; i++) if (walk[i] < Float.MAX_VALUE && !l.wet(i % N, i / N)) most = Math.max(most, walk[i]);
         for (int w = 0; w < WANTED.length; w++) {
@@ -128,7 +125,7 @@ final class OverworldCreatures {
             boolean sameKind = false;
             for (Lair c : lairs) sameKind |= c.first && c.kind == lair.kind;
             if (pass == 0 && sameKind) continue;
-            lair.count = fill(lair, lair.wanted, 1, quiet);
+            lair.count = plan(lair, lair.wanted, 1);
             lair.filled = true;
             if (lair.count == 0) continue;
             lair.first = true;
@@ -136,38 +133,36 @@ final class OverworldCreatures {
         }
         for (Lair lair : lairs) if (!lair.filled) {
             // The game works a monster's level out from the player's it is given: 1 near the town, up to about 4 far out.
-            lair.count = fill(lair, lair.wanted, 1 + 4 * lair.ring, quiet);
+            lair.count = plan(lair, lair.wanted, 1 + 4 * lair.ring);
             lair.filled = true;
         }
         for (int i = lairs.size() - 1; i >= 0; i--) if (lairs.get(i).count == 0) lairs.remove(i);
-        for (Lair lair : lairs) Main.log(String.format(Locale.ROOT, "  a lair of %d %s in %s at (%d, %d), ring %d, %.0f squares' walk from the town%s%s", lair.count, KINDS[lair.kind][1], lair.place, lair.x, lair.y, lair.ring, lair.walk,
-                lair.first ? ", one of the elder's first" : "", quiet ? ", empty until the ground splits" : ""));
+        for (Lair lair : lairs) Main.log(String.format(Locale.ROOT, "  a lair of %d %s in %s at (%d, %d), ring %d, %.0f squares' walk from the town%s, empty until the ground splits", lair.count, KINDS[lair.kind][1], lair.place, lair.x, lair.y, lair.ring, lair.walk,
+                lair.first ? ", one of the elder's first" : ""));
         l.level.spawnMonsters = false;
-        if (quiet) {
-            Plan plan = new Plan();
-            for (Lair lair : lairs) {
-                Planned p = new Planned();
-                p.id = lair.id;
-                p.kind = lair.kind;
-                p.level = lair.level;
-                p.spots.addAll(lair.spots);
-                p.signs.addAll(lair.signs);
-                plan.lairs.add(p);
-            }
-            Trigger t = new Trigger();
-            t.id = LAIRS;
-            t.triggersId = null;
-            t.hidden = true;
-            t.isSolid = false;
-            t.collision.set(0.01f, 0.01f, 0.01f);
-            t.x = l.townX + 0.5f;
-            t.y = l.townY + 0.5f;
-            t.z = l.townGround - 50f;
-            t.triggerValue = plan.write();
-            l.level.entities.add(t);
-            planIn = l.level;
-            planTrigger = t;
+        Plan plan = new Plan();
+        for (Lair lair : lairs) {
+            Planned p = new Planned();
+            p.id = lair.id;
+            p.kind = lair.kind;
+            p.level = lair.level;
+            p.spots.addAll(lair.spots);
+            p.signs.addAll(lair.signs);
+            plan.lairs.add(p);
         }
+        Trigger t = new Trigger();
+        t.id = LAIRS;
+        t.triggersId = null;
+        t.hidden = true;
+        t.isSolid = false;
+        t.collision.set(0.01f, 0.01f, 0.01f);
+        t.x = l.townX + 0.5f;
+        t.y = l.townY + 0.5f;
+        t.z = l.townGround - 50f;
+        t.triggerValue = plan.write();
+        l.level.entities.add(t);
+        planIn = l.level;
+        planTrigger = t;
     }
 
     /** How many lairs the elder asks to be cleared first. */
@@ -271,12 +266,12 @@ final class OverworldCreatures {
     }
 
     /**
-     * Puts up to n creatures of the lair's kind round its centre, and the signs of them; returns how many were put. The
-     * game works a monster's level out from the player's level it is given (Monster.Init): 1 makes level 1. Dry, each is
-     * only tried where it would stand (the game's own test of a monster's place, which touches nothing in the level) and
-     * neither it nor a sign is put: where they will be is kept in the lair, for the record.
+     * Finds where up to n creatures of the lair's kind will stand round its centre, and the signs of them; returns how
+     * many will. The game works a monster's level out from the player's level it is given (Monster.Init): 1 makes level 1.
+     * Each is only tried where it would stand (the game's own test of a monster's place, which touches nothing in the
+     * level) and neither it nor a sign is put: where they will be is kept in the lair, for the record.
      */
-    private int fill(Lair lair, int n, int playerLevel, boolean dry) {
+    private int plan(Lair lair, int n, int playerLevel) {
         lair.level = playerLevel;
         MonsterManager mm = Game.GetMonsterManager();
         if (mm == null) return 0;
@@ -299,13 +294,10 @@ final class OverworldCreatures {
             m.z = l.level.tiles[l.sq(s[0], s[1])].getFloorHeight(m.x, m.y) + 0.5f;
             m.Init(l.level, playerLevel);
             if (!m.isActive) continue;
-            m.id = lair.id;
-            if (!dry) l.level.SpawnEntity(m);
             used.add(s);
             put++;
         }
         lair.spots.addAll(used);
-        if (!dry) creatures += put;
         // The signs of them: eggs among the spiders, bones where the bats and the eyes are, stones turned up by the worms.
         float h = l.mean(lair.x, lair.y);
         for (int k = 0, signs = 0; k < spots.size() && signs < 3; k++) {
@@ -313,25 +305,14 @@ final class OverworldCreatures {
             boolean taken = false;
             for (int[] u : used) taken |= u[0] == s[0] && u[1] == s[1];
             if (taken || l.roll(s[0], s[1], 340) > 0.55f) continue;
-            float x = s[0] + 0.5f, y = s[1] + 0.5f, g = l.level.tiles[l.sq(s[0], s[1])].getFloorHeight(x, y);
-            if (dry) {
-                if (lair.kind == SLIME) continue;
-                lair.signs.add(s);
-                signs++;
-                continue;
-            }
-            if (lair.kind == SPIDER) {
-                l.prop("Breakables", "Spider_Egg", x, y, g, 0f, false);
-                eggs++;
-            } else if (lair.kind == BAT || lair.kind == EYE || lair.kind == VAMPIRE) l.prop("Clutter", signs == 0 ? "Skull" : "Bones_" + (1 + signs % 2), x, y, g, l.roll(s[0], s[1], 341) * 360f, false);
-            else if (lair.kind == WORM) l.prop("Misc Meshes", "Rock Debris", x, y, g, l.roll(s[0], s[1], 342) * 360f, true);
-            else continue;
+            if (lair.kind == SLIME) continue;
+            lair.signs.add(s);
             signs++;
         }
         return put;
     }
 
-    // ---- the lairs that wait (a land with the story)
+    // ---- the lairs that wait
 
     /** The record of the lairs that wait for the day the ground splits, and the first words of an id that never waits. */
     /** How near a woken player a lair's beast is sent back from (its game sees 17 squares at most). */
@@ -403,7 +384,7 @@ final class OverworldCreatures {
     private static String planText;
     private static Plan planRead;
 
-    /** The record of the lairs that wait, in a land with the story; null in any other. */
+    /** The record of the lairs that wait, null in a level with none. */
     static Plan plan(Level level) {
         if (level == null) return null;
         if (planIn != level) {   // looked for once a level
@@ -530,7 +511,7 @@ final class OverworldCreatures {
      * anywhere under its roof (Monster.tick): a bat, which never chases and is knocked away by every blow, spent its time
      * far over the player's head, out of a blade's reach (the dagger's is 0.45). Kept within what a room gives it: its
      * middle at most FLY over the ground under it, which a blow struck looking level reaches. Once a frame for each
-     * (Things.keepLow), in a land saved before this as well.
+     * (Things.keepLow).
      */
     static void keepLow(Monster m) {
         Level level = Game.instance == null ? null : Game.instance.level;
@@ -700,7 +681,7 @@ final class OverworldCreatures {
         out.append("],\"otherMonsters\":").append(others).append(",\"otherNames\":[");
         for (int i = 0; i < otherNames.size(); i++) out.append(i > 0 ? "," : "").append(DevServer.quote(otherNames.get(i)));
         out.append("],\"spawnMonsters\":").append(level.spawnMonsters);
-        // In a land with the story: the lairs chosen with it, and whether their creatures have come up.
+        // The lairs chosen with it, and whether their creatures have come up.
         Plan plan = plan(level);
         if (plan != null) {
             out.append(",\"woken\":").append(plan.woken).append(",\"waiting\":[");

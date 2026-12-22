@@ -180,8 +180,7 @@ import java.util.concurrent.TimeUnit;
  *   /lost?off=N | far=1                      stands the player N squares from what they lost here (0: on it, taking it);
  *                                            far: at the farthest square walked to from where they are, to fall there
  *   /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]
- *                                            whether this Adventure has the story and where it is (OverworldStory: the
- *                                            land's record, the line on the player, what the land was made with, the
+ *                                            where the story is (OverworldStory: the land's record, the line on the player, the
  *                                            event's step, its looters, the sky and the fog, the quest log's page), and
  *                                            the kit this run's new Adventure was given (OverworldKit); first, outdoors:
  *                                            act=N sets the act (1 to 4), event=1 begins the day the ground splits as the

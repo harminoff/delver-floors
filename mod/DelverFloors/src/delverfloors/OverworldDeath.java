@@ -54,8 +54,7 @@ import java.util.zip.InflaterInputStream;
  *           monsters killed in the places behind the entrances (never a guardian).
  *   safe    Safe Return: the player wakes by that fire with everything they had, and what is killed stays dead.
  *
- * The rule is written on the player as the Adventure begins (seenMessages, saved with them), so an Adventure begun
- * before there was a choice, with nothing written, goes on as One Life. With One Life the land has no fires and nothing
+ * The rule is written on the player as the Adventure begins (seenMessages, saved with them). With One Life the land has no fires and nothing
  * here does anything.
  *
  * The game ends a game in two steps: the frame the player's life is gone it lays them down (Player.die, which drops what

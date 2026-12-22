@@ -91,8 +91,6 @@ from it:
 
 - **It went in first.** Every branch here changes files it changed (`Main`, `OverworldLand`, `Settings`,
   `OverworldLog`, `OverworldOpenings`, `DevServer`), so every thread starts from a `master` that has it.
-- **`Settings.story` is made as `Settings.death` was**: a field of `Overworld` handed to the land as it is made, and a
-  line written on the player beside the death rule's (`OverworldDeath.begin`, where the kit is seen to as well).
 - **The first fight must not end a One Life game unfairly.** The pond's slimes are at level 1, and the looters of the
   event come after the sword, the bow and the potions, three of them at level 1, with the town's fire beside the square.
 - **The elder's first words tell of the fire**, where the land has them: rest there, and it is where you wake.
@@ -110,22 +108,13 @@ from it:
   its number of floors is chosen with that in mind (the finale's to try, with a person playing).
 - **The proofs**: `test-death.ps1` joins `test-overworld.ps1`. The base runs its `own` part (the kit, the story's line on
   the player); the event runs `own` and `floors` (monsters coming back, and not in a place laid to rest); the castle
-  runs a death and a waking by the gate's fire; the finale runs it whole in a story-1 land, a castle among the places.
+  runs a death and a waking by the gate's fire; the finale runs a death in the castle.
 
-## What keeps old games safe
+## Old saved games
 
-**Decided by the user (2026-12-21): the mod is in beta, and an Adventure saved with an older build need not keep working.** The
-handling below (`Settings.story` 0 and the like) is still in the code and is to be taken out by the finale's branch; nothing
-new is written or tested for it.
-
-An Adventure's land is saved by the game and never made again from its seed, and its quests are text in hidden
-triggers. So:
-
-- **`Settings.story`**: 0 for an Adventure saved before this (no such line in its settings), 1 for a new one. Only a
-  land made with 1 has the woodlot, the pond's slimes, the castle's site, the near entrances sealed and the lairs empty.
-- **A record of the story**, a hidden trigger `dfo-story` in the outdoor level: `story 1|act|rested|stage`. No record,
-  no story: every new piece of code asks for it first and leaves an old Adventure as it was.
-- The elder's chain, the board's record and the player's tasks keep their forms. New kinds of task only add.
+Decided by the user (2026-12-21): the mod is in beta, and an Adventure saved with an older build need not keep working. What was
+written to keep one as it was (`Settings.story`, 0 for an old land) is gone: every Adventure has the story, and its record, a
+hidden trigger `dfo-story` in the outdoor level: `story 1|act|rested|stage`.
 
 ## The branches
 
@@ -137,7 +126,7 @@ own ("Carrying it out in T3 Code", below).
 Fixes what was met in play, and cuts the seams the others fill, so they change different files.
 
 - The kit for a new Adventure; fliers kept low outdoors; the elder's first lairs never fliers; the nearest lairs at level 1.
-- `Settings.story`, written with the land; `OverworldStory.java` with the record, `act()`, and empty hooks:
+- `OverworldStory.java` with the record, `act()`, and empty hooks:
   `choresDone`, `event`, `rested(key)`, `ending`; a call each frame; `/story` (the state; `act=N` to set it in a test).
 - Empty `OverworldWood.java` and `OverworldCastle.java`, each called from `OverworldLand.make()` at its place (the
   castle's site right after the town's, the wood before the plants), and `OverworldCastle.stage(n)`, doing nothing yet.
@@ -146,17 +135,13 @@ Fixes what was met in play, and cuts the seams the others fill, so they change d
 - **Done** (2026-12-21; `OVERWORLD.md`, thirteenth step, has what was found and what is weak). What the next threads
   build on:
   - `OverworldLand.make()` calls `OverworldCastle.site(this, walk)` (the walking distances from the town, as the
-    entrances are placed by), `OverworldWood.plant(this)` and `OverworldStory.build(this)`. Each begins by leaving a land
-    without the story alone (`l.o.story < 1`); keep that line.
+    entrances are placed by), `OverworldWood.plant(this)` and `OverworldStory.build(this)`.
   - `OverworldStory.act(game)` is 0 with no story, outdoors by the record and inside a place by the line on the player.
     A changed record is written with `OverworldStory.write(game, record)`, which keeps the player's line in step.
     `OverworldCastle.stage(game, n)` is for `OverworldStory.rested` to call.
   - The kit is `OverworldKit` (a file of its own, not in `OverworldDeath.begin`). The elder's first lairs are
     the land's `creatures.first()`, each filled at level 1; `OverworldCreatures.flies(kind)` says which kinds fly.
-  - `test-overworld.ps1 -Parts`: a new part is its name in `$known` and a block under `if (Want 'name')`; `-Settings
-    'story=0'` makes a land without the story, to prove it is left alone.
-  - A land made with `story=1` on this branch has the record and nothing else of the story. Each thread's land changes
-    from here, so its tests start new games; don't load one saved on an earlier build.
+  - `test-overworld.ps1 -Parts`: a new part is its name in `$known` and a block under `if (Want 'name')`.
 
 ### 1. `feat/adventure-chores` (act 1)
 

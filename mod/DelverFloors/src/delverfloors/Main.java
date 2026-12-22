@@ -394,7 +394,6 @@ public final class Main implements Runnable {
             Escape.installed(game.level);
             if (Overworld.inside(game)) {
                 game.level.needsSaving = true;
-                OverworldQuests.arrived(game, game.level);   // a level made before its thing was (it is marked once put in)
                 // Come in again by the entrance (the game's warp leaves the player where they stood outdoors): put by
                 // the way out, their back to it. One loaded from a save made inside stays where they were.
                 Goal g = Layout.now.goal;
@@ -592,7 +591,7 @@ public final class Main implements Runnable {
             if (warps > 0) log("the player taken off the game's opening warp (" + warps + "), so this is the first level and its door leads out");
             if (outdoors != null) {
                 OverworldDeath.begin(player, settings);
-                OverworldStory.begin(player, settings);
+                OverworldStory.begin(player);
                 OverworldKit.begin(player);
             }
             // The game puts in more monsters as it sets the level going: none of them may wait at a way's end either.

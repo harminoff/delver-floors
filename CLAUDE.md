@@ -113,13 +113,13 @@ was proved with what figures, how to build and run, and what is not done. Read i
 - **The Adventure's story** (`STORY.md`: a plan in five branches; 2026-12-21, not on Steam yet). Its first branch, the base, is
   done: a new Adventure's kit is seen to (`OverworldKit`: a lesser missile wand for the game's random one, and a dagger,
   armour, a health potion and bread there, for a player the game made bare too); fliers outdoors keep within 0.9 of the
-  ground (`OverworldCreatures.keepLow`); the elder's first lairs are never fliers and are at level 1; and a new land carries
-  the story's record (`Settings.story` 1, `OverworldStory`), which an Adventure saved before has not, and is left as it was.
+  ground (`OverworldCreatures.keepLow`); the elder's first lairs are never fliers and are at level 1; and every land carries
+  the story's record (`OverworldStory`). An Adventure saved with an older build need not keep working (the user's word, in beta).
   **The castle outdoors** (`OverworldCastle`; OVERWORLD.md, fifteenth step): a hill kept for it in a new land, old stones,
   `stage(game, n)` raising it out of the ground over 5 seconds, its four wards broken one by one, its gate a way into a
   castle of 6 floors.
 - **The story's first jobs** (2026-12-21, not on Steam yet; `OVERWORLD.md`, fourteenth step): in a
-  story-1 land the elder begins with five jobs (apples, logs, a parcel to the hermit, three slimes at the town's pond, a walk
+  new Adventure the elder begins with five jobs (apples, logs, a parcel to the hermit, three slimes at the town's pond, a walk
   up to the hill), paying bread, a sword, potions, a bow and gold, then his eleven quests as before. One woodlot by the
   town has trees that any blade fells for a log (`OverworldWood`).
 - **The day the ground splits** (2026-12-21, `feat/adventure-event`, not on Steam yet; `OVERWORLD.md`, sixteenth step): a new
@@ -192,8 +192,8 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Overworld.java` | The trial's outdoor level: the entrances (the game's warps), what is behind each (`behind`), coming back out; `/overworld`, `/enter`, `/leave`, `/land`, `/landcheck` (water above its banks, heights and things near a place). `Main.install` puts a level of floors in behind an entrance. |
 | `OverworldLand.java`, `OverworldTown.java` | The outdoor level made from its seed: heights, the town's site, entrances by rings of walking distance and the sealed ones far out, ruins and places of interest with their caches, the kinds of land, roads, trees and props; and the town: streets, houses, the elder and the traders. |
 | `OverworldRegions.java` | The land's regions: a jittered site in each cell of a grid, every square in the region of the nearest (measured from a place moved by noise, so borders wave), each region's kind (the town's meadow, highland under the mountains, the rest shared out by climate) and its own seed for trees, pines and stones. |
-| `OverworldOpenings.java` | The sealed entrances opened as quests are done (rocks taken away, the game's warp put in, the board and the elder's chain told), a finished place fallen in to lead somewhere new, the elder's news; its record in a hidden trigger; `/openings`. In a land with the story the four near the town are shut the same way until the event (`shut`, `openNear`), and the count for the far ones begins there. |
-| `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the elder's first three lairs chosen here (the nearest that don't fly, at level 1); fliers kept within a blade's reach of the ground (`keepLow`); the game's spawner off; `/fliers`. In a land with the story the lairs are chosen with it and filled at the event (`Plan`, `wake`), those near the town held back until the elder has told of it (`hold`). |
+| `OverworldOpenings.java` | The sealed entrances opened as quests are done (rocks taken away, the game's warp put in, the board and the elder's chain told), a finished place fallen in to lead somewhere new, the elder's news; its record in a hidden trigger; `/openings`. The four near the town are shut the same way until the event (`shut`, `openNear`), and the count for the far ones begins there. |
+| `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the elder's first three lairs chosen here (the nearest that don't fly, at level 1); fliers kept within a blade's reach of the ground (`keepLow`); the game's spawner off; `/fliers`. The lairs are chosen with the land and filled at the event (`Plan`, `wake`), those near the town held back until the elder has told of it (`hold`). |
 | `OverworldStory.java` | The Adventure's story (`STORY.md`): its record in a hidden trigger (`story 1|act|rested|stage`) and on the player, `act()`; the day the ground splits (`choresDone`, `event`, `split`, `raid`: shaking, sky, fog, looters), a step at a time and kept in the record; places laid to rest (`rested`); the looters (`watchLooters`, `calm` on a waking); the sky cleared (`ending`, called by nothing but a request yet); `/story` (`event=1` or `2`, `looters=kill`, `rest=K`, `end=1`). |
 | `OverworldKit.java` | What a new Adventure is begun with, seen to in code: the game's random wand swapped for a lesser missile wand, and a dagger, armour, a health potion and bread there, for a player the game made bare too. |
 | `OverworldWood.java` | The story's first jobs in the land: the woodlot (the game's `Breakable` as trees that leave a log), the pond and its slimes (`dfo-lair-pond-at-...`), the five jobs put before the elder's chain (`chores`, `chore(q)`), the place to go and look at (`site`: `dfo-castle-site`, or the nearest place of interest 30 squares' walk off); `/chores`. |
@@ -283,7 +283,7 @@ somewhere else.
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
 .\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
-.\tools\test-overworld.ps1 -Seed S [-Parts land,chores,event,chain,board,save,openings,castle] [-Settings 'story=0'] [-Player bare]  # the outdoor level, its town, quests and entrances (20 minutes whole): starts and stops its own games
+.\tools\test-overworld.ps1 -Seed S [-Parts land,chores,event,chain,board,save,openings,castle] [-Settings 'death=safe'] [-Player bare]  # the outdoor level, its town, quests and entrances (20 minutes whole): starts and stops its own games
 .\tools\test-death.ps1 -Seed S [-Parts own,floors,dying,safe,one] # an Adventure's rules of death (a minute or two a part): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
@@ -716,8 +716,8 @@ Levels:
   function's bare argument `-1` arrives as text, which is not less than 0: write `(-1)`.
 - With the game's clock held (`/clock?scale=0`) sparks stay where they were: a fire just put out still hangs in the air, and
   one just come near has none.
-- A record a later branch will read must be asked for before anything is done with it (`OverworldStory.act` is 0 with no
-  record): an Adventure saved before has no such trigger, and its land is never made again.
+- `OverworldStory.act` is 0 outside an Adventure: inside a place it is read from the player's line, as the outdoor level and its
+  record are not to hand there.
 - The fog (`GlRenderer.fogColor`, `fogStart`, `fogEnd`) and the sky (`GlRenderer.skybox`) are the drawing's own copies of the
   level's, taken only when a level is set to be drawn or marked dirty: set them each frame and they turn smoothly, free. The
   light of the sky on the ground is worked into the pieces of the map and needs them built again. The sky's picture is dimmed
@@ -740,7 +740,7 @@ Levels:
 - `run-test.ps1` goes on with whatever is saved in its slot, whatever `-Seed` and `-Settings` say: to compare two lands, empty
   `test\game\save\<slot>` each time and read back which land it is (`/overworld`'s `things`). Three runs of one saved land once
   passed for a comparison. And a frame rate of 60 exactly is a cap from outside the game: measure again.
-- To prove an old land is left alone, build `master`'s `mod` (from `git archive`) into the test copy, run both, and compare
+- To prove a change leaves the land as it was, build `master`'s `mod` (from `git archive`) into the test copy, run both, and compare
   `/overworld`, `/quests`, `/talk`, `/board` and the picture `/land` makes.
 
 ## Open questions (do not act on these unasked)

@@ -32,10 +32,10 @@ import java.util.Locale;
  *   site key|name|x|y|ring|ground|kind          one line for each sealed entrance, nearest first
  *   news text                                   what the elder will say of the last opening, until he says it
  *
- * In a land with the story (OverworldStory) the four cave mouths near the town are shut as well, in the same way (shut,
+ * Until the story's event (OverworldStory) the four cave mouths near the town are shut as well, in the same way (shut,
  * with the land), until the day the ground splits, when they open together (openNear, from the story's event); and the
- * quests that open the far ones are counted from that day, not from the first job done in the quiet before it. Such a
- * land's record has more:
+ * quests that open the far ones are counted from that day, not from the first job done in the quiet before it. So
+ * the record has more:
  *
  *   openings 1|opened|reformed|from|near        from: the quests done when the near mouths opened; near: 1 once they have
  *   near key|name|x|y|ring|ground|kind          one line for each mouth near the town, nearest first
@@ -52,14 +52,14 @@ final class OverworldOpenings {
         int opened, reformed;
         final List<String[]> sites = new ArrayList<String[]>();
         String news = "";
-        /** A land with the story: the mouths near the town, whether they have opened, and the quests done by then. */
+        /** The mouths near the town, whether they have opened, and the quests done by then. */
         final List<String[]> near = new ArrayList<String[]>();
         boolean nearOpen;
         int from;
 
         String write() {
             StringBuilder out = new StringBuilder("openings 1|").append(opened).append('|').append(reformed);
-            if (!near.isEmpty()) out.append('|').append(from).append('|').append(nearOpen ? 1 : 0);
+            out.append('|').append(from).append('|').append(nearOpen ? 1 : 0);
             for (String[] s : sites) out.append("\nsite ").append(String.join("|", s));
             for (String[] s : near) out.append("\nnear ").append(String.join("|", s));
             if (!news.isEmpty()) out.append("\nnews ").append(news.replace('\n', ' '));
@@ -73,9 +73,9 @@ final class OverworldOpenings {
                 if (line.startsWith("openings ")) {
                     String[] p = line.substring(9).split("\\|", -1);
                     r.opened = Main.number(p[1], 0);
-                    r.reformed = p.length > 2 ? Main.number(p[2], 0) : 0;
-                    r.from = p.length > 4 ? Main.number(p[3], 0) : 0;
-                    r.nearOpen = p.length > 4 && "1".equals(p[4]);
+                    r.reformed = Main.number(p[2], 0);
+                    r.from = Main.number(p[3], 0);
+                    r.nearOpen = "1".equals(p[4]);
                 } else if (line.startsWith("site ") || line.startsWith("near ")) {
                     String[] p = line.substring(5).split("\\|", -1);
                     if (p.length == 7) (line.startsWith("site ") ? r.sites : r.near).add(p);
@@ -84,14 +84,14 @@ final class OverworldOpenings {
             return r;
         }
 
-        /** The quests done for the next opening (since the day the ground split, in a land with the story), or -1 when all are open. */
+        /** The quests done for the next opening (since the day the ground split), or -1 when all are open. */
         int due() {
             return opened >= sites.size() ? -1 : FIRST + EVERY * opened;
         }
 
-        /** Whether the mouths near the town are shut still: a land with the story, before the ground splits. */
+        /** Whether the mouths near the town are shut still: before the ground splits. */
         boolean quiet() {
-            return !near.isEmpty() && !nearOpen;
+            return !nearOpen;
         }
     }
 
@@ -117,7 +117,7 @@ final class OverworldOpenings {
     }
 
     /**
-     * With a land that has the story (OverworldStory.build, last of all): the four mouths near the town shut as the far
+     * With the land (OverworldStory.build, last of all): the four mouths near the town shut as the far
      * ones are. Each one's warp and torches are taken out again and its mouth filled with fallen rock, and it is written
      * in the record, to be opened on the day the ground splits.
      */
@@ -354,7 +354,7 @@ final class OverworldOpenings {
 
     /**
      * /openings[?open=1][&hold=0|1]: the sealed entrances, how many are open, the quests done and due; with open=1, the next
-     * opened now. In a land with the story, the mouths near the town as well (near), whether they are open, and the quests
+     * opened now. The mouths near the town as well (near), whether they are open, and the quests
      * done when they opened (from), which the far ones' count begins at.
      */
     static String info(Game g, boolean openNow, int hold) {

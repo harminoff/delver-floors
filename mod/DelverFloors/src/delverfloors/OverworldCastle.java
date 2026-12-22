@@ -27,7 +27,7 @@ import java.util.Locale;
 
 /**
  * The story's castle outdoors (STORY.md): the hill it rises out of, the castle risen, its four wards broken one by one
- * as places are laid to rest, and its gate. Only a land made with the story has one (Overworld.story).
+ * as places are laid to rest, and its gate.
  *
  * The hill. With the land, a place is chosen on high ground NEAR to FAR squares' walk from the town, dry and big
  * enough for a castle 23 squares across (BIG), or for a keep of 17 (SMALL) where that does not fit. It is made flat, and
@@ -169,7 +169,6 @@ final class OverworldCastle {
     static void site(OverworldLand l, float[] walk) {
         sitedFor = l;
         sited = null;
-        if (l.o.story < 1) return;
         int[] at = null;
         int r = BIG;
         float[] most = limit(l, 1f), least = limit(l, -1f);
@@ -1168,7 +1167,6 @@ final class OverworldCastle {
         for (long seed = first; seed <= last; seed++) {
             Overworld o = new Overworld();
             o.seed = seed;
-            o.story = 1;
             Record c = null;
             try {
                 new OverworldLand(o).make();

@@ -243,7 +243,7 @@ final class OverworldLand {
         level.spawnMonsters = false;   // the game's spawner would bring the level's theme (people) out of nowhere
         level.needsSaving = true;
         level.makeStairsDown = false;
-        // Where the story is (OverworldStory): its record, the quiet of its first act and its sky, in a land made with it.
+        // Where the story is (OverworldStory): its record, the quiet of its first act and its sky.
         OverworldStory.build(this);
         for (int i = 0; i < biome.length; i++) if (level.tiles[i] != null && !level.tiles[i].renderSolid) biomeCount[biome[i]]++;
     }

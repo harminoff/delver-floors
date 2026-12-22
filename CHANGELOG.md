@@ -47,8 +47,7 @@
     fell, under a blue light and marked on the map: walk over them to have them back. Fall again first and they are gone,
     all but quest things. After a rest or a death the monsters below are back, but never a guardian.
   - **Safe Return**: you wake at the last fire you rested by with everything you had, and what you killed stays dead.
-  - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves. An Adventure begun before
-    this stays One Life.
+  - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves.
 - **The Adventure's story begins.** A new Adventure starts on a quiet evening: no beasts in the land, the cave mouths by the
   town shut with fallen rock and the notice board empty. As the last of the elder's first jobs is done, the ground splits. It shakes, the sky turns, the four mouths
   burst open together, the beasts come up, and looters run into the town. See them off, and the elder tells what must be
@@ -80,8 +79,7 @@
 - **On trial too: bridges across rooms and galleries along their walls** (`maze=5`): a bridge spans a hall with the room
   below it, and a gallery climbs inside a room to a balcony that leads out through the far wall or ends at a cache.
 - While the orb is carried, the undead no longer wait in a room because a monster rests at the edge of its doorway.
-- A maze or a castle saved with an older version of the mod is no longer kept as it was, an Adventure's mazes among them:
-  begin a new one.
+- An Adventure, a maze or a castle saved with an older version of the mod is no longer kept as it was: begin a new one.
 - An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
   kill of a kind whose mod has since been switched off takes any monster, and says so.
 

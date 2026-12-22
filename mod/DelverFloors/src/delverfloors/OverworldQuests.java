@@ -32,7 +32,7 @@ import java.util.Random;
  *   slay   slay the guardian at the bottom of a named level of floors (the orb's boss, one of the game's BOSS kind)
  *   fetch  bring back the thing carried off into a named place (the first quests of this trial, kept as the biggest)
  *
- * In a land made with the story (STORY.md) the chain begins with five small jobs of the quiet town, before any lair, which
+ * The chain begins (STORY.md) with five small jobs of the quiet town, before any lair, which
  * teach the game and arm the player: wild apples gathered for bread, logs felled in the woodlot for a sword, a parcel
  * carried to the hermit for two potions, the pond's slimes cleared for a shortbow and its arrows, and a walk up to the hill
  * to look, for gold (OverworldWood.chores). They are the board's gather and deliver given by the elder, a clear of the
@@ -40,9 +40,9 @@ import java.util.Random;
  *
  *   visit  go to a place and come back (OverworldQuestWatch counts it within reach of the place)
  *
- * When the last of them is paid the story is told (OverworldStory.choresDone). A land without the story has none of them.
+ * When the last of them is paid the story is told (OverworldStory.choresDone).
  *
- * The chain begins outdoors: the three lairs of creatures nearest the town on foot (of different kinds where it can, and
+ * After those jobs the chain goes on outdoors: the three lairs of creatures nearest the town on foot (of different kinds where it can, and
  * never of fliers, which a dagger can't fight: OverworldCreatures.first), to be cleared, nearest first. Then every entrance has one small task (the nearest always a kill; the other three a kill, a deep and a slay in an order from
  * the seed) and its fetch. They are given in order of ring, a fetch counted a ring and a half further out than its small
  * task, so each place is first gone into for something small and the fetches come after: the nearest's kill, the next's
@@ -97,15 +97,7 @@ final class OverworldQuests {
         static Quest read(String text) {
             String[] p = text.split("\\|", -1);
             Quest q = new Quest();
-            if (p.length == 3) {
-                // Written before the small tasks (2026-12-17): fetches only, "key|ring|state".
-                q.key = p[0];
-                q.ring = Main.number(p[1], 0);
-                q.state = Main.number(p[2], 0);
-                q.reward = REWARD[Math.max(0, Math.min(REWARD.length - 1, q.ring))];
-                return q;
-            }
-            if (p.length != 7 && p.length != 9) return null;
+            if (p.length != 9) return null;
             q.type = p[0];
             q.key = p[1];
             q.ring = Main.number(p[2], 0);
@@ -113,10 +105,8 @@ final class OverworldQuests {
             q.need = Main.number(p[4], 1);
             q.reward = Main.number(p[5], 0);
             q.what = p[6];
-            if (p.length == 9) {
-                q.item = p[7];
-                q.from = Main.number(p[8], -1);
-            }
+            q.item = p[7];
+            q.from = Main.number(p[8], -1);
             return q;
         }
 
@@ -163,7 +153,7 @@ final class OverworldQuests {
         java.util.Collections.shuffle(small, new Random(Dungeon.mix(o.seed, 75, 0)));
         List<Quest> all = new ArrayList<Quest>();
         List<Float> order = new ArrayList<Float>();
-        // In a land with the story, the first jobs of the quiet town come before everything (none in any other land).
+        // The first jobs of the quiet town come before everything.
         for (Quest chore : OverworldWood.chores(o)) {
             order.add(-20f + all.size());
             all.add(chore);
@@ -226,14 +216,10 @@ final class OverworldQuests {
     static List<Quest> read(Trigger elder) {
         List<Quest> out = new ArrayList<Quest>();
         if (elder == null || elder.triggerValue == null) return out;
-        boolean old = false;
         for (String part : elder.triggerValue.split(";")) {
             Quest q = Quest.read(part);
-            if (q == null) continue;
-            old |= part.split("\\|", -1).length == 3;
-            out.add(q);
+            if (q != null) out.add(q);
         }
-        if (old) out.sort((a, b) -> Integer.compare(a.ring, b.ring));
         return out;
     }
 
@@ -325,14 +311,13 @@ final class OverworldQuests {
 
     /**
      * What the elder says, and does: takes back what was brought and pays for it, pays for the task in hand if it is done,
-     * reminds the player of it if not, and otherwise asks the next of the chain. His first tasks, the lairs by the town,
-     * teach the way of it: each pays a starter gift (a blade, then armour, then potions), and when the last is done he tells
-     * the player of the board, which opens then. His chain goes on beside it.
+     * reminds the player of it if not, and otherwise asks the next of the chain. His first tasks after the ground has split,
+     * the lairs by the town, each pay a starter gift (a blade, then armour, then potions).
      *
-     * In a land with the story (OverworldStory) what he says goes by the act. In the first he gives the jobs of a quiet
-     * town; as the last of those is paid the ground splits (told, OverworldStory.choresDone), and until the looters in the
-     * square are seen off he gives nothing. Then he tells what has happened, and the chain goes on as above, but for the board,
-     * which the day itself has opened; and as both his tasks in a place by the town are paid he says it is laid to rest.
+     * What he says goes by the act (OverworldStory). In the first he gives the jobs of a quiet town; as the last of those is
+     * paid the ground splits (told, OverworldStory.choresDone), and until the looters in the square are seen off he gives
+     * nothing. Then he tells what has happened, and the chain goes on, with the board, which the day itself has opened,
+     * beside it; and as both his tasks in a place by the town are paid he says it is laid to rest.
      */
     static List<String> talk(Game g, Trigger elder) {
         talks++;
@@ -340,7 +325,6 @@ final class OverworldQuests {
         List<Quest> all = read(elder);
         List<String> said = new ArrayList<String>();
         OverworldQuestWatch.Task held = OverworldQuestWatch.held(p);
-        boolean clearPaid = false;
         // A thing brought back is paid for, asked for yet or not.
         for (Quest q : all) {
             int thing = thingOf(q.key);
@@ -365,7 +349,7 @@ final class OverworldQuests {
         }
         // The task in hand, if it is done, is paid for.
         if (asked != null && !FETCH.equals(asked.type)) {
-            if (!asked.same(held)) held = OverworldQuestWatch.hold(p, asked);   // asked, but the player's record lost (a game saved before it was kept)
+            if (!asked.same(held)) held = OverworldQuestWatch.hold(p, asked);   // asked, but not in hand
             if (held.done()) {
                 asked.state = 2;
                 handedIn++;
@@ -376,22 +360,14 @@ final class OverworldQuests {
                 pay(p, asked, said);
                 OverworldLog.done(p, OverworldQuestWatch.HELD, asked);
                 Main.log("outdoors: the elder's " + asked.type + " in " + asked.key + " done (" + held.count + " of " + asked.need + "), " + asked.reward + " gold and " + (asked.item.isEmpty() ? "nothing" : asked.item) + "; the player's gold is now " + p.gold);
-                clearPaid |= CLEAR.equals(asked.type);
                 asked = null;
                 for (Quest q : all) if (q.state == 0 && next == null) next = q;
             }
         }
-        // The story's part, in a land that has one: whether there is a task to give now, or the day itself comes first.
+        // The story's part: whether there is a task to give now, or the day itself comes first.
         int was = OverworldStory.act(g);
-        boolean tasks = was == OverworldStory.NONE || story(g, all, asked, next, said);
+        boolean tasks = story(g, all, asked, next, said);
         boolean told = tasks && was == OverworldStory.SPLIT;
-        // The lairs by the town all cleared (or none to clear): the board is opened to the player.
-        boolean clearsLeft = false;
-        for (Quest q : all) clearsLeft |= CLEAR.equals(q.type) && q.state < 2;
-        if (was == OverworldStory.NONE && !clearsLeft && OverworldBoard.opens(g.level)) {
-            said.add("\"" + (clearPaid ? "You have proved yourself. " : "") + "The townsfolk post their troubles on the board in the square, and each pays in what they have: Bran the smith in blades, Hesk the armourer in armour, Sabine the apothecary in potions, and others. Choose the work that pays in what you need.\"");
-            said.add("\"I will still have tasks for you. The town's keepsakes are still down there.\"");
-        }
         // News of the ground splitting, once.
         String news = OverworldOpenings.news(g.level);
         if (news != null) said.add("\"" + news + "\"");
@@ -413,8 +389,10 @@ final class OverworldQuests {
             for (Quest q : all) first &= q == next || q.state == 0;
             if (told) said.add("\"We begin with what is closest to the town.\"");
             else if (first) {
-                said.add("\"Traveller. Since the ground split and the old ways under the hills opened again, beasts have come up out of them, and the town's keepsakes were carried down with them.\"");
-                said.add("\"I keep what is left of this town's memory. Help us, and we will see you armed. Start with something small.\"");
+                // The first thing he ever says, in a quiet town (with a word on the fires, where the land has them to rest by).
+                said.add("\"A new face. Welcome. It is a quiet town, and there is always work for a willing pair of hands.\"");
+                said.add(!OverworldDeath.wakes(p) ? "\"Start with something small, and we will see you fed and armed.\""
+                        : "\"Start with something small, and we will see you fed and armed. If you are hurt or weary, rest by the fire in the square: it is where you will wake, should the worst happen.\"");
             } else said.add(said.isEmpty() ? "\"I have something else for you.\"" : "\"There is more.\"");
             String why = null;
             if (FETCH.equals(next.type)) {
@@ -457,7 +435,7 @@ final class OverworldQuests {
     }
 
     /**
-     * What the elder says of the story itself, in a land that has one, and what comes of it: the first jobs done, he feels
+     * What the elder says of the story itself, and what comes of it: the first jobs done, he feels
      * the ground shake (told begins the day itself, once his record is written); the looters seen off, he tells what has
      * happened, and where the castle stands; both his tasks in a place by the town paid, it is laid to rest. Whether he
      * has a task to give (or remind of) now. A land with no hill for a castle (about one in 140) has none: there he
@@ -534,8 +512,7 @@ final class OverworldQuests {
     }
 
     /**
-     * After the elder has spoken, for the first jobs of a land with the story: his opening words are a quiet town's (with a
-     * word on the fires, where the land has them to rest by), a parcel lost on the way is given again, what a job in hand
+     * After the elder has spoken, for the first jobs: a parcel lost on the way is given again, what a job in hand
      * needs in the land is seen to, and when the last of the jobs has just been paid the story is told so
      * (OverworldStory.choresDone), once his record is written.
      */
@@ -543,24 +520,13 @@ final class OverworldQuests {
         Quest paid = chorePaid;
         chorePaid = null;
         Quest asked = null;
-        int left = 0, chores = 0, begun = 0;
+        int left = 0;
         for (Quest q : all) {
-            if (q.state > 0) begun++;
             if (!OverworldWood.chore(q)) continue;
-            chores++;
             if (q.state < 2) left++;
             if (q.state == 1) asked = q;
         }
-        if (chores == 0) return;
         if (asked != null) {
-            // The first thing he ever says, in a quiet town: nothing has come up out of the ground yet.
-            for (int i = 0; begun == 1 && i + 1 < said.size(); i++) {
-                if (!said.get(i).startsWith("\"Traveller. Since the ground split")) continue;
-                said.set(i, "\"A new face. Welcome. It is a quiet town, and there is always work for a willing pair of hands.\"");
-                said.set(i + 1, !OverworldDeath.wakes(g.player) ? "\"Start with something small, and we will see you fed and armed.\""
-                        : "\"Start with something small, and we will see you fed and armed. If you are hurt or weary, rest by the fire in the square: it is where you will wake, should the worst happen.\"");
-                break;
-            }
             OverworldQuestWatch.Task held = OverworldQuestWatch.held(g.player);
             if (asked.same(held)) {
                 String again = OverworldQuestWatch.seeTo(g, held);

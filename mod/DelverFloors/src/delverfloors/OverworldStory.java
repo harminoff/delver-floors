@@ -30,13 +30,13 @@ import java.util.Locale;
  *   3  the uproar          the elder's chain; each place laid to rest breaks one of the castle's wards
  *   4  the castle          its gate open, its lord below
  *
- * The quiet is made with the land (build, in a land made with Settings.story): the lairs are chosen and left empty
+ * The quiet is made with the land (build): the lairs are chosen and left empty
  * (OverworldCreatures), the four mouths near the town are filled with fallen rock as the far ones are
  * (OverworldOpenings.shut), the board stays shut, and the sky is the game's evening one (sky2.png).
  *
  * The event takes some seconds (everyFrame): the ground shakes harder and harder, the fog closes in and the sky darkens;
  * then, under a white flash, the ground splits (split): the near mouths open together, the lairs' creatures come up, the
- * sky and its light become the night every Adventure had before there was a story (sky.png), and the castle rises
+ * sky and its light become night (sky.png), and the castle rises
  * (OverworldCastle.stage 0); a little after, three looters are in the town (raid: the game's thieves, at level 1, who
  * leave the player be until they come near or strike one), the elder shouts to arm, and the board opens. How far it has
  * got is in the record, so a game saved in the middle of it goes on from the step it was at.
@@ -53,8 +53,7 @@ import java.util.Locale;
  *                                           step: how far the event has got (0 not begun, 1 shaking, 2 split, 3 the raid, 4 over)
  *                                           ended: 1 once the sky has cleared (the last two left out while both are 0)
  *
- * No record, no story: only a land made with Settings.story has one, so an Adventure saved before there was a story goes
- * on as it was, and everything new asks act() first (0 there). The act is written on the player as well (seenMessages,
+ * The act is written on the player as well (seenMessages,
  * saved with them wherever they are), beside the rule of death, so it can be asked inside a place behind an entrance,
  * where the outdoor level and its record are not to hand, and with it the places laid to rest and their names
  * ("1|act[|key~name,key~name|ended]"); the record is the one that counts, and outdoors the player's line is kept the same.
@@ -104,11 +103,10 @@ final class OverworldStory {
     // ---- the record
 
     /**
-     * With the land, if it is made with the story, once everything else is in it: its record, at the first act, and the
+     * With the land, once everything else is in it: its record, at the first act, and the
      * quiet of that act (the mouths near the town shut, the evening sky; the lairs were left empty as they were chosen).
      */
     static void build(OverworldLand l) {
-        if (l.o.story < 1) return;
         Trigger t = new Trigger();
         t.id = STORY;
         t.triggersId = null;
@@ -135,7 +133,7 @@ final class OverworldStory {
 
     static Trigger trigger(Level level) {
         if (level == null) return null;
-        if (foundIn == level) return found;   // looked for once a level: a land with no story is not gone through every frame
+        if (foundIn == level) return found;   // looked for once a level
         foundIn = level;
         found = null;
         for (int ei = 0; ei < level.entities.size; ei++) {
@@ -145,7 +143,7 @@ final class OverworldStory {
         return found;
     }
 
-    /** The story's record in the outdoor level, or null: no story there. Read, not to be changed (write a changed copy). */
+    /** The story's record in the outdoor level, or null anywhere else. Read, not to be changed (write a changed copy). */
     static Record record(Level level) {
         Trigger t = Overworld.named(level) ? trigger(level) : null;
         if (t == null) return null;
@@ -189,11 +187,10 @@ final class OverworldStory {
 
     // ---- what the rest of the mod asks
 
-    /** A new Adventure: that it has the story, and its first act, written on the player. One without is left with nothing written. */
-    static void begin(Player p, Settings s) {
-        if (s.story < 1) return;
-        p.seenMessages.put(STORY, s.story + "|" + QUIET);
-        Main.log("this Adventure has the story (" + s.story + ")");
+    /** A new Adventure: its first act, written on the player. */
+    static void begin(Player p) {
+        p.seenMessages.put(STORY, "1|" + QUIET);
+        Main.log("this Adventure's story begins");
     }
 
     private static String[] line(Player p) {
@@ -201,14 +198,8 @@ final class OverworldStory {
         return line == null ? new String[0] : line.split("\\|", -1);
     }
 
-    /** Whether this player's Adventure has the story: 0 for one begun before there was one. */
-    static int story(Player p) {
-        String[] f = line(p);
-        return f.length == 0 ? 0 : Math.max(0, Main.number(f[0], 0));
-    }
-
     /**
-     * The act the story is in, 0 where there is none: outdoors by the land's record, inside a place behind an entrance
+     * The act the story is in, 0 outside an Adventure: outdoors by the land's record, inside a place behind an entrance
      * by what is written on the player.
      */
     static int act(Game g) {
@@ -223,10 +214,10 @@ final class OverworldStory {
     /** The act by what is written on the player (the quest log's, which is read anywhere). */
     static int act(Player p) {
         String[] f = line(p);
-        return f.length < 2 || Main.number(f[0], 0) < 1 ? NONE : Math.max(QUIET, Math.min(CASTLE, Main.number(f[1], QUIET)));
+        return f.length < 2 ? NONE : Math.max(QUIET, Math.min(CASTLE, Main.number(f[1], QUIET)));
     }
 
-    /** Sets the act (outdoors, where the record is); false where there is no story. */
+    /** Sets the act (outdoors, where the record is); false anywhere else. */
     static boolean setAct(Game g, int act) {
         Record r = g == null ? null : changing(g.level);
         if (r == null) return false;
@@ -262,7 +253,7 @@ final class OverworldStory {
         return f.length >= 4 && "1".equals(f[3]);
     }
 
-    /** How far the event has got outdoors: 0 before it (and where there is no story), OVER after. */
+    /** How far the event has got outdoors: 0 before it, OVER after. */
     static int step(Level level) {
         Record r = record(level);
         return r == null ? 0 : r.step;
@@ -277,7 +268,7 @@ final class OverworldStory {
     /** Once a frame outdoors (Overworld.everyFrame): the event's turn, the looters watched, the sky's. */
     static void everyFrame(Game g) {
         Record r = record(g.level);
-        if (r == null) return;   // no story in this land
+        if (r == null) return;
         // The game held still (its menu, the quest log, a level gained): the event waits with it.
         boolean held = OverlayManager.instance != null && OverlayManager.instance.shouldPauseGame();
         float dt = held ? 0f : Math.min(0.1f, Gdx.graphics.getDeltaTime());
@@ -326,7 +317,7 @@ final class OverworldStory {
 
     /**
      * The last of the first jobs has been handed in to the elder: the quiet is over, and the ground begins to shake.
-     * Outdoors, once; nothing where there is no story or it is past its first act.
+     * Outdoors, once; nothing past the first act.
      */
     static void choresDone(Game g) {
         Record r = g == null ? null : changing(g.level);
@@ -600,8 +591,8 @@ final class OverworldStory {
     }
 
     /**
-     * The quiet's sky is the game's evening one, blue over a red horizon; the sky after the ground splits is the night
-     * every Adventure had before there was a story (OverworldLand.make's own figures); and at the split itself the fog
+     * The quiet's sky is the game's evening one, blue over a red horizon; the sky after the ground splits is
+     * night (OverworldLand.make's own figures); and at the split itself the fog
      * closes in dark and near (STORM: its light is the colour the sky's picture is dimmed to).
      */
     private static final Look CALM = new Look("sky2.png", new float[] {0.80f, 0.74f, 0.72f}, new float[] {0.32f, 0.27f, 0.44f, 16f, 58f}),
@@ -705,8 +696,8 @@ final class OverworldStory {
     // ---- dev
 
     /**
-     * /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]: whether there is a story here and where it is (the
-     * land's record, the line on the player, what the land was made with), the event's step and clock, the looters, the
+     * /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]: where the story is (the land's record, the
+     * line on the player), the event's step and clock, the looters, the
      * sky and fog as they are drawn, the quest log's page, and the kit this run's new Adventure was given. First, outdoors:
      * act=N sets the act; event=1 begins the event as the last job handed in does (choresDone), event=2 does all that is
      * left of it at once; looters=kill kills them by the game's own blow from the player, looters=turn turns them on the
@@ -743,7 +734,7 @@ final class OverworldStory {
         Record r = record(g.level);
         Trigger t = outdoors ? trigger(g.level) : null;
         StringBuilder out = new StringBuilder("{\"outdoors\":").append(outdoors);
-        out.append(",\"story\":").append(story(g.player)).append(",\"act\":").append(act(g));
+        out.append(",\"act\":").append(act(g));
         out.append(",\"record\":").append(t == null ? "null" : DevServer.quote(String.valueOf(t.triggerValue)));
         out.append(",\"rested\":[");
         for (int i = 0; r != null && i < r.rested.size(); i++) out.append(i > 0 ? "," : "").append(DevServer.quote(r.rested.get(i)));
@@ -751,7 +742,6 @@ final class OverworldStory {
         out.append(",\"step\":").append(r == null ? 0 : r.step).append(",\"ended\":").append(r != null && r.ended).append(String.format(Locale.ROOT, ",\"clock\":%.2f", clock));
         out.append(",\"did\":").append(DevServer.quote(did)).append(",\"said\":").append(DevServer.quote(said));
         out.append(",\"player\":").append(g.player.seenMessages.get(STORY) == null ? "null" : DevServer.quote(g.player.seenMessages.get(STORY)));
-        out.append(",\"madeWith\":").append(outdoors && Layout.now != null && Layout.now.settings != null ? Layout.now.settings.story : -1);
         if (act > 0) out.append(",\"set\":").append(set);
         out.append(",\"restedPlaces\":[");
         List<String[]> places = restedPlaces(g.player);

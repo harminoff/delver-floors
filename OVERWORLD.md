@@ -102,8 +102,8 @@ them back for rewards, and buys and trades outdoors.
   and every level behind an entrance has one by its start.
 - **A stand-in for a quest** (`Overworld.everyFrame`): an orb carried back out is taken from the pack and paid for with
   100 gold, and the game's end of the game, which taking the orb starts, is called off. The chase is off in a level
-  behind an entrance. Since the town, the orb is replaced by the quest's thing (below); the stand-in is kept for games
-  saved before.
+  behind an entrance. Since the town, the orb is replaced by the quest's thing (below); the stand-in is kept for places
+  that keep none.
 
 ### What was found
 
@@ -501,8 +501,7 @@ It shows:
 
 The elder's and the board's records are in the outdoor level, which a level behind an entrance can't read. So the log is
 kept on the player, as the tasks in hand are: what a task says is written when it is given, and a quest done when it is
-paid. Talking to the elder or using the board sets the counts of quests done from their records, so a game saved before
-the log counts the quests done before it, though not their gold or their lines in the list.
+paid. Talking to the elder or using the board sets the counts of quests done from their records.
 
 **What was found.** On seed 9, by dev requests: the log read the elder's first clear and a rescue notice outdoors, then the
 same inside the Old Cellars with the herb-wife found; the clear and the rescue in the list of quests done once paid; the
@@ -727,7 +726,6 @@ It passed on seeds 1 and 9 with no exceptions, and the pictures were looked at:
   the old way is left in the save unused.
 - The far places' rewards are a level or more above the first four's, but the elder's new tasks there pay gold by a
   rule of thumb, not by how deep they are.
-- Gathered things carried in a game saved before this are single things; they still count, but do not stack with new ones.
 - The video the ideas came from could not be read; the three ideas were worked from their names alone.
 
 ## Adventure, and the mod's new name (2026-12-18, tenth step)
@@ -816,7 +814,7 @@ when one is begun (`FloorsMenu.DeathWindow`), and the game's death is stepped in
 
 | Rule | `Settings.death` | A death |
 |---|---|---|
-| One Life | `one` | The game's own: the Adventure and its save are gone. Also what every Adventure begun before this is |
+| One Life | `one` | The game's own: the Adventure and its save are gone. |
 | Lost and Found | `found` | Wake at the last fire rested by. What was carried lies where the player fell |
 | Safe Return | `safe` | Wake at the last fire rested by with everything. What was killed stays dead |
 
@@ -878,25 +876,25 @@ cuts the seams the next three branches fill side by side. A land made now is the
   outdoors flies no more than 0.9 above the ground under it. The game has a wandering flier aim at a height anywhere
   between the floor and the roof, and outdoors the roof is the sky: an aim over 0.9 is changed for one between 0.45 and
   0.9, and a flier that is higher sinks at 2 a second. The ground is the highest under the corners of its body, so one
-  over a crag's edge is not pressed against the rock. In an Adventure saved before, too.
+  over a crag's edge is not pressed against the rock.
 - **The elder's first lairs** are chosen where the lairs are made (`OverworldCreatures.place`, `first()`), no longer by the
   elder (`OverworldQuests.begin`): the three nearest the town by walking that don't fly, of three kinds where there are
   three. Their creatures are at level 1 whatever ring they lie in. Each lair's place is chosen first and the lair filled
   once, at its level, as a monster can't be given a level twice.
-- **`Settings.story`**, made as `Settings.death` was: 0 for an Adventure saved before (its settings have no such line), 1
-  for a new one, written with the land's settings.
+- **`Settings.story`** (gone since the seventeenth step): 0 for an Adventure saved before, 1 for a new one. The mod is in beta,
+  and the user decided that an Adventure saved with an older build need not keep working. Every Adventure has the story now, and
+  what the steps below say of a land without it (`story=0`) is how it was tried then.
 - **The story's record** (`OverworldStory`): a hidden trigger `dfo-story` under the town, `story 1|act|rested|stage` (the
   act, the places laid to rest, how many of the castle's wards are broken), and the act on the player as well
-  (`seenMessages`), to be asked inside a place. `act()` is 0 where there is no record, so an old Adventure is left as it
-  was. The hooks are there and empty (`choresDone`, `event`, `rested(key)`, `ending`), with a call each frame.
+  (`seenMessages`), to be asked inside a place. The hooks are there and empty (`choresDone`, `event`, `rested(key)`, `ending`), with a call each frame.
 - **Two empty files for the branches to come**: `OverworldWood.plant` (called before the plants are put in) and
   `OverworldCastle.site` (right after the town's site is chosen) with `OverworldCastle.stage`. Each is one line in
-  `OverworldLand.make()`, and does nothing in a land without the story.
+  `OverworldLand.make()`.
 - **Requests**: `/story` (the record, the line on the player, what the land was made with, the kit given and what the
   player has of it; `act=N` sets the act), `/fliers` (each flier outdoors and how high it is over the ground; `low=0`
   lets them fly as the game has them, to compare). `/overworld` gives each lair's levels.
 - **`test-overworld.ps1` in parts**: `-Parts land,chain,board,save,openings` (all of them with none named), `-Settings`
-  for an Adventure's settings (`story=0`), `-Player bare` for the player of a slot never played in. A part run alone
+  for an Adventure's settings (`death=safe`), `-Player bare` for the player of a slot never played in. A part run alone
   sees to what it needs: the board opened by request, a sealed way opened by request, and its figures say so. A part's
   figures go to `overworld-<seed>-<parts>.json`. A new part is a name in `$known` and a block under `if (Want 'name')`.
 
@@ -938,8 +936,7 @@ One PC, no frame cap, without Delver HD. Every picture was looked at.
 
 ## The first jobs: apples, logs, a parcel, the pond and the hill (2026-12-21, fourteenth step)
 
-The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five small jobs from the elder before his chain,
-in a land made with the story (`Settings.story` 1). A land without it has none of what follows and keeps its chain.
+The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five small jobs from the elder before his chain.
 
 ### What it is
 
@@ -1007,7 +1004,7 @@ short lines.
 
 The story's third branch, `feat/adventure-castle` (`STORY.md`). A new Adventure's land keeps a hill for the castle that comes
 up at the second act; until then old stones stand on it. The day the ground splits (the next step) calls for it.
-All of it is `OverworldCastle`. A land made without the story is left as it was.
+All of it is `OverworldCastle`.
 
 ### What it is
 
@@ -1087,8 +1084,7 @@ pond keep off the hill and its track. The whole pass came with the event (the ne
 ## The day the ground split (2026-12-21, sixteenth step)
 
 The fourth branch of `STORY.md`, `feat/adventure-event`: acts 2 and 3, joined with the first jobs and the castle. The Adventure told of a split that had already
-happened; now a new one begins before it, and the player sees it. Only a land made with the story (`Settings.story` 1) has
-any of this. All of it is the game's own monsters, skies and sounds.
+happened; now a new one begins before it, and the player sees it. All of it is the game's own monsters, skies and sounds.
 
 ### What it is
 
@@ -1113,7 +1109,7 @@ any of this. All of it is the game's own monsters, skies and sounds.
   the elder and the screen say so, `OverworldCastle.stage` is called with the count (a ward breaks, at the fourth the gate opens), and with Lost and Found its monsters
   are no longer brought back by a rest (`OverworldDeath.roster` lets its list go). The fourth begins act 4: he says that
   the castle's gate is open, and gives no task there yet (the finale's).
-- **A Story page** in the quest log, the fourth, only in a land with the story: what has happened, and the places laid to rest.
+- **A Story page** in the quest log, the fourth: what has happened, and the places laid to rest.
 - **The far entrances** count quests from the event on, so the first act's jobs do not open one.
 - **A land with no hill** (about one in 140) has no castle, and nothing waits for one: the day comes as in any other, the fifth job
   goes to the nearest place of interest, the elder speaks of four places to be laid to rest and of no castle or wards, each place at rest is
@@ -1189,7 +1185,7 @@ don't count**: 524 a second before and 493 after on seed 9, 545 and 490 on seed 
 - **A looter that wanders off** more than 24 squares from the town is no longer waited for, and is still about.
 - **Beasts held back** are held for as long as the elder is not spoken to: a player who walks off first finds the lairs near
   the town tame until one of their beasts is struck.
-- **Followers are sent home only on a waking**, and only in a land with the story. A lair near the town still sees a
+- **Followers are sent home only on a waking**. A lair near the town still sees a
   player in the square after the telling, as it did before.
 - **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), a controller, One Life through the raid with a person playing,
   Safe Return in the raid. Co-op has no Adventure.

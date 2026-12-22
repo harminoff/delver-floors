@@ -97,8 +97,8 @@ final class OverworldBoard {
     static final class Record {
         int posted, paid, rescued, tx, ty;
         float ground;
-        /** Whether the elder has sent the player to the board yet; until then it shows no notices. Old boards were open. */
-        boolean open = true;
+        /** Whether the elder has sent the player to the board yet; until then it shows no notices. */
+        boolean open;
         /** id, kind, ring, how many it began with. */
         final List<String[]> lairs = new ArrayList<String[]>();
         /** id ("dfo-ground-N-at-X-Y-PLACE"), what lies there (LYING), ring. */
@@ -128,7 +128,7 @@ final class OverworldBoard {
         }
 
         static Record read(String text) {
-            if (text == null || !text.startsWith("board 1|") && !text.startsWith("board 2|")) return null;
+            if (text == null || !text.startsWith("board 2|")) return null;
             Record r = new Record();
             for (String line : text.split("\n")) {
                 int space = line.indexOf(' ');
@@ -141,8 +141,8 @@ final class OverworldBoard {
                     r.rescued = Main.number(p[3], 0);
                     r.tx = Main.number(p[4], 0);
                     r.ty = Main.number(p[5], 0);
-                    r.ground = p.length > 6 ? Float.parseFloat(p[6]) : 0f;
-                    r.open = p.length <= 7 || !"0".equals(p[7]);
+                    r.ground = Float.parseFloat(p[6]);
+                    r.open = "1".equals(p[7]);
                 } else if (name.equals("notices")) {
                     String[] p = rest.split("~", -1);
                     for (int k = 0; k < SLOTS && k < p.length; k++) r.notices[k] = p[k].equals("-") ? null : OverworldQuests.Quest.read(p[k]);
@@ -201,7 +201,6 @@ final class OverworldBoard {
     static void build(OverworldLand l, float[] walk) {
         Overworld o = l.o;
         Record r = new Record();
-        r.open = false;
         r.tx = l.townX;
         r.ty = l.townY;
         r.ground = l.townGround;
@@ -565,10 +564,6 @@ final class OverworldBoard {
         for (int k = 0; k < SLOTS; k++) {
             OverworldQuests.Quest q = r.notices[k];
             if (q == null || q.state != 0) continue;
-            if (q.from < 0) {
-                q.from = poster(r, q, new Random(Dungeon.mix(seed, 94, r.posted * 7 + k)));
-                changed = true;
-            }
             OverworldRewards.Reward had = q.reward();
             boolean stale = q.item.isEmpty() || NOTHING.equals(q.item);
             if (had != null) {
@@ -603,7 +598,7 @@ final class OverworldBoard {
         return gold(q) + " gold" + (r == null ? "" : " and " + OverworldRewards.name(r));
     }
 
-    /** "Bran the smith": who put a notice up, or "" for the elder's and an old notice's. */
+    /** "Bran the smith": who put a notice up, or "" for the elder's. */
     static String poster(OverworldQuests.Quest q) {
         return q.from >= 0 && q.from < OverworldRewards.POSTERS.length ? OverworldRewards.POSTERS[q.from][0] : "";
     }
@@ -1069,7 +1064,7 @@ final class OverworldBoard {
         }
         if (q.state == 1) {
             if (held == null || !q.same(held)) {
-                // Taken, but not in hand (a game saved before it was kept): back up on the board.
+                // Taken, but not in hand: back up on the board.
                 q.state = 0;
                 said.add("The notice is back on the board.");
             } else if (DELIVER.equals(q.type)) {

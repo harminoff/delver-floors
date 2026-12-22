@@ -32,17 +32,13 @@ import java.util.Locale;
  *   dfo-maze-FLOORS-SEED-THING      a level of floors of ours, put in where the game's warp arrives (Main.install), saved
  *   dfo-pit-FLOORS-SEED-THING       under that travel path with its layout beside it, and left by its way out (the game's
  *   dfo-dungeon-FLOORS-SEED-THING   exit door leads back along a travel path instead of ending the game)
- *
- * Outdoor levels made before the town (2026-12-17) have no last number: no thing is put in behind their entrances.
  */
 final class Overworld {
     static final String STYLE = "overworld", NAME = "Adventure", KEY = "dfo-";
-    /** The name the outdoor level had before it was called an Adventure (games saved then). */
-    static final String OLD_NAME = "Custom Game: Outdoors";
 
-    /** Whether a level is the outdoor level, by its name (now or as it was). */
+    /** Whether a level is the outdoor level, by its name. */
     static boolean named(Level level) {
-        return level != null && (NAME.equals(level.levelName) || OLD_NAME.equals(level.levelName));
+        return level != null && NAME.equals(level.levelName);
     }
     /** Squares a side (10 of the game's pieces of 17), and how many at the edge are left solid. */
     static final int SIZE = 170, EDGE = 3;
@@ -65,8 +61,6 @@ final class Overworld {
     float startX, startY;
     /** What a death is in it (OverworldDeath): with any but One Life, it has fires to rest by. */
     String death = OverworldDeath.ONE;
-    /** Whether it has the story (Settings.story, OverworldStory): 0 for a land made as they were before it. */
-    int story;
     final List<Entrance> entrances = new ArrayList<Entrance>();
     int trees, decorated;
     long builtMs;
@@ -98,8 +92,7 @@ final class Overworld {
         s.seed = Settings.seedOf(p[3]);
         s.seedFixed = true;
         s.chase = 0;   // the orb is something to bring back, not the end of the game
-        // A maze is laid in thin layers. Only a new one: a maze already gone into is loaded with the way it was laid
-        // (ThingsSave), as are those of an Adventure begun before.
+        // A maze is laid in thin layers.
         if (Settings.MAZE.equals(s.style)) s.maze = Settings.LAYERED;
         s.tidy();
         return s;
@@ -112,7 +105,6 @@ final class Overworld {
         Overworld o = new Overworld();
         o.seed = settings.seed;
         o.death = settings.death;
-        o.story = settings.story;
         o.land = new OverworldLand(o);
         o.land.make();
         o.layout = new Layout(new int[] {0}, new int[] {0}, new int[] {SIZE}, new int[] {SIZE}, new float[0], new float[0]);
@@ -125,7 +117,6 @@ final class Overworld {
         s.seed = o.seed;
         s.seedFixed = true;
         s.death = o.death;
-        s.story = o.story;
         o.layout.settings = s;
         o.builtMs = (System.nanoTime() - began) / 1000000L;
         OverworldLand l = o.land;
@@ -165,7 +156,7 @@ final class Overworld {
     static void everyFrame(Game g) {
         if (Layout.now == null || !STYLE.equals(Layout.now.kind) || g.level == null || g.player == null) return;   // none on the main menu
         Player p = g.player;
-        // Only our creatures outdoors: the game's spawner (on in games saved before them) brings people of the level's theme.
+        // Only our creatures outdoors: the game's spawner brings people of the level's theme.
         if (g.level.spawnMonsters) g.level.spawnMonsters = false;
         OverworldQuests.everyFrame(g);
         OverworldBoard.everyFrame(g);
@@ -289,7 +280,6 @@ final class Overworld {
             int k = 0;
             for (Entity e : level.entities) if (e instanceof com.interrupt.dungeoneer.entities.triggers.TriggeredShop && e.id != null && e.id.startsWith(OverworldQuests.SHOP)) out.append(k++ > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"who\":%s,\"at\":[%.1f,%.1f]}", DevServer.quote(e.id.substring(OverworldQuests.SHOP.length())), e.x, e.y));
             out.append("]");
-            if (last.creatures != null) out.append(",\"creatures\":").append(last.creatures.creatures).append(",\"eggs\":").append(last.creatures.eggs);
         }
         if (outdoors) out.append(",\"beasts\":").append(OverworldCreatures.json(level));
         if (outdoors && OverworldBoard.board(level) != null) out.append(",\"noticeBoard\":").append(OverworldBoard.info(g));

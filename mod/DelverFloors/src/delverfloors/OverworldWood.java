@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 /**
- * What the land has for the story's first jobs (STORY.md, "The first jobs"), in a land made with the story only:
+ * What the land has for the story's first jobs (STORY.md, "The first jobs"):
  *
  *   the woodlot   a stand of trees by the town that a blade can fell, each leaving a log. A tree of the land is a plain
  *                 model that takes no turn; these are the game's Breakable (its crates and barrels), which takes one every
@@ -68,9 +68,8 @@ final class OverworldWood {
 
     // ---- making, with the land
 
-    /** The woodlot and the pond, before any other tree is put. A land without the story is left alone. */
+    /** The woodlot and the pond, before any other tree is put. */
     static void plant(OverworldLand l) {
-        if (l.o.story < 1) return;
         Made m = new Made();
         m.land = l;
         m.walk = walk(l);
@@ -268,15 +267,15 @@ final class OverworldWood {
     // ---- the chores, with the elder's chain
 
     /**
-     * The first jobs of a land with the story, in the order they are given, for the elder's chain (OverworldQuests.begin):
+     * The first jobs, in the order they are given, for the elder's chain (OverworldQuests.begin):
      * apples for bread, logs for a sword, a parcel to the hermit for two potions, the pond's slimes for a shortbow and its
-     * arrows, a walk up to the hill for gold; each pays gold as well. None in a land without the story, or before the
+     * arrows, a walk up to the hill for gold; each pays gold as well. None before the
      * lairs are in (the chain is written twice as the land is made). What each needs in the land is settled here, once.
      */
     static List<OverworldQuests.Quest> chores(Overworld o) {
         List<OverworldQuests.Quest> none = new ArrayList<OverworldQuests.Quest>();
         Made m = made;
-        if (o == null || o.story < 1 || m == null || m.land != o.land || o.creatures == null) return none;
+        if (o == null || m == null || m.land != o.land || o.creatures == null) return none;
         if (m.settled) return m.chores;
         m.settled = true;
         OverworldLand l = m.land;
