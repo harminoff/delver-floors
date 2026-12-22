@@ -1194,5 +1194,5 @@ don't count**: 524 a second before and 493 after on seed 9, 545 and 490 on seed 
 - **An Adventure begun on the base's build** (a record at act 1, open mouths, full lairs) was not tried.
 - **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), a controller, One Life through the raid with a person playing,
   Safe Return in the raid. Co-op has no Adventure.
-- One picture (seed 9, the pack left in the game's own dungeon) shows a "GFX ERROR" square behind the pack, a blank of one of the
-  game's picture sheets. It was seen once in three runs, on a floor that differs from start to start, and its cause was not found.
+- The "GFX ERROR" square behind the pack left in the game's own dungeon was the elder's Blue Gem: its picture number, and the
+  Silver Candlestick's, were 8 too high (a row of the game's items), so one was a blank and the other a shield. Mended (93 and 90).
