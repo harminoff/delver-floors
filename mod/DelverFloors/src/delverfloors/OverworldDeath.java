@@ -836,8 +836,9 @@ final class OverworldDeath {
     private static String rosterSaid = "";
 
     /**
-     * Some frames after arriving behind an entrance, with Lost and Found: the first time, its monsters are written down;
-     * after a rest or a death since, those missing are put back where they first stood, each on a place no living one of
+     * Some frames after arriving behind an entrance, with Lost and Found: the first time, its monsters are written down (45
+     * frames in, once those a quest puts in are there, OverworldQuestWatch: left out of the list, they were later taken for
+     * the dead ones of their kind, which then stayed dead); after a rest or a death since, those missing are put back where they first stood, each on a place no living one of
      * its kind answers for. Never a guardian (one of the game's bosses): it is slain once.
      */
     private static void roster(Game g) {
@@ -846,7 +847,8 @@ final class OverworldDeath {
             rosterFrames = 0;
             rosterSaid = "";
         }
-        if (++rosterFrames != 20) return;
+        rosterFrames++;
+        if (rosterFrames != 20 && rosterFrames != 45) return;
         Level level = g.level;
         int turn = turnOf(g.player);
         Trigger mark = null;
@@ -857,7 +859,9 @@ final class OverworldDeath {
             if (e instanceof Trigger && ROSTER.equals(e.id)) mark = (Trigger) e;
             if (e instanceof Monster && e.isActive && ((Monster) e).hp > 0 && !bosses.contains(((Monster) e).name)) living.add((Monster) e);
         }
-        if (OverworldStory.atRest(g.player, g.player.getCurrentTravelKey())) {
+        boolean atRest = OverworldStory.atRest(g.player, g.player.getCurrentTravelKey());
+        if (rosterFrames != (mark == null && !atRest ? 45 : 20)) return;
+        if (atRest) {
             // A place laid to rest (the story's): its monsters stay dead, and the list of them is let go.
             if (mark != null) {
                 mark.isActive = false;

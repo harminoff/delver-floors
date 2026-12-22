@@ -12,6 +12,9 @@
 #            things, the rest is gone.
 #   dying    the game saved and closed while the player lies dying: started again, they wake by the fire, nothing taken twice.
 #   safe     Safe Return: woken by the town's fire (none rested at) with everything, and what was killed still dead.
+#   castle   the story's castle: a fall at the bottom of it with the elder's last task in hand; woken by the fire at its
+#            gate, the task still in hand, what was killed there back; its lord slain, a rest: none is back, twice; the story
+#            ended, and a fall in the land after a rest in the castle's court: woken by the fire there.
 #   one      One Life: no fires, and a death ends the game and deletes its save, as before there was a choice.
 #
 # Figures go to test\shots\death-<seed>.json, pictures beside it (death<seed>-*.png). A passing run is the figures, no
@@ -22,7 +25,7 @@ param(
     [string]$Seed = '9',
     [int]$Port = 47830,
     [int]$Slot = 6,
-    [string]$Parts = 'own,floors,dying,safe,one'
+    [string]$Parts = 'own,floors,dying,safe,castle,one'
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -148,7 +151,11 @@ try {
         $r.own = [ordered]@{ place = $d.lost.place; monsters = $in.monsters; written = $d0.monsters; afterKills = $after; back = $d2.monsters; monstersAgain = $in2.monsters; lost = $d.lost; packBefore = $before.pack; packAfter = $d4.pack; expBefore = $before.exp; expAfter = $d4.exp }
         # Laid to rest: monsters killed, the place left and laid to rest, a rest by the fire; in again, none is back, twice.
         # The deaths with the log leave the player outdoors, so in again first: killed there, they would be a lair's.
-        $full = (Go-In 0).monsters
+        # (Those missing are put back as the player comes in, a few frames after: counted only once that is done.)
+        $first = (Go-In 0).monsters
+        Start-Sleep 2
+        $backFirst = (Ask '/death').monsters
+        $full = (Ask '/overworld').monsters
         $k = Ask '/questkill?n=3&kind=any'
         Start-Sleep 1
         Ask '/overlays?clear=1' | Out-Null
@@ -159,7 +166,7 @@ try {
         for ($i = 0; $i -lt 60 -and -not (Ask '/overworld').outdoors; $i++) { Start-Sleep -Milliseconds 500 }
         Start-Sleep 1
         $laid = Ask '/story?rest=0'
-        $r.atRest = [ordered]@{ laid = $laid.did; full = $full; killed = $k.killed; left = $left; again = @() }
+        $r.atRest = [ordered]@{ laid = $laid.did; asCountedAtOnce = $first; broughtBack = $backFirst; full = $full; killed = $k.killed; left = $left; again = @() }
         foreach ($time in 1, 2) {
             $turn = (Ask '/rest?n=1').turn
             Start-Sleep 1
@@ -243,7 +250,6 @@ try {
         Ask '/place?floor=0&x=99.5&y=92.5' | Out-Null
         Start-Sleep 1
         $two = Fall 5 0
-        $keepsakes = 'Elder''s Lantern', 'Silver Candlestick', 'Faded Map', 'Sealed Letter'
         $had = @($one.lost.things)
         Check ($two.lost.gold -eq 5 -and $one.lost.gold -eq 77) 'a second death did not leave the new gold alone'
         Check ($two.lost.things.Count -ge 1 -and $two.lost.things.Count -lt $had.Count) 'a second death did not leave only what a quest asks for'
@@ -286,6 +292,69 @@ try {
         $again = Go-In 1
         Check ($again.monsters -le $left) "safe: what was killed is back ($left left, $($again.monsters) now)"
         $r.safe = [ordered]@{ monsters = $in.monsters; left = $left; again = $again.monsters; pack = $d.pack }
+        Stop-Game
+    }
+    if ('castle' -in $want) {
+        Start-Game 'found' -Fresh
+        Day-Done
+        foreach ($n in 0..3) { Ask "/story?rest=$n" | Out-Null }
+        Start-Sleep 1
+        $asked = (Ask '/talk').held
+        $k = Ask '/keep'
+        Check ($asked.type -eq 'slay' -and $asked.key -eq $k.key) "castle: the last task was not given ($($asked | ConvertTo-Json -Compress))"
+        function Fire($id) { [array]::IndexOf(@((Ask '/death').fires | ForEach-Object { $_.id }), $id) }
+        function Out-Again { Ask '/overlays?clear=1' | Out-Null; Ask '/leave' | Out-Null; for ($i = 0; $i -lt 60 -and -not (Ask '/overworld').outdoors; $i++) { Start-Sleep -Milliseconds 500 }; Start-Sleep 1 }
+        Ask "/rest?n=$(Fire 'dfo-fire-castle')" | Out-Null
+        Start-Sleep 1
+        # Four of the dead killed, and a fall at the bottom, by the lord.
+        $in = Go-In $k.entrance
+        $k1 = Ask '/questkill?n=4&kind=any'
+        Start-Sleep 1
+        $left = (Ask '/overworld').monsters
+        Ask '/questdeep' | Out-Null
+        Start-Sleep 1
+        $d = Fall 50 0
+        Check-Woken $d 'dfo-fire-castle' 'castle'
+        Ask "/shot?name=death$Seed-castle-woken&frames=60" | Out-Null
+        $held = (Ask '/quests').held
+        Check ($d.lost.key -eq $k.key -and $d.lost.gold -eq 50) 'castle: what was lost does not lie in the castle'
+        Check ($held.type -eq 'slay' -and $held.key -eq $k.key -and -not $held.done) 'castle: the last task was not kept through the death'
+        $again = Go-In $k.entrance
+        Start-Sleep 2
+        $back = (Ask '/death').monsters
+        $full = (Ask '/overworld').monsters
+        $bosses = @((Ask '/boss').bosses)
+        Check ($back -match '^(\d+) brought back of (\d+) missing' -and [int]$Matches[2] -ge 4 -and [int]$Matches[1] -ge [int]$Matches[2] - 1 -and $bosses.Count -eq 1 -and $bosses[0].maxHp -ge 100) "castle: the dead are not back, or their lord not as he was: $back, $($bosses.Count) lords"
+        # The lord slain, and three more: a rest brings none back.
+        $s = Ask '/questkill?n=1&kind=boss'
+        Ask '/questkill?n=3&kind=any' | Out-Null
+        Start-Sleep 1
+        Check $s.held.done 'castle: the lord slain was not the task done'
+        $slain = (Ask '/overworld').monsters
+        $r.castle = [ordered]@{ monsters = $in.monsters; leftAfterFour = $left; back = $back; full = $full; afterTheLord = $slain; again = @() }
+        Out-Again
+        foreach ($time in 1, 2) {
+            Ask "/rest?n=$(Fire 'dfo-fire-castle')" | Out-Null
+            Start-Sleep 1
+            $in3 = Go-In $k.entrance
+            Start-Sleep 2
+            $m = (Ask '/overworld').monsters; $said = (Ask '/death').monsters
+            $r.castle.again += "$m monsters, $said"
+            Check ($m -le $slain -and $said -like 'laid to rest: none brought back*' -and -not @((Ask '/boss').bosses | Where-Object { $_.active -and $_.hp -gt 0 }).Count) "castle: the dead are back with their lord slain ($slain left, $m now, $said)"
+            Out-Again
+            # The second time the elder has been told: the story has ended.
+            if ($time -eq 1) { $t = Ask '/talk'; Start-Sleep 3; Ask '/overlays?clear=1' | Out-Null; Check ((Ask '/story').ended -and $t.said -match 'fire in its court') 'castle: the story did not end, or no fire was told of' }
+        }
+        # The fire in its court: rested by, and woken by.
+        Ask "/rest?n=$(Fire 'dfo-fire-court')" | Out-Null
+        Start-Sleep 1
+        Ask "/shot?name=death$Seed-court-rest&frames=60" | Out-Null
+        Ask '/place?floor=0&x=120.5&y=40.5' | Out-Null
+        Start-Sleep 1
+        $d = Fall 9 0
+        Check-Woken $d 'dfo-fire-court' 'the court'
+        Ask "/shot?name=death$Seed-court-woken&frames=60" | Out-Null
+        $r.castle.court = [ordered]@{ rested = $d.rested; at = (Ask '/overworld').player }
         Stop-Game
     }
     if ('one' -in $want) {

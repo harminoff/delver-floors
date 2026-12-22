@@ -230,6 +230,8 @@ final class Overworld {
             for (int i = 0; i < list.size; i++) {
                 Entity e = list.get(i);
                 if (e instanceof com.interrupt.dungeoneer.entities.Monster) {
+                    // (One killed far off is taken out only when the player comes near: it is dead all the same.)
+                    if (((com.interrupt.dungeoneer.entities.Monster) e).hp <= 0) continue;
                     monsters++;
                     String n = String.valueOf(((com.interrupt.dungeoneer.entities.Monster) e).name);
                     monsterKinds.put(n, monsterKinds.containsKey(n) ? monsterKinds.get(n) + 1 : 1);

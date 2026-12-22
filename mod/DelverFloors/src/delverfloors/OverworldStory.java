@@ -489,7 +489,7 @@ final class OverworldStory {
                 : "The old places by the town are laid to rest, and nothing rose from the hills. The ground is still, for the first time since the day it split."));
         lines.add((castle ? "In the town they take the shutters down. Some go up the hill with torches, and by nightfall there are lights in the castle." : "In the town they take the shutters down, and the lantern is lit at the gate.")
                 + " You came here a stranger, looking for work.");
-        lines.add(quests + " quests done" + (falls > 0 ? ", and " + (falls == 1 ? "one fall" : falls + " falls") + " got up from" : "") + ". They will tell of it here for a hundred years.");
+        lines.add(quests + (quests == 1 ? " quest done" : " quests done") + (falls > 0 ? ", and " + (falls == 1 ? "one fall" : falls + " falls") + " got up from" : "") + ". They will tell of it here for a hundred years.");
         lines.add("The land is open to you still: the board has its notices, and the far ways go deeper.");
         cardSaid = lines.toString(" / ");
         Main.log("the ending's card: " + cardSaid);

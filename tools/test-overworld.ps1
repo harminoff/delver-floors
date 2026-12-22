@@ -32,6 +32,11 @@
 #             again from one made with the looters about; the looters, what the elder says, the mouths opened and gone
 #             into, the lairs filled, the board open; four places laid to rest and the ending, by hand, not kept
 #   chain     the elder's chain from its first word to its last (its first lairs walkers at level 1), and the rewards' sweep
+#   ending    the elder's last task, given as the castle's gate opens (kept over a save outdoors): the castle gone into, its
+#             people the game's dead, its lord looked at and slain, saved and loaded there; the elder told, the sky
+#             clearing, the ending's card, the castle the town's (pictured before and after, walked into, its folk and
+#             lights), all of it over a save and a start again, and a notice taken after it. The parts after it (the board,
+#             the save, the openings) are then run in a land whose story has ended
 #   board     the notice board, its window, every kind of notice, and the quest log
 #   save      into the maze, saved there, the game started again and left from the loaded save
 #   openings  the sealed entrances let go, the first gone into, and all of it over a save outdoors
@@ -63,7 +68,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
-$known = 'land', 'chores', 'event', 'chain', 'board', 'save', 'openings', 'castle'
+$known = 'land', 'chores', 'event', 'chain', 'ending', 'board', 'save', 'openings', 'castle'
 # (Run with powershell -File, a list arrives as one string: split here.)
 $want = @($Parts -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
 foreach ($p in $want) { if ($p -notin $known) { throw "no such part: $p (the parts are $($known -join ', '))" } }
@@ -681,6 +686,7 @@ try {
     Ask '/questlog?shut=1&tab=current' | Out-Null
     Ask '/story?end=1' | Out-Null
     Start-Sleep 9
+    Clear-Screens   # the ending's card
     $s8 = Ask '/story'
     $ev.ending = [ordered]@{ record = $s8.record; sky = $s8.sky; page = $s8.page }
     if (-not $s8.ended -or $s8.sky.picture -ne 'sky2.png' -or [Math]::Abs($s8.sky.drawnFog[0] - 0.32) -gt 0.01) { $fail += 'the sky did not clear at the ending' }
@@ -900,14 +906,15 @@ try {
     }
     $q = Ask '/quests'
     $r.quests = $q.quests | Select-Object type, key, state, need, reward, what; $r.gold = $q.gold; $r.paid = $paidAll
-    $sum = ($q.quests | Where-Object { $choreKeys -notcontains $_.key } | Measure-Object reward -Sum).Sum   # the first jobs were paid before
-    if ($q.gold -ne $goldBefore + $sum -or @($q.quests | Where-Object { $_.state -ne 2 }).Count -or $q.held) { $fail += "the chain was not all done and paid for ($($q.gold) gold, wanted $($goldBefore + $sum))" }
+    $castleKey = (Ask '/keep').key
+    $sum = ($q.quests | Where-Object { $choreKeys -notcontains $_.key -and $_.key -ne $castleKey } | Measure-Object reward -Sum).Sum   # the first jobs were paid before, the last task is not done yet
+    if ($q.gold -ne $goldBefore + $sum -or @($q.quests | Where-Object { $_.state -ne 2 -and $_.key -ne $castleKey }).Count -or $q.held.key -ne $castleKey) { $fail += "the chain was not all done and paid for ($($q.gold) gold, wanted $($goldBefore + $sum))" }
     $r.lastWord = (Ask '/talk').said
     # Each place by the town laid to rest as the second of its quests was paid, and the castle's gate open at the fourth.
     $se = Ask '/story'
     $rest = @($r.chain | Where-Object { "$($_.said)" -match 'laid to rest' } | ForEach-Object { "step $($_.step): $($_.said -replace '^.*?"([^"]* is laid to rest\.[^"]*)".*$', '$1')" })
     $r.laidToRest = [ordered]@{ said = $rest; act = $se.act; stage = $se.stage; places = $se.restedPlaces; record = $se.record }
-    if ($rest.Count -ne 4 -or $se.stage -ne 4 -or $se.act -ne 4 -or @($se.restedPlaces).Count -ne 4 -or $rest[3] -notmatch 'gate is open' -or "$($r.lastWord)" -notmatch 'gate stands open') { $fail += "the four places were not laid to rest as their quests were paid ($($rest.Count) told, stage $($se.stage), act $($se.act))" }
+    if ($rest.Count -ne 4 -or $se.stage -ne 4 -or $se.act -ne 4 -or @($se.restedPlaces).Count -ne 4 -or $rest[3] -notmatch 'gate is open' -or "$($r.lastWord)" -notmatch 'slay him') { $fail += "the four places were not laid to rest as their quests were paid ($($rest.Count) told, stage $($se.stage), act $($se.act))" }
     $pk = Ask '/quests'
     $r.packAfterChain = [ordered]@{ free = $pk.packFree; items = $pk.pack }
     # Still only the lairs' beasts outdoors, the three cleared ones empty.
@@ -919,6 +926,119 @@ try {
     }
     Ask "/shot?name=ow$Seed-back-out&frames=90" | Out-Null
     }   # chain
+    # ----------------------------------------------------------------------------------------------------- ending
+    if (Want 'ending') {
+    # From the gate's opening to the story's end, and on (OverworldStory.ending, OverworldCastle.ours and lord). Without the
+    # chain, the four places are laid to rest by hand.
+    $en = $r.ending = [ordered]@{}
+    if (-not (Want 'chain')) { foreach ($n in 0..3) { Ask "/story?rest=$n" | Out-Null }; Start-Sleep 1; $en.asked = (Ask '/talk').said }
+    Clear-Screens
+    Make-Room 'the last task'
+    function End-Fps { Ask '/limit?fps=0' | Out-Null; [Math]::Round((Ask '/fps?seconds=3').fps) }
+    # From before the gate, from the air, in the court and in the town's square: the same before and after.
+    function End-Views($tag) {
+        $k = Ask '/keep'
+        Ask '/monsters?on=0' | Out-Null
+        foreach ($n in 'air', 'front', 'court') { Stand-To $k $views[$n]; Start-Sleep -Milliseconds 800; Ask "/shot?name=ow$Seed-end-$tag-$n&frames=60" | Out-Null; if ($n -eq 'front') { $en."fpsFront$tag" = End-Fps } }
+        Ask "/place?floor=A&x=$($k.at[0] - 1.5)&y=$($k.at[1] + 6.5)&bearing=310&pitch=-2" | Out-Null
+        Ask "/shot?name=ow$Seed-end-$tag-folk&frames=60" | Out-Null
+        Ask "/place?floor=A&x=$($town[0] + 0.5)&y=$($town[1] + 6.5)&bearing=270&pitch=2" | Out-Null
+        Ask "/shot?name=ow$Seed-end-$tag-town&frames=60" | Out-Null
+        $en."fpsTown$tag" = End-Fps
+        Ask '/monsters?on=1' | Out-Null
+    }
+    $k0 = Ask '/keep'
+    $q0 = Ask '/quests'
+    $lq = $q0.quests | Where-Object { $_.key -eq $k0.key }
+    $log0 = Ask '/questlog?open=1&tab=current'
+    Ask "/shot?name=ow$Seed-end-log&frames=60" | Out-Null
+    Ask '/questlog?open=1&tab=story' | Out-Null
+    Ask "/shot?name=ow$Seed-end-story&frames=60" | Out-Null
+    Ask '/questlog?shut=1&tab=current' | Out-Null
+    $en.task = [ordered]@{ held = $q0.held; pays = "$($lq.reward) gold and $($lq.item)"; log = $log0.elder.title; onScreen = (Ask '/questtrack').lines; page = (Ask '/story').page }
+    if ($q0.held.type -ne 'slay' -or $q0.held.key -ne $k0.key -or $log0.elder.title -notmatch 'lord of the castle' -or "$($en.task.onScreen)" -notmatch 'lord of the castle' -or "$($en.task.page)" -notmatch 'lord sits at the bottom') { $fail += "the last task is not in hand, in the log, on the story's page or on screen: $($en.task | ConvertTo-Json -Compress -Depth 4)" }
+    if (-not $k0.warp -or $k0.ours) { $fail += 'the castle is not open, or the town''s already' }
+    End-Views 'before'
+    Ask '/questsave' | Out-Null
+    Restart
+    Wait-Fade
+    if ((Ask '/quests').held.key -ne $k0.key) { $fail += 'the last task was not kept over a save' }
+    # In: the game's dead and no others, the lord with his guard, no orb, and the way to him walked both ways.
+    Clear-Screens
+    Ask "/enter?n=$((Ask '/keep').entrance)" | Out-Null
+    $in = Wait-Level $false
+    Start-Sleep 1
+    $goal = Ask '/goal'
+    $boss = @((Ask '/boss').bosses)
+    $en.castle = [ordered]@{ key = $in.travelKey; floors = $in.floors; monsters = $in.monsters; kinds = @($in.monsterKinds | ForEach-Object { "$($_.n) $($_.name)" }) -join ', '; lord = "$($boss[0].name), level $($boss[0].level + 1), $($boss[0].hp) of $($boss[0].maxHp) life"; orbs = $in.orbsLying; squares = $goal.squares -join ', '; walkedBothWays = $goal.orbWalkedBothWays; stuck = $goal.stuck -join ', '; told = (Ask '/quests').watch.lastNews }
+    $alive = @($in.monsterKinds | Where-Object { $_.name -notin 'SKELETON', 'SKELETON MINION', 'SKELETON MAGE', 'ANIMATED SKULL', 'LICH' })
+    if ($in.kind -ne 'castle' -or $in.travelKey -ne $k0.key -or $in.floors -ne 4 -or $alive.Count -or $boss.Count -ne 1 -or $boss[0].maxHp -lt 100 -or $in.orbsLying -ne 0 -or -not $goal.orbWalkedBothWays -or $in.monsters -gt 75) { $fail += "the castle behind the gate: $($en.castle | ConvertTo-Json -Compress)" }
+    Ask "/shot?name=ow$Seed-end-in&frames=90" | Out-Null
+    Ask '/freeze?on=1' | Out-Null
+    if ($goal.orb -match '^(\w+) (\d+),(\d+)$') {
+        $f = $Matches[1]; $gx = [int]$Matches[2]; $gy = [int]$Matches[3]
+        Ask "/place?floor=$f&x=$($gx + 0.5)&y=$($gy + 4)&bearing=270&pitch=0" | Out-Null
+        Ask "/shot?name=ow$Seed-end-lord&frames=60" | Out-Null
+        Ask "/place?floor=$f&x=$($gx + 4)&y=$($gy + 0.5)&bearing=180&pitch=0" | Out-Null
+        Ask "/shot?name=ow$Seed-end-lord-side&frames=60" | Out-Null
+    }
+    Ask '/freeze?on=0' | Out-Null
+    $slain = Ask '/questkill?n=1&kind=boss'
+    Start-Sleep 1
+    $s1 = Ask '/story'
+    $en.slain = [ordered]@{ names = $slain.names; held = $slain.held; told = (Ask '/quests').watch.lastNews; page = $s1.page; onScreen = (Ask '/questtrack').lines }
+    if (-not $slain.held.done -or -not $s1.lordSlain -or $s1.ended -or $en.slain.told -notmatch 'lord of the castle is slain' -or "$($s1.page)" -notmatch 'Tell the elder') { $fail += "the lord slain was not the task done: $($en.slain | ConvertTo-Json -Compress -Depth 4)" }
+    Clear-Screens
+    Ask '/questsave' | Out-Null
+    Restart
+    $in = Ask '/overworld'
+    if ($in.travelKey -ne $k0.key -or @((Ask '/boss').bosses | Where-Object { $_.active -and $_.hp -gt 0 }).Count -or -not (Ask '/quests').held.done) { $fail += 'the lord slain was not kept over a save in the castle' }
+    Clear-Screens
+    Ask '/leave' | Out-Null
+    Wait-Level $true | Out-Null
+    # The elder told: paid, the sky clearing, the card, the castle the town's. The game is not over.
+    Make-Room 'the last reward'
+    $t = Ask '/talk'
+    $s2 = Ask '/story'
+    $en.told = [ordered]@{ said = $t.said; paid = $t.paid; given = $t.given; held = $t.held }
+    if ($t.paid -ne $lq.reward -or @($t.given).Count -lt 1 -or $t.said -notmatch 'sky is clearing' -or -not $s2.ended -or $t.held) { $fail += "the story did not end with the elder told: $($en.told | ConvertTo-Json -Compress -Depth 4)" }
+    for ($i = 0; $i -lt 20; $i++) { $s2 = Ask '/story'; if ($s2.card) { break }; Start-Sleep -Milliseconds 500 }
+    Start-Sleep 4
+    $shown = (Ask '/overlays').shown
+    Ask "/shot?name=ow$Seed-end-card&frames=5" | Out-Null
+    $en.card = [ordered]@{ said = $s2.card; shown = $shown; gameOver = (Ask '/death').gameOver }
+    if (-not $s2.card -or $shown -notmatch 'MessageOverlay' -or $en.card.gameOver) { $fail += "the ending's card was not shown: $($en.card | ConvertTo-Json -Compress)" }
+    Clear-Screens
+    Start-Sleep 9
+    $s3 = Ask '/story'
+    $k3 = Ask '/keep'
+    $fires = (Ask '/death').rule -ne 'one'
+    $en.after = [ordered]@{ sky = $s3.sky.drawn; page = $s3.page; castle = $k3 | Select-Object stage, ours, folk, courtLit, courtFire, stands, warp, torches, walkToCourt }
+    if ($s3.sky.drawn -ne 'sky2.png' -or -not $k3.ours -or $k3.folk -ne 4 -or -not $k3.courtLit -or [bool]$k3.courtFire -ne $fires -or -not $k3.stands -or -not $k3.warp -or $k3.walkToCourt -le 0 -or $k3.thingsInStone -ne 0) { $fail += "the sky is not clear, or the castle not the town's: $($en.after | ConvertTo-Json -Compress -Depth 4)" }
+    End-Views 'after'
+    # Into the court on foot, past its folk and fire.
+    Ask '/monsters?on=0' | Out-Null
+    Ask "/place?floor=A&x=$($k3.site[0])&y=$($k3.site[1])&bearing=270&pitch=0" | Out-Null
+    $g = Ask "/goto?x=$($k3.at[0])&y=$($k3.at[1] + 1)&speed=0.06&seconds=60"
+    $en.walkedIn = $g.arrived
+    if (-not $g.arrived) { $fail += 'the court could not be walked into after the ending' }
+    Ask '/monsters?on=1' | Out-Null
+    # The game goes on: the elder, a save and a start again with nothing lost, the board.
+    $en.afterwards = (Ask '/talk').said
+    if ($en.afterwards -notmatch 'children play|something else|There is more|Wild apples') { $fail += "the elder after the ending: $($en.afterwards)" }
+    $s4 = Ask '/story'; $q4 = Ask '/quests'
+    Ask '/questsave' | Out-Null
+    Restart
+    Wait-Fade
+    $s5 = Ask '/story'; $k5 = Ask '/keep'; $q5 = Ask '/quests'
+    $en.afterLoad = [ordered]@{ record = $s5.record; sky = $s5.sky.drawn; ours = $k5.ours; folk = $k5.folk; courtLit = $k5.courtLit; courtFire = $k5.courtFire; card = $s5.cardWaiting; held = $q5.held }
+    if ($s5.record -ne $s4.record -or $s5.player -ne $s4.player -or $s5.sky.drawn -ne 'sky2.png' -or $k5.record -ne $k3.record -or $k5.folk -ne 4 -or -not $k5.courtLit -or $k5.courtFire -ne $k3.courtFire -or -not $k5.stands -or $s5.cardWaiting -or ($q5.held | ConvertTo-Json -Compress) -ne ($q4.held | ConvertTo-Json -Compress)) { $fail += "the ending was not as it was over a save: $($en.afterLoad | ConvertTo-Json -Compress -Depth 4)" }
+    Clear-Screens
+    $b = Ask '/board'
+    $tk = Ask '/boardtake?n=0'
+    $en.notice = [ordered]@{ notices = @($b.notices | ForEach-Object { $_.brief }); taken = $tk.said; held = $tk.held }
+    if (@($b.notices | Where-Object { $_ }).Count -ne 3 -or -not $tk.held.key) { $fail += 'no notice could be taken after the ending' }
+    }   # ending
     # ------------------------------------------------------------------------------------------------------ board
     if (Want 'board') {
     # The town's notice board (OverworldBoard). The beasts stay in the level while it is used: a lair held out by
@@ -1120,7 +1240,7 @@ try {
     $ql = Ask '/quests'
     $r.questsAfterLoad = $ql.quests
     if ((@($ql.quests | ForEach-Object { "$($_.type) $($_.key) $($_.state)" }) -join '; ') -ne $questsBefore) { $fail += 'the elder forgot the quests over the save' }
-    if ((Want 'chain') -and (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count + $choreKeys.Count)) { $fail += 'the elder forgot the quests over the save' }
+    if ((Want 'chain') -and (Want 'ending') -and (@($ql.quests | Where-Object { $_.state -ne 2 }).Count -or $ql.quests.Count -ne $chain.Count + $choreKeys.Count + 1)) { $fail += 'the elder forgot the quests over the save' }
     $qa = Ask '/questlog'
     $r.questLogAfterLoad = [ordered]@{ done = @($qa.done).Count; figures = $qa.figures }
     foreach ($f in "Elder's quests", 'Notices done', 'Gold from quests', 'Townsfolk rescued', 'Places explored') { if ($qa.figures.$f -ne $qlog.figures.$f) { $fail += "the quest log's $f was not as it was over the save" } }
@@ -1304,7 +1424,7 @@ try {
     $in = Wait-Level $false
     $lord = Ask '/boss'
     $c.inside = [ordered]@{ level = $in.level; kind = $in.kind; floors = $in.floors; key = $in.travelKey; monsters = $in.monsters; lord = @($lord.bosses | ForEach-Object { "$($_.name) of level $($_.level) on floor $($_.floor)" }); loadingMs = [int]((Select-String -Path $log -Pattern 'loading: (\d+) ms' | Select-Object -Last 1).Matches[0].Groups[1].Value) }
-    Note ($in.kind -eq 'castle' -and $in.floors -eq 6 -and $in.travelKey -eq $k.key -and @($lord.bosses).Count -eq 1) "behind the gate: $($c.inside | ConvertTo-Json -Compress)"
+    Note ($in.kind -eq 'castle' -and $in.floors -eq 4 -and $in.travelKey -eq $k.key -and @($lord.bosses).Count -eq 1) "behind the gate: $($c.inside | ConvertTo-Json -Compress)"
     Ask "/shot?name=ow$Seed-castle-inside&frames=90" | Out-Null
     # Saved inside, the game started again; fallen there: awake by the gate's fire, the pack left below; in again and out.
     Ask '/save' | Out-Null

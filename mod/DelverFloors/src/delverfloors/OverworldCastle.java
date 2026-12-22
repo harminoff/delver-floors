@@ -1067,7 +1067,7 @@ final class OverworldCastle {
             int ox = l.originX[k], oy = l.originY[k], w = l.width[k];
             int[] steps = Goal.steps(level, ox, oy, w, l.depth[k], (int) Math.floor(lord.x) - ox, (int) Math.floor(lord.y) - oy, 6);
             String[] guard = {"SKELETON", "SKELETON MAGE", "SKELETON", "SKELETON MINION"};
-            for (int far = 2; far <= 6 && put < guard.length; far++) for (int i = 0; i < steps.length && put < guard.length; i++) {
+            for (int far = 3; far <= 6 && put < guard.length; far++) for (int i = 0; i < steps.length && put < guard.length; i++) {
                 if (steps[i] != far) continue;
                 Monster m = mm.GetMonster("UNDEAD", guard[put]);
                 if (m == null) break;
