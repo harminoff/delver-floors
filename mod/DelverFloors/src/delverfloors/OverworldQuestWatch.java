@@ -386,7 +386,7 @@ final class OverworldQuestWatch {
                 // Nowhere for one to stand: nothing to ask of the player.
                 keep(g.player, t, t.need);
                 news(g, "Whatever guarded this place is gone.\n" + back(t));
-            } else news(g, whose(t) + (castle ? ": slay the lord of the castle.\nHe sits at the bottom of it." : ": slay the guardian at the bottom."));
+            } else news(g, whose(t) + (castle ? ": slay the lord of the castle.\nHe sits at the top of it." : ": slay the guardian at the bottom."));
             return;
         }
         if (OverworldQuests.DEEP.equals(t.type)) {

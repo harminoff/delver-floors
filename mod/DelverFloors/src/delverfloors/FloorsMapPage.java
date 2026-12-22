@@ -185,7 +185,7 @@ final class FloorsMapPage extends Overlay {
         if (layout.thin() || !Settings.PIT.equals(layout.kind) && layout.linkFloor.length > (stairs ? layout.storeys() - 1 : 0)) out.add(FloorsMap.HOLE);
         if (Goal.now() != null) {
             out.add(FloorsMap.EXIT);
-            out.add(FloorsMap.ORB);
+            if (FloorsMap.orb(layout)) out.add(FloorsMap.ORB);
         }
         if (Overworld.STYLE.equals(layout.kind) && !OverworldDeath.fires(level).isEmpty()) out.add(FloorsMap.FIRE);
         if (OverworldDeath.lostHere(player) != null) out.add(FloorsMap.GRAVE);
@@ -232,11 +232,12 @@ final class FloorsMapPage extends Overlay {
             }
         }
         if (Settings.CASTLE.equals(layout.kind)) {   // each floor of the castle has a name of its own
-            String name = CastlePlan.storeyOf(floor, layout.floors).name;
+            String name = CastlePlan.storeyOf(floor, layout.floors, layout.settings.rises).name;
             title.setText(name);
             title.setFontScale(0.8f * Math.min(1f, 12f / name.length()));
         }
-        floorName.setText((layout.thin() ? "Layer " : "Floor ") + (floor + 1) + " of " + layout.storeys());
+        boolean up = Settings.CASTLE.equals(layout.kind) && layout.settings.rises;   // counted from the gate, on the ground
+        floorName.setText((layout.thin() ? "Layer " : "Floor ") + (up ? layout.storeys() - floor : floor + 1) + " of " + layout.storeys());
     }
 
     /** Layer k's walked squares as a picture of the part shown, a white dot a square. */

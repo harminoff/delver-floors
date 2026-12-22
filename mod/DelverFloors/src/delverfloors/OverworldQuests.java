@@ -668,7 +668,7 @@ final class OverworldQuests {
         }
         if (KILL.equals(q.type)) return "They come up the old way at night and prowl the fields. Fewer of them, fewer come up.";
         if (DEEP.equals(q.type)) return "Nobody living has seen the bottom. If the keepsakes went further down, I must know how far.";
-        if (SLAY.equals(q.type) && OverworldCastle.key(q.key)) return "He was a king here once, the tales say, and would not lie down. While he sits there the sky stays dark, and his dead walk. Rest first, and go up with all you have.";
+        if (SLAY.equals(q.type) && OverworldCastle.key(q.key)) return "He was a king here once, the tales say, and would not lie down. While he sits there the sky stays dark, and his dead walk. Rest first, and go in with all you have.";
         if (SLAY.equals(q.type)) return "While it lives, nothing that goes down comes back. Kill it and the way is open.";
         return null;
     }
@@ -719,7 +719,7 @@ final class OverworldQuests {
             return capital(kindName(q.what, 2)) + " have made a " + home + " " + place + ". Kill all " + q.need + " of them.";
         }
         if (DEEP.equals(q.type)) return "Go down to the bottom of " + place + ", its " + ordinal(q.need) + " floor, and come back to tell me what is there.";
-        if (SLAY.equals(q.type) && OverworldCastle.key(q.key)) return "One thing is left. The castle has a lord, " + number(floorsOf(q.key) - 1) + " floors down under its gate, and what came up came at his word. Go into " + place + ", and slay him.";
+        if (SLAY.equals(q.type) && OverworldCastle.key(q.key)) return "One thing is left. The castle has a lord, " + number(floorsOf(q.key) - 1) + " floors up from its gate, and what came up out of the ground came at his word. Go into " + place + ", and slay him.";
         if (SLAY.equals(q.type)) return "Something guards the bottom of " + place + ". Slay it, and come back.";
         int thing = thingOf(q.key);
         return "Bring back the " + (thing < 0 ? "thing" : THINGS[thing][0]) + " from " + place + ". It lies at the far end.";
@@ -737,7 +737,7 @@ final class OverworldQuests {
     }
 
     private static String thanks(Quest q) {
-        if (OverworldCastle.key(q.key)) return "You went down through all his dead, and slew him? Let me sit down. It is over, then.";
+        if (OverworldCastle.key(q.key)) return "You went up through all his dead, and slew him? Let me sit down. It is over, then.";
         if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? capital(number(q.need)) + " good logs. Bran's forge will burn tonight."
                 : capital(number(q.need)) + " " + OverworldBoard.plural(q.what, q.need) + ", and not a worm in them. The baker will be glad.";
         if (OverworldBoard.DELIVER.equals(q.type)) return "So the hermit still keeps that fire. Good. Now you know the road, and how far the land goes.";

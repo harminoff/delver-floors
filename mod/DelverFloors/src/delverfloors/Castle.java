@@ -31,7 +31,8 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * The castle (CASTLE.md): a keep sunk in the ground, gone into at the top, every floor packed with rooms that share their
+ * The castle (CASTLE.md): a keep sunk in the ground, gone into at the top (the story's stands on it, and is gone up:
+ * Settings.rises, the start on the lowest floor and the orb's place on the highest), every floor packed with rooms that share their
  * walls and open straight into one another by doors, with no passages. Each floor is a storey with a use, from the
  * gatehouse down to the crypts, and its rooms are what that storey would have. Planned by CastlePlan, furnished by
  * CastleSets, with the game's own hand-made rooms among them (CastleRooms), and finished as the maze's floors are (Maze.finish).
@@ -77,7 +78,7 @@ final class Castle {
         for (CastlePlan.Floor f : c.plan.floor) {
             int k = f.index;
             Main.log(String.format(Locale.ROOT, "floor %s: %s (%s), %d rooms, %d doorways, the way on %d rooms from the way in, %d monsters, %d items, %d lights, %d doors, %d props, the game's rooms: %s",
-                    Layout.name(k), f.storey.name, c.template[k].theme, f.walkedTo(), f.doors.size(), f.rooms.get(f.down >= 0 ? f.down : c.plan.orbRoom).far,
+                    Layout.name(k), f.storey.name, c.template[k].theme, f.walkedTo(), f.doors.size(), f.rooms.get(f.on >= 0 ? f.on : c.plan.orbRoom).far,
                     c.monsters[k], c.items[k], c.lights[k], c.doors[k], c.props[k], c.names(k)));
         }
         Main.log("the game's rooms in the castle: " + c.rooms.refused + " tried and not used, " + c.rooms.empty + " places without one");
@@ -89,7 +90,7 @@ final class Castle {
 
     // ------------------------------------------------------------------------------------------------ the whole
 
-    /** The game's level each floor is made like: as deep as any style's, but of its storey's theme, unless the player chose one. */
+    /** The game's level each floor is made like, in the order the player comes to them: as deep as any style's, but of its storey's theme, unless the player chose one. */
     private void pickTemplates() {
         Map<String, List<Level>> of = new HashMap<String, List<Level>>();
         for (int k = 0; k < floors; k++) {
@@ -99,7 +100,7 @@ final class Castle {
                 s.theme = theme;
                 of.put(theme, s.templates(false));
             }
-            template[k] = of.get(theme).get(k);
+            template[k] = of.get(theme).get(plan.before(k));
         }
     }
 
@@ -150,7 +151,7 @@ final class Castle {
             level.non_collidable_entities.addAll(w.non_collidable_entities);
             level.static_entities.addAll(w.static_entities);
         }
-        Level top = template[0];
+        Level top = template[plan.start()];
         level.levelName = NAME;
         level.theme = top.theme;
         level.dungeonLevel = top.dungeonLevel;
@@ -387,11 +388,11 @@ final class Castle {
         for (int y = 0; y < part; y++) for (int x = 0; x < part; x++) made.setTile(x, y, tile(k, x, y));
         final CastleSets sets = new CastleSets(this, k, made, new Random(Dungeon.mix(plan.seed, 340, k)));
         if (!handmade.get(k).isEmpty()) PitTests.markBlocked(made, part, part, sets.blocked);   // what stands in the game's rooms
-        if (k == 0) {
+        if (k == plan.start()) {
             CastlePlan.Room q = f.rooms.get(plan.startRoom);
             startX = q.x0 + 2.5f;
             startY = (q.y0 + q.y1) / 2 + 0.5f;
-            goal.fromFloor = 0;
+            goal.fromFloor = k;
             goal.fromX = startX;
             goal.fromY = startY;
             goal.exitX = q.x0 - 2;
@@ -400,7 +401,7 @@ final class Castle {
             goal.exitBearing = 180f;
             for (int b = -1; b <= 1; b++) for (int x = q.x0; x <= q.x0 + 3; x++) sets.keep(x, goal.standY + b);
         }
-        if (k == floors - 1) {
+        if (k == plan.end()) {
             CastlePlan.Room q = f.rooms.get(plan.orbRoom);
             goal.orbFloor = k;
             goal.orbX = (q.x0 + q.x1) / 2;
@@ -424,10 +425,10 @@ final class Castle {
             for (Array<Entity> list : Dungeon.lists(w)) for (Entity e : list) own.add(e);
         });
         Dungeon.removeAll(w, Stairs.class, -1, -1, 0, 0);
-        if (settings.dead) theDead(w, new Random(Dungeon.mix(plan.seed, 10, k)), k);
+        if (settings.dead) theDead(w, new Random(Dungeon.mix(plan.seed, 10, k)), k, plan.before(k));
         CastlePlan.Room in = f.rooms.get(f.in);
         steps.keepClear.add(new Vector2(ox + (in.x0 + in.x1) / 2f, oy + (in.y0 + in.y1) / 2f));
-        if (k == 0) steps.keepClear.add(new Vector2(ox + startX, oy + startY));
+        if (k == plan.start()) steps.keepClear.add(new Vector2(ox + startX, oy + startY));
         Finishing.traps(w, ox, oy, part, part, steps, (x, y) -> plan.shared(k, x - ox, y - oy) || sets.byDoor(x - ox, y - oy), dice);
         // The game's decoration: nothing on the stairs or over a hole, nothing solid where it could close a way, and nothing
         // in a doorway but its door.
@@ -451,14 +452,14 @@ final class Castle {
         for (int y = 0; y < part; y++) for (int x = 0; x < part; x++) as[plan.at(x, y)] = w.getTileOrNull(ox + x, oy + y);
         painted[k] = as;
         for (int y = 0; y < part; y++) for (int x = 0; x < part; x++) w.setTile(ox + x, oy + y, tile(k, x, y));
-        if (k == 0) {
+        if (k == plan.start()) {
             // The way out: in the keep's west wall, a square deep.
-            String wall = CastleSets.wall("gatehouse", look(0));
-            Tile lobby = open(CastlePlan.walk(0), CastlePlan.walk(0) + 1f, CastleSets.floor("", look(0)), CastleSets.roof("", look(0)), wall, 0);
+            String wall = CastleSets.wall("gatehouse", look(k));
+            Tile lobby = open(CastlePlan.walk(k), CastlePlan.walk(k) + 1f, CastleSets.floor("", look(k)), CastleSets.roof("", look(k)), wall, 0);
             w.setTile(ox + goal.standX, oy + goal.standY, lobby);
             Goal.inFrontOfDoor(w, ox, oy, goal.exitX, goal.exitY, 1, 0, true);
             goal.makeDoor(w, ox, oy);
-            goal.exitFloor = 0;
+            goal.exitFloor = k;
         }
         for (Array<Entity> list : Dungeon.lists(w)) {
             for (Entity e : list) {
@@ -474,12 +475,12 @@ final class Castle {
 
     /**
      * The people of the story's castle: in the place of each monster the game chose, one of its undead (never of the boss),
-     * the casters of them seldom, and none on the first floor. No more of them than DEAD and two for each floor down: the
+     * the casters of them seldom, and none on the first floor. No more of them than DEAD and two for each floor gone through (before): the
      * game chooses 20 to 40 for a floor of this size, and there is no fire to rest by on the way to the lord.
      */
     private static final int DEAD = 9;
 
-    private static void theDead(Level w, Random dice, int k) {
+    private static void theDead(Level w, Random dice, int k, int before) {
         com.interrupt.managers.MonsterManager mm = Game.GetMonsterManager();
         Array<Monster> kinds = mm == null || mm.monsters == null ? null : mm.monsters.get("UNDEAD");
         if (kinds == null || kinds.size == 0) return;
@@ -487,7 +488,7 @@ final class Castle {
         int player = Game.instance == null || Game.instance.player == null ? 1 : Game.instance.player.level, put = 0, out = 0;
         int here = 0;
         for (Array<Entity> list : Dungeon.lists(w)) for (Entity e : list) if (e instanceof Monster && !bosses.contains(((Monster) e).name)) here++;
-        int leave = Math.min(here, DEAD + 2 * k);
+        int leave = Math.min(here, DEAD + 2 * before);
         for (Array<Entity> list : Dungeon.lists(w)) {
             for (int i = list.size - 1; i >= 0; i--) {
                 Entity e = list.get(i);
@@ -504,7 +505,7 @@ final class Castle {
                 boolean stands = false;
                 for (int tries = 0; tries < 6 && !stands; tries++) {
                     Monster kind = kinds.get(dice.nextInt(kinds.size));
-                    if (String.valueOf(kind.name).contains("MAGE") && (k == 0 || dice.nextInt(3) > 0)) continue;
+                    if (String.valueOf(kind.name).contains("MAGE") && (before == 0 || dice.nextInt(3) > 0)) continue;
                     Monster m = mm.Copy(Monster.class, kind);
                     m.x = e.x;
                     m.y = e.y;

@@ -77,6 +77,8 @@ final class Settings {
     String death = OverworldDeath.ONE;
     /** The castle: its people are the game's dead, all of them (the one of an Adventure's story, OverworldCastle). */
     boolean dead;
+    /** The castle: gone up and not down, its gate on the lowest floor and its end on the highest (the story's too). */
+    boolean rises;
     /** The dungeon: whether the game's room maker is used beside its hand-made pieces. */
     boolean rooms = true;
 
@@ -146,7 +148,7 @@ final class Settings {
 
     String write() {
         return "style=" + style + "\nfloors=" + floors + "\nseed=" + seed + "\nseedFixed=" + seedFixed + "\ntheme=" + theme + "\nmonsters=" + monsters
-                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\ndeath=" + death + "\ndead=" + dead + "\n";
+                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\ndeath=" + death + "\ndead=" + dead + "\nrises=" + rises + "\n";
     }
 
     /** Takes in what write wrote; a line that makes no sense is left out. */
@@ -174,6 +176,7 @@ final class Settings {
                 else if (key.equals("rooms")) rooms = Boolean.parseBoolean(value);
                 else if (key.equals("death")) death = value;
                 else if (key.equals("dead")) dead = Boolean.parseBoolean(value);
+                else if (key.equals("rises")) rises = Boolean.parseBoolean(value);
             } catch (NumberFormatException wrong) {
                 Main.log("settings: left out " + line);
             }

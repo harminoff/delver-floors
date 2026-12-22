@@ -204,7 +204,7 @@ final class OverworldLog {
                 p.seenMessages.put(PLACES, String.join(",", been));
             }
             if (main.tower == g.level && Layout.now != null) {
-                int floor = Layout.now.floorAt(p.x, p.y) + 1;
+                int floor = OverworldCastle.key(here) ? 1 : Layout.now.floorAt(p.x, p.y) + 1;   // the castle goes up
                 if (floor > c.getOrDefault("deepest", 0)) {
                     c.put("deepest", floor);
                     changed = true;
@@ -303,7 +303,7 @@ final class OverworldLog {
         if (t.done()) return (OverworldBoard.RESCUE.equals(t.type) ? "Found, and gone home ahead of you. " : "Done. ") + back;
         if (OverworldQuests.KILL.equals(t.type) || OverworldQuests.CLEAR.equals(t.type)) return "Killed " + t.count + " of " + t.need + ".";
         if (OverworldQuests.DEEP.equals(t.type)) return t.count <= 1 ? "Not below the first floor yet, of " + t.need + "." : "Down to floor " + t.count + " of " + t.need + ".";
-        if (OverworldQuests.SLAY.equals(t.type)) return OverworldCastle.key(t.key) ? "He sits at the bottom of it still." : "It still lives.";
+        if (OverworldQuests.SLAY.equals(t.type)) return OverworldCastle.key(t.key) ? "He sits at the top of it still." : "It still lives.";
         if (OverworldBoard.RESCUE.equals(t.type)) return "Still missing.";
         return t.count + " of " + t.need + ".";
     }

@@ -604,7 +604,7 @@ public final class Main implements Runnable {
         else if (pit != null) place(player, 0, pit.startX, pit.startY, Float.NaN, pit.startBearing, 0f, false);
         else if (maze != null) place(player, maze.partOf(0), maze.startPlaceX(), maze.startPlaceY(), Float.NaN, 0f, 0f, false);
         else if (layered != null) place(player, 0, layered.startX, layered.startY, Float.NaN, 0f, 0f, false);
-        else if (castle != null) place(player, 0, castle.startX, castle.startY, Float.NaN, 0f, 0f, false);
+        else if (castle != null) place(player, castle.plan.start(), castle.startX, castle.startY, Float.NaN, 0f, 0f, false);
         else if (outdoors != null) place(player, 0, outdoors.startX, outdoors.startY, Float.NaN, 270f, 0f, false);   // in the town's south street, facing the elder
         else if (Weave.ON) place(player, Weave.FLOOR, Weave.START_X, Weave.START_Y, Float.NaN, 90f, 0f, false);
         else if (Layers.ON) place(player, 0, Layers.START_X, Layers.START_Y, Float.NaN, 0f, 0f, false);
@@ -618,7 +618,7 @@ public final class Main implements Runnable {
         GameScreen.resetDelta = true;
         if (TEST) Options.instance.hideUI = !PLAY;
         Runtime memory = Runtime.getRuntime();
-        log("the tower is up: " + Layout.now.floors + " floors, " + level.width + " by " + level.height + " tiles, the player in floor A"
+        log("the tower is up: " + Layout.now.floors + " floors, " + level.width + " by " + level.height + " tiles, the player in floor " + Layout.name(Math.max(0, Layout.now.floorAt(player.x, player.y)))
                 + String.format(java.util.Locale.ROOT, " (built in %.0f ms, started in %.0f ms; memory %d of %d MB)", (built - began) / 1e6,
                 (System.nanoTime() - built) / 1e6, (memory.totalMemory() - memory.freeMemory()) >> 20, memory.maxMemory() >> 20));
         installedAt = System.nanoTime();

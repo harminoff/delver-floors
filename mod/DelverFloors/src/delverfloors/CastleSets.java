@@ -49,7 +49,7 @@ final class CastleSets extends MazeSets {
         if (is(set, "wardrobe")) return "room:4";
         if (look == RUINS && is(set, "temple", "orbhall")) return "temple:2,2,5";
         if (look != DUNGEON) return WALLS[look];
-        if (is(set, "greathall", "galleryround", "throne", "gallery", "gatehouse", "chapel")) return "dungeon:15";
+        if (is(set, "greathall", "galleryround", "throne", "gallery", "gatehouse", "chapel", "lordhall")) return "dungeon:15";
         if (is(set, "cellar", "bath", "store", "pantry", "privy")) return "dungeon:3,0";
         if (is(set, "jail", "cell", "torture")) return "dungeon:19";
         return WALLS[look];
@@ -70,7 +70,7 @@ final class CastleSets extends MazeSets {
     }
 
     static String roof(String set, int look) {
-        if (look == DUNGEON && is(set, "library", "study", "parlour", "bedchamber", "solar", "wardrobe", "gallery", "galleryround", "greathall", "throne", "mess", "barracks", "kitchen", "gatehouse")) return "dungeon:16";
+        if (look == DUNGEON && is(set, "library", "study", "parlour", "bedchamber", "solar", "wardrobe", "gallery", "galleryround", "greathall", "throne", "mess", "barracks", "kitchen", "gatehouse", "lordhall")) return "dungeon:16";
         return ROOFS[look];
     }
 
@@ -346,6 +346,30 @@ final class CastleSets extends MazeSets {
             along(n, "Dungeon Sets", "Bench", 3, 0.21f, false);
             creature(n);
             lamps(b, up, 0.95f, 0.65f, 0.4f, 6.5f);
+        } else if (is(set, "lordhall")) {
+            // The hall at the top of a castle gone up: the lord's seat against the middle of a wall with no door in it, a brazier
+            // at either hand; he stands before it, on the raised ground (Castle.finish).
+            for (int side = 0; side < 4; side++) {
+                int dx = side == 0 ? 1 : side == 1 ? -1 : 0, dy = side == 2 ? 1 : side == 3 ? -1 : 0;
+                boolean door = false;
+                for (CastlePlan.Door d : f.doors) {
+                    if (d.a != q.id && d.b != q.id) continue;
+                    door |= dx > 0 ? d.x > q.x1 : dx < 0 ? d.x < q.x0 : dy > 0 ? d.y > q.y1 : d.y < q.y0;
+                }
+                if (door) continue;
+                int x = dx > 0 ? q.x1 : dx < 0 ? q.x0 : (q.x0 + q.x1) / 2, y = dy > 0 ? q.y1 : dy < 0 ? q.y0 : (q.y0 + q.y1) / 2;
+                put("Furniture", "Chair", x, y, dx * 0.15f, dy * 0.15f, 0f, turnTo(dx, dy), false);
+                put("Generator", "Temple Brazier", x + 2 * dy, y + 2 * dx, 0f, 0f, 0f, 0f, true);
+                put("Generator", "Temple Brazier", x - 2 * dy, y - 2 * dx, 0f, 0f, 0f, 0f, true);
+                break;
+            }
+            along(n, "Dungeon Sets", "Pilaster", 8, 0.13f, false);
+            along(n, "Furniture", "Painting_0", 3, 0.01f, false);
+            along(n, "Furniture", "Painting_2", 3, 0.01f, false);
+            along(n, "Generator", "Temple Brazier", 2, 0.4f, true);
+            scatter(n, "Clutter", "Bones_1", 3, false);
+            scatter(n, "Clutter", "Skull", 3, false);
+            lamps(b, up, 0.85f, 0.5f, 0.3f, 7f);
         } else if (is(set, "torture")) {
             put("Furniture", "Table", mid[0], mid[1], 0f, 0f, 0f, 0f, true);
             along(n, "Generator", "Temple Brazier", 1, 0.4f, true);

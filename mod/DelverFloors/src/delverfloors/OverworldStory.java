@@ -31,7 +31,7 @@ import java.util.Map;
  *   1  a quiet town        the first jobs: no beasts in the land, the cave mouths by the town shut, the board bare
  *   2  the ground splits   the event, begun when the last job is handed in (choresDone), until the elder has told of it
  *   3  the uproar          the elder's chain; each place laid to rest breaks one of the castle's wards
- *   4  the castle          its gate open, its lord below
+ *   4  the castle          its gate open, its lord at the top
  *
  * The quiet is made with the land (build): the lairs are chosen and left empty
  * (OverworldCreatures), the four mouths near the town are filled with fallen rock as the far ones are
@@ -782,7 +782,7 @@ final class OverworldStory {
                 + "Each of the places by the town is laid to rest when both of the elder's tasks there are done" + (castle ? ", and each one laid to rest breaks a ward." : ".")};
         if (!castle) return new String[] {"The Old Places", "All the places by the town are laid to rest, and what was slain there stays down."};
         return new String[] {"The Castle", "All the places by the town are laid to rest. The last ward is broken, and the castle's gate stands open. "
-                + (lordSlain(p) ? "Its lord is slain, and what fell there stays down. Tell the elder." : "Its lord sits at the bottom of it, among his dead: the elder has asked you to slay him.")};
+                + (lordSlain(p) ? "Its lord is slain, and what fell there stays down. Tell the elder." : "Its lord sits at the top of it, among his dead: the elder has asked you to slay him.")};
     }
 
     // ---- dev
