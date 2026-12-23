@@ -157,11 +157,17 @@ final class OverworldStore {
 
     /** A thing as text, or null if what is read back would differ from it in anything. */
     private static String whole(Item it) {
+        // What is carried goes nowhere; and a thing that came to rest at a speed of minus nothing read back as nothing, and was refused.
+        it.xa = it.ya = it.za = 0f;
         String data = OverworldDeath.pack(it);
         if (data == null) return null;
         Item back = copy(data);
-        if (back != null && json(back).equals(json(it))) return data;
-        Main.log("the " + it.name + " would not come back as it is, so it stays out of the strongbox");
+        String was = json(it), is = back == null ? "" : json(back);
+        if (is.equals(was)) return data;
+        int at = 0;
+        while (at < was.length() && at < is.length() && was.charAt(at) == is.charAt(at)) at++;
+        at = Math.max(0, at - 40);
+        Main.log("the " + it.name + " would not come back as it is, so it stays out of the strongbox: " + was.substring(at, Math.min(was.length(), at + 90)).replaceAll("\\s+", " ") + " would be " + is.substring(at, Math.min(is.length(), at + 90)).replaceAll("\\s+", " "));
         return null;
     }
 
