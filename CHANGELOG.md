@@ -71,6 +71,18 @@
   - In the rare land with no hill for a castle, the story ends with the last place laid to rest.
 - **A kill the elder or the board asks for can always be done.** Where the monsters it named could not be found or got to, the
   quest, and all the elder's after it, stopped for good. Now others count, or fewer.
+- **What a quest in an Adventure asks for can always be found and got to.** The first job's apples could lie in a farm's shut
+  field or up a bank, and one could be left with 4 of 5.
+  - The wood of the first job has trees now, and its apples lie under them, clear of the grass, more than are asked for. Whatever
+    has to be gathered is put only where one can walk to it, and moved there if it ends up elsewhere.
+  - Near what is asked for, the task on screen says how many steps off the nearest is, and which way.
+  - Ask again and there is more: eaten, sold, dropped somewhere far or left where you fell, it can always be made up. A lost
+    parcel, the board's too, is given again, and a keepsake that is nowhere any more is back in its place.
+  - Beasts that have strayed out of reach are brought back to their lair, and one that is gone without being slain counts.
+  - A lair is never where nobody can walk to, and in the game's own dungeons a keepsake is never behind a locked door or down a
+    drop with no way back up.
+  - What was picked up at rest always goes into the strongbox, where the apples were sometimes refused.
+  - The town's pond is there in every land. Where the ground by the town had no room for it, the slimes' job was left out.
 - A parcel put down is pointed to when you ask for another, where a second one was given.
 - An entrance's name is shown as you come near it, all through an Adventure: it stopped once the game had said anything else.
 - What a rescue notice says on arriving no longer runs off the sides of the screen.

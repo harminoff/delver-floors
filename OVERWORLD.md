@@ -948,7 +948,8 @@ The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five sma
 - **The log**: a gathered thing (`OverworldBoard.LYING`, third in the list), a stack in the pack, lying as the game's own
   log model where the tree stood. No notice of the board asks for it.
 - **The pond** (`pond`): a pool a few squares across in a free corner of the town's level ground, a little below its banks,
-  with a lair of three slimes at level 1, `dfo-lair-pond-at-X-Y-the_pond`.
+  with a lair of three slimes at level 1, `dfo-lair-pond-at-X-Y-the_pond`. (Where no corner had room there was no pond and no
+  job: from the twenty-first step it is then dug outside the town.)
 - **The five jobs**, put before the chain by `OverworldQuests.begin` (`OverworldWood.chores`):
 
   | # | Job | Kind | Pays |
@@ -961,6 +962,7 @@ The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five sma
 
   Gathered things are handed over as they are paid for. A parcel lost is given again on asking, apples and logs run short
   are topped up (new apples lie, a felled wood is no dead end), and with no hermit in the land the parcel's job is let go.
+  Where the apples lay was put right in the twenty-first step: by squares alone some could not be got to.
 - **A visit** is a new kind of quest: within 5 squares of the place, outdoors (`OverworldQuestWatch.reached`).
 - **The elder** opens with a quiet town, says at the first talk that the fire is where the player will wake (only in a land
   with fires), and calls `OverworldStory.choresDone` once, when the fifth is paid. It begins the day the ground splits (the sixteenth step).
@@ -1424,3 +1426,73 @@ it's like we go up it four floors and back down?"
 **Weak, or not tried**: nobody has played it. All four floors have the dungeon's looks now, where the cisterns and the crypts each had their own.
 There are no windows, so nothing inside shows how high one is. The `castle` part (the gate walked into) was not run again, as nothing outdoors
 but words changed. The Custom Game window's castle still goes down.
+
+## Every quest can be finished (2026-12-22, twenty-first step)
+
+Branch `fix/adventure-quests-finishable`. The user: "First quest was to collect 5 apples, however, I could only find 4. We need to make sure that
+the quest and what it needs is in line and can be completed."
+
+### What had happened
+
+In the user's own game (seed 993600) seven apples had been laid, and four were picked up. The other three lay at the top of the bank on the
+town's own ground behind the farm: two outside its fence in tufts of grass, one inside it, where the fence has no gate. The "wood" was a bare
+hillside with not a tree near its middle. A place was good enough if its square was open, and the elder counted all three as still to be
+found, so he never laid more.
+
+### What it is
+
+- **Where one can walk to** (`OverworldReach`): a flood from the elder over half squares, round every solid thing, up no more than a body
+  steps, there and back; 10 to 60 ms. What a quest puts down is put only where it gets to: apples, logs, skulls, what a lair's beasts leave,
+  the lairs themselves, a keepsake or a lost one in the game's own dungeon.
+- **The apples** (`OverworldBoard.spots`): one under each tree first, 1 to 1.8 squares from the trunk, clear of grass and stones, off the
+  steep, never on the town's ground, and three over the number. The wood is chosen by its real trees, and given more up to eleven
+  (`OverworldWood.apples`). The board's apples and skulls are laid the same way.
+- **How far off** (`OverworldFinish.hint`): the task on screen ends "The nearest is 12 steps off, to your left." within 24 squares of a
+  thing asked for, 40 of a beast.
+- **What went wrong is put right** (`OverworldFinish`): every 20 seconds, what lies where nobody can walk is brought to where they can, and
+  what is short (eaten, sold, left at a death) is made up. Asked again, the elder and the board have more laid, somewhere else. A beast
+  out of reach or over 30 squares off goes back to its lair; one gone without being slain counts. A keepsake that is nowhere is back in its
+  place. The board's parcel is given again as the elder's was.
+- **The pond** is dug outside the town where no corner of it has level ground (`OverworldWood.pondWest`): the land had no slimes, and so no job.
+- **Requests**: `/finishable` (what every quest in the land asks for, and whether it can be got to), with ways to put things out of reach or
+  lose them; `/goto?fine=1`, the flood's own way walked.
+
+### What else was found wanting, quest by quest
+
+| Quest | What was wrong |
+|---|---|
+| Apples | Above |
+| Logs | Nothing: every tree of the lot is walked to, and a log is laid where there are none left |
+| The parcel, the board's deliver | The board's, lost, was never given again |
+| The pond's slimes | No pond in some lands (seed 993600, once the castle's hill had lifted a corner of the town) |
+| The hill | Nothing |
+| A clear | On seed 4 a lair by the river under a crag, up a bank no body climbs: nobody could have cleared it. A beast that strayed or vanished could not be made up |
+| A gather from a lair | What a beast left could lie where it died, in the river or on a crag |
+| A gather from a ground | As the apples; some "woods" had no trees |
+| A kill, a slay, a deep | Monsters put in to make up a kill could stand behind a locked door or furniture |
+| A fetch, a rescue | In the game's own dungeon, put at the farthest square whatever stood in the way: behind a locked door, or down a drop with no way back up. A keepsake lost for good (left at a second death) ended the chain |
+
+### What was found
+
+One PC, without Delver HD, four games at once, so no frame rate here counts.
+
+| | What was seen |
+|---|---|
+| `test-overworld.ps1 -Parts finish`, 24 lands (seeds 1 to 14, 47, 100, 555, 2024, 4242, 31337, 77777, 123456, 959700, 993600) | Passed on all, no exceptions. In each: five apples walked to and picked up by the game's own use, with the rest put out of reach half way and brought back, and the elder asked again; paid. The woodlot, pond, hermit, hill, three lairs and a notice's apples or skulls walked to. Beasts put out of reach sent home, one gone counted. A lair's trophies and the hermit's parcel lost and had again. Each of the four places by the town gone into: its bottom, its orb's place walked to and back, its keepsake lost and there again. The first sweep failed on half of the lands, on the faults in the table above and on the flood's own |
+| The game's own dungeon alone, in 56 new lands | The keepsake walked to there and back in all, 13 to 209 squares in. Before the last mending one in five was not |
+| `-Parts chores,event,chain`, seeds 9, 1 and 993600 | Passed. On 993600 the river lies before the maze's mouth, so the test goes there from the town now |
+| `-Parts board` and `store`, seeds 9 and 1; `openings` on 9; `land` on 993600; `test-death.ps1 -Parts own` on 9 | Passed. Five apples would not go into the strongbox on seed 9: a thing come to rest at a speed of minus nothing read back as nothing, and was refused. Mended |
+| The pictures of the apples, all of those lands | Apples plainly seen under the trees on nearly all from where the test stands; on three or four a rock, a bush or a trunk stands in front, and the words on screen say how far and which way |
+
+Found on the way, and now in the test: the flood was wrong several times where the walk was not. A fence thinner than half a square lay between two
+of its middles; the elder's own trigger is solid; a small stone on a slope can be stepped on from above and not from below; the shoulders of the
+dungeon's arches hang low and are gone under all the same. Each was found by walking.
+
+### What is weak, or was not tried
+
+- **Nobody has played it.** The words for how far off are new on the screen, and may be more help than is wanted.
+- **In the game's own dungeon** the ways are reckoned by the flood, not walked by the test. Where a drop by the door has no way back up, the
+  keepsake is on the near side of it, 13 to 20 squares in; what the game itself put below stays there.
+- **A kill's beasts** in such a place are counted wherever they stand on the first visit; come back, and those out of reach are made up.
+- **The far places** that open later are seen to by the same code, but only the four by the town are gone into by the test.
+- **Not tried**: a player's copy, Delver HD, other mods' monsters, a controller.
