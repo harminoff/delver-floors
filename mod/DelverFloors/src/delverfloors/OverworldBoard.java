@@ -57,8 +57,6 @@ final class OverworldBoard {
     static final String BOARD = "dfo-board", NOTICE = "dfo-notice-", PAPER = "dfo-paper-", HERMIT = "dfo-hermit", LOST = "dfo-lost-", RESCUED = "dfo-rescued-", GROUND = "dfo-ground-";
     static final String GATHER = "gather", RESCUE = "rescue", DELIVER = "deliver";
     static final int SLOTS = 3;
-    /** How far the board's planks stand above the ground (the notices are on their face). */
-    private static final float BOARD_LIFT = 0.2f;
 
     /** Things lying in the land to gather: name, picture in the game's items, the ground they lie on, what they say of themselves. */
     static final String[][] LYING = {
@@ -86,7 +84,7 @@ final class OverworldBoard {
     /** The townsfolk who go missing. */
     static final String[] LOST_NAMES = {"Tam the woodcutter", "Wenna the miller's girl", "Old Hob", "Marten the tinker", "Agna the herb-wife", "Pip the stable boy", "Corwin the shepherd", "Ysolde the weaver"};
     /** Where the townsfolk brought home stand, from the middle of the town's square. */
-    private static final float[][] HOME = {{-2.2f, -1.8f}, {3.0f, 0.9f}, {-2.6f, 3.1f}, {1.8f, -2.0f}, {-3.1f, 0.2f}, {2.6f, 3.0f}, {-0.9f, -3.0f}, {-1.4f, 4.1f}};
+    private static final float[][] HOME = {{-3.2f, -1.9f}, {-1.7f, 1.3f}, {-1.2f, 3.2f}, {1.8f, -2.0f}, {-3.1f, 0.2f}, {3.6f, -0.4f}, {-0.9f, -3.0f}, {-1.4f, 4.1f}};
 
     private OverworldBoard() {
     }
@@ -212,21 +210,11 @@ final class OverworldBoard {
         grounds(l, walk, most, r);
         r.hermit = camp(l, walk, most);
 
-        // The board: two posts and a beam across, on the north side of the square, the notices between, facing the well.
+        // The notices, on the board on the north side of the square (one of the town's shapes: OverworldTown.streets), facing the well.
         float g = l.townGround, bx = l.townX + 2.6f, by = l.townY - 3.6f;
-        l.prop("Misc Meshes", "Wood Beam", bx - 1.05f, by, g, 0f, true);
-        l.prop("Misc Meshes", "Wood Beam", bx + 1.05f, by, g, 0f, true);
-        for (int side = -1; side <= 1; side += 2) {
-            Prefab plank = new Prefab("Dungeon Sets", "Wood Beam Horizontal");
-            plank.x = bx + side * 0.5f;
-            plank.y = by;
-            plank.z = g + 0.5f + BOARD_LIFT;
-            plank.rotation.z = 90f;
-            l.level.entities.add(plank);
-        }
         for (int k = 0; k < SLOTS; k++) {
             float nx = bx + (k - 1) * 0.6f;
-            Sprite paper = new Sprite(nx, by + 0.3f, g + 0.5f + 0.28f, 60, true);
+            Sprite paper = new Sprite(nx, by + 0.16f, g + 0.5f + 0.34f, 60, true);
             paper.spriteAtlas = "item";
             paper.artType = Entity.ArtType.item;
             paper.scale = 0.55f;

@@ -225,7 +225,7 @@ final class OverworldWood {
      */
     private static void pond(OverworldLand l, Made m) {
         int[][] corners = {{-12, -12}, {12, -12}, {-12, 12}, {12, 12}};
-        int first = l.roll(l.townX, l.townY, 510) < 0.5f ? 0 : 1;
+        int first = pondWest(l) ? 0 : 1;
         for (int k = 0; k < corners.length && m.pondX < 0; k++) {
             int[] c = corners[k < 2 ? (k + first) % 2 : k];
             int cx = l.townX + c[0], cy = l.townY + c[1];
@@ -254,6 +254,11 @@ final class OverworldWood {
             Main.log(String.format(Locale.ROOT, "the pond: %d squares of water at (%d, %d), in the town's %s-%s corner", water.size(), cx, cy, c[1] < 0 ? "north" : "south", c[0] < 0 ? "west" : "east"));
         }
         if (m.pondX < 0) Main.log("the pond: no corner of the town free for it");
+    }
+
+    /** Whether the pond is meant for the town's north-west corner, not its north-east: the town is built to leave it free. */
+    static boolean pondWest(OverworldLand l) {
+        return l.roll(l.townX, l.townY, 510) < 0.5f;
     }
 
     /** The squares round the pond, kept bare while the land's trees are put, then given back. */

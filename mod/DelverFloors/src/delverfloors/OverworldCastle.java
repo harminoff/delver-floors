@@ -959,8 +959,8 @@ final class OverworldCastle {
     private static final String[][] folk = {
         {"Guitar", "5.6", "2.4", "Listen", "Old Tam plays on. \"This one is about you. I have not found the rhyme for it yet.\""},
         {"Jeff", "-2.6", "0.8", "Talk to the watch", "\"Nobody goes in and nothing comes out, but you. It is quiet in there. I listen at the door.\""},
-        {"Joff", "-5.2", "1.5", "Talk to the mason", "\"We will have those walls up again by spring. Good stone, whoever raised it.\""},
-        {"Samson", "6.4", "1.1", "Talk to the traveller", "\"They carried me up out of the dark. I said I would see this place with its lights lit, and here I sit.\""},
+        {"Joff", "2.6", "2.2", "Talk to Joff", "\"A whole castle that wants furnishing, and me with two crates! I said a week. Call it a month.\""},
+        {"Samson", "6.4", "1.1", "Pet Samson", "He has found the best of the view, and gone to sleep in front of it."},
     };
 
     /**
@@ -983,8 +983,8 @@ final class OverworldCastle {
         OverworldStore.castle(level, mx + 5.2f, my + 0.7f, g);
         prop(level, "Breakables", "Crate", mx - 6.3f, my + 1.2f, g + 0.5f);
         prop(level, "Breakables", "Barrel", mx - 6.5f, my + 2.2f, g + 0.5f);
-        // Old Tam has left the square for the castle.
-        for (Array<Entity> list : Dungeon.lists(level)) for (int i = list.size - 1; i >= 0; i--) if (OverworldTown.MUSICIAN.equals(list.get(i).id)) list.removeIndex(i);
+        // Old Tam, Joff and Samson have left the fire in the square for the castle.
+        OverworldCamp.leave(level);
         for (int i = 0; i < folk.length; i++) {
             String[] f = folk[i];
             float x = mx + Float.parseFloat(f[1]), y = my + Float.parseFloat(f[2]);
