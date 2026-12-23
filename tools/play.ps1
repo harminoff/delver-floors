@@ -51,6 +51,9 @@ New-Item -ItemType Directory -Force $saves, (Join-Path $play 'mods'), (Join-Path
 if (Test-Path $mod) { Remove-Item -Recurse -Force $mod }
 New-Item -ItemType Directory $mod | Out-Null
 Copy-Item -Recurse $built $mod
+# The town's own pictures and shapes (made by tools\make-town.ps1).
+Get-ChildItem -LiteralPath (Split-Path $built) -Filter *.png | Copy-Item -Destination $mod
+foreach ($folder in 'meshes', 'data') { Copy-Item -Recurse (Join-Path (Split-Path $built) $folder) $mod }
 $slot = Join-Path $saves '0'
 if ($Continue) {
     if (-not (Test-Path (Join-Path $slot 'delverfloors'))) { throw 'there is no saved game to go on with' }

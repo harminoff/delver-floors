@@ -1,0 +1,21 @@
+{
+  "Marta": ["front 10", 1, 7],
+  "Bram": ["front 9", 6, 6],
+  "Nell": ["front 6", 3, 5],
+  "Wick": ["front 9", 1, 5],
+  "Edda": ["front 5", 7, 8],
+  "Garrick": ["front 9", 7, "3 turned"],
+  "Lysa": ["front 10", 7, 2],
+  "Father Aldo": ["front 8", 6, 6],
+  "Dunn": ["front 8", 6, 5],
+  "Wynn": ["front 6", 3, 6],
+  "Rosalind": ["front 9", 1, 1],
+  "Ansel": ["front 6", 7, 6],
+  "White hen": [24, 24, 34, "own", 20, "own"],
+  "Brown hen": [24, 24, 35, "own", 35, "own"],
+  "Button": [3, 3, 3, 3, 3, 3],
+  "The cat": [21, 21, 35, 21, 28, 28],
+  "Bran": ["front 6", 6, 6],
+  "Isolde": ["front 5", 4, 4],
+  "Fenn": ["front 3", 7, 7]
+}

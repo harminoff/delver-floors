@@ -31,5 +31,8 @@ if ($Install) {
     if (Test-Path $target) { Remove-Item -Recurse -Force $target }
     New-Item -ItemType Directory $target | Out-Null
     Copy-Item -Recurse (Join-Path $mod 'java') $target
+    # The mod's own pictures, shapes and lists of them (the Adventure's town).
+    Get-ChildItem -LiteralPath $mod -Filter *.png | Copy-Item -Destination $target
+    foreach ($folder in 'meshes', 'data') { Copy-Item -Recurse (Join-Path $mod $folder) $target }
     Write-Host "Installed to $target"
 }
