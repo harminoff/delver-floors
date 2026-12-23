@@ -572,7 +572,8 @@ town's purse pays the smith who arms the player), and he says what each did when
 give a reason too (the spiders take the sheep; the slimes foul the water).
 
 **The elder first.** His first words tell the story. His three lairs by the town are the first steps, each with a
-starter gift: a better weapon than the starting dagger, a body armour, two health potions. When the third is paid he
+starter gift: a better weapon than they carry, a body armour, two health potions (a first wand and one potion since the
+twenty-second step). When the third is paid he
 tells the player about the board, which is shut until then (its notices hidden, a line in his hand on it), and says he
 will still have tasks. His chain goes on beside the board, each of his later quests paying an item for whatever the
 player is weakest in.
@@ -867,7 +868,7 @@ cuts the seams the next three branches fill side by side. A land made now is the
 
 ### What it is
 
-- **The kit** (`OverworldKit`, called from `Main.install` beside `OverworldDeath.begin`). A new Adventure is begun with an
+- **The kit** (gone since the twenty-second step: a new Adventure begins with nothing) (`OverworldKit`, called from `Main.install` beside `OverworldDeath.begin`). A new Adventure is begun with an
   iron dagger in hand, leather armour and trousers worn, a lesser missile wand (20 charges), a health potion already known
   for one, and bread. The game's kit (`player.dat`) has a wand, a potion and a food by its dice: the wand is taken, whatever
   it is, and the potion and the food are left. A player the game made bare (a slot whose tutorial was never seen: nothing
@@ -950,7 +951,8 @@ The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five sma
 - **The pond** (`pond`): a pool a few squares across in a free corner of the town's level ground, a little below its banks,
   with a lair of three slimes at level 1, `dfo-lair-pond-at-X-Y-the_pond`. (Where no corner had room there was no pond and no
   job: from the twenty-first step it is then dug outside the town.)
-- **The five jobs**, put before the chain by `OverworldQuests.begin` (`OverworldWood.chores`):
+- **The five jobs**, put before the chain by `OverworldQuests.begin` (`OverworldWood.chores`; what they pay was changed in the
+  twenty-second step, which has the table as it is now):
 
   | # | Job | Kind | Pays |
   |---|---|---|---|
@@ -1299,8 +1301,8 @@ to a bigger pack. Both are here now, in `OverworldStore`.
 - **A strongbox, for 110 gold.** Bran the smith stands in the square. On the quiet evening he has nothing to offer. Once the looters
   are seen off and the elder has told of the day, he does: "There was not a lock in the town worth the name." Without the gold he says
   what it costs; with it, his words come in a window with two buttons, so that talking to him never takes gold by itself.
-  **The price**: a new player has 40 gold and the five jobs pay 55, so 95 as the ground splits; the elder's next tasks pay 11 to 13 each.
-  One is not enough and two are, for a player who buys nothing.
+  **The price**: chosen when a new player had 40 gold: with the five jobs' 55 that was 95 as the ground splits, and two of the elder's next
+  tasks (11 to 13 each) made it up. Since the twenty-second step there is no gold to begin with, so it takes about five.
 - **Where**: beside the town's fire, or by the elder in One Life, which has none. The spot is found as the land is made
   (`build`): off the streets, clear of everything standing, and only where the smith and the box shut no ground off.
 - **What it looks like**: the game's crate with the iron-bound plate of its floor traps on four sides and for a lid. They are plain
@@ -1496,3 +1498,80 @@ dungeon's arches hang low and are gone under all the same. Each was found by wal
 - **A kill's beasts** in such a place are counted wherever they stand on the first visit; come back, and those out of reach are made up.
 - **The far places** that open later are seen to by the same code, but only the four by the town are gone into by the test.
 - **Not tried**: a player's copy, Delver HD, other mods' monsters, a controller.
+
+## Nothing to begin with (2026-12-22, twenty-second step)
+
+On `feat/adventure-bare-start`. The user, after playing it: "Have the player start with either nothing or something very basic, they need to
+earn their way and weapons etc through gameplay."
+
+### What it is
+
+- **A new Adventure begins with nothing** (`OverworldKit.begin`): an empty pack, nothing worn or in hand, no potion known, no gold, level 1
+  with 8 health. The same for both players the game makes: the one with its kit, and the one of a slot never played in, who came with
+  nothing but at level 2 with 12 health. How many things the pack holds is left as the game gave it. Nothing at all rather than a stick or a
+  loaf, as the first jobs hold no danger: the first dagger is then the first thing that is theirs.
+- **Where the gold came from**: the game hands what gold a game ended with to the next one in that slot (`Progression.gold`), 40 in a new one.
+  That bought an iron sword (10) and leather armour (8) from the town's shops before the first word with the elder.
+- **Each job pays what the next one needs** (`OverworldWood.chores`):
+
+  | # | Job | Pays | For |
+  |---|---|---|---|
+  | 1 | Apples | 6 gold, the elder's worn iron dagger, bread | the trees |
+  | 2 | Logs | 10 gold, an iron sword | the pond |
+  | 3 | The parcel | 12 gold, leather armour | the pond |
+  | 4 | The pond's slimes | 12 gold, 2 health potions | the looters |
+  | 5 | The hill | 15 gold, a shortbow and ten arrows | the looters, and what flies |
+  | | The first two lairs | 11 to 13 gold each, whatever the player is weakest in: a buckler, then a cap | |
+  | | The third lair | gold, a lesser wand (missile, fire or ice, by the seed) and a health potion | the ways below |
+
+  After these the elder's tasks and the board pay as before. The armour comes before the first fight and not after it: see the figures.
+- **The first of a kind is a plain one.** A reward was measured against the best of its kind the player had, and with none at all anything the
+  level allows would do. It is now near the weakest of the level (`OverworldRewards.FIRST`: at most about a third better), as it is for a
+  player with a poor one.
+- **A blade lost is no dead end** (`OverworldKit.lend`). A player with no blade when logs are asked for, or with no weapon of any kind,
+  is lent another worn dagger when they speak to the elder. Not before the first job is paid. A death never takes the weapon in hand.
+- **A weapon given goes into an empty hand**; armour goes in the pack, and the elder says to put it on.
+- **The nearest of the elder's three lairs has three beasts at most** (it could be four): the player comes to it with no wand now.
+- **What the elder says** goes with it: he greets "a new face, and empty hands", says what the dagger is and isn't good for, and names what each thing is for.
+- **`/spar`** (`OverworldSpar`, for tests): a fight fought out with what the player has, or with things named, by a plain hand that walks up, charges each blow and
+  never steps back, shoots or casts. A person does better. `test-overworld.ps1` fights the pond's slimes and the looters so, with what was earned,
+  where it killed them by request before.
+
+### What was found
+
+One PC. Fights on open ground (seed 9's hill), level 1, 8 health, no potions, ten of each:
+
+| | The old kit (dagger, armour 3) | The old kit and the job's sword | The sword, no armour | The sword and leather armour (now) | The worn dagger |
+|---|---|---|---|---|---|
+| Three slimes: won, life lost | 10, 5 to 6 | 10, 2 to 4 | **3**, 6 to 10 | 10, 1 to 3 | 0 |
+| Three looters | 9, 4 to 8 | 10, 2 to 4 | 9, 4 to 8 | 10, 2 to 4 | 0 |
+
+So the armour is paid before the pond (at first it was to be the hill's, after it), and the looters are met as well armed as before.
+
+Runs, without exceptions, every picture looked at:
+
+| | What was seen |
+|---|---|
+| The start, seeds 9 and 1 | From the kit player in a slot where a game ended with 517 gold: a dagger, a potion, a fire wand, an ale, armour, trousers and the 517 gold taken. From the bare one: 40 gold taken, level 2 with 12 health back to 1 with 8. The same nothing from both, and no hand in the picture |
+| `-Parts land,chores,event`, seed 9 (kit) and seed 1 (bare); `chores` again on seed 9 (bare) and 1 (kit) | Trees fell to 3 to 6 blows of the worn dagger. The dagger thrown away was lent again, once. The pond's slimes: 3 of 3 for 1 to 3 life, six times. The looters: 3 of 3 for 4 life (seed 9). On seed 1 the test sets him down among all three, already striking: he lost 8 once with two potions unused, so he drinks what he carries now, and won for 11 life and both potions |
+| The raid as a player meets it, by the elder, seed 1, five times | 2 or 3 life of 8 lost, no potion drunk. Twice one of the three hung back and was not fought |
+| Three looters all round from the first moment, open ground, ten times | Won 10, 4 to 7 life lost, with no potion. The old kit alone: 0 of 10 |
+| The first three lairs fought with what was earned (`/spar`, rested before each), seeds 9 and 1 | None lost. Spiders: four for 12 life and two potions (three since), three for 7. Slimes 1 and 5, with a buckler. Worms 3, and 0 with two of the four out of reach |
+| `-Parts chain`, seeds 9 and 1; the rewards' sweep | Passed: all eleven quests; 94 made-up rewards, none against the rule. A buckler, a skullcap, then a lesser missile wand (9) or ice wand (1) with a potion |
+| `-Parts store`, seed 9; `test-death.ps1 -Parts own,dying,safe`, seed 9 | Passed |
+| With the twenty-first step merged in: `-Parts chores,event`, seed 993600 | Passed. The dagger thrown away with the logs in hand was lent again, once. The slimes at that land's mended pond: 3 of 3 for 3 life. The looters: 3 of 3 for 4, no potion drunk |
+| A Custom Game (a maze) | Starts as the game has it: 40 gold, level 2 and 12 health in a slot never played in |
+
+Two runs stopped for the PC and not the mod: other threads' games were up, and `/paths` (which times the game's own slow path finding, 65 seconds here
+at best) went past the 120 a request waits; and once a game was too slow to come up. Run again, both passed. The first chain on seed 1 failed on the
+looters' bodies, killed by request from 50 squares off and counted as living: the count leaves out the dead now.
+
+### What is weak, and what was not tried
+
+- **Nobody has played it.** Whether a first job with no blade is a good beginning, and whether a player puts the armour on, is for a person to say.
+- **Four spiders** with that armour cost 12 life of the 18 that 8 health and two potions make, so the nearest lair has three now, which cost 7. A lair
+  further on can still have four.
+- **The strongbox** (110 gold) is about three of the elder's tasks later than it was, with no 40 gold to begin with. Its price was left alone.
+- **A few monsters hang back** behind houses or up a slope and never come to a fighter who only walks straight at them: such fights were counted by those that came.
+- **Not tried**: the parts `ending`, `openings`, `castle`, `save` and `finish`, any seed but 9, 1 and 993600, the slimes fought at a pond dug outside
+  the town, a player's copy, Delver HD, a controller.

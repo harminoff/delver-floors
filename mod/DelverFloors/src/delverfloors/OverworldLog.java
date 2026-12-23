@@ -545,7 +545,7 @@ final class OverworldLog {
                 to.row();
                 return;
             }
-            to.add(label(skin, s.title + (s.reward > 0 ? "  (" + s.reward + " gold" + (s.item.isEmpty() ? "" : " and " + s.item) + ")" : ""), 0.68f, Color.WHITE, true)).width(WIDE).left();
+            to.add(label(skin, s.title + (s.reward > 0 ? "  (" + OverworldRewards.withGold(s.reward, s.item) + ")" : ""), 0.68f, Color.WHITE, true)).width(WIDE).left();
             to.row();
             if (!s.full.isEmpty()) {
                 to.add(label(skin, s.full, 0.58f, DIM, true)).width(WIDE).left().padTop(1f);

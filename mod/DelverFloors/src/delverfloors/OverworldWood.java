@@ -26,7 +26,7 @@ import java.util.PriorityQueue;
  *   the woodlot   a stand of trees by the town that a blade can fell, each leaving a log. A tree of the land is a plain
  *                 model that takes no turn; these are the game's Breakable (its crates and barrels), which takes one every
  *                 frame, so there is one woodlot of a dozen or two and every other tree is as it was. Six hit points:
- *                 three or four blows of a dagger. The game has no axe and no stump: any blade fells, and the tree goes
+ *                 three or four blows of a dagger, up to six of a worn one. The game has no axe and no stump: any blade fells, and the tree goes
  *                 to splinters with the game's own sound of breaking wood.
  *   the pond      a pool in a corner of the town's own ground, and three slimes by it at level 1: a lair of its own, told
  *                 from the land's lairs by "pond" where they have a number (dfo-lair-pond-at-X-Y-the_pond). It is not in
@@ -302,9 +302,11 @@ final class OverworldWood {
 
     /**
      * The first jobs, in the order they are given, for the elder's chain (OverworldQuests.begin):
-     * apples for bread, logs for a sword, a parcel to the hermit for two potions, the pond's slimes for a shortbow and its
-     * arrows, a walk up to the hill for gold; each pays gold as well. None before the
-     * lairs are in (the chain is written twice as the land is made). What each needs in the land is settled here, once.
+     * apples for a worn dagger and bread (the player has nothing: OverworldKit), logs, felled with it, for a sword, a parcel
+     * to the hermit for leather armour, before the first fight (the pond's slimes kill a player with no armour on), the
+     * pond's slimes for two potions, a walk up to the hill for a shortbow and its arrows; each pays a little gold as well.
+     * None before the lairs are in (the chain is written twice as the land is made). What each needs in the land is
+     * settled here, once.
      */
     static List<OverworldQuests.Quest> chores(Overworld o) {
         List<OverworldQuests.Quest> none = new ArrayList<OverworldQuests.Quest>();
@@ -316,19 +318,19 @@ final class OverworldWood {
         for (int i : pondBank) l.blocked[i] = false;
         pondBank.clear();
         int[] apples = apples(l, m);
-        if (apples != null) m.chores.add(chore(OverworldBoard.GATHER, APPLES + apples[0] + "-" + apples[1] + "-the_wood", OverworldBoard.LYING[0][0], APPLES_WANTED, 6, "Bread", 1));
-        if (m.trees >= LOGS_WANTED + 2) m.chores.add(chore(OverworldBoard.GATHER, WOOD + m.lotX + "-" + m.lotY + "-the_woodlot", LOG, LOGS_WANTED, 10, "Iron sword", 1));
+        if (apples != null) m.chores.add(chore(OverworldBoard.GATHER, APPLES + apples[0] + "-" + apples[1] + "-the_wood", OverworldBoard.LYING[0][0], APPLES_WANTED, 6, OverworldRewards.of(OverworldKit.BLADE, Item.ItemCondition.worn, 1) + "+" + OverworldRewards.of(OverworldKit.FOOD, 1)));
+        if (m.trees >= LOGS_WANTED + 2) m.chores.add(chore(OverworldBoard.GATHER, WOOD + m.lotX + "-" + m.lotY + "-the_woodlot", LOG, LOGS_WANTED, 10, OverworldRewards.of("Iron sword", 1)));
         String[] parcel = OverworldBoard.PARCELS[(int) (Dungeon.mix(o.seed, 520, 0) >>> 20 & 0xFFFF) % OverworldBoard.PARCELS.length];
-        m.chores.add(chore(OverworldBoard.DELIVER, OverworldBoard.HERMIT, parcel[0], 1, 12, "potion:health", 2));
+        m.chores.add(chore(OverworldBoard.DELIVER, OverworldBoard.HERMIT, parcel[0], 1, 12, OverworldRewards.of(OverworldKit.ARMOUR, 1)));
         slimes(l, m);
-        if (m.slimes > 0) m.chores.add(chore(OverworldQuests.CLEAR, POND + m.pondX + "-" + m.pondY + "-the_pond", OverworldCreatures.KINDS[OverworldCreatures.SLIME][0] + ":" + OverworldCreatures.KINDS[OverworldCreatures.SLIME][1], m.slimes, 12, "Shortbow", 1));
+        if (m.slimes > 0) m.chores.add(chore(OverworldQuests.CLEAR, POND + m.pondX + "-" + m.pondY + "-the_pond", OverworldCreatures.KINDS[OverworldCreatures.SLIME][0] + ":" + OverworldCreatures.KINDS[OverworldCreatures.SLIME][1], m.slimes, 12, OverworldRewards.of("potion:health", 2)));
         String hill = hill(l, m);
-        if (hill != null) m.chores.add(chore(OverworldQuests.VISIT, hill, "", 1, 15, "", 0));
+        if (hill != null) m.chores.add(chore(OverworldQuests.VISIT, hill, "", 1, 15, OverworldRewards.of("Shortbow", 1)));
         for (OverworldQuests.Quest q : m.chores) Main.log("  the elder's first jobs: " + q.write());
         return m.chores;
     }
 
-    private static OverworldQuests.Quest chore(String type, String key, String what, int need, int gold, String item, int count) {
+    private static OverworldQuests.Quest chore(String type, String key, String what, int need, int gold, String pays) {
         OverworldQuests.Quest q = new OverworldQuests.Quest();
         q.type = type;
         q.key = key;
@@ -336,12 +338,7 @@ final class OverworldWood {
         q.need = need;
         q.reward = gold;
         q.ring = 0;
-        if (!item.isEmpty()) {
-            OverworldRewards.Reward r = new OverworldRewards.Reward();
-            r.name = item;
-            r.count = count;
-            q.item = r.write();
-        }
+        q.item = pays;
         return q;
     }
 
