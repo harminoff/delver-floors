@@ -390,7 +390,7 @@ final class DungeonTests {
 
         private boolean plan(Level level, Player player) {
             if (fine) {
-                OverworldReach reach = new OverworldReach(level, player.x, player.y, false, false);
+                OverworldReach reach = new OverworldReach(level, player.x, player.y, false, false, 0.01f);
                 legs = reach.way(toX, toY);
                 float[] by = legs == null ? reach.nearest(toX, toY, 2f) : null;   // (a tree stands on the very spot)
                 if (by != null) legs = reach.way(by[0], by[1]);

@@ -1647,9 +1647,14 @@ Seeds 9 and 1 (1 is a mirrored town), one PC, no exceptions in any run, the pict
 | With `master` merged in (the new start, the swap at the board, what can be finished): `test-overworld.ps1 -Seed 9 -Parts land,chores,event,board,save` | All held but two walks through the square, which gave up behind one of the folk: the walker counted 60 frames, a sixth of a second, where they let a player by after 0.9. It counts a second too now; 20 of 20 such walks arrived, and `chores,event` again passed |
 | The pond on 83 lands (seeds 1 to 80, 993600, 959700, 123456) | 80 in the town's free corner, 3 outside (3, 71, 78: no level corner), none without; nothing of the town's on water, all three slimes walked to in each |
 | The pond, the town and the fire in pictures | Seeds 993600, 24 (mirrored), 71 and 3 (the pond outside): all there, `/finishable` finds nothing wrong |
+| All of it on `master` (2026-12-23): `test-overworld.ps1 -Seed 9` whole and `test-death.ps1 -Seed 9` whole, 24 minutes | The rules of death passed. Outdoors all held but two faults of the test's own: `store` took the blade in hand for changed, as its clocks run, and three walks of `finish` stuck on the corner of a trunk or the cart, which an ordinary walk passes |
+| With those put right, and Bran indoors in the raid (branch `fix/raid-folk-and-tests`): `finish` on seeds 9, 993600 and 3, `event,store` on 9 | Passed. The way worked out for a walk also ran over a flower bed's edge, too low to seem in the way, and through the baker behind her stall (seed 3): it goes round both now. `finish` on 1 and 24 passed before the last of these |
+| Who is out in the raid | All but the hens and those by the fire indoors within 19 seconds, Bran among them, who had stood in the street through it, and one who had just come out of a house as it began and stayed out. Bran is back by the square 15 seconds after the last looter |
 
 ### What is weak, and what was not tried
 
+- **The looters may be too hard for what the player has by then**: the test's plain fighter lost all 8 of their life on seed 9 and used a potion, 7 and a potion another
+  time, and 4 on seed 993600. Left as it is until somebody has fought them.
 - **The user has walked about it, and not since `master` was merged in.** Doors stand open: none can be shut.
 - **The folk only walk and talk.** They have no quests, can't be hurt, and don't sleep: it is always the same hour.
 - **The looters walk through nobody's house**: they stay in the square and the streets.
@@ -1657,5 +1662,4 @@ Seeds 9 and 1 (1 is a mirrored town), one PC, no exceptions in any run, the pict
 - **Joff and the mage only talk.** In the game's camp they sell; here the shops do.
 - **The insides are not known to the flood that says what can be walked to** (`OverworldReach`, by half squares: a door is narrower), so no quest
   puts anything in a building.
-- **Not tried**: the parts `chain`, `openings`, `castle`, `finish` and `ending` with this start and this town together, a player's copy, co-op,
-  Delver HD's look on our shapes, a controller.
+- **Not tried**: a player's copy, co-op, Delver HD's look on our shapes, a controller; and the whole of the outdoor test on any seed but 9.
