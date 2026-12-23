@@ -47,7 +47,7 @@ final class CastleSets extends MazeSets {
         if (is(set, "bedchamber", "barracks")) return "t1:14";
         if (is(set, "solar")) return "room:6";
         if (is(set, "wardrobe")) return "room:4";
-        if (look == RUINS && is(set, "temple", "orbhall")) return "temple:2,2,5";
+        if (look == RUINS && is(set, "temple", "lordhall")) return "temple:2,2,5";
         if (look != DUNGEON) return WALLS[look];
         if (is(set, "greathall", "galleryround", "throne", "gallery", "gatehouse", "chapel", "lordhall")) return "dungeon:15";
         if (is(set, "cellar", "bath", "store", "pantry", "privy")) return "dungeon:3,0";
@@ -237,11 +237,6 @@ final class CastleSets extends MazeSets {
             along(n, "Dungeon Sets", "Bench", 2, 0.21f, false);
             along(n, "Dungeon Sets", "Pilaster", 4, 0.13f, false);
             lamps(b, up, 0.8f, 0.55f, 0.3f, 6f);
-        } else if (is(set, "orbhall")) {
-            along(n, cave() ? "Cave Sets" : "Generator", cave() ? "Crystal" : "Temple Brazier", 6, 0.4f, !cave());
-            along(n, "Misc Meshes", "Obelisk", 4, 0.2f, false);
-            scatter(n, "Clutter", "Bones_1", 3, false);
-            scatter(n, "Clutter", "Skull", 4, false);
         } else if (is(set, "greathall")) {
             tables(n, alongX, 2 + size / 22);   // down both sides of the carpet
             along(n, "Dungeon Sets", "Pilaster", 6, 0.13f, false);
@@ -347,8 +342,8 @@ final class CastleSets extends MazeSets {
             creature(n);
             lamps(b, up, 0.95f, 0.65f, 0.4f, 6.5f);
         } else if (is(set, "lordhall")) {
-            // The hall at the top of a castle gone up: the lord's seat against the middle of a wall with no door in it, a brazier
-            // at either hand; he stands before it, on the raised ground (Castle.finish).
+            // The hall at the top of the castle: its lord's seat against the middle of a wall with no door in it, a brazier at
+            // either hand; the orb and its boss, or in the story the lord, are before it on the raised ground (Castle.finish).
             for (int side = 0; side < 4; side++) {
                 int dx = side == 0 ? 1 : side == 1 ? -1 : 0, dy = side == 2 ? 1 : side == 3 ? -1 : 0;
                 boolean door = false;

@@ -9,18 +9,19 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * The plan of the castle (Castle, CASTLE.md): a square keep sunk in the ground, got into at the top (or, with
- * Settings.rises, standing on it: got into at the foot and gone up, RISING its storeys), its floors packed
+ * The plan of the castle (Castle, CASTLE.md): a square keep got into at its gate, on the lowest floor, and gone up to its
+ * lord's hall on the highest, where the orb is, its floors packed
  * with rooms that share their walls, with no passages between them. From the settings alone, with nothing of the game's in
  * it, so that the level, the chasers' ways, the map and a loaded save each make it again, and it can be swept outside the
  * game (main).
  *
  * 1. The keep is the same square on every floor: a square of places, each the size of one of the game's rooms, side by
- *    side with the walls between them shared. A stair winds down inside a tower at one of its corners from each floor to
- *    the next, never at the corner the last one came down, most often at the one across the keep from it; the rest of a
+ *    side with the walls between them shared. A stair winds up inside a tower at one of its corners from each floor to
+ *    the next, never at the corner the last one came up, most often at the one across the keep from it; the rest of a
  *    corner's place with a stair in it is a room bent round the tower.
- * 2. Each floor is a storey of the castle with a use (STOREYS), in the order one would go down through them: the gatehouse,
- *    the great hall, the lord's chambers, the garrison, the cellars, the cisterns, the dungeons, the crypts.
+ * 2. Each floor is a storey of the castle with a use (STOREYS), in the order one would go up through them: the gatehouse,
+ *    the storerooms, the garrison, the baths, the prison, the great hall, the chapel, the lord's chambers. Floor 0 is the
+ *    highest, as in every level of floors, so the player starts on the last (start).
  * 3. Halls two floors high: the same place on two floors, the upper a gallery round a hole over the lower.
  * 4. Most of the other places have one of the game's own hand-made rooms in (layPlaces, HANDMADE), 17 squares a side with
  *    their walls. Which room goes in one is the builder's to choose (CastleRooms); the plan says only where, and which of
@@ -94,6 +95,10 @@ final class CastlePlan {
 
     private static final Want PRIVY = w("privy", 3, 3, 3, 3), PANTRY = w("pantry", 3, 4, 3, 4), WARDROBE = w("wardrobe", 3, 3, 3, 4), CELL = w("cell", 3, 3, 3, 4);
 
+    /**
+     * From the gate up. A castle of 4 floors (the story's) has the gatehouse, the garrison, the great hall and the lord's
+     * chambers: the places of those four here are what storeyOf's spread gives it.
+     */
     static final Storey[] STOREYS = {
         new Storey("The Gatehouse", "dungeon", "greathall", new String[] {"guardroom", "armoury", "study"}, new Want[] {
             w("guardroom", 5, 6, 6, 7, w("armoury", 4, 5, 5, 6), CELL),
@@ -103,23 +108,14 @@ final class CastlePlan {
             w("store", 5, 6, 7, 8),
             w("mess", 6, 7, 7, 9, PANTRY)},
             new Want[] {w("barracks", 5, 6, 6, 8), w("guardroom", 5, 6, 5, 6), w("store", 4, 5, 5, 6), w("study", 4, 5, 5, 6), w("workshop", 5, 5, 6, 7)}),
-        new Storey("The Great Hall", "dungeon", "greathall", new String[] {"study", "shrine", "parlour"}, new Want[] {
-            w("greathall", 9, 10, 13, 15),
-            w("kitchen", 6, 7, 7, 8, PANTRY, w("cellar", 4, 5, 5, 6), w("store", 3, 4, 4, 5)),
-            w("throne", 7, 8, 10, 12, w("treasury", 4, 4, 4, 5), WARDROBE),
-            w("garden", 7, 8, 8, 9),
-            w("parlour", 5, 6, 6, 7, w("study", 4, 5, 4, 5)),
-            w("gallery", 4, 4, 9, 11)},
-            new Want[] {w("parlour", 5, 6, 6, 7), w("guardroom", 5, 5, 5, 6), w("study", 4, 5, 5, 6), w("mess", 6, 6, 7, 8), w("chapel", 5, 5, 6, 7), w("store", 4, 4, 5, 6)}),
-        new Storey("The Lord's Chambers", "dungeon", "library", new String[] {"study", "shrine", "bedchamber"}, new Want[] {
-            w("solar", 7, 8, 8, 9, WARDROBE, PRIVY, w("chapel", 4, 4, 5, 6)),
-            w("library", 7, 8, 9, 11, w("study", 4, 5, 5, 6)),
-            w("bedchamber", 5, 6, 6, 7, PRIVY),
-            w("bedchamber", 5, 6, 6, 7, WARDROBE),
-            w("bath", 5, 6, 6, 7),
-            w("gallery", 4, 4, 9, 11),
-            w("parlour", 6, 6, 7, 8)},
-            new Want[] {w("bedchamber", 5, 5, 5, 6), w("parlour", 5, 6, 6, 7), w("study", 4, 5, 5, 6), w("bedchamber", 5, 6, 6, 7), w("chapel", 4, 5, 6, 7), w("guardroom", 5, 5, 5, 6)}),
+        new Storey("The Storerooms", "dungeon", "cellar", new String[] {"store", "cellar", "ruin"}, new Want[] {
+            w("cellar", 7, 8, 9, 11, w("store", 3, 4, 4, 5)),
+            w("kitchen", 6, 7, 7, 8, PANTRY, PANTRY),
+            w("store", 6, 7, 7, 9, w("treasury", 4, 4, 4, 4)),
+            w("workshop", 6, 6, 7, 8),
+            w("den", 5, 6, 6, 7),
+            w("cellar", 5, 6, 7, 9)},
+            new Want[] {w("store", 5, 6, 5, 7), w("cellar", 4, 5, 6, 7), w("ruin", 5, 6, 6, 7), w("store", 4, 5, 5, 6), w("den", 5, 5, 5, 6)}),
         new Storey("The Garrison", "dungeon", "training", new String[] {"armoury", "guardroom", "store"}, new Want[] {
             w("training", 9, 10, 10, 12),
             w("barracks", 5, 6, 8, 10, PRIVY, WARDROBE),
@@ -129,15 +125,7 @@ final class CastlePlan {
             w("barracks", 5, 6, 7, 9, PRIVY),
             w("guardroom", 5, 6, 6, 7, CELL, CELL)},
             new Want[] {w("barracks", 5, 6, 6, 8), w("guardroom", 5, 6, 5, 6), w("store", 4, 5, 5, 6), w("armoury", 4, 5, 5, 6), w("workshop", 5, 5, 6, 7)}),
-        new Storey("The Cellars", "dungeon", "cellar", new String[] {"store", "cellar", "ruin"}, new Want[] {
-            w("cellar", 7, 8, 9, 11, w("store", 3, 4, 4, 5)),
-            w("kitchen", 6, 7, 7, 8, PANTRY, PANTRY),
-            w("store", 6, 7, 7, 9, w("treasury", 4, 4, 4, 4)),
-            w("workshop", 6, 6, 7, 8),
-            w("den", 5, 6, 6, 7),
-            w("cellar", 5, 6, 7, 9)},
-            new Want[] {w("store", 5, 6, 5, 7), w("cellar", 4, 5, 6, 7), w("ruin", 5, 6, 6, 7), w("store", 4, 5, 5, 6), w("den", 5, 5, 5, 6)}),
-        new Storey("The Cisterns", "sewer", "cistern", new String[] {"cistern", "den", "bones"}, new Want[] {
+        new Storey("The Baths", "sewer", "cistern", new String[] {"cistern", "den", "bones"}, new Want[] {
             w("cistern", 9, 10, 10, 12),
             w("pipes", 5, 5, 8, 10, w("store", 3, 4, 4, 5)),
             w("shrine", 7, 8, 7, 9, w("treasury", 4, 4, 4, 4)),
@@ -145,7 +133,7 @@ final class CastlePlan {
             w("cistern", 6, 7, 7, 8),
             w("dump", 5, 6, 6, 7)},
             new Want[] {w("pipes", 5, 6, 6, 7), w("dump", 5, 5, 5, 6), w("cellar", 4, 5, 6, 7), w("bones", 5, 5, 5, 6), w("cistern", 6, 6, 6, 7), w("ruin", 5, 5, 6, 7), w("store", 4, 4, 5, 6)}),
-        new Storey("The Dungeons", "dungeon", "torture", new String[] {"guardroom", "bones", "torture"}, new Want[] {
+        new Storey("The Prison", "dungeon", "torture", new String[] {"guardroom", "bones", "torture"}, new Want[] {
             w("jail", 6, 7, 9, 11),
             w("guardroom", 5, 6, 7, 9, CELL, CELL, CELL),
             w("torture", 7, 8, 7, 9, CELL, w("bones", 4, 4, 4, 5)),
@@ -153,22 +141,36 @@ final class CastlePlan {
             w("guardroom", 5, 6, 7, 8, CELL, CELL, w("armoury", 4, 5, 5, 5)),
             w("crypt", 6, 7, 7, 8)},
             new Want[] {w("jail", 5, 6, 6, 8), w("bones", 4, 5, 5, 6), w("guardroom", 5, 5, 5, 6), w("ruin", 5, 5, 6, 7), w("store", 4, 4, 5, 6), w("crypt", 5, 6, 6, 7)}),
-        new Storey("The Crypts", "ruins", "temple", new String[] {"heads", "shrine", "tombs"}, new Want[] {
+        new Storey("The Great Hall", "dungeon", "greathall", new String[] {"study", "shrine", "parlour"}, new Want[] {
+            w("greathall", 9, 10, 13, 15),
+            w("kitchen", 6, 7, 7, 8, PANTRY, w("cellar", 4, 5, 5, 6), w("store", 3, 4, 4, 5)),
+            w("throne", 7, 8, 10, 12, w("treasury", 4, 4, 4, 5), WARDROBE),
+            w("garden", 7, 8, 8, 9),
+            w("parlour", 5, 6, 6, 7, w("study", 4, 5, 4, 5)),
+            w("gallery", 4, 4, 9, 11)},
+            new Want[] {w("parlour", 5, 6, 6, 7), w("guardroom", 5, 5, 5, 6), w("study", 4, 5, 5, 6), w("mess", 6, 6, 7, 8), w("chapel", 5, 5, 6, 7), w("store", 4, 4, 5, 6)}),
+        new Storey("The Chapel", "ruins", "temple", new String[] {"heads", "shrine", "tombs"}, new Want[] {
             w("temple", 9, 9, 9, 11, w("treasury", 4, 4, 4, 5)),
             w("tombs", 7, 8, 8, 10, w("bones", 4, 4, 4, 5)),
             w("heads", 5, 6, 7, 8),
             w("fires", 5, 6, 8, 9),
             w("tombs", 6, 7, 7, 9, w("treasury", 4, 4, 4, 4)),
             w("rubble", 6, 7, 7, 8)},
-            new Want[] {w("tombs", 5, 6, 6, 8), w("rubble", 5, 5, 6, 7), w("heads", 5, 5, 5, 6), w("bones", 4, 5, 5, 6), w("fires", 5, 5, 6, 7), w("shrine", 5, 6, 6, 7)})};
-
-    /** The storeys of a castle gone up (Settings.rises), from its gate to its lord's floor, by their places in STOREYS. */
-    private static final int[] RISING = {0, 3, 1, 2};
+            new Want[] {w("tombs", 5, 6, 6, 8), w("rubble", 5, 5, 6, 7), w("heads", 5, 5, 5, 6), w("bones", 4, 5, 5, 6), w("fires", 5, 5, 6, 7), w("shrine", 5, 6, 6, 7)}),
+        new Storey("The Lord's Chambers", "dungeon", "library", new String[] {"study", "shrine", "bedchamber"}, new Want[] {
+            w("solar", 7, 8, 8, 9, WARDROBE, PRIVY, w("chapel", 4, 4, 5, 6)),
+            w("library", 7, 8, 9, 11, w("study", 4, 5, 5, 6)),
+            w("bedchamber", 5, 6, 6, 7, PRIVY),
+            w("bedchamber", 5, 6, 6, 7, WARDROBE),
+            w("bath", 5, 6, 6, 7),
+            w("gallery", 4, 4, 9, 11),
+            w("parlour", 6, 6, 7, 8)},
+            new Want[] {w("bedchamber", 5, 5, 5, 6), w("parlour", 5, 6, 6, 7), w("study", 4, 5, 5, 6), w("bedchamber", 5, 6, 6, 7), w("chapel", 4, 5, 6, 7), w("guardroom", 5, 5, 5, 6)})};
 
     /** Rooms that serve another: one door, and never the way on. */
     private static final List<String> LEAVES = Arrays.asList("privy", "pantry", "wardrobe", "cell", "treasury", "closet");
     /** Rooms wide enough to be opened onto by an arch. */
-    private static final List<String> GRAND = Arrays.asList("greathall", "throne", "training", "gallery", "galleryround", "temple", "cistern", "mess", "garden", "gatehouse", "orbhall", "lordhall", "handmade");
+    private static final List<String> GRAND = Arrays.asList("greathall", "throne", "training", "gallery", "galleryround", "temple", "cistern", "mess", "garden", "gatehouse", "lordhall", "handmade");
 
     static boolean leaf(String set) {
         return LEAVES.contains(set);
@@ -255,7 +257,7 @@ final class CastlePlan {
         float[] lift, roof;
         /** The room the player comes onto the floor in: the start's, or the tower's of the stair they came by. */
         int in;
-        /** The tower's room of the stair that is the way on (down, or up where the castle rises), or -1 on the last floor. */
+        /** The tower's room of the stair that is the way on up, or -1 on the highest floor. */
         int on = -1;
         int loops, share;
 
@@ -362,8 +364,6 @@ final class CastlePlan {
 
     final long seed;
     final int floors, part, lo, hi, tangle, wells;
-    /** Whether it is gone up: the start on the lowest floor and the orb on the highest. Floor 0 is the highest either way. */
-    final boolean rises;
     /** How many of a floor's places have one of the game's rooms in: 1 about half of them, 2 nearly all, 3 all there are. */
     final int pieces;
     /** So many places a side. */
@@ -373,7 +373,7 @@ final class CastlePlan {
     final Floor[] floor;
     final Stair[] stairs;
     final List<Hole> holes = new ArrayList<Hole>();
-    /** The orb's room, on the last floor (end), and the start's, on the first (start). */
+    /** The orb's room, on the highest floor (end), and the start's, on the lowest (start). */
     int orbRoom = -1, startRoom = -1;
     /** Why tries failed, for the sweeps. */
     static final java.util.Map<String, Integer> why = new java.util.TreeMap<String, Integer>();
@@ -382,13 +382,12 @@ final class CastlePlan {
         return -0.5f - DROP * k;
     }
 
-    private CastlePlan(long seed, int floors, int size, int tangle, int wells, int pieces, boolean rises) {
+    private CastlePlan(long seed, int floors, int size, int tangle, int wells, int pieces) {
         this.seed = seed;
         this.floors = floors;
         this.tangle = tangle;
         this.wells = wells;
         this.pieces = pieces;
-        this.rises = rises;
         part = 17 * size;
         side = size;
         int wide = PLACE * side - 1;
@@ -399,12 +398,12 @@ final class CastlePlan {
     }
 
     static CastlePlan plan(Settings s) {
-        return plan(s.seed, s.floors, s.size, s.tangle, s.wells, s.chambers + 1, s.rises);
+        return plan(s.seed, s.floors, s.size, s.tangle, s.wells, s.chambers + 1);
     }
 
-    static CastlePlan plan(long seed, int floors, int size, int tangle, int wells, int pieces, boolean rises) {
+    static CastlePlan plan(long seed, int floors, int size, int tangle, int wells, int pieces) {
         for (int attempt = 0; attempt < 100; attempt++) {
-            CastlePlan c = new CastlePlan(seed, floors, size, tangle, wells, pieces, rises);
+            CastlePlan c = new CastlePlan(seed, floors, size, tangle, wells, pieces);
             String wrong = c.lay(attempt);
             if (wrong == null) return c;
             Integer n = why.get(wrong);
@@ -419,23 +418,22 @@ final class CastlePlan {
 
     /** The floor the player starts on, and the one the orb is on. */
     int start() {
-        return rises ? floors - 1 : 0;
+        return floors - 1;
     }
 
     int end() {
-        return rises ? 0 : floors - 1;
+        return 0;
     }
 
     /** How many floors the player goes through before floor k. */
     int before(int k) {
-        return rises ? floors - 1 - k : k;
+        return floors - 1 - k;
     }
 
     /** Which storey of the castle floor k of so many is: the first and the last always, the rest spread between. */
-    static Storey storeyOf(int k, int floors, boolean rises) {
-        int n = rises ? RISING.length : STOREYS.length;
-        if (rises) return STOREYS[RISING[floors <= 1 ? n - 1 : Math.round((floors - 1 - k) * (n - 1) / (float) (floors - 1))]];
-        return STOREYS[floors <= 1 ? n - 1 : floors >= n ? k * n / floors : Math.round(k * (n - 1) / (float) (floors - 1))];
+    static Storey storeyOf(int k, int floors) {
+        int n = STOREYS.length, up = floors - 1 - k;   // so many floors above the gate's
+        return STOREYS[floors <= 1 ? n - 1 : floors >= n ? up * n / floors : Math.round(up * (n - 1) / (float) (floors - 1))];
     }
 
     /** Whether floor k has a hole at a local square. */
@@ -470,7 +468,7 @@ final class CastlePlan {
         for (int k = 0; k < floors; k++) {
             Floor f = floor[k] = new Floor();
             f.index = k;
-            f.storey = storeyOf(k, floors, rises);
+            f.storey = storeyOf(k, floors);
             f.room = new int[part * part];
             Arrays.fill(f.room, -1);
             used[k] = new byte[part * part];
@@ -481,7 +479,7 @@ final class CastlePlan {
         int[] tower = new int[floors];
         Arrays.fill(tower, -1);
         for (int n = 0; n + 1 < floors; n++) {
-            int k = rises ? floors - 2 - n : n;   // from the start's floor on
+            int k = floors - 2 - n;   // from the start's floor up
             int t = last < 0 ? 1 + 2 * r.nextInt(2) : r.nextFloat() < 0.6f ? 3 - last : (last + (r.nextBoolean() ? 1 : 2)) % 4;
             if (t == last) t = 3 - last;
             tower[k] = last = t;
@@ -492,11 +490,11 @@ final class CastlePlan {
             List<String> sets = new ArrayList<String>(Arrays.asList(f.storey.towers));
             Collections.shuffle(sets, r);
             for (int t = 0; t < 4; t++) {
-                boolean down = tower[k] == t, up = k > 0 && tower[k - 1] == t, on = rises ? up : down;
+                boolean down = tower[k] == t, up = k > 0 && tower[k - 1] == t;
                 if (!down && !up) continue;
                 landing(f, t, sets.get(t % sets.size()));
                 Room q = add(f, towerX(t), towerY(t), TOWER, TOWER, STAIR, down ? "stairsdown" : "stairsup");
-                if (on) f.on = q.id;
+                if (up) f.on = q.id;
                 else f.in = q.id;
                 Stair s = stairs[down ? k : k - 1];
                 for (int y = q.y0; y <= q.y1; y++) {
@@ -580,7 +578,7 @@ final class CastlePlan {
             most = far;
             best = p;
         }
-        return best < 0 ? null : whole(f, best % side, best / side, ORB, rises ? "lordhall" : "orbhall");
+        return best < 0 ? null : whole(f, best % side, best / side, ORB, "lordhall");
     }
 
     /**
@@ -620,15 +618,12 @@ final class CastlePlan {
 
     /**
      * The halls two floors high: a place empty on both floors, the upper floor's a gallery three squares wide round the
-     * hole over the lower's hall. Few: from the first floor to the second (the great hall, looked down into from the
-     * gatehouse), and every third floor from there; many: from every floor. The last one's hall, if it is on the last
-     * floor, is the orb's. In a castle gone up they are reckoned from the top the same way, and none is the orb's: its lord's
-     * floor looks down into the great hall.
+     * hole over the lower's hall. Few: from the highest floor to the one under it (the way down in one jump, for a player with the
+     * orb), and every third floor from there; many: from every floor.
      */
     private boolean layHalls(Random r) {
         if (wells == 0) return true;
         for (int k = 0; k + 1 < floors; k += wells == 1 ? 3 : 1) {
-            boolean orb = !rises && k + 2 == floors;
             // Not used, but thrown: without them every seed's castle would be another.
             r.nextInt(3);
             r.nextInt(3);
@@ -641,11 +636,6 @@ final class CastlePlan {
                     // Away from where the player comes onto the upper floor, and not always against the wall.
                     Room in = floor[k].rooms.get(floor[k].in);
                     float far = (float) Math.hypot(x + w / 2f - (in.x0 + in.x1) / 2f, y + d / 2f - (in.y0 + in.y1) / 2f);
-                    // The orb's hall is also far from where the last stair comes down, so that the last floor is crossed.
-                    if (orb) {
-                        in = floor[k + 1].rooms.get(floor[k + 1].in);
-                        far = Math.min(far, (float) Math.hypot(x + w / 2f - (in.x0 + in.x1) / 2f, y + d / 2f - (in.y0 + in.y1) / 2f)) * 2f;
-                    }
                     float score = Math.min(far, (hi - lo) * 0.6f) / (hi - lo) * 3f + 1.5f * (touching(k, x, y, w, d) + touching(k + 1, x, y, w, d)) - gaps(k, x, y, w, d) - gaps(k + 1, x, y, w, d) + r.nextFloat() * 2f;
                     if (score > best) {
                         best = score;
@@ -656,9 +646,8 @@ final class CastlePlan {
             }
             if (bestX < 0) return false;
             Room gallery = add(floor[k], bestX, bestY, w, d, GALLERY, "galleryround");
-            Room hall = add(floor[k + 1], bestX, bestY, w, d, orb ? ORB : HALL, orb ? "orbhall" : floor[k + 1].storey.hall);
+            Room hall = add(floor[k + 1], bestX, bestY, w, d, HALL, floor[k + 1].storey.hall);
             gallery.mostW = gallery.mostD = hall.mostW = hall.mostD = 0;   // the two stay the same
-            if (orb) orbRoom = hall.id;
             holes.add(new Hole(k, bestX + RIM, bestY + RIM, w - 2 * RIM, d - 2 * RIM, gallery.id, hall.id));
         }
         return true;
@@ -1312,14 +1301,13 @@ final class CastlePlan {
         return "";
     }
 
-    /** sweep FROM TO FLOORS SIZE [TANGLE WELLS PIECES [up]], or map SEED FLOORS SIZE [TANGLE WELLS PIECES [up]]: plans made outside the game. PIECES 1, 2 or 3 (`pieces`); up: gone up (`rises`). */
+    /** sweep FROM TO FLOORS SIZE [TANGLE WELLS PIECES], or map SEED FLOORS SIZE [TANGLE WELLS PIECES]: plans made outside the game. PIECES 1, 2 or 3 (`pieces`). */
     public static void main(String[] a) {
         boolean sweep = a[0].equals("sweep");
         int base = sweep ? 3 : 2;
         int floors = Integer.parseInt(a[base]), size = Integer.parseInt(a[base + 1]), tangle = a.length > base + 2 ? Integer.parseInt(a[base + 2]) : 1, wells = a.length > base + 3 ? Integer.parseInt(a[base + 3]) : 1, pieces = a.length > base + 4 ? Integer.parseInt(a[base + 4]) : 2;
-        boolean rises = a.length > base + 5 && a[base + 5].equals("up");
         if (!sweep) {
-            CastlePlan c = plan(Long.parseLong(a[1]), floors, size, tangle, wells, pieces, rises);
+            CastlePlan c = plan(Long.parseLong(a[1]), floors, size, tangle, wells, pieces);
             System.out.println(c.describe());
             for (int k = 0; k < floors; k++) System.out.println("floor " + k + ", " + c.floor[k].storey.name + "\n" + c.map(k));
             return;
@@ -1328,7 +1316,7 @@ final class CastlePlan {
         int failed = 0, bad = 0;
         for (long s = from; s <= to; s++) {
             try {
-                CastlePlan c = plan(s, floors, size, tangle, wells, pieces, rises);
+                CastlePlan c = plan(s, floors, size, tangle, wells, pieces);
                 String wrong = c.wrong();
                 if (!wrong.isEmpty()) bad++;
                 System.out.println(c.describe() + (wrong.isEmpty() ? "" : " WRONG: " + wrong));
