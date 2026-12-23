@@ -225,6 +225,11 @@ final class OverworldFolk {
             shadowType = Entity.ShadowType.BLOB;
         }
 
+        /** Whether they stand in their place for good: the grocer and the baker behind their stalls. */
+        boolean keeps() {
+            return who != null && who.rounds[0].endsWith(" 0") && at != null && path.isEmpty() && danger == 0;
+        }
+
         @Override
         public void use(Player p, float projx, float projy) {
             if (who != null && who.says.length > 0) speak(Game.instance, this);
@@ -270,6 +275,7 @@ final class OverworldFolk {
         if (frames % 15 == 0) watch(g);
         float dt = Math.min(0.1f, Gdx.graphics.getDeltaTime());
         for (int i = 0; i < people.size(); i++) live(g, people.get(i), dt);
+        if (frames % 15 == 0) smith(g);
         clock += dt;
         for (int i = 0; i < flames.size(); i++) flames.get(i).tex = FLAMES + 8 * ((int) (clock * 9f + 3 * i) % 8);
     }
@@ -361,6 +367,24 @@ final class OverworldFolk {
         Main.log(String.format(Locale.ROOT, "the town's folk: %d of them, %d places to be, made in %.0f ms", people.size(), places.size(), (System.nanoTime() - began) / 1e6));
     }
 
+    /**
+     * What the player speaks to and walks into where Bran stands (OverworldStore's trigger) is there only while he is: put far
+     * down while he is indoors, and up again once he is back and the player is not stood in his place.
+     */
+    private static void smith(Game g) {
+        boolean there = false;
+        for (Person p : people) there |= p.at != null && "bran".equals(p.at.kind) && p.path.isEmpty();
+        for (int i = 0; i < level.entities.size; i++) {
+            Entity e = level.entities.get(i);
+            if (!OverworldStore.SMITH.equals(e.id)) continue;
+            boolean down = e.z < ground - 20f;
+            if (there == !down) return;
+            if (there && Math.max(Math.abs(g.player.x - e.x), Math.abs(g.player.y - e.y)) < e.collision.x + 0.25f) return;
+            e.z += there ? 50f : -50f;
+            return;
+        }
+    }
+
     /** Whether there is water within so many squares of a place. */
     private static boolean water(float x, float y, int far) {
         for (int dy = -far; dy <= far; dy++) for (int dx = -far; dx <= far; dx++) {
@@ -422,7 +446,13 @@ final class OverworldFolk {
         for (Person p : people) {
             if (p.who.kind == HEN) continue;
             p.held = 0f;
-            p.path.clear();
+            // Stopped on the way, they are no longer where they set out from: someone just come out of a house would stay
+            // in the street as if they were in it, and a trader on the way home would never go back to the stall.
+            if (!p.path.isEmpty()) {
+                if (p.going != null && p.going.taken == p) p.going.taken = null;
+                p.at = p.going = null;
+                p.path.clear();
+            }
             p.wait = danger > 0 ? 0f : 1f + 8f * dice.nextFloat();
         }
     }
@@ -469,7 +499,7 @@ final class OverworldFolk {
             p.held = near < 0.5f ? p.held + dt : 0f;
             p.isSolid = speaks && near > 0.3f && p.held < 0.9f;
             p.wait -= dt;
-            boolean kept = w.rounds[0].endsWith(" 0") && p.at != null && (danger == 0 && "keeper".equals(p.at.kind) || "bran".equals(p.at.kind));
+            boolean kept = p.keeps() && ("keeper".equals(p.at.kind) || "bran".equals(p.at.kind));
             if (p.wait <= 0f && !kept) next(p);
             else if (p.at != null && "smith".equals(p.at.kind)) {
                 turn(p, p.at.fx, p.at.fy);

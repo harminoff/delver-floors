@@ -818,6 +818,11 @@ Levels:
 - Who is in one of the game's levels, and where, is read from its file outside the game (`KryoSerializer.loadLevel`, a stand-in `Gdx.app`): give
   `StringManager.localizedStrings` an empty map first, or its triggers can't be made and the list ends at the first of them.
 - One of the game's people (`Npc`) plays the picture it has for being spoken to on `onTrigger`: Samson lifts his head. `skipTick` each frame holds one still.
+- The game's `Sword` has clocks of its own (`attackTimer`, `lastTickTime`) that run while it is held: leave them out when comparing two
+  copies of a blade (`OverworldStore.json`).
+- A test's walk along a line that touches a trunk or a cart exactly sticks on it, where a player slides by: the walker's flood keeps 0.01
+  clear (`OverworldReach`'s `spare`). A thing that can't be stepped onto (`canStepUpOn` false) stops a body however low it is, and
+  someone who keeps a stall never steps aside (`OverworldFolk.Person.keeps`): the flood counts both.
 - The town is laid mirrored on some seeds (seed 1; 9 is not). A bench clear of a door on one was in front of it on the other: walk both.
 
 ## Open questions (do not act on these unasked)

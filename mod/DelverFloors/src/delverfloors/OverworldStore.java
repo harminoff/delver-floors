@@ -171,11 +171,11 @@ final class OverworldStore {
     }
 
     /**
-     * All of a thing as text, but for a missile's count to its next spark: the game deals that out by chance each time it
-     * makes one, so two of the same wand differ in it.
+     * All of a thing as text, but for a missile's count to its next spark (the game deals that out by chance each time it
+     * makes one, so two of the same wand differ in it) and a blade's clocks, which run on for as long as it is in the hand.
      */
     private static String json(Item it) {
-        return JsonUtil.toJson(it, Item.class).replaceAll("\\s*\"?trailTimer\"?: ?[0-9.]+,?", "");
+        return JsonUtil.toJson(it, Item.class).replaceAll("\\s*\"?(trailTimer|attackTimer|lastTickTime)\"?: ?[-+0-9.eE]+,?", "");
     }
 
     private static Item copy(String data) {

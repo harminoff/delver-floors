@@ -43,6 +43,11 @@ final class OverworldReach {
      * another way back up.
      */
     OverworldReach(Level level, float x, float y, boolean dry, boolean smash) {
+        this(level, x, y, dry, smash, 0f);
+    }
+
+    /** With so much to spare round everything solid: for a test's walker, which sticks where a way only just brushes a trunk. */
+    OverworldReach(Level level, float x, float y, boolean dry, boolean smash, float spare) {
         this.level = level;
         drops = smash;
         w = level.width * 2;
@@ -71,7 +76,8 @@ final class OverworldReach {
         for (Array<Entity> list : Dungeon.lists(level)) for (int k = 0; k < list.size; k++) {
             Entity e = list.get(k);
             if (!stops(e) || smash && (e instanceof Breakable || e instanceof Door && !((Door) e).isLocked)) continue;
-            float ex = e.collision.x + BODY, ey = e.collision.y + BODY, top = e.z + e.collision.z - 0.5f, bottom = e.z - 0.5f;
+            float ex = e.collision.x + BODY + spare, ey = e.collision.y + BODY + spare, top = e.z + e.collision.z - 0.5f, bottom = e.z - 0.5f;
+            if (!e.canStepUpOn) top = Math.max(top, bottom + 10f);   // however low (the town's flower beds and counters), it stops a body
             int x0 = Math.max(0, (int) Math.ceil((e.x - ex) * 2f - 0.5f)), x1 = Math.min(w - 1, (int) Math.floor((e.x + ex) * 2f - 0.5f));
             int y0 = Math.max(0, (int) Math.ceil((e.y - ey) * 2f - 0.5f)), y1 = Math.min(h - 1, (int) Math.floor((e.y + ey) * 2f - 0.5f));
             for (int cy = y0; cy <= y1; cy++) for (int cx = x0; cx <= x1; cx++) {
@@ -86,9 +92,9 @@ final class OverworldReach {
         flood(x, y);
     }
 
-    /** Whether a thing of the level stands in a body's way and stays there: not what lives (the town's folk among it, who move on), nor what can be picked up. */
+    /** Whether a thing of the level stands in a body's way and stays there: not what lives (the town's folk among it, who move on, but for one who keeps a stall), nor what can be picked up. */
     static boolean stops(Entity e) {
-        return e != null && e.isSolid && e.isActive && !(e instanceof Player) && !(e instanceof Monster) && !(e instanceof OverworldFolk.Person) && !(e instanceof Item) && !(e instanceof Light);
+        return e != null && e.isSolid && e.isActive && !(e instanceof Player) && !(e instanceof Monster) && !(e instanceof OverworldFolk.Person && !((OverworldFolk.Person) e).keeps()) && !(e instanceof Item) && !(e instanceof Light);
     }
 
     private static Level townOf;
