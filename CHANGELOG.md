@@ -78,16 +78,18 @@
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
   again, or another kind of game if the player had died below.
 - **An Adventure's mazes are Layered Mazes**: every maze entrance.
-- **A new Adventure begins with the same kit every time**: a dagger, leather armour, a lesser missile wand with 20 charges in
-  place of whatever wand the game dealt, a health potion you know for one, and bread. A player who never saw the game's
-  tutorial, who began with nothing, has it too.
+- **A new Adventure begins with nothing**: no weapon, armour, wand, potion, food or gold, at level 1, whether or not you have
+  seen the game's tutorial, and whatever gold the last game in the slot ended with. All you come to have is earned in the
+  land. A blade you lose is never the end of it: the elder lends another. Delver, a Custom Game and co-op begin as before.
 - **Bats, vampire bats and floating eyes outdoors keep near the ground**, within reach of a blade, where they flew as high as
   the sky.
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
 - **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
-  hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay a loaf, an iron
-  sword, health potions, a shortbow with arrows, and gold, before the ground splits. A woodlot by the town has trees
-  that any blade will fell.
+  hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay in
+  what you need next: the elder's worn dagger and a loaf, an iron sword, leather armour, two health potions, a shortbow
+  with ten arrows, and a little gold with each, before the ground splits. A woodlot by the town has trees that any blade
+  will fell. The first two lairs after it pay for what you are weakest in, a buckler and a cap as a rule, and the third
+  your first wand and a potion. The nearest has no more than three beasts.
 - **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
   they are, the day the ground splits tells.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):

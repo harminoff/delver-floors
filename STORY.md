@@ -2,7 +2,7 @@
 
 What the story of an Adventure is, and how it is built. It was a plan first (2026-12-21), written after a first play in
 which the elder's first quest was to kill bats and the only wand in the pack was a greater fire wand; all of the plan is
-built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to twentieth steps. Nobody has
+built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to twenty-first steps. Nobody has
 played it from start to end yet.
 
 ## The story
@@ -39,13 +39,16 @@ their mages, minions and skulls), and the castle rose for him.
 
 | # | Job | Kind | What it pays | What it teaches |
 |---|-----|------|--------------|-----------------|
-| 1 | Pick 5 wild apples in the wood by the town | gather | gold, bread | the tasks on screen, the map, picking up |
+| 1 | Pick 5 wild apples in the wood by the town | gather | gold, a worn dagger, bread | the tasks on screen, the map, picking up |
 | 2 | Fell trees and bring 4 logs to the smith | gather | gold, a sword | swinging a blade |
-| 3 | Carry a parcel to the hermit's camp | deliver | gold, two potions | the roads, how far things are, a cache on the way |
-| 4 | Kill the three slimes at the pond | clear | gold, a shortbow and arrows | a fight on the ground; a bow before any flier |
-| 5 | Go up to the old stones on the hill and look | visit | gold | where the castle will be |
+| 3 | Carry a parcel to the hermit's camp | deliver | gold, leather armour | the roads, how far things are, a cache on the way; putting armour on |
+| 4 | Kill the three slimes at the pond | clear | gold, two health potions | a fight on the ground |
+| 5 | Go up to the old stones on the hill and look | visit | gold, a shortbow and arrows | where the castle will be; a bow before any flier |
 
-After these the player has a sword, a bow, potions and some gold.
+The player begins with nothing at all (`OverworldKit`), so each job pays what the next one asks for: a blade before the trees,
+armour before the first fight. After these they have a sword, leather armour, a bow, two potions and 55 gold, and nothing they did
+not earn. The first two lairs of act 3 pay for whatever they are weakest in (a buckler and a cap, as a rule, the sword being as good
+as their level gives), the third a first wand with a potion.
 
 ### Lands that lack something
 
@@ -61,7 +64,8 @@ After these the player has a sword, a bow, potions and some gold.
 | What | Where |
 |------|-------|
 | Which act it is, the day the ground splits, places laid to rest, the ending and its card, the Story page | `OverworldStory` |
-| The kit a new Adventure begins with | `OverworldKit` |
+| What a new Adventure begins with (nothing), and the blade the elder lends to a player with none | `OverworldKit` |
+| What a job, a lair or a notice pays | `OverworldRewards`; the first jobs' in `OverworldWood.chores` |
 | The pack's new places, the smith, the strongboxes in the square and before the castle | `OverworldStore`, `OverworldStoreWindow` |
 | The woodlot, the pond, the first jobs | `OverworldWood` |
 | The elder's tasks and words; how far they have gone, and what mends one that can't be done | `OverworldQuests`, `OverworldQuestWatch` |
@@ -84,8 +88,9 @@ After these the player has a sword, a bow, potions and some gold.
 
 What a death is (`OverworldDeath`, `Settings.death`) is chosen as an Adventure is begun. What the story owes it:
 
-- **The first fight must not end a One Life game unfairly.** The pond's slimes are at level 1, and the looters come after
-  the sword, the bow and the potions, three of them at level 1, no enemies until struck or come near to.
+- **The first fight must not end a One Life game unfairly.** The pond's slimes are at level 1 and asked for after the
+  sword and the armour are paid: with the sword alone, a player who never steps back fell to them 7 times in 10. The looters
+  come after the potions and the bow too, three of them at level 1, no enemies until struck or come near to.
 - **The elder's first words tell of the fire**, where the land has them: rest there, and it is where you wake.
 - **Things asked for are kept through a death** only if `OverworldDeath.quest` knows their names.
 - **What is in the strongbox is not lost** with the pack, and the pack's places stay; in One Life they go with the save. A thing a quest
