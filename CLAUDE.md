@@ -138,6 +138,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
   **Room for what is found** (`OverworldStore`): the pack's five new places, one as the elder tells of the day and one for each ward
   broken (never by `Game.progression`, which outlives the game), and a strongbox bought from the smith after the looters for 110 gold, by the
   town's fire or the elder, holding 30, a second before the castle's gate after the ending. Proved by `test-overworld.ps1 -Parts store` on seed 9.
+- **The town made whole** (2026-12-22, `feat/adventure-town`, not on Steam yet; `OVERWORLD.md`, twenty-first step): 14 buildings that can be
+  gone into, streets, stalls, gardens and lamps, all shapes and pictures of our own (`tools\town`, `tools\make-town.ps1`), and 21 folk
+  and beasts on rounds of their own (`OverworldFolk`), who run indoors when the ground splits. Round the fire in the square, in every
+  Adventure, sit those of the game's own camp (`OverworldCamp`), as they do there: the elder, Old Tam, Joff, the mage and Samson.
 - **Custom Game**, one of the kinds of new game on the game's main menu (`play.ps1` with nothing given), chooses the kind of
   level and its settings: the pit, a downward maze (`Maze`), a castle (`Castle`) or the stacked dungeon. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -199,7 +203,9 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures, saving the layout beside the game's save, the test's own monsters and items, and their dev requests. |
 | `ThingsReach.java` | A blade's blow across the line between two floors, struck again where its target is. |
 | `Overworld.java` | The trial's outdoor level: the entrances (the game's warps), what is behind each (`behind`), coming back out; `/overworld`, `/enter`, `/leave`, `/land`, `/landcheck` (water above its banks, heights and things near a place). `Main.install` puts a level of floors in behind an entrance. |
-| `OverworldLand.java`, `OverworldTown.java` | The outdoor level made from its seed: heights, the town's site, entrances by rings of walking distance and the sealed ones far out, ruins and places of interest with their caches, the kinds of land, roads, trees and props; and the town: streets, houses, the elder and the traders. |
+| `OverworldLand.java`, `OverworldTown.java` | The outdoor level made from its seed: heights, the town's site, entrances by rings of walking distance and the sealed ones far out, ruins and places of interest with their caches, the kinds of land, roads, trees and props; and the town: its ground, streets, 14 buildings with their insides (our own shapes, `meshes\dfo`, and boxes unseen that stop a body), gardens, stalls, lights, the elder and the traders, its places written in a hidden trigger (`dfo-town`: `kind|building#house|x|y|fx|fy`) for the folk; `light` puts evening's or night's light on its roofs. |
+| `OverworldFolk.java` | The town's 21 folk and beasts: who they are, their rounds, what they say at each act of the story, their ways (a grid of four places to a square), indoors while the looters are about, the forge's clang, Old Tam's guitar, the hearths' flames; not saved, made anew each time; `/folk` (`say=NAME`, `ways=1`: places with no way to them). |
+| `OverworldCamp.java` | The fire in the town's square and who sits round it, by the places the game's Camp level gives them: the game's people by its names (`Guitar`, `Joff`, `Magi`, `Samson`; the elder is `OverworldTown`'s), logs, crates, a candle; their words at each act, and with looters about (`OverworldFolk.stage`, `danger`); three of them gone to the castle after the ending (`leave`). The fire is made one to rest by in `OverworldDeath`. Saved with the land; `/camp` (`say=N`). |
 | `OverworldRegions.java` | The land's regions: a jittered site in each cell of a grid, every square in the region of the nearest (measured from a place moved by noise, so borders wave), each region's kind (the town's meadow, highland under the mountains, the rest shared out by climate) and its own seed for trees, pines and stones. |
 | `OverworldOpenings.java` | The sealed entrances opened as quests are done (rocks taken away, the game's warp put in, the board and the elder's chain told), a finished place fallen in to lead somewhere new, the elder's news; its record in a hidden trigger; `/openings`. The four near the town are shut the same way until the event (`shut`, `openNear`), and the count for the far ones begins there. |
 | `OverworldCreatures.java` | The beasts outdoors: lairs of spiders, slimes, bats, worms, floating eyes and vampire bats where each would live, their creatures named by their lair; the elder's first three lairs chosen here (the nearest that don't fly, at level 1); fliers kept within a blade's reach of the ground (`keepLow`); the game's spawner off; `/fliers`. The lairs are chosen with the land and filled at the event (`Plan`, `wake`), those near the town held back until the elder has told of it (`hold`). |
@@ -226,6 +232,7 @@ Elsewhere in the repository:
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
 | `STORY.md` | The Adventure's story: its four acts and ending, the first jobs, lands that lack something, how it is built and what the rules of death ask of it. What was found building it is in `OVERWORLD.md`, thirteenth to twentieth steps. |
 | `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
+| `tools\town\`, `tools\make-town.ps1` | Draws the town's pictures and makes its shapes (Python with Pillow) into `mod\DelverFloors` (`dfo_*.png`, `meshes\dfo`, `data`), which are in git: run only after changing the scripts. The townsfolk and beasts come from `folk_art.png`: drawn by `folk.py`, redrawn in the manner of the game's people by a model on this PC (`redraw.py draw`, `read`, `keep`; its docstring says how), the tries kept named in `picks.json`; `steps.py` makes the people's walk out of three pictures; `beasts.py` draws the hens, dog and cat and makes their walks and rests out of six (`redraw.py beasts`). |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
 | `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-death.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
@@ -772,6 +779,22 @@ Levels:
 - A test run that ends at once without a results file did not pass, whatever its exit code: look for the file and its date.
 - To prove a change leaves the land as it was, build `master`'s `mod` (from `git archive`) into the test copy, run both, and compare
   `/overworld`, `/quests`, `/talk`, `/board` and the picture `/land` makes.
+- A shape of our own (`Model`) stops nobody: it is walked through until boxes unseen (`Entity`, solid, `hidden`) are put in it. A box
+  no higher than 0.5 is climbed onto unless `canStepUpOn` is false: the player stood on the shops' counters.
+- The game's Use reaches 0.7. Someone behind a counter is out of reach of it: a trader's `TriggeredShop` stands 0.55 in front of
+  them, and folk at a counter have a wider body while there.
+- The sky's light is worked into the pieces of the map, not into a `Model`, which is lit as a thing. The town's roofs and outer walls have
+  their light drawn into their picture, one picture for evening and one for night (`OverworldTown.light`, called by the story's `look`).
+- A thing with `persists` false is taken out of the level at every save, not only left out of the file: whoever put it there has to
+  look each frame and put it back (`OverworldFolk.everyFrame`).
+- The art model (FLUX.2 klein, `C:\Programming\Tools\sprite-backs`) keeps the layout and build of the first picture it is given and takes the
+  manner of the second: a stiff drawing comes back stiff, so make ours in the right build first. Give it a ground far from every colour of the one
+  drawn (grey hair was lost on grey), and read each dot back only into the colours they were drawn in. Ask for a front by itself, or it comes back
+  turned to the side; and make the steps of a walk in code from one picture (`tools\town\steps.py`), as a model's four are never the same person.
+- Who is in one of the game's levels, and where, is read from its file outside the game (`KryoSerializer.loadLevel`, a stand-in `Gdx.app`): give
+  `StringManager.localizedStrings` an empty map first, or its triggers can't be made and the list ends at the first of them.
+- One of the game's people (`Npc`) plays the picture it has for being spoken to on `onTrigger`: Samson lifts his head. `skipTick` each frame holds one still.
+- The town is laid mirrored on some seeds (seed 1; 9 is not). A bench clear of a door on one was in front of it on the other: walk both.
 
 ## Open questions (do not act on these unasked)
 
@@ -788,7 +811,7 @@ Levels:
   and things, doors and reviving across floors, are untried.
 - **An overworld with dungeons behind entrances** (like Caves of Qud), towards a roguelike of quests and trade. The
   trial works, with a town, quests and ruins (`Overworld*.java`); `OVERWORLD.md` lists what is not done: nobody has
-  played the town or its quests, houses that can be gone into, quests other than fetching, monsters outdoors, the
+  played the town or its quests, quests other than fetching, monsters outdoors, the
   menu, Delver HD and co-op.
 - **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
   can probably go back to 34.
