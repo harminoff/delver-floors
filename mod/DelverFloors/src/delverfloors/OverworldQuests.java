@@ -348,6 +348,8 @@ final class OverworldQuests {
             if (q.state == 1 && asked == null) asked = q;
             if (q.state == 0 && next == null) next = q;
         }
+        // The beasts of a lair asked for again: any that stand where nobody can walk to are brought back to it.
+        if (asked != null && OverworldCreatures.where(asked.key) != null) OverworldFinish.home(g, asked.key, true);
         // The task in hand, if it is done, is paid for.
         if (asked != null && !FETCH.equals(asked.type)) {
             if (!asked.same(held)) held = OverworldQuestWatch.hold(p, asked);   // asked, but not in hand
@@ -711,6 +713,10 @@ final class OverworldQuests {
         if (KILL.equals(q.type)) return "Kill " + q.need + " " + kindName(q.what, q.need) + " in " + place + ".";
         if (CLEAR.equals(q.type) && OverworldWood.chore(q)) {
             Object[] pond = OverworldCreatures.where(q.key);
+            // (With no corner of the town level enough for it, the pond is a little way out: OverworldWood.pond.)
+            Trigger elder = elder(g.level);
+            if (pond != null && elder != null && Math.max(Math.abs((Integer) pond[0] - elder.x), Math.abs((Integer) pond[1] - elder.y)) > 17)
+                return capital(kindName(q.what, 2)) + " have got into the pond outside the town, " + wayTo(g, (Integer) pond[0] + 0.5f, (Integer) pond[1] + 0.5f).replace(" of the town", "") + ". Kill all " + q.need + " of them.";
             return capital(kindName(q.what, 2)) + " have got into the pond" + (pond == null ? "" : " at the " + corner(g, (Integer) pond[0] + 0.5f, (Integer) pond[1] + 0.5f) + " corner of the town") + ". Kill all " + q.need + " of them.";
         }
         if (CLEAR.equals(q.type)) {
@@ -964,8 +970,15 @@ final class OverworldQuests {
         return it;
     }
 
-    /** The square farthest on foot from (x, y), over open, dry ground that a body can step up; that square itself if there is nowhere to go. */
+    /**
+     * The square farthest on foot from (x, y), there and back, round what is solid and through no locked door
+     * (OverworldReach). In a place with next to nowhere to go so, by squares alone, down any drop; and that square itself
+     * if there is nowhere to go at all. (A few of the game's places have a drop near the door with no way back up.)
+     */
     static int[] farthest(Level level, float fx, float fy) {
+        int[] far = new OverworldReach(level, fx, fy, true, true).farthest();
+        if (far != null && far[2] >= 10) return new int[] {far[0], far[1]};
+        Main.log("the farthest square: " + (far == null ? "none" : "only " + far[2] + " squares' walk off") + " by a walk there and back, so by squares alone");
         int w = level.width, h = level.height, start = (int) Math.floor(fx) + (int) Math.floor(fy) * w;
         int[] dist = new int[w * h];
         Arrays.fill(dist, -1);

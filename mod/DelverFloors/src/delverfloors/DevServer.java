@@ -203,6 +203,13 @@ import java.util.concurrent.TimeUnit;
  *                                            apples lying and carried, the pond's slimes, the hill, the elder's five; stand
  *                                            = tree, lot, log, apple, pond, hill, hermit, elder: the player stood there;
  *                                            pick=1: uses each log and apple in reach; hp=N: each tree's hit points
+ *   /finishable[?look=1&lift=apple&astray=1&vanish=N]
+ *                                            whether each task can be finished (OverworldFinish): outdoors every quest of
+ *                                            the elder's and the board's, lair, gathering ground and mouth walked to, and
+ *                                            each thing lying of the tasks in hand, walked to or not, its trunk and what
+ *                                            stands by it; behind an entrance, its keepsake. lift, astray, vanish: things
+ *                                            put out of reach, the lair's beasts there, beasts gone with no death seen;
+ *                                            look=1: put right at once, as every 20 seconds
  *   /keep[?stage=N][&stepped=0|1][&now=1]    the story's castle outdoors (OverworldCastle): its record, whether it stands as
  *                                            that says, its wards, gate, warp and fire, the walk there from the town, where
  *                                            to look at it from, and the last rise's figures; stage=N asks for a stage (0:
@@ -219,7 +226,8 @@ import java.util.concurrent.TimeUnit;
  *                                            with reach=1, a dot in each square the player can walk to
  *   /goto?x=12.5&y=30.5&speed=0.08&seconds=100
  *                                            walks the player across their floor to that local place by a path
- *                                            round walls and solid things (finding it again when stuck)
+ *                                            round walls and solid things (finding it again when stuck); fine=1,
+ *                                            outdoors: the way OverworldReach finds by half squares, to prove it
  *   /monsters?on=0|1                         takes the monsters out of the level, or puts them back (for pictures)
  *   /doors[?list=1&shut=1]                   opens every door; with list=1 or shut=1, lists them (floor, local place, state,
  *                                            the way through, whether set in a wall), shut=1 shutting them first
@@ -1084,6 +1092,17 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/finishable")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null ? "{\"playing\":false}" : OverworldFinish.info(main, g, ask);
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
         if (path.equals("/chores")) {
             Job job = new Job(ask) {
                 boolean step(Game game) {
@@ -1215,6 +1234,7 @@ final class DevServer {
                 if (walk == null) {
                     main.holdPlace = false;
                     walk = new DungeonTests.Goto(f("x", 0f), f("y", 0f), f("speed", 0.08f), f("seconds", 100f));
+                    walk.fine = f("fine", 0f) > 0f;
                 }
                 if (!walk.step(game.level, game.player, main)) return false;
                 body = walk.result;
