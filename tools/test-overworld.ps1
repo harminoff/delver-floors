@@ -45,7 +45,7 @@
 #             part-way up), its wards broken one by one, each stage asked for twice, saved, loaded and pictured with
 #             everything drawn beside it; in by its gate, a fall and a waking by its fire, and out
 #   store     what an Adventure gives to keep things in (OverworldStore), in games of its own from a new save: the smith
-#             with nothing to offer before the day, his price refused without the gold and paid with it; a plain blade, an
+#             with nothing to offer before the day, everybody indoors while the looters are about and he back after, his price refused without the gold and paid with it; a plain blade, an
 #             enchanted one, a wand with two charges, a potion and arrows put in, saved, started again and taken out as they
 #             were, the arrows to those already carried; the elder's apples and his parcel locked away (not counted, none
 #             given twice) and taken out; the pack's places, one as the elder has told of the day and one for each place
@@ -1539,9 +1539,25 @@ try {
     Start-Sleep 9
     $a = Store '?smith=1'
     Say (-not $a.offered) 'the smith made his offer with the looters in the square'
+    # Everybody indoors but the hens, the smith too (his words are for when he is back); and he comes back once the looters are gone.
+    for ($i = 0; $i -lt 40; $i++) {
+        $fk = Ask '/folk'
+        $out = @($fk.folk | Where-Object { $_.name -notlike '*hen' -and ($_.does -like 'walks*' -or -not ($_.does -like 'inside*' -or $_.does -like 'keeper*' -and $_.does -notlike 'keeper stall*')) } | ForEach-Object { "$($_.name) $($_.does)" })
+        if (-not $out.Count) { break }
+        Start-Sleep 1
+    }
+    $s.indoors = "all in $($i + 9) seconds after the day was hurried through: $($out.Count -eq 0); the smith: $(@($fk.folk | Where-Object { $_.name -eq 'Bran' })[0].does)"
+    Say ($fk.danger -eq 1 -and $out.Count -eq 0) "still out with the looters about: $($out -join ', ')"
+    $down = (Store).smith[2]
     Ask '/story?looters=kill' | Out-Null
     Start-Sleep 1
     Clear-Screens
+    for ($i = 0; $i -lt 60; $i++) {
+        if (@((Ask '/folk').folk | Where-Object { $_.name -eq 'Bran' })[0].does -like 'bran*' -and ($up = (Store).smith[2]) -gt $down + 20) { break }
+        Start-Sleep 1
+    }
+    $s.smithBack = "$i seconds after the looters"
+    Say ($i -lt 60) 'the smith did not come back to his place'
     $t = Ask '/talk'
     Clear-Screens
     $a = Store "?gold=$($a.price - 1)&smith=1&buy=1"
