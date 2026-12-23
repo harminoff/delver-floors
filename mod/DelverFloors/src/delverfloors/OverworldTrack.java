@@ -45,20 +45,22 @@ final class OverworldTrack {
         if (stage == null) return;
         boolean want = ours && g != null && g.player != null && g.player.hp > 0 && !g.gameOver && !g.getShowingMenu()
                 && (OverlayManager.instance == null || OverlayManager.instance.current() == null);
-        if (want && (++frames % 15 == 0 || box == null || box.getStage() != stage)) want = build(g.player, stage);
+        if (want && (++frames % 15 == 0 || box == null || box.getStage() != stage)) want = build(g, stage);
         else if (want) want = !lines.isEmpty();
         visible = want && box != null;
         if (box != null) box.setVisible(visible);
     }
 
     /** The lines for the tasks in hand; the box made anew only when they change. Returns whether there is anything to show. */
-    private static boolean build(Player p, Stage stage) {
+    private static boolean build(Game g, Stage stage) {
+        Player p = g.player;
         List<String[]> rows = new ArrayList<String[]>();
         for (String slot : new String[]{OverworldQuestWatch.HELD, OverworldQuestWatch.JOB}) {
             OverworldLog.Shown s = OverworldLog.inHand(p, slot);
             if (s == null) continue;
             boolean board = OverworldQuestWatch.JOB.equals(slot);
-            String brief = OverworldLog.progress(p, OverworldQuestWatch.held(p, slot), board, true);
+            OverworldQuestWatch.Task t = OverworldQuestWatch.held(p, slot);
+            String brief = OverworldLog.progress(p, t, board, true) + OverworldFinish.hint(g, t);
             rows.add(new String[]{board ? "Notice" : "Elder", s.title, brief, String.valueOf(s.done)});
         }
         OverworldDeath.Lost lost = OverworldDeath.lost(p);

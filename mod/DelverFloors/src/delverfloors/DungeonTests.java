@@ -347,7 +347,18 @@ final class DungeonTests {
             this.seconds = Math.min(seconds, 100f);
         }
 
+        /** The way as OverworldReach has it, by half squares round what is solid: to prove it by walking it (outdoors). */
+        boolean fine;
+
         private boolean plan(Level level, Player player) {
+            if (fine) {
+                OverworldReach reach = new OverworldReach(level, player.x, player.y, false, false);
+                legs = reach.way(toX, toY);
+                float[] by = legs == null ? reach.nearest(toX, toY, 2f) : null;   // (a tree stands on the very spot)
+                if (by != null) legs = reach.way(by[0], by[1]);
+                leg = 0;
+                return legs != null;
+            }
             String route = route(level, player, toX, toY, avoid);
             if (route == null) return false;
             String[] parts = route.split(";");
@@ -374,9 +385,16 @@ final class DungeonTests {
             while (leg < legs.length) {
                 float dx = legs[leg][0] - lx, dy = legs[leg][1] - ly;
                 float d = (float) Math.sqrt(dx * dx + dy * dy);
-                if (d < 0.15f) {
+                if (d < (fine ? 0.05f : 0.15f)) {   // (by half squares there is less than 0.15 to spare round a corner)
                     leg++;
                     continue;
+                }
+                // Back onto the line first: beside a trunk there can be a hundredth of a square to spare, which a hand on
+                // the keys gets round without a thought.
+                if (fine && Math.min(Math.abs(dx), Math.abs(dy)) > 0.005f) {
+                    if (Math.abs(dx) < Math.abs(dy)) dy = 0f;
+                    else dx = 0f;
+                    d = Math.abs(dx + dy);
                 }
                 float s = Math.min(speed, d);
                 main.walkXa = dx / d * s;
@@ -490,6 +508,11 @@ final class DungeonTests {
             }
         }
         return out.append("]}").toString();
+    }
+
+    /** Whether a test has the monsters out of the level now. */
+    static boolean holding() {
+        return !heldMonsters.isEmpty();
     }
 
     /** Takes the monsters out of the level (on false), so pictures and walks aren't disturbed, or puts them back. */
