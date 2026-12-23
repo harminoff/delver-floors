@@ -34,17 +34,17 @@ import java.util.Random;
  *   fetch  bring back the thing carried off into a named place (the first quests of this trial, kept as the biggest)
  *
  * The chain begins (STORY.md) with five small jobs of the quiet town, before any lair, which
- * teach the game and arm the player: wild apples gathered for bread, logs felled in the woodlot for a sword, a parcel
- * carried to the hermit for two potions, the pond's slimes cleared for a shortbow and its arrows, and a walk up to the hill
- * to look, for gold (OverworldWood.chores). They are the board's gather and deliver given by the elder, a clear of the
- * pond's own lair, and one new kind:
+ * teach the game and arm a player who begins with nothing (OverworldKit): wild apples gathered for a worn dagger and
+ * bread, logs felled with it in the woodlot for a sword, a parcel carried to the hermit for leather armour, the pond's
+ * slimes cleared for two potions, and a walk up to the hill to look, for a shortbow and its arrows (OverworldWood.chores).
+ * They are the board's gather and deliver given by the elder, a clear of the pond's own lair, and one new kind:
  *
  *   visit  go to a place and come back (OverworldQuestWatch counts it within reach of the place)
  *
  * When the last of them is paid the story is told (OverworldStory.choresDone).
  *
  * After those jobs the chain goes on outdoors: the three lairs of creatures nearest the town on foot (of different kinds where it can, and
- * never of fliers, which a dagger can't fight: OverworldCreatures.first), to be cleared, nearest first. Then every entrance has one small task (the nearest always a kill; the other three a kill, a deep and a slay in an order from
+ * never of fliers, which a blade is slow to reach: OverworldCreatures.first), to be cleared, nearest first. Then every entrance has one small task (the nearest always a kill; the other three a kill, a deep and a slay in an order from
  * the seed) and its fetch. They are given in order of ring, a fetch counted a ring and a half further out than its small
  * task, so each place is first gone into for something small and the fetches come after: the nearest's kill, the next's
  * small task, the nearest's fetch, the third's small task, the second's fetch, the fourth's small task, the third's fetch,
@@ -313,7 +313,7 @@ final class OverworldQuests {
     /**
      * What the elder says, and does: takes back what was brought and pays for it, pays for the task in hand if it is done,
      * reminds the player of it if not, and otherwise asks the next of the chain. His first tasks after the ground has split,
-     * the lairs by the town, each pay a starter gift (a blade, then armour, then potions).
+     * the lairs by the town, each pay a starter gift (a blade, then armour, or what the player is weakest in, then a wand and a potion).
      *
      * What he says goes by the act (OverworldStory). In the first he gives the jobs of a quiet town; as the last of those is
      * paid the ground splits (told, OverworldStory.choresDone), and until the looters in the square are seen off he gives
@@ -348,6 +348,8 @@ final class OverworldQuests {
             if (q.state == 1 && asked == null) asked = q;
             if (q.state == 0 && next == null) next = q;
         }
+        // The beasts of a lair asked for again: any that stand where nobody can walk to are brought back to it.
+        if (asked != null && OverworldCreatures.where(asked.key) != null) OverworldFinish.home(g, asked.key, true);
         // The task in hand, if it is done, is paid for.
         if (asked != null && !FETCH.equals(asked.type)) {
             if (!asked.same(held)) held = OverworldQuestWatch.hold(p, asked);   // asked, but not in hand
@@ -394,7 +396,7 @@ final class OverworldQuests {
             if (told) said.add("\"We begin with what is closest to the town.\"");
             else if (first) {
                 // The first thing he ever says, in a quiet town (with a word on the fires, where the land has them to rest by).
-                said.add("\"A new face. Welcome. It is a quiet town, and there is always work for a willing pair of hands.\"");
+                said.add("\"A new face, and empty hands. Welcome. It is a quiet town, and there is always work for a willing pair of them.\"");
                 said.add(!OverworldDeath.wakes(p) ? "\"Start with something small, and we will see you fed and armed.\""
                         : "\"Start with something small, and we will see you fed and armed. If you are hurt or weary, rest by the fire in the square: it is where you will wake, should the worst happen.\"");
             } else said.add(said.isEmpty() ? "\"I have something else for you.\"" : "\"There is more.\"");
@@ -540,7 +542,7 @@ final class OverworldQuests {
     /** "40 gold and a Steel shortsword": what a quest pays, as said. */
     static String pays(Quest q) {
         OverworldRewards.Reward r = q.reward();
-        return q.reward + " gold" + (r == null ? "" : " and " + called(r, OverworldRewards.name(r)));
+        return OverworldRewards.withGold(q.reward, r == null ? "" : called(r, OverworldRewards.name(r)));
     }
 
     /** A reward as the elder says it: a bow's arrows named with it. */
@@ -561,12 +563,12 @@ final class OverworldQuests {
         p.gold += q.reward;
         OverworldRewards.Reward r = q.reward();
         String given = r == null ? "" : OverworldRewards.give(p, r);
-        said.add("The elder gives you " + q.reward + " gold" + (given.isEmpty() ? "" : " and " + called(r, given)) + ".");
+        said.add("The elder gives you " + OverworldRewards.withGold(q.reward, given.isEmpty() ? "" : called(r, given)) + ".");
     }
 
     /**
      * After the elder has spoken, for the first jobs: a parcel lost on the way is given again, what a job in hand
-     * needs in the land is seen to, and when the last of the jobs has just been paid the story is told so
+     * needs in the land is seen to, a blade is lent to a player left with none (OverworldKit.lend), and when the last of the jobs has just been paid the story is told so
      * (OverworldStory.choresDone), once his record is written.
      */
     static void told(Game g, List<Quest> all, List<String> said) {
@@ -586,6 +588,8 @@ final class OverworldQuests {
                 if (again != null) said.add(again);
             }
         }
+        String lent = OverworldKit.lend(g.player, all);
+        if (lent != null) said.add(lent);
         if (paid != null && left == 0) {
             OverworldWood.done++;
             Main.log("the elder's first jobs are all paid: the story is told (OverworldStory.choresDone)");
@@ -595,7 +599,7 @@ final class OverworldQuests {
 
     /**
      * What a quest of the elder's will pay besides gold, chosen as it is asked, for the player as they are then: the first
-     * three lairs a blade, armour and potions (a starter's gifts, half again better at most); then whatever the player is
+     * three lairs a blade, armour, and a wand with a potion (a starter's gifts, half again better at most); then whatever the player is
      * weakest in, at the reward level of the place (one more for a slaying or a keepsake, which may come enchanted). When
      * the player has better than the level gives, the gold is doubled instead.
      */
@@ -614,8 +618,9 @@ final class OverworldQuests {
         if (clear == 0) r = OverworldRewards.forSlot(p, OverworldRewards.MELEE, Math.max(2, level), false, true, dice);
         else if (clear == 1) r = OverworldRewards.forSlot(p, "ARMOR", Math.max(2, level), false, true, dice);
         else if (clear == 2) {
-            r = OverworldRewards.potions(1, dice);
-            r.count = 2;
+            // The first magic the player is given, and something for the ways below.
+            r = OverworldRewards.wand(p, 1, dice);
+            r.also = OverworldRewards.Reward.read(OverworldRewards.of("potion:health", 1));
         } else r = OverworldRewards.forElder(p, level, bigger && level >= 3, false, dice);
         // A starter gift the player already has as good as: the gift goes to whatever they are weakest in.
         if (r == null) r = OverworldRewards.forElder(p, Math.max(clear >= 0 ? 2 : 1, level), false, clear >= 0, dice);
@@ -628,10 +633,11 @@ final class OverworldQuests {
     /** The elder's word with a starter gift, as he hands it over. */
     private static String gift(List<Quest> all, Quest q) {
         if (OverworldWood.chore(q)) {
-            if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? "Bran the smith made this with the last of his charcoal. Put that dagger away: this bites twice as deep."
-                    : "The baker sends a loaf. Food mends you slowly, so eat it after a fight and not in one.";
-            if (OverworldBoard.DELIVER.equals(q.type)) return "Sabine the apothecary sends these for your trouble. A potion mends you at once: keep them for when it goes badly.";
-            if (CLEAR.equals(q.type)) return "Odo the fletcher strung this for you. Some things are better met at a distance.";
+            if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? "Bran the smith made this with the last of his charcoal. Put that old dagger away: this is a proper blade."
+                    : "The baker sends a loaf. Food mends you slowly, so eat it after a fight and not in one. And have my old dagger. It is blunt, and no friend in a fight, but it will cut wood.";
+            if (OverworldBoard.DELIVER.equals(q.type)) return "Hesk the armourer has left this for you. Put it on before you go near anything with teeth.";
+            if (CLEAR.equals(q.type)) return "Sabine the apothecary sends these for your trouble. A potion mends you at once: keep them for when it goes badly.";
+            if (VISIT.equals(q.type)) return "Odo the fletcher strung this for you. Some things are better met at a distance, and I do not like what you tell me of that hill.";
             return null;
         }
         int k = 0;
@@ -645,9 +651,10 @@ final class OverworldQuests {
         if (r.name.startsWith("potion:")) return "Sabine the apothecary made these. Keep them for when it goes badly.";
         Item it = OverworldRewards.make(r);
         String slot = OverworldRewards.slotOf(it);
-        if (OverworldRewards.MELEE.equals(slot)) return "Take this. That dagger will not serve you out there.";
+        if (OverworldRewards.MELEE.equals(slot)) return "Take this. It is a better blade than the one you carry.";
         if (OverworldRewards.RANGED.equals(slot)) return "Take this bow. Better to meet them at a distance.";
-        if (!slot.isEmpty()) return "And wear this. The beasts bite harder further out.";
+        if (OverworldRewards.WAND.equals(slot)) return "Old Quill the hedge-mage made this, and Sabine sends a potion with it. A wand holds only so much: do not waste it on what a blade will do for.";
+        if (!slot.isEmpty()) return "Wear this. The beasts bite harder further out.";
         return "Take this. You will need it.";
     }
 
@@ -711,6 +718,10 @@ final class OverworldQuests {
         if (KILL.equals(q.type)) return "Kill " + q.need + " " + kindName(q.what, q.need) + " in " + place + ".";
         if (CLEAR.equals(q.type) && OverworldWood.chore(q)) {
             Object[] pond = OverworldCreatures.where(q.key);
+            // (With no corner of the town level enough for it, the pond is a little way out: OverworldWood.pond.)
+            Trigger elder = elder(g.level);
+            if (pond != null && elder != null && Math.max(Math.abs((Integer) pond[0] - elder.x), Math.abs((Integer) pond[1] - elder.y)) > 17)
+                return capital(kindName(q.what, 2)) + " have got into the pond outside the town, " + wayTo(g, (Integer) pond[0] + 0.5f, (Integer) pond[1] + 0.5f).replace(" of the town", "") + ". Kill all " + q.need + " of them.";
             return capital(kindName(q.what, 2)) + " have got into the pond" + (pond == null ? "" : " at the " + corner(g, (Integer) pond[0] + 0.5f, (Integer) pond[1] + 0.5f) + " corner of the town") + ". Kill all " + q.need + " of them.";
         }
         if (CLEAR.equals(q.type)) {
@@ -964,8 +975,15 @@ final class OverworldQuests {
         return it;
     }
 
-    /** The square farthest on foot from (x, y), over open, dry ground that a body can step up; that square itself if there is nowhere to go. */
+    /**
+     * The square farthest on foot from (x, y), there and back, round what is solid and through no locked door
+     * (OverworldReach). In a place with next to nowhere to go so, by squares alone, down any drop; and that square itself
+     * if there is nowhere to go at all. (A few of the game's places have a drop near the door with no way back up.)
+     */
     static int[] farthest(Level level, float fx, float fy) {
+        int[] far = new OverworldReach(level, fx, fy, true, true).farthest();
+        if (far != null && far[2] >= 10) return new int[] {far[0], far[1]};
+        Main.log("the farthest square: " + (far == null ? "none" : "only " + far[2] + " squares' walk off") + " by a walk there and back, so by squares alone");
         int w = level.width, h = level.height, start = (int) Math.floor(fx) + (int) Math.floor(fy) * w;
         int[] dist = new int[w * h];
         Arrays.fill(dist, -1);

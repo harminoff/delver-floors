@@ -270,7 +270,7 @@ final class OverworldBoard {
                 if (!apart(l, r, x, y, 12f)) continue;
                 int room = 0;
                 for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) if (open(l, x + dx, y + dy) && l.sameStep(i, l.sq(x + dx, y + dy))) room++;
-                if (room < 20) continue;
+                if (room < 20 || OverworldWood.trees(l, x, y) < (pass == 0 ? 6 : 4)) continue;
                 float score = l.roll(x, y, 400 + pass) - share * 0.5f;
                 if (score > best) {
                     best = score;
@@ -633,8 +633,10 @@ final class OverworldBoard {
         if (middle == null) return 0;
         float h = middle.getFloorHeight(cx + 0.5f, cy + 0.5f);
         List<int[]> spots = new ArrayList<int[]>();
+        OverworldReach walk = OverworldReach.town(level, 15f);
         for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) {
             Tile t = level.getTileOrNull(cx + dx, cy + dy);
+            if (walk != null && walk.walk(cx + dx + 0.5f, cy + dy + 0.5f) < 0) continue;   // where the player can get at them
             if (t == null || t.blockMotion || t.renderSolid || t.IsSolid() || t.data != null && (t.data.isWater || t.data.isLava) || !t.CanSpawnHere()) continue;
             if (Math.abs(t.getFloorHeight(cx + dx + 0.5f, cy + dy + 0.5f) - h) > 1.2f) continue;
             spots.add(new int[] {cx + dx, cy + dy});
@@ -845,49 +847,138 @@ final class OverworldBoard {
         return out;
     }
 
-    /** A beast of a lair killed for a gather leaves the thing where it died. */
+    /** A beast of a lair killed for a gather leaves the thing where it died, or where that can't be walked to, as near as can be. */
     static void leave(Level level, String name, Monster m) {
-        Tile t = level.getTileOrNull((int) Math.floor(m.x), (int) Math.floor(m.y));
-        float z = t == null ? m.z : t.getFloorHeight(m.x, m.y) + 0.5f;
-        level.SpawnEntity(gathered(name, m.x, m.y, z));
-        Main.log(String.format(Locale.ROOT, "the notice's gather: a %s left where the %s died (%.1f, %.1f)", name, m.name, m.x, m.y));
-    }
-
-    /** Puts n things to gather round a ground's centre, on open ground of about its height; how many. */
-    static int scatter(Level level, String id, String name, int n, long seed) {
-        int[] c = groundAt(id);
-        if (c == null) return 0;
-        Tile middle = level.getTileOrNull(c[0], c[1]);
-        if (middle == null) return 0;
-        float h = middle.getFloorHeight(c[0] + 0.5f, c[1] + 0.5f);
-        // Round the middle, wider and less level if there are too few spots for them spread out (a ruin on a hilltop).
-        List<int[]> spots = new ArrayList<int[]>();
-        for (int pass = 0; pass < 3 && spots.size() < 3 * n; pass++) {
-            spots.clear();
-            int reach = 6 + 2 * pass;
-            float level2 = 1.5f + pass;
-            for (int dy = -reach; dy <= reach; dy++) for (int dx = -reach; dx <= reach; dx++) {
-                Tile t = level.getTileOrNull(c[0] + dx, c[1] + dy);
-                if (t == null || t.blockMotion || t.renderSolid || t.IsSolid() || t.data != null && (t.data.isWater || t.data.isLava) || !t.CanSpawnHere()) continue;
-                if (Math.abs(t.getFloorHeight(c[0] + dx + 0.5f, c[1] + dy + 0.5f) - h) > level2) continue;
-                spots.add(new int[] {c[0] + dx, c[1] + dy});
+        float x = m.x, y = m.y;
+        String moved = "";
+        Tile t = level.getTileOrNull((int) Math.floor(x), (int) Math.floor(y));
+        OverworldReach walk = Overworld.named(level) ? OverworldReach.town(level, 60f) : null;
+        if (walk != null && (t == null || !walk.near(x, y, t.getFloorHeight(x, y), 0.6f))) {
+            float[] near = walk.nearest(x, y, 12f);
+            if (near != null) {
+                moved = String.format(Locale.ROOT, ", moved from (%.1f, %.1f) to where it can be walked to", x, y);
+                x = near[0];
+                y = near[1];
+                t = level.getTileOrNull((int) Math.floor(x), (int) Math.floor(y));
             }
         }
-        java.util.Collections.shuffle(spots, new Random(seed));
-        int put = 0;
-        List<int[]> used = new ArrayList<int[]>();
-        for (int[] s : spots) {
-            if (put >= n) break;
-            boolean close = false;
-            for (int[] u : used) close |= Math.abs(u[0] - s[0]) + Math.abs(u[1] - s[1]) < 2;
-            if (close) continue;
-            float x = s[0] + 0.3f + 0.4f * (float) Math.random(), y = s[1] + 0.3f + 0.4f * (float) Math.random();
-            level.SpawnEntity(gathered(name, x, y, level.getTile(s[0], s[1]).getFloorHeight(x, y) + 0.5f));
-            used.add(s);
-            put++;
+        float z = t == null ? m.z : t.getFloorHeight(x, y) + 0.5f;
+        level.SpawnEntity(gathered(name, x, y, z));
+        Main.log(String.format(Locale.ROOT, "the notice's gather: a %s left where the %s died (%.1f, %.1f)%s", name, m.name, x, y, moved));
+    }
+
+    /** One of the land's trees, standing (the woodlot's too). */
+    static boolean trunk(Entity e) {
+        String mesh = !e.isActive ? null : e instanceof com.interrupt.dungeoneer.entities.Model ? ((com.interrupt.dungeoneer.entities.Model) e).meshFile
+                : e instanceof com.interrupt.dungeoneer.entities.Breakable && OverworldWood.TREE.equals(e.id) ? "tree.obj" : null;
+        return mesh != null && (mesh.endsWith("tree.obj") || mesh.endsWith("pine.obj"));
+    }
+
+    /** Whether something is seen where it stands, so a thing lying in it would be hidden: the land's grass, stones and props. */
+    private static boolean shows(Entity e) {
+        return e.isActive && !e.hidden && !(e instanceof Light) && !(e instanceof Trigger) && !(e instanceof Monster) && !(e instanceof Player) && !(e instanceof Item)
+                && !(e instanceof com.interrupt.dungeoneer.entities.AmbientSound) && !(e instanceof com.interrupt.dungeoneer.entities.ParticleEmitter);
+    }
+
+    /** How far a place is from what stands or grows nearest to it: from the side of what is solid, from the middle of the rest. */
+    static float clearOf(Level level, float x, float y) {
+        return clearOf(near(level, x, y, 3f), x, y);
+    }
+
+    private static float clearOf(List<Entity> all, float x, float y) {
+        float least = 3f;
+        for (Entity e : all) {
+            float d = e.isSolid ? (float) Math.hypot(Math.max(0f, Math.abs(e.x - x) - e.collision.x), Math.max(0f, Math.abs(e.y - y) - e.collision.y)) : (float) Math.hypot(e.x - x, e.y - y);
+            least = Math.min(least, d);
         }
-        Main.log("the notice's gather: " + put + " " + name + " put round " + id);
-        return put;
+        return least;
+    }
+
+    /** What stands or grows within so many squares of a place. */
+    private static List<Entity> near(Level level, float x, float y, float r) {
+        List<Entity> out = new ArrayList<Entity>();
+        for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) {
+            Entity e = list.get(i);
+            if (Math.abs(e.x - x) <= r && Math.abs(e.y - y) <= r && (shows(e) || OverworldReach.stops(e))) out.add(e);
+        }
+        return out;
+    }
+
+    /** How near the middle of the town nothing to gather lies: its streets, its fields and the banks round them. */
+    private static final int TOWNS = 18;
+
+    /**
+     * Where n things to gather would lie round a ground's middle: x, y and how far from a trunk (99: no matter). Each is
+     * walked to from the town, off its ground and out in the open: beside nothing solid, in no grass or stones, in no square
+     * a tree or fence stands in, so it is seen by whoever comes near. Apples lie under the trees, one to a tree first: a step
+     * or two from the trunk. Too few such places, and they are looked for further out, then closer together, and at last
+     * without the trees: whatever the land is like, all n are found.
+     */
+    static List<float[]> spots(Level level, String id, String name, int n, long seed, OverworldReach walk) {
+        List<float[]> out = new ArrayList<float[]>();
+        int[] c = groundAt(id);
+        if (c == null || walk == null) return out;
+        Record r = record(level);
+        Random dice = new Random(seed);
+        boolean apples = LYING[0][0].equals(name);
+        List<Entity> all = near(level, c[0] + 0.5f, c[1] + 0.5f, 24f);
+        Game g = Game.instance;
+        // How far out, how far apart, how clear of what stands there, whether under a tree, and how far from the player.
+        float[][] passes = {{7f, 2.2f, 0.55f, 1f, 5f}, {10f, 2f, 0.5f, 1f, 5f}, {10f, 1.4f, 0.4f, 1f, 0f}, {15f, 1.6f, 0.4f, 1f, 0f}, {8f, 1.6f, 0.4f, 0f, 0f}, {15f, 1.4f, 0.35f, 0f, 0f}, {24f, 1f, 0.3f, 0f, 0f}};
+        for (float[] a : passes) {
+            if (out.size() >= n) break;
+            if (a[3] > 0f && !apples && a != passes[0] && a != passes[1]) continue;
+            List<float[]> tries = new ArrayList<float[]>();
+            if (apples && a[3] > 0f) {
+                List<Entity> trunks = new ArrayList<Entity>();
+                for (Entity e : all) if (trunk(e) && Math.hypot(e.x - c[0] - 0.5f, e.y - c[1] - 0.5f) <= a[0]) trunks.add(e);
+                java.util.Collections.shuffle(trunks, dice);
+                // Round every tree once, then again: so one lies under each before any has two.
+                for (int round = 0; round < 12; round++) for (Entity e : trunks) {
+                    double turn = dice.nextFloat() * Math.PI * 2, d = 1.0 + 0.8 * dice.nextFloat();
+                    tries.add(new float[] {e.x + (float) (Math.cos(turn) * d), e.y + (float) (Math.sin(turn) * d)});
+                }
+            } else {
+                int reach = (int) a[0];
+                for (int dy = -reach; dy <= reach; dy++) for (int dx = -reach; dx <= reach; dx++) tries.add(new float[] {c[0] + dx + 0.3f + 0.4f * dice.nextFloat(), c[1] + dy + 0.3f + 0.4f * dice.nextFloat()});
+                java.util.Collections.shuffle(tries, dice);
+            }
+            for (float[] at : tries) {
+                if (out.size() >= n) break;
+                float x = at[0], y = at[1];
+                if (r != null && Math.max(Math.abs(x - r.tx - 0.5f), Math.abs(y - r.ty - 0.5f)) < TOWNS || g != null && g.player != null && Math.hypot(x - g.player.x, y - g.player.y) < a[4]) continue;
+                if (walk.walk(x, y) < 0 || !walk.bare(x, y)) continue;
+                Tile t = level.getTileOrNull((int) Math.floor(x), (int) Math.floor(y));
+                if (!t.CanSpawnHere() || Math.abs(t.slopeNE - t.slopeSW) > 0.6f || Math.abs(t.slopeNW - t.slopeSE) > 0.6f) continue;
+                boolean fits = true;
+                // Not at the foot of a bank or a wall: what lies there is held up on it by its own breadth.
+                for (int q = 0; q < 4; q++) {
+                    float qx = x + ((q & 1) == 0 ? -0.25f : 0.25f), qy = y + ((q >> 1) == 0 ? -0.25f : 0.25f);
+                    Tile by = level.getTileOrNull((int) Math.floor(qx), (int) Math.floor(qy));
+                    fits &= by != null && !by.blockMotion && by.getFloorHeight(qx, qy) < t.getFloorHeight(x, y) + 0.3f;
+                }
+                for (float[] u : out) fits &= Math.hypot(u[0] - x, u[1] - y) >= a[1];
+                float trunk = 99f;
+                for (Entity e : all) {
+                    if (e.isSolid && Math.floor(e.x) == Math.floor(x) && Math.floor(e.y) == Math.floor(y)) fits = false;
+                    if (apples && trunk(e)) trunk = Math.min(trunk, (float) Math.hypot(e.x - x, e.y - y));
+                }
+                if (fits && clearOf(all, x, y) >= a[2]) out.add(new float[] {x, y, trunk});
+            }
+        }
+        return out;
+    }
+
+    /** Puts n things to gather round a ground's middle, where they can be walked to and seen (spots); how many. */
+    static int scatter(Level level, String id, String name, int n, long seed) {
+        List<float[]> spots = spots(level, id, name, n, seed, OverworldReach.town(level, 5f));
+        StringBuilder at = new StringBuilder();
+        for (float[] s : spots) {
+            level.SpawnEntity(gathered(name, s[0], s[1], level.getTile((int) Math.floor(s[0]), (int) Math.floor(s[1])).getFloorHeight(s[0], s[1]) + 0.5f));
+            at.append(String.format(Locale.ROOT, " (%.1f, %.1f)", s[0], s[1]));
+        }
+        Main.log("a gather: " + spots.size() + " " + name + " put round " + id + ":" + at);
+        return spots.size();
     }
 
     // ---- the lost
@@ -1059,13 +1150,20 @@ final class OverworldBoard {
             } else if (DELIVER.equals(q.type)) {
                 said.add("\"" + ask(g, r, q) + "\"");
                 OverworldLog.given(p, OverworldQuestWatch.JOB, q, ask(g, r, q));
-                said.add(OverworldStore.holds(p, q.what) ? "The " + q.what.toLowerCase(Locale.ROOT) + " is in your strongbox." : carried(p, q.what).isEmpty() ? "You have lost the " + q.what.toLowerCase(Locale.ROOT) + "." : "You carry the " + q.what.toLowerCase(Locale.ROOT) + ".");
+                String again = carried(p, q.what).isEmpty() ? OverworldQuestWatch.parcel(g, held, false, false) : null;
+                said.add(again == null ? "You carry the " + q.what.toLowerCase(Locale.ROOT) + "." : again);
             } else if (held.done()) {
                 handIn(g, r, k, q, said);
             } else {
                 said.add("\"" + ask(g, r, q) + "\"");
                 OverworldLog.given(p, OverworldQuestWatch.JOB, q, ask(g, r, q));
                 said.add(progress(q, held));
+                if (GATHER.equals(q.type)) {
+                    boolean lair = r.groundOf(q.key) == null;
+                    if (OverworldFinish.supply(g, held, true, false) > 0) said.add(lair ? "More of them have been seen there since." : "Someone has written under it: \"More have been seen there since. Look again.\"");
+                    if (OverworldStore.count(p, q.what) > 0) said.add("Some of them are in your strongbox.");
+                }
+                if (OverworldCreatures.where(q.key) != null) OverworldFinish.home(g, q.key, true);
             }
             return finish(g, r, said);
         }
@@ -1097,15 +1195,11 @@ final class OverworldBoard {
         }
         q.state = 1;
         OverworldQuestWatch.Task t = OverworldQuestWatch.hold(p, q, OverworldQuestWatch.JOB);
+        if (OverworldCreatures.where(q.key) != null) OverworldFinish.home(g, q.key, true);
         taken++;
         if (OverworldQuests.CLEAR.equals(q.type)) OverworldQuestWatch.keep(p, t, Math.max(0, q.need - OverworldCreatures.living(g.level, q.key)));
         if (GATHER.equals(q.type)) {
-            if (r.groundOf(q.key) != null) scatter(g.level, q.key, q.what, q.need + 2, Dungeon.mix(seedOf(g), 92, r.posted));
-            else {
-                String[] lair = r.lair(q.key);
-                int living = OverworldCreatures.living(g.level, q.key);
-                if (lair != null && living < q.need) refill(g.level, q.key, Main.number(lair[1], 0), Main.number(lair[2], 0), q.need - living + 1);
-            }
+            OverworldFinish.supply(g, t, true, true);
             OverworldQuestWatch.keep(p, t, Math.min(q.need, count(p, q.what)));
         }
         said.add("\"" + ask(g, r, q) + "\"" + (poster(q).isEmpty() ? "" : " - " + poster(q)));
@@ -1287,6 +1381,25 @@ final class OverworldBoard {
         Trigger b = board(g.level);
         out.append(",\"board\":").append(b == null ? "null" : String.format(Locale.ROOT, "[%.1f,%.1f]", b.x, b.y));
         return out.append('}').toString();
+    }
+
+    /** For a test (/finishable?post=): a gather from a lair or a ground, or a parcel to the hermit, put up as the first notice. */
+    static OverworldQuests.Quest postNow(Game g, String kind) {
+        Record r = record(g.level);
+        if (r != null) for (int k = 1; k < SLOTS; k++) if (r.notices[k] != null && r.notices[k].state == 0 && (DELIVER.equals(r.notices[k].type) || GATHER.equals(r.notices[k].type))) r.notices[k] = null;
+        for (int salt = 0; r != null && salt < 4000; salt++) {
+            r.notices[0] = null;
+            int posted = r.posted;
+            OverworldQuests.Quest q = post(null, r, seedOf(g), g.player, 7000 + salt);   // (with no level, no lair is filled for one looked at and left)
+            r.posted = posted;
+            if (q == null || !("deliver".equals(kind) ? DELIVER.equals(q.type) : GATHER.equals(q.type) && "ground".equals(kind) == (r.groundOf(q.key) != null))) continue;
+            r.posted++;
+            r.notices[0] = q;
+            write(g.level, r);
+            show(g.level, r);
+            return q;
+        }
+        return null;
     }
 
     /** /boardtake?n=K: uses notice K as the player's use of it does. */

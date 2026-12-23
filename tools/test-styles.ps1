@@ -1,6 +1,6 @@
 # Proves the levels with a goal whatever their style, the maze above all (-Level maze, castle, pit or dungeon): every floor is
 # walked to and back, the orb and the way out with them, the squares two floors share agree; the maze's stairs are
-# walked down and up, and a crossing on them is not seen; the orb is taken, the undead chase and climb the stairs, the
+# walked down and up, and a crossing on them is not seen; the orb is taken, the undead chase and climb the stairs (in the castle, whose orb is at the top, come down them too), the
 # game is saved and started again mid-escape, and the way out wins; the map opens on the player's floor with a page a
 # floor, the way out marked, and turns. Pictures and results go to test\shots.
 #
@@ -244,7 +244,8 @@ if ($Parts -contains 'escape') {
     Check ($t.holdingOrb -eq $true -and $t.orbInPack -eq 1) 'the orb is picked up'
     Clear-Screens
     $e = Wait-Escape 30 { param($q) $q.chase.spawned -ge 3 }
-    Check ($e.chase.spawned -ge 3 -and $e.spawnsOnBadGround -eq 0 -and $e.spawnsTooNear -eq 0) "the undead come, on good ground and not too near ($($e.chase.spawned) so far; $($e.spawnsOnBadGroundAt -join '; '))"
+    Note "they came on: $(@($e.spawns | ForEach-Object { "$($_.floor) with the player on $($_.playerFloor)" }) -join '; ')"
+    Check ($e.chase.spawned -ge 3 -and $e.spawnsOnBadGround -eq 0 -and $e.spawnsTooNear -eq 0 -and $e.spawnsOnWrongFloor -eq 0) "the undead come, on good ground, on the player's floor or ahead of them, and not too near ($($e.chase.spawned) so far; $($e.spawnsOnBadGroundAt -join '; '))"
     if ($Level -eq 'maze' -and $Floors -ge 2) {
         # Put on the bottom floor near the stairs' foot, a chaser climbs to the player stood at their head.
         $k = $Floors - 2
@@ -252,31 +253,38 @@ if ($Parts -contains 'escape') {
         $top = Find-Tread $rows 'a'; $two = Find-Tread $rows 'b'
         if ($top) { $dx = $two[0] - $top[0]; $dy = $two[1] - $top[1]; $head = @(($top[0] - 2 * $dx), ($top[1] - 2 * $dy)) }
     }
-    if ($Level -eq 'castle' -and $Floors -ge 2) {
-        $k = $Floors - 2
-        $way = @((Get-Dev '/castle').stairs)[$k].way
-        $top = $way[0]; $head = @($top[0], $top[1]); $dx = $way[1][0] - $top[0]; $dy = $way[1][1] - $top[1]
+    $tries = @()   # where the player stands, the way they face, the floor the chasers are put on, and the floor they should come to
+    if ($Level -eq 'maze' -and $Floors -ge 2 -and $top) {
+        $tries += @{ stand = $head; face = @($dx, $dy); from = (Letter ($k + 1)); to = $k; verb = 'climb'; done = 'climbed' }
     }
-    if ($Level -in 'maze', 'castle' -and $Floors -ge 2 -and $top) {
+    if ($Level -eq 'castle' -and $Floors -ge 2) {
+        # The orb is at the top, so the player with it goes down: chasers from the floor they left come down the stair after
+        # them, stood at its foot, and those ahead climb to them, stood at its head.
+        $way = @((Get-Dev '/castle').stairs)[0].way; $n = $way.Count
+        $tries += @{ stand = $way[$n - 1]; face = @(($way[$n - 2][0] - $way[$n - 1][0]), ($way[$n - 2][1] - $way[$n - 1][1])); from = 'A'; to = 1; verb = 'come down'; done = 'came down' }
+        $tries += @{ stand = $way[0]; face = @(($way[1][0] - $way[0][0]), ($way[1][1] - $way[0][1])); from = 'B'; to = 0; verb = 'climb'; done = 'climbed' }
+    }
+    foreach ($try in $tries) {
+        $to = $try.to
         Get-Dev '/chase?on=0&clear=1' | Out-Null
-        Get-Dev "/place?floor=$(Part $k)&x=$(F $head[0])&y=$(F $head[1])&bearing=$(F ([Math]::Atan2($dy, $dx) * 180 / [Math]::PI))&pitch=-20&hold=1" | Out-Null
-        $climbed = 0
+        Get-Dev "/place?floor=$(Part $to)&x=$(F $try.stand[0])&y=$(F $try.stand[1])&bearing=$(F ([Math]::Atan2($try.face[1], $try.face[0]) * 180 / [Math]::PI))&pitch=$(if ($try.verb -eq 'climb') { -20 } else { 10 })&hold=1" | Out-Null
+        $came = 0
         for ($r = 1; $r -le 4; $r++) {
             Get-Dev '/chase?clear=1' | Out-Null
             Start-Sleep 1
-            $put = Get-Dev "/chase?put=$(Letter ($k + 1))&from=4&to=12"
+            $put = Get-Dev "/chase?put=$($try.from)&from=4&to=12"
             if (-not $put.put) { Note "no ground for a chaser: $($put | ConvertTo-Json -Compress -Depth 4)"; continue }
             $id = $put.put.id
-            $up = { param($c) $c.id -eq $id -and (OnFloor $c.floor $k) -and [double]$c.fromPlayer -lt 7 }   # a mage stops to cast from some way off
+            $there = { param($c) $c.id -eq $id -and (OnFloor $c.floor $to) -and [double]$c.fromPlayer -lt 7 }   # a mage stops to cast from some way off
             $clock = [Diagnostics.Stopwatch]::StartNew()
-            $e = Wait-Escape 75 { param($q) @($q.chasers | Where-Object { & $up $_ }).Count -gt 0 }
-            $ok = @($e.chasers | Where-Object { & $up $_ }).Count -gt 0
-            if ($ok) { $climbed++ }
+            $e = Wait-Escape 75 { param($q) @($q.chasers | Where-Object { & $there $_ }).Count -gt 0 }
+            $ok = @($e.chasers | Where-Object { & $there $_ }).Count -gt 0
+            if ($ok) { $came++ }
             $c = @($e.chasers | Where-Object { $_.id -eq $id }) | Select-Object -First 1
-            Note "chaser ${r}, $($put.put.name), $($put.put.walkToWay) steps from the stairs: $(if ($ok) { 'climbed to the player' } else { 'NOT up' }) in $([Math]::Round($clock.Elapsed.TotalSeconds)) s, on $($c.floor), $($c.fromPlayer) away"
-            if ($ok -and $climbed -eq 1) { Shot 'chaser' }
+            Note "chaser ${r}, $($put.put.name), $($put.put.walkToWay) steps from the stairs: $(if ($ok) { "$($try.done) to the player" } else { "did NOT $($try.verb)" }) in $([Math]::Round($clock.Elapsed.TotalSeconds)) s, on $($c.floor), $($c.fromPlayer) away"
+            if ($ok -and $came -eq 1) { Shot "chaser$(if ($try.verb -ne 'climb') { '-down' })" }
         }
-        Check ($climbed -ge 3) "chasers find the stairs and climb to the player ($climbed of 4)"
+        Check ($came -ge 3) "chasers find the stairs and $($try.verb) to the player ($came of 4)"
         Get-Dev '/chase?clear=1&on=1' | Out-Null
     }
     Clear-Screens

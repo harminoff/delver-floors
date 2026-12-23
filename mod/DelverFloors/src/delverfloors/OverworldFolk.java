@@ -112,7 +112,7 @@ final class OverworldFolk {
             of("\"The castle's got a light in it. Garrick says it hasn't. It has.\""),
             of("\"I'm going to have adventures too. I've got a stick already.\"")),
         new Who("Wick", "Talk to Wick", CHILD, 3, 1.85f, of("play * 1", "play * 2", "pen * 3", "play * 1", "stand tree 5", "play * 2"),
-            of("\"Is that a real sword? Can I hold it? Can I hold it for a bit?\"",
+            of("\"Are you going to have a real sword? Can I hold it? Can I hold it for a bit?\"",
                "\"Nell cheats.\"",
                "\"Garrick says he fought a troll once. He won't say who won.\""),
             of("\"I wasn't crying. It was dust.\"",
@@ -183,7 +183,7 @@ final class OverworldFolk {
         // In the places the game's own Joff and mage had, now those two are by the fire (OverworldCamp). They are spoken to by
         // what the game or OverworldStore has before them: the shop on the counter, the smith's trigger.
         new Who("Isolde", "", GROWN, 16 + 1, 0.8f, of("keeper weapons 0")),
-        new Who("Fenn", "", GROWN, 16 + 2, 0.7f, of("keeper potions 0")),
+        new Who("Sabine", "", GROWN, 16 + 2, 0.7f, of("keeper potions 0")),
         new Who("Bran", "", GROWN, 16, 0.8f, of("bran * 0")),
         new Who("the first hen", "", HEN, 12, 0.5f, of("peck * 3")),
         new Who("the second hen", "", HEN, 13, 0.5f, of("peck * 4")),
@@ -300,7 +300,7 @@ final class OverworldFolk {
             p.y = Float.parseFloat(v[3]);
             p.fx = Float.parseFloat(v[4]);
             p.fy = Float.parseFloat(v[5]);
-            places.add(p);
+            if (!"pond".equals(p.kind) || water(p.x, p.y, 7)) places.add(p);     // dug outside the town in some lands: nothing to look at here
         }
         for (int i = 0; i < level.entities.size; i++) {
             Entity e = level.entities.get(i);
@@ -359,6 +359,15 @@ final class OverworldFolk {
         }
         sounds();
         Main.log(String.format(Locale.ROOT, "the town's folk: %d of them, %d places to be, made in %.0f ms", people.size(), places.size(), (System.nanoTime() - began) / 1e6));
+    }
+
+    /** Whether there is water within so many squares of a place. */
+    private static boolean water(float x, float y, int far) {
+        for (int dy = -far; dy <= far; dy++) for (int dx = -far; dx <= far; dx++) {
+            Tile t = level.getTileOrNull((int) Math.floor(x) + dx, (int) Math.floor(y) + dy);
+            if (t != null && t.data != null && t.data.isWater) return true;
+        }
+        return false;
     }
 
     /** The number a house has in the record ("cottage_red#8"). */

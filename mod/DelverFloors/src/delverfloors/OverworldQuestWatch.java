@@ -117,20 +117,21 @@ final class OverworldQuestWatch {
 
     /**
      * What one of the elder's first jobs needs, seen to each time he speaks with it in hand: apples lying in their wood (more
-     * put there if those lying and carried are too few), logs to be had (some put in the woodlot if its trees are gone), the
-     * parcel in the pack. Returns what he says if a parcel lost on the way is given again, or null.
+     * put there if too few can be had: OverworldFinish.supply), logs to be had (some put in the woodlot if its trees are
+     * gone), the parcel in the pack. Returns what he says if more have been laid, or a parcel lost on the way is given
+     * again, or null.
      */
     static String seeTo(Game g, Task t) {
         boolean first = fresh;
         fresh = false;
         Player p = g.player;
         if (OverworldBoard.GATHER.equals(t.type)) {
-            int carried = OverworldBoard.count(p, t.what), there = OverworldWood.lying(g.level, t.what) + (OverworldWood.LOG.equals(t.what) ? OverworldWood.standing(g.level).size() : 0);
-            int stored = OverworldStore.count(p, t.what);   // to be had by taking them out
-            there += stored;
-            if (carried + there < t.need) OverworldBoard.scatter(g.level, t.key, t.what, t.need + 2 - carried - there, Dungeon.mix(OverworldBoard.seedOf(g), 93, carried + there));
+            int carried = OverworldBoard.count(p, t.what), stored = OverworldStore.count(p, t.what), more = OverworldFinish.supply(g, t, true, first);
             keep(p, t, Math.min(t.need, carried));
-            return stored > 0 && carried < t.need ? "\"Some of them are in your strongbox. Take them out, and bring them here to me.\"" : null;
+            String again = more <= 0 || first ? "" : OverworldWood.LOG.equals(t.what) ? "\"I had the last of the felled wood left out there for you. Look on the ground.\""
+                    : "\"You could find no more? There was a wind in the night, and more have come down. Look close in under the trees.\"";
+            String kept = stored > 0 && carried < t.need ? "\"Some of them are in your strongbox. Take them out, and bring them here to me.\"" : "";
+            return again.isEmpty() && kept.isEmpty() ? null : (again + " " + kept).trim();
         }
         if (!OverworldBoard.DELIVER.equals(t.type) || t.done()) return null;
         OverworldBoard.Record r = OverworldBoard.record(g.level);
@@ -139,6 +140,20 @@ final class OverworldQuestWatch {
             Main.log("the elder's parcel: no hermit in this land, so it is as good as delivered");
             return "\"But no: the hermit has moved on, the shepherds say. Leave it with me.\"";
         }
+        return parcel(g, t, true, first);
+    }
+
+    /**
+     * The parcel of a task in hand, the elder's or the board's: where it is, if it is not in the pack, or another given if it
+     * is nowhere. What is said of it, or null with it in the pack.
+     */
+    static String parcel(Game g, Task t, boolean elders, boolean first) {
+        String said = where(g, t, first);
+        return said == null || elders ? said : said.replace("\"", "");
+    }
+
+    private static String where(Game g, Task t, boolean first) {
+        Player p = g.player;
         if (OverworldBoard.count(p, t.what) > 0) return null;
         for (int i = 0; i < g.level.entities.size; i++) {   // put down somewhere: that one, and not a second
             Entity e = g.level.entities.get(i);
@@ -150,7 +165,7 @@ final class OverworldQuestWatch {
         com.interrupt.dungeoneer.entities.Item parcel = OverworldBoard.make(t.what, p.x, p.y, p.z);
         boolean room = p.addToInventory(parcel, false);
         if (!room) g.level.SpawnEntity(parcel);
-        Main.log("the elder's parcel: " + t.what + (first ? " given" : " given again") + (room ? "" : ", at the player's feet: the pack is full"));
+        Main.log((HELD.equals(t.slot) ? "the elder's" : "the notice's") + " parcel: " + t.what + (first ? " given" : " given again") + (room ? "" : ", at the player's feet: the pack is full"));
         Game.RefreshUI();
         return (first ? "" : "\"You have lost it? Here is another. Mind it better.\"") + (room ? first ? "You take the " + t.what.toLowerCase(Locale.ROOT) + "." : ""
                 : (first ? "" : " ") + "Your pack is full: the " + t.what.toLowerCase(Locale.ROOT) + " is at your feet.");
@@ -297,6 +312,12 @@ final class OverworldQuestWatch {
     /** Where to go once a task is done. */
     static String back(Task t) {
         return HELD.equals(t.slot) ? "Go back to the elder." : "Go back to the board.";
+    }
+
+    /** Beasts of a clear that are gone without having been seen to die, counted (OverworldFinish.counted). */
+    static void gone(Game g, Task t, int count) {
+        keep(g.player, t, Math.max(t.count, Math.min(t.need, count)));
+        news(g, t.done() ? "None of them is left. " + back(t) : capital(OverworldQuests.kindName(t.what, 2)) + " gone for " + (HELD.equals(t.slot) ? "the elder" : "the notice") + ": " + t.count + " of " + t.need + ".");
     }
 
     /** Whose task it is, as the player is told on arriving. */
@@ -473,6 +494,16 @@ final class OverworldQuestWatch {
         if (sx < 0 || sy < 0 || sx >= w || sy >= h) return null;
         int[] steps = new int[w * h];
         Arrays.fill(steps, -1);
+        if (l == null) {
+            // One of the game's own places: as a body walks it, round what is solid, and back again.
+            OverworldReach walk = new OverworldReach(level, g.player.x, g.player.y, true, true);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+                Tile t = level.getTileOrNull(x, y);
+                int n = t == null || t.blockMotion || t.renderSolid || t.getCeilHeight(x + 0.5f, y + 0.5f) - t.getFloorHeight(x + 0.5f, y + 0.5f) < room ? -1 : walk.walk(x + 0.6f, y + 0.6f);
+                if (n <= most) steps[x + y * w] = n;
+            }
+            return steps;
+        }
         ArrayDeque<Integer> open = new ArrayDeque<Integer>();
         steps[sx + sy * w] = 0;
         open.add(sx + sy * w);

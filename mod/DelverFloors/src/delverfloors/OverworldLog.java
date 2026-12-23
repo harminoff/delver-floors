@@ -294,7 +294,7 @@ final class OverworldLog {
             int thing = OverworldQuests.thingOf(t.key);
             return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "You have it. Take it back to the elder." : thing >= 0 && OverworldDeath.holdsThing(p, OverworldQuests.THINGS[thing][0]) ? "You found it. It lies where you fell." : thing >= 0 && OverworldStore.holds(p, OverworldQuests.THINGS[thing][0]) ? "You found it. It is in your strongbox." : "Not found yet. It lies at the far end.";
         }
-        if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "You carry it. The hermit's camp is out in the land." : OverworldDeath.holdsThing(p, t.what) ? "It lies where you fell." : OverworldStore.holds(p, t.what) ? "It is in your strongbox." : board ? "You have lost it." : "You have lost it. Ask the elder for another.";
+        if (OverworldBoard.DELIVER.equals(t.type)) return has(p, t.what) ? "You carry it. The hermit's camp is out in the land." : OverworldDeath.holdsThing(p, t.what) ? "It lies where you fell." : OverworldStore.holds(p, t.what) ? "It is in your strongbox." : board ? "You have lost it. Ask at the board for another." : "You have lost it. Ask the elder for another.";
         if (OverworldBoard.GATHER.equals(t.type)) {
             int stored = t.done() ? 0 : OverworldStore.count(p, t.what);
             return t.count + " of " + t.need + " in your pack" + (stored > 0 ? ", and " + stored + " in your strongbox." : ".") + (t.done() ? " " + back : "");
@@ -545,7 +545,7 @@ final class OverworldLog {
                 to.row();
                 return;
             }
-            to.add(label(skin, s.title + (s.reward > 0 ? "  (" + s.reward + " gold" + (s.item.isEmpty() ? "" : " and " + s.item) + ")" : ""), 0.68f, Color.WHITE, true)).width(WIDE).left();
+            to.add(label(skin, s.title + (s.reward > 0 ? "  (" + OverworldRewards.withGold(s.reward, s.item) + ")" : ""), 0.68f, Color.WHITE, true)).width(WIDE).left();
             to.row();
             if (!s.full.isEmpty()) {
                 to.add(label(skin, s.full, 0.58f, DIM, true)).width(WIDE).left().padTop(1f);

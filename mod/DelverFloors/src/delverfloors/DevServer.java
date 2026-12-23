@@ -184,11 +184,18 @@ import java.util.concurrent.TimeUnit;
  *   /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]
  *                                            where the story is (OverworldStory: the land's record, the line on the player, the
  *                                            event's step, its looters, the sky and the fog, the quest log's page), and
- *                                            the kit this run's new Adventure was given (OverworldKit); first, outdoors:
+ *                                            what this run's new Adventure took from the player (OverworldKit); first, outdoors:
  *                                            act=N sets the act (1 to 4), event=1 begins the day the ground splits as the
  *                                            last job handed in does, event=2 does all of it at once, looters=kill or
  *                                            turn kills them or turns them on the player, rest=K lays the K-th place by
  *                                            the town to rest, end=1 clears the sky; answered anywhere
+ *   /spar?id=X | monsters=THIEF&n=3[&theme=DUNGEON&from=6] [&wear=1&potions=N&exp=0&seconds=90]
+ *                                            a fight fought out with the player's own blade, armour and life by a plain hand
+ *                                            that never steps back (OverworldSpar), with the monsters of that id or n put
+ *                                            round the player at level 1: what it cost, whether it was won; wear: the best
+ *                                            the pack holds put on first (by itself: that alone, and what the player has);
+ *                                            exp=0: the player left as they were; pack=REWARD: everything taken from them
+ *                                            first and this given (as OverworldRewards writes it), at level 1
  *   /store[?smith=1][&buy=1][&gold=N][&give=1][&put=NAME|all][&take=NAME|all]
  *         [&open=1|offer=1|shut=1][&over=box:N|pack:N][&click=box:N|pack:N][&look=square|castle|smith][&sweep=1]
  *                                            the smith, the strongboxes, what is stored and carried, and the pack's places
@@ -203,6 +210,13 @@ import java.util.concurrent.TimeUnit;
  *                                            apples lying and carried, the pond's slimes, the hill, the elder's five; stand
  *                                            = tree, lot, log, apple, pond, hill, hermit, elder: the player stood there;
  *                                            pick=1: uses each log and apple in reach; hp=N: each tree's hit points
+ *   /finishable[?look=1&lift=apple&astray=1&vanish=N]
+ *                                            whether each task can be finished (OverworldFinish): outdoors every quest of
+ *                                            the elder's and the board's, lair, gathering ground and mouth walked to, and
+ *                                            each thing lying of the tasks in hand, walked to or not, its trunk and what
+ *                                            stands by it; behind an entrance, its keepsake. lift, astray, vanish: things
+ *                                            put out of reach, the lair's beasts there, beasts gone with no death seen;
+ *                                            look=1: put right at once, as every 20 seconds
  *   /keep[?stage=N][&stepped=0|1][&now=1]    the story's castle outdoors (OverworldCastle): its record, whether it stands as
  *                                            that says, its wards, gate, warp and fire, the walk there from the town, where
  *                                            to look at it from, and the last rise's figures; stage=N asks for a stage (0:
@@ -223,7 +237,8 @@ import java.util.concurrent.TimeUnit;
  *                                            with reach=1, a dot in each square the player can walk to
  *   /goto?x=12.5&y=30.5&speed=0.08&seconds=100
  *                                            walks the player across their floor to that local place by a path
- *                                            round walls and solid things (finding it again when stuck)
+ *                                            round walls and solid things (finding it again when stuck); fine=1,
+ *                                            outdoors: the way OverworldReach finds by half squares, to prove it
  *   /monsters?on=0|1                         takes the monsters out of the level, or puts them back (for pictures)
  *   /doors[?list=1&shut=1]                   opens every door; with list=1 or shut=1, lists them (floor, local place, state,
  *                                            the way through, whether set in a wall), shut=1 shutting them first
@@ -1100,6 +1115,17 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/finishable")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null ? "{\"playing\":false}" : OverworldFinish.info(main, g, ask);
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
         if (path.equals("/chores")) {
             Job job = new Job(ask) {
                 boolean step(Game game) {
@@ -1224,6 +1250,15 @@ final class DevServer {
                 return true;
             }
         };
+        if (path.equals("/spar")) return new Job(ask) {
+            final OverworldSpar fight = new OverworldSpar(ask);
+
+            boolean step(Game game) {
+                if (!fight.step(main, game)) return false;
+                body = fight.body;
+                return true;
+            }
+        };
         if (path.equals("/goto")) return new Job(ask) {
             DungeonTests.Goto walk;
 
@@ -1231,6 +1266,7 @@ final class DevServer {
                 if (walk == null) {
                     main.holdPlace = false;
                     walk = new DungeonTests.Goto(f("x", 0f), f("y", 0f), f("speed", 0.08f), f("seconds", 100f));
+                    walk.fine = f("fine", 0f) > 0f;
                 }
                 if (!walk.step(game.level, game.player, main)) return false;
                 body = walk.result;

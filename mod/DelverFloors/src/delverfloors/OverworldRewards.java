@@ -37,8 +37,12 @@ import java.util.Random;
  * catch up. Never weaker: when the player already has better than the level allows, there is no item, and the gold is
  * doubled instead.
  *
+ * Every Adventure is begun with nothing (OverworldKit), so the first of a kind is most often what a reward is: it is the
+ * weakest the level gives or a little better (FIRST), never the best of it.
+ *
  * A reward is written "name^condition^prefix^suffix^count", or "potion:TYPE^...^count" for the apothecary's (the game
- * gives each player their own colours for the kinds of potion), and kept with the quest it pays for.
+ * gives each player their own colours for the kinds of potion), and kept with the quest it pays for. Two things paid
+ * together (the elder's first jobs) are the two of them written with a "+" between.
  */
 final class OverworldRewards {
     static final String MELEE = "melee", RANGED = "ranged", ARMOUR = "armour", JEWEL = "jewel", POTION = "potion", SCROLL = "scroll", WAND = "wand";
@@ -54,6 +58,8 @@ final class OverworldRewards {
         {"Old Quill the hedge-mage", WAND, "wands"},
     };
     static final int SMITH = 0, FLETCHER = 1, ARMOURER = 2, JEWELLER = 3, APOTHECARY = 4, PRIEST = 5, MAGE = 6;
+    /** How much stronger than the weakest its level gives the first thing of a kind may be, for a player with none. */
+    private static final float FIRST = 1.3f;
     private static final String[] BODY = {"ARMOR", "PANTS", "HAT", "OFFHAND"}, JEWELS = {"RING", "AMULET"};
 
     private OverworldRewards() {
@@ -64,13 +70,21 @@ final class OverworldRewards {
         String name = "", prefix = "", suffix = "";
         Item.ItemCondition condition = Item.ItemCondition.normal;
         int count = 1;
+        /** Paid together with it, or null. */
+        Reward also;
 
         String write() {
-            return name + '^' + condition.name() + '^' + prefix + '^' + suffix + '^' + count;
+            return name + '^' + condition.name() + '^' + prefix + '^' + suffix + '^' + count + (also == null ? "" : '+' + also.write());
         }
 
         static Reward read(String text) {
             if (text == null || text.isEmpty()) return null;
+            int plus = text.indexOf('+');
+            if (plus >= 0) {
+                Reward first = read(text.substring(0, plus));
+                if (first != null) first.also = read(text.substring(plus + 1));
+                return first;
+            }
             String[] p = text.split("\\^", -1);
             if (p.length != 5 || p[0].isEmpty()) return null;
             Reward r = new Reward();
@@ -89,6 +103,19 @@ final class OverworldRewards {
         Reward copy() {
             return read(write());
         }
+    }
+
+    /** A reward of one plain thing, written, for a quest that always pays the same (the elder's first jobs). */
+    static String of(String name, Item.ItemCondition condition, int count) {
+        Reward r = new Reward();
+        r.name = name;
+        r.condition = condition;
+        r.count = count;
+        return r.write();
+    }
+
+    static String of(String name, int count) {
+        return of(name, Item.ItemCondition.normal, count);
     }
 
     // ---- how far along the player is
@@ -257,22 +284,31 @@ final class OverworldRewards {
     static Reward forSlot(Player p, String slot, int level, boolean enchant, boolean generous, Random dice) {
         Item have = best(p, slot);
         float now = power(have);
-        float most = now <= 0f ? Float.MAX_VALUE : now * (generous ? 1.5f : 1.3f) + 1.5f;
+        float most = now * (generous ? 1.5f : 1.3f) + 1.5f;
         List<Reward> better = new ArrayList<Reward>(), same = new ArrayList<Reward>();
         final java.util.Map<Reward, Float> strength = new java.util.IdentityHashMap<Reward, Float>();
+        List<Reward> all = new ArrayList<Reward>();
+        List<Item> made = new ArrayList<Item>();
+        float least = Float.MAX_VALUE;
         for (Reward r : candidates(slot, level, enchant, dice)) {
             Item it = make(r);
             if (it == null) continue;
-            float pw = power(it);
-            strength.put(r, pw);
+            all.add(r);
+            made.add(it);
+            strength.put(r, power(it));
+            if (power(it) > now + 0.01f) least = Math.min(least, power(it));
+        }
+        if (have == null) most = least * FIRST + 0.5f;   // the first of its kind: from the bottom of what the level gives
+        for (int i = 0; i < all.size(); i++) {
+            Reward r = all.get(i);
+            Item it = made.get(i);
+            float pw = strength.get(r);
             boolean other = have == null || !it.name.equalsIgnoreCase(have.name) || it.itemCondition != have.itemCondition || !r.suffix.isEmpty() || !r.prefix.isEmpty();
             if (pw > now + 0.01f && pw <= most) better.add(r);
             else if (other && pw >= now * 0.95f && pw <= now + 0.01f) same.add(r);
         }
         if (better.isEmpty() && same.isEmpty() && !strength.isEmpty()) {
             // Far behind what the level gives: the weakest of the level, a catch-up, not the best of it.
-            float least = Float.MAX_VALUE;
-            for (Float f : strength.values()) if (f > now + 0.01f) least = Math.min(least, f);
             for (Map.Entry<Reward, Float> e : strength.entrySet()) if (e.getValue() > now + 0.01f && e.getValue() <= least * 1.15f + 0.01f) better.add(e.getKey());
         }
         if (!better.isEmpty()) {
@@ -376,9 +412,19 @@ final class OverworldRewards {
 
     // ---- saying and giving
 
-    /** The reward as a player reads it: "a fine Steel sword", "2 health potions". */
+    /** Gold and what comes with it, as a player reads them: "12 gold and a Shortbow", "6 gold, a Worn Iron dagger and a loaf of bread". */
+    static String withGold(int gold, String things) {
+        return gold + " gold" + (things.isEmpty() ? "" : (things.contains(" and ") ? ", " : " and ") + things);
+    }
+
+    /** The reward as a player reads it: "a fine Steel sword", "2 health potions", "a Shortbow and a loaf of bread". */
     static String name(Reward r) {
         if (r == null) return "";
+        if (r.also != null) {
+            Reward first = r.copy(), second = r.also;
+            first.also = null;
+            return name(first) + " and " + name(second);
+        }
         if (r.name.startsWith("potion:")) {
             String type = r.name.substring(7);
             String word = "maxhealth".equals(type) ? "greater health" : type;
@@ -390,6 +436,7 @@ final class OverworldRewards {
         if (r.count > 1) return r.count + " " + (n.startsWith("Scroll of") ? "Scrolls" + n.substring(6) : n.endsWith("s") ? n : n + "s");
         String low = n.toLowerCase(java.util.Locale.ROOT);
         if (low.endsWith("pants") || low.endsWith("greaves")) return "a pair of " + n;
+        if ("ARMOR".equals(slotOf(it)) && (low.contains("armor") || low.contains("mail"))) return "a suit of " + n;
         return (startsWithVowel(n) ? "an " : "a ") + n;
     }
 
@@ -429,6 +476,12 @@ final class OverworldRewards {
     /** Gives the reward: into the pack, or at the player's feet when it is full; what was given, for the log. */
     static String give(Player p, Reward r) {
         if (p == null || r == null) return "";
+        if (r.also != null) {
+            Reward first = r.copy();
+            first.also = null;
+            String one = give(p, first), two = give(p, r.also);
+            return one + (one.isEmpty() || two.isEmpty() ? "" : " and ") + two;
+        }
         given.add(name(r) + " (" + r.write() + ")");
         int n = r.name.startsWith("potion:") || r.name.startsWith("Scroll") ? r.count : 1;
         for (int i = 0; i < n; i++) {
@@ -450,8 +503,9 @@ final class OverworldRewards {
         return name(r);
     }
 
+    /** Into the pack; a weapon goes into an empty hand, by the game's own rule for one picked up. */
     private static void put(Player p, Item it) {
-        if (p.addToInventory(it, false)) return;
+        if (p.addToInventory(it, it instanceof Weapon)) return;
         it.x = p.x;
         it.y = p.y;
         it.z = p.z + 0.4f;
@@ -464,7 +518,8 @@ final class OverworldRewards {
     /**
      * /rewards[?level=L]: what each poster and the elder would give the player now at a level; and with sweep=1, a run
      * of levels 1 to 12 where the player takes every reward as it comes (best kept), each checked never weaker than what
-     * was had and never above a third better (half again for the elder's).
+     * was had and never above a third better (half again for the elder's), and the first of a kind never far above the
+     * weakest its level gives.
      */
     static String info(Game g, int level, boolean sweep) {
         Player p = g.player;
@@ -477,6 +532,16 @@ final class OverworldRewards {
         out.append("},\"elder\":").append(e == null ? "null" : DevServer.quote(name(e)));
         if (sweep) out.append(",\"sweep\":").append(sweep(level));
         return out.append('}').toString();
+    }
+
+    /** The weakest thing of a slot that a level gives, for the check of a first one. */
+    private static float weakest(String slot, int level) {
+        float least = Float.MAX_VALUE;
+        for (Reward r : candidates(slot, level, false, new Random(0))) {
+            float f = power(make(r));
+            if (f > 0.01f) least = Math.min(least, f);
+        }
+        return least;
     }
 
     /** A made-up player's run through the levels taking every reward; the steps and any that broke the rules. */
@@ -502,7 +567,7 @@ final class OverworldRewards {
                     Item it = make(r);
                     String slot = slotOf(it);
                     float before = power(best(p, slot)), after = power(it);
-                    boolean ok = after >= before * 0.95f - 0.01f && (before <= 0f || after <= before * 1.3f + 1.51f);
+                    boolean ok = after >= before * 0.95f - 0.01f && (before <= 0f ? after <= weakest(slot, level) * FIRST + 0.51f : after <= before * 1.3f + 1.51f);
                     if (!ok) broken++;
                     given++;
                     if (round == 0 && poster == 0 || !ok) steps.append(steps.length() > 1 ? "," : "").append(String.format(Locale.ROOT, "{\"level\":%d,\"slot\":\"%s\",\"had\":%.1f,\"got\":%.1f,\"what\":%s,\"ok\":%b}", level, slot, before, after, DevServer.quote(name(r)), ok));

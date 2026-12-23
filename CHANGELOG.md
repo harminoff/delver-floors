@@ -24,11 +24,12 @@
   tall rooms are looked down into from galleries two layers up, and wells drop through several layers. Rooms of every
   kind, the game's own among them, and our caverns; alcoves, clutter and hanging chains along the passages; more
   monsters and loot the deeper it goes. Rooms are come into by doorways, many with a door to open.
-- **The Castle**, a new Style in the Custom Game window: a keep sunk in the ground, every floor packed with rooms that
+- **The Castle**, a new Style in the Custom Game window: a keep gone up from its gate, every floor packed with rooms that
   share their walls and open straight into each other, with no passages. Each floor is a storey with a use, from the
-  gatehouse and the great hall down past the lord's chambers, garrison, cellars, cisterns and dungeons to the crypts,
+  gatehouse up through the storerooms, garrison, baths, prison, great hall and chapel to the lord's chambers,
   and its rooms belong there: a kitchen with its pantry, a bedchamber with its wardrobe, a guardroom with its cells.
-  Stairs wind down the corner towers, halls two floors high are looked down into from galleries, and some closets are
+  The orb is at the top, in the lord's hall, and the way out is the gate: the undead come up at you as you carry it down.
+  Stairs wind up the corner towers, halls two floors high are looked down into from galleries, and some closets are
   behind hidden doors. About three quarters of each floor is the game's own hand-made rooms. The map names each storey. Choose its
   size, how many of the game's rooms, how many doors join its rooms, and its tall halls.
 - **Every custom game runs faster**: only what can be seen from where you stand is drawn, not what is behind walls, floors and
@@ -80,6 +81,18 @@
   - In the rare land with no hill for a castle, the story ends with the last place laid to rest.
 - **A kill the elder or the board asks for can always be done.** Where the monsters it named could not be found or got to, the
   quest, and all the elder's after it, stopped for good. Now others count, or fewer.
+- **What a quest in an Adventure asks for can always be found and got to.** The first job's apples could lie in a farm's shut
+  field or up a bank, and one could be left with 4 of 5.
+  - The wood of the first job has trees now, and its apples lie under them, clear of the grass, more than are asked for. Whatever
+    has to be gathered is put only where one can walk to it, and moved there if it ends up elsewhere.
+  - Near what is asked for, the task on screen says how many steps off the nearest is, and which way.
+  - Ask again and there is more: eaten, sold, dropped somewhere far or left where you fell, it can always be made up. A lost
+    parcel, the board's too, is given again, and a keepsake that is nowhere any more is back in its place.
+  - Beasts that have strayed out of reach are brought back to their lair, and one that is gone without being slain counts.
+  - A lair is never where nobody can walk to, and in the game's own dungeons a keepsake is never behind a locked door or down a
+    drop with no way back up.
+  - What was picked up at rest always goes into the strongbox, where the apples were sometimes refused.
+  - The town's pond is there in every land. Where the ground by the town had no room for it, the slimes' job was left out.
 - A parcel put down is pointed to when you ask for another, where a second one was given.
 - An entrance's name is shown as you come near it, all through an Adventure: it stopped once the game had said anything else.
 - What a rescue notice says on arriving no longer runs off the sides of the screen.
@@ -87,16 +100,18 @@
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
   again, or another kind of game if the player had died below.
 - **An Adventure's mazes are Layered Mazes**: every maze entrance.
-- **A new Adventure begins with the same kit every time**: a dagger, leather armour, a lesser missile wand with 20 charges in
-  place of whatever wand the game dealt, a health potion you know for one, and bread. A player who never saw the game's
-  tutorial, who began with nothing, has it too.
+- **A new Adventure begins with nothing**: no weapon, armour, wand, potion, food or gold, at level 1, whether or not you have
+  seen the game's tutorial, and whatever gold the last game in the slot ended with. All you come to have is earned in the
+  land. A blade you lose is never the end of it: the elder lends another. Delver, a Custom Game and co-op begin as before.
 - **Bats, vampire bats and floating eyes outdoors keep near the ground**, within reach of a blade, where they flew as high as
   the sky.
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
 - **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
-  hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay a loaf, an iron
-  sword, health potions, a shortbow with arrows, and gold, before the ground splits. A woodlot by the town has trees
-  that any blade will fell.
+  hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay in
+  what you need next: the elder's worn dagger and a loaf, an iron sword, leather armour, two health potions, a shortbow
+  with ten arrows, and a little gold with each, before the ground splits. A woodlot by the town has trees that any blade
+  will fell. The first two lairs after it pay for what you are weakest in, a buckler and a cap as a rule, and the third
+  your first wand and a potion. The nearest has no more than three beasts.
 - **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
   they are, the day the ground splits tells.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):

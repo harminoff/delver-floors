@@ -320,7 +320,7 @@ FOLK += [
          hair=['#495b79', '#7e7c78', '#a89ea3'], beard=['#495b79', '#7e7c78', '#a89ea3'], cloth=['#4a222b', '#7d2b2c', '#a53a36'], breeches=['#25241e', '#3c343f', '#3c343f'], legs=['#25241e', '#3c343f', '#3c343f'], apron=['#3c2626', '#69493a'], style='bald', skin=TAN, stout=True, still=True),
     dict(name='Isolde', say='a tall swordswoman shopkeeper with short straight black hair, a steel blue tunic and a tan leather sword strap across the chest',
          hair=['#1b1b26', '#2e212d', '#412f56'], cloth=['#223553', '#495b79', '#6b84a1'], breeches=['#3c2626', '#563930', '#563930'], legs=['#3c2626', '#563930', '#563930'], strap='#d78e5c', buckle=True, still=True),
-    dict(name='Fenn', say='a thin old apothecary with wild white hair, a long emerald green robe with a pale yellow collar',
+    dict(name='Sabine', say='a thin old apothecary with wild white hair, a long emerald green robe with a pale yellow collar',
          hair=['#8595a1', '#a89ea3', '#f3f3f3'], cloth=GREEN, skirt=GREEN, sleeves='long', robe=True, collar=['#a67219', '#e5ca55', '#e5ca55'], brow='#a89ea3', mood='smile', rough=[2, 1, 3, 2, 3, 1, 3, 2, 3, 1, 3, 2], still=True),
 ]
 

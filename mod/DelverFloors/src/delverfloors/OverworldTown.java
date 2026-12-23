@@ -57,6 +57,8 @@ final class OverworldTown {
     float elderX, elderY;
     /** The inn to the east of the street and the hall to the west, for a pond in the north-east corner (OverworldWood.pond). */
     final boolean turned;
+    /** Whether that corner is level enough for a pond. In a few lands neither is, and the pond is dug outside the town. */
+    final boolean pond;
     private final StringBuilder places = new StringBuilder();
 
     OverworldTown(OverworldLand land) {
@@ -65,6 +67,7 @@ final class OverworldTown {
         this.ty = land.townY;
         this.g = land.townGround;
         this.turned = !OverworldWood.pondWest(land);
+        this.pond = OverworldWood.pondFits(land);
     }
 
     void build() {
@@ -114,9 +117,11 @@ final class OverworldTown {
     /** Level ground of the town's own: the square and the streets cobbled, lanes of earth, the rest grass kept clear of trees. */
     private void ground() {
         for (int dy = -STREET; dy <= STREET; dy++) for (int dx = -STREET; dx <= STREET; dx++) {
-            if (dy <= -8 && (turned ? dx >= 8 : dx <= -8)) continue;   // the pond's corner, left as it is
+            if (pond && dy <= -8 && (turned ? dx >= 8 : dx <= -8)) continue;   // the pond's corner, left as it is
             land.biome[land.sq(tx + dx, ty + dy)] = OverworldLand.BUILT;
         }
+        // Kept for the pond, the last thing dug: a road out of the town, the woodlot or the castle's track took it in one land in four.
+        if (pond) OverworldWood.keepCorner(land, true);
         for (int dy = -STREET; dy <= STREET; dy++) for (int dx = -STREET; dx <= STREET; dx++) {
             boolean square = Math.abs(dx) <= SQUARE && Math.abs(dy) <= SQUARE;
             if (square || Math.abs(dy) <= 1 || Math.abs(dx) <= 1) cobble(dx, dy, square);
