@@ -171,6 +171,8 @@ import java.util.concurrent.TimeUnit;
  *   /questfind[?look=1]                      stands the player where the lost one of the notice in hand is; with
  *                                            look, two squares off facing them, to picture them
  *   (/questkill?kind=job kills the beasts or monsters the notice in hand asks for)
+ *   /questkill?ask=THEME:NAME&key=K&need=3   puts a kill in hand by hand, in the place whose travel path is K, to see it
+ *   [&nowhere=1]                             made up on arriving there (nowhere=1: as if no monster fitted anywhere)
  *   /death                                   what a death is here (OverworldDeath; DELVERFLOORS_SETTINGS="death=found" or
  *                                            safe), the player's life, pack and gold, the fires, what was lost and where,
  *                                            and the monsters brought back on arriving; answered anywhere
@@ -180,14 +182,23 @@ import java.util.concurrent.TimeUnit;
  *   /lost?off=N | far=1                      stands the player N squares from what they lost here (0: on it, taking it);
  *                                            far: at the farthest square walked to from where they are, to fall there
  *   /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]
- *                                            whether this Adventure has the story and where it is (OverworldStory: the
- *                                            land's record, the line on the player, what the land was made with, the
+ *                                            where the story is (OverworldStory: the land's record, the line on the player, the
  *                                            event's step, its looters, the sky and the fog, the quest log's page), and
  *                                            the kit this run's new Adventure was given (OverworldKit); first, outdoors:
  *                                            act=N sets the act (1 to 4), event=1 begins the day the ground splits as the
  *                                            last job handed in does, event=2 does all of it at once, looters=kill or
  *                                            turn kills them or turns them on the player, rest=K lays the K-th place by
  *                                            the town to rest, end=1 clears the sky; answered anywhere
+ *   /store[?smith=1][&buy=1][&gold=N][&give=1][&put=NAME|all][&take=NAME|all]
+ *         [&open=1|offer=1|shut=1][&over=box:N|pack:N][&click=box:N|pack:N][&look=square|castle|smith][&sweep=1]
+ *                                            the smith, the strongboxes, what is stored and carried, and the pack's places
+ *                                            (OverworldStore); smith=1 speaks to him, buy=1 pays him if he would be paid,
+ *                                            gold=N gives the player that much, give=1 puts an enchanted blade, a wand with
+ *                                            two charges, a potion and seven arrows in the pack, put and take move a thing
+ *                                            by the game's name for it, open, offer and shut are the window, over and click
+ *                                            put the pointer on a place in it and press there, look stands the player
+ *                                            before one of them, sweep=1 tries every item of the game for
+ *                                            coming back as it went in; answered anywhere
  *   /chores[?stand=S&pick=1]                 the story's first jobs (OverworldWood): the woodlot's trees standing, logs and
  *                                            apples lying and carried, the pond's slimes, the hill, the elder's five; stand
  *                                            = tree, lot, log, apple, pond, hill, hermit, elder: the player stood there;
@@ -942,15 +953,15 @@ final class DevServer {
         };
         if (path.equals("/overlays")) {
             Job job = new Job(ask) {
-            boolean step(Game game) {
+            boolean step(Game game) throws Exception {
                 com.interrupt.dungeoneer.overlays.Overlay now = com.interrupt.dungeoneer.overlays.OverlayManager.instance.current();
                 String shown = now == null ? "" : now.getClass().getSimpleName();
                 boolean cleared = false;
                 if ("1".equals(s("clear", "0")) && now != null) {
-                    com.interrupt.dungeoneer.overlays.OverlayManager.instance.clear();
+                    shutWindows();
                     cleared = true;
                 }
-                body = "{\"shown\":\"" + shown + "\",\"cleared\":" + cleared + "}";
+                body = "{\"shown\":\"" + shown + "\",\"cleared\":" + cleared + ",\"keysGoTo\":" + quote(String.valueOf(com.badlogic.gdx.Gdx.input.getInputProcessor()).replaceAll(".*\\.|@.*", "")) + "}";
                 return true;
             }
             };
@@ -1016,6 +1027,7 @@ final class DevServer {
                     }
                     if (g == null) body = "{\"playing\":false}";
                     else if (path.equals("/questsave")) body = OverworldQuestWatch.save(main, g);
+                    else if (!s("ask", "").isEmpty()) body = OverworldQuestWatch.ask(g, s("ask", ""), s("key", ""), (int) f("need", 3f), f("nowhere", 0f) > 0);
                     else body = OverworldQuestWatch.kill(g, kill);
                     return body != null;
                 }
@@ -1077,6 +1089,17 @@ final class DevServer {
                 boolean step(Game game) {
                     Game g = Main.playing();
                     body = g == null || g.player == null ? "{\"playing\":false}" : OverworldWood.info(g, ask);
+                    return true;
+                }
+            };
+            job.anywhere = true;
+            return job;
+        }
+        if (path.equals("/store")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    Game g = Main.playing();
+                    body = g == null || g.player == null ? "{\"playing\":false}" : OverworldStore.info(main, g, ask);
                     return true;
                 }
             };
@@ -1483,6 +1506,26 @@ final class DevServer {
             if (worst > 24) differing++;
         }
         return String.format(Locale.ROOT, "{\"meanDifference\":%.3f,\"pixelsDiffering\":\"%.3f%%\"}", sum / (3.0 * n), 100.0 * differing / n);
+    }
+
+    /**
+     * Every window over the picture shut, the topmost first: each gives back the input it found when it was shown, so shut
+     * from the bottom up, as the game's own clear does, the keys are left with a window that is gone (the game's pause window
+     * under the elder's: the player could look and not walk).
+     */
+    private static void shutWindows() throws Exception {
+        java.lang.reflect.Field f = com.interrupt.dungeoneer.overlays.OverlayManager.class.getDeclaredField("overlays");
+        f.setAccessible(true);
+        com.badlogic.gdx.utils.Array<?> all = (com.badlogic.gdx.utils.Array<?>) f.get(com.interrupt.dungeoneer.overlays.OverlayManager.instance);
+        for (int i = all.size - 1; i >= 0; i--) {
+            com.interrupt.dungeoneer.overlays.Overlay o = (com.interrupt.dungeoneer.overlays.Overlay) all.get(i);
+            if (!o.visible) continue;   // shut already, and in the list until the next frame is drawn
+            int before = all.size;
+            o.hide();
+            if (all.size > before) i = all.size;   // it opened another as it went
+        }
+        Game.ignoreEscape = true;
+        Game.ignoreTouch = true;
     }
 
     /** A list of words as a JSON array. */

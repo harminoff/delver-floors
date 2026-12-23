@@ -328,6 +328,11 @@ final class FloorsMap {
         return out.toArray();
     }
 
+    /** Whether the level has an orb: the story's castle has its lord in that place. */
+    static boolean orb(Layout layout) {
+        return layout.settings == null || !layout.settings.dead;
+    }
+
     /** The places to mark on storey s's page: only those the player has seen. */
     static List<Mark> marks(Level level, Layout layout, Player player, int s) {
         List<Mark> out = new ArrayList<Mark>();
@@ -353,7 +358,7 @@ final class FloorsMap {
         Goal goal = Goal.now();
         if (goal != null) {
             if (layout.storeyOf(goal.exitFloor) == k && goal.exitX >= 0 && seen(level, layout, k, goal.standX, goal.standY, 1, 1)) out.add(new Mark(EXIT, goal.exitX + 0.5f, goal.exitY + 0.5f));
-            if (layout.storeyOf(goal.orbFloor) == k && goal.orbX >= 0 && !player.isHoldingOrb && seen(level, layout, k, goal.orbX, goal.orbY, 1, 1)) out.add(new Mark(ORB, goal.orbX + 0.5f, goal.orbY + 0.5f));
+            if (orb(layout) && layout.storeyOf(goal.orbFloor) == k && goal.orbX >= 0 && !player.isHoldingOrb && seen(level, layout, k, goal.orbX, goal.orbY, 1, 1)) out.add(new Mark(ORB, goal.orbX + 0.5f, goal.orbY + 0.5f));
         }
         // An Adventure's fires, and what the player left where they fell (OverworldDeath): they have been there, seen or not.
         if (Overworld.STYLE.equals(layout.kind))

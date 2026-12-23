@@ -102,8 +102,8 @@ them back for rewards, and buys and trades outdoors.
   and every level behind an entrance has one by its start.
 - **A stand-in for a quest** (`Overworld.everyFrame`): an orb carried back out is taken from the pack and paid for with
   100 gold, and the game's end of the game, which taking the orb starts, is called off. The chase is off in a level
-  behind an entrance. Since the town, the orb is replaced by the quest's thing (below); the stand-in is kept for games
-  saved before.
+  behind an entrance. Since the town, the orb is replaced by the quest's thing (below); the stand-in is kept for places
+  that keep none.
 
 ### What was found
 
@@ -501,8 +501,7 @@ It shows:
 
 The elder's and the board's records are in the outdoor level, which a level behind an entrance can't read. So the log is
 kept on the player, as the tasks in hand are: what a task says is written when it is given, and a quest done when it is
-paid. Talking to the elder or using the board sets the counts of quests done from their records, so a game saved before
-the log counts the quests done before it, though not their gold or their lines in the list.
+paid. Talking to the elder or using the board sets the counts of quests done from their records.
 
 **What was found.** On seed 9, by dev requests: the log read the elder's first clear and a rescue notice outdoors, then the
 same inside the Old Cellars with the herb-wife found; the clear and the rescue in the list of quests done once paid; the
@@ -727,7 +726,6 @@ It passed on seeds 1 and 9 with no exceptions, and the pictures were looked at:
   the old way is left in the save unused.
 - The far places' rewards are a level or more above the first four's, but the elder's new tasks there pay gold by a
   rule of thumb, not by how deep they are.
-- Gathered things carried in a game saved before this are single things; they still count, but do not stack with new ones.
 - The video the ideas came from could not be read; the three ideas were worked from their names alone.
 
 ## Adventure, and the mod's new name (2026-12-18, tenth step)
@@ -816,7 +814,7 @@ when one is begun (`FloorsMenu.DeathWindow`), and the game's death is stepped in
 
 | Rule | `Settings.death` | A death |
 |---|---|---|
-| One Life | `one` | The game's own: the Adventure and its save are gone. Also what every Adventure begun before this is |
+| One Life | `one` | The game's own: the Adventure and its save are gone. |
 | Lost and Found | `found` | Wake at the last fire rested by. What was carried lies where the player fell |
 | Safe Return | `safe` | Wake at the last fire rested by with everything. What was killed stays dead |
 
@@ -878,25 +876,25 @@ cuts the seams the next three branches fill side by side. A land made now is the
   outdoors flies no more than 0.9 above the ground under it. The game has a wandering flier aim at a height anywhere
   between the floor and the roof, and outdoors the roof is the sky: an aim over 0.9 is changed for one between 0.45 and
   0.9, and a flier that is higher sinks at 2 a second. The ground is the highest under the corners of its body, so one
-  over a crag's edge is not pressed against the rock. In an Adventure saved before, too.
+  over a crag's edge is not pressed against the rock.
 - **The elder's first lairs** are chosen where the lairs are made (`OverworldCreatures.place`, `first()`), no longer by the
   elder (`OverworldQuests.begin`): the three nearest the town by walking that don't fly, of three kinds where there are
   three. Their creatures are at level 1 whatever ring they lie in. Each lair's place is chosen first and the lair filled
   once, at its level, as a monster can't be given a level twice.
-- **`Settings.story`**, made as `Settings.death` was: 0 for an Adventure saved before (its settings have no such line), 1
-  for a new one, written with the land's settings.
+- **`Settings.story`** (gone since the seventeenth step): 0 for an Adventure saved before, 1 for a new one. The mod is in beta,
+  and the user decided that an Adventure saved with an older build need not keep working. Every Adventure has the story now, and
+  what the steps below say of a land without it (`story=0`) is how it was tried then.
 - **The story's record** (`OverworldStory`): a hidden trigger `dfo-story` under the town, `story 1|act|rested|stage` (the
   act, the places laid to rest, how many of the castle's wards are broken), and the act on the player as well
-  (`seenMessages`), to be asked inside a place. `act()` is 0 where there is no record, so an old Adventure is left as it
-  was. The hooks are there and empty (`choresDone`, `event`, `rested(key)`, `ending`), with a call each frame.
+  (`seenMessages`), to be asked inside a place. The hooks are there and empty (`choresDone`, `event`, `rested(key)`, `ending`), with a call each frame.
 - **Two empty files for the branches to come**: `OverworldWood.plant` (called before the plants are put in) and
   `OverworldCastle.site` (right after the town's site is chosen) with `OverworldCastle.stage`. Each is one line in
-  `OverworldLand.make()`, and does nothing in a land without the story.
+  `OverworldLand.make()`.
 - **Requests**: `/story` (the record, the line on the player, what the land was made with, the kit given and what the
   player has of it; `act=N` sets the act), `/fliers` (each flier outdoors and how high it is over the ground; `low=0`
   lets them fly as the game has them, to compare). `/overworld` gives each lair's levels.
 - **`test-overworld.ps1` in parts**: `-Parts land,chain,board,save,openings` (all of them with none named), `-Settings`
-  for an Adventure's settings (`story=0`), `-Player bare` for the player of a slot never played in. A part run alone
+  for an Adventure's settings (`death=safe`), `-Player bare` for the player of a slot never played in. A part run alone
   sees to what it needs: the board opened by request, a sealed way opened by request, and its figures say so. A part's
   figures go to `overworld-<seed>-<parts>.json`. A new part is a name in `$known` and a block under `if (Want 'name')`.
 
@@ -938,8 +936,7 @@ One PC, no frame cap, without Delver HD. Every picture was looked at.
 
 ## The first jobs: apples, logs, a parcel, the pond and the hill (2026-12-21, fourteenth step)
 
-The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five small jobs from the elder before his chain,
-in a land made with the story (`Settings.story` 1). A land without it has none of what follows and keeps its chain.
+The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five small jobs from the elder before his chain.
 
 ### What it is
 
@@ -995,8 +992,8 @@ short lines.
 
 - **Nobody has played it.** Whether five errands are a pleasant start or a slow one is for a person to say.
 - **The third job is long**: the hermit's camp was placed for the board's notices, 113 to 149 squares' walk each way.
-- **A parcel can be doubled**: drop it, ask again, pick the first up. It sells for nothing and one is taken.
-- **The pack fills**: a player who drinks, eats and drops nothing has no room for the last keepsake (23 places; the jobs add
+- **A parcel can be doubled** (mended in the seventeenth step): drop it, ask again, pick the first up.
+- **The pack fills** (room made for it in the eighteenth step): a player who drinks, eats and drops nothing has no room for the last keepsake (23 places; the jobs add
   six things). The test met it on seed 1 and now makes room; a player has to drop something, and is told so by the game.
 - **The log's picture in the pack** is the nearest the game has, not a log.
 - **The castle's place for the fifth job** (`dfo-castle-site`) was tried once the castle was in (the next step's end).
@@ -1007,7 +1004,7 @@ short lines.
 
 The story's third branch, `feat/adventure-castle` (`STORY.md`). A new Adventure's land keeps a hill for the castle that comes
 up at the second act; until then old stones stand on it. The day the ground splits (the next step) calls for it.
-All of it is `OverworldCastle`. A land made without the story is left as it was.
+All of it is `OverworldCastle`.
 
 ### What it is
 
@@ -1024,7 +1021,7 @@ All of it is `OverworldCastle`. A land made without the story is left as it was.
 - **The rise is in steps**, 30 a second for 5 seconds, not at once behind a white flash: the game can build the few pieces
   of the map it is in again each step, as it does for its own lifts, and no step shows. The towers' tops come first,
   their stone moving with them. A game saved while it rises has it standing when loaded.
-- **The castle**: walls 4 high with towers of 6 at the corners, a gatehouse in the south side, a court, a keep against the
+- **The castle**: walls 4 high with towers of 6 at the corners, a gatehouse in the south side, a court (gone in the nineteenth step, and the door moved to the gate), a keep against the
   north wall. On each tower burns a ward, a violet fire. **A ward breaks** and its fire goes out, the tower's top falls in and
   a length of wall beside it comes down to rubble, never lower than 1.45, so none can be climbed. In order: south-west,
   north-east, north-west, south-east. The two in the south take some of the front with them, to be seen from the track.
@@ -1068,17 +1065,17 @@ pond keep off the hill and its track. The whole pass came with the event (the ne
 
 ### What is not done, and what is weak
 
-- **What is behind the gate is the finale's**: it is the Custom Game's castle as it is, its orb of no use outdoors.
+- **What is behind the gate** was the Custom Game's castle as it is, its orb of no use outdoors, until the seventeenth step.
 - **Nobody has played it.** Whether the rise is worth watching, whether the stones make a player wonder, is for a person to say.
-- **About one land in 140 has no hill**, and there `stage` does nothing: the finale would have no castle. The town being shut
+- **About one land in 140 has no hill**, and there `stage` does nothing (what the story comes to there is in the seventeenth step). The town being shut
   off in those is the thing to mend, as such a land can't be played at all.
 - **One frame of about a tenth of a second as it comes to stand**, when the paths over the whole land are made again. It falls
   at the end of the rise, under the event's last shake.
 - **A new land isn't the land it was without the story**: the hill keeps other things off it. On seed 9 a slimes' lair is by
   the shore and not in the marsh.
-- **A quest can be left that can't be done**, seen once and not of this branch's making: a kill in the game's own dungeon
+- **A quest can be left that can't be done** (mended in the seventeenth step), seen once and not of this branch's making: a kill in the game's own dungeon
   whose monsters found no place to be put (`OverworldQuestWatch.putIn`, 0 of 3 mages in The Old Cellars, seed 9 with
-  `story=0`). The elder's chain stops there for good, and a player could meet it: the game's dungeon differs from start to start.
+  `story=0`). The elder's chain stopped there for good, and a player could meet it: the game's dungeon differs from start to start.
 - **From the town it is seen over the roofs**, from some squares and not from others; the elder says which way to look.
 - **A keep's hill has few stones**, and they are low. The castle within is far bigger than the one outdoors and not its shape.
 - **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), Delver HD, a controller, co-op (which has no Adventure), a person's
@@ -1087,8 +1084,7 @@ pond keep off the hill and its track. The whole pass came with the event (the ne
 ## The day the ground split (2026-12-21, sixteenth step)
 
 The fourth branch of `STORY.md`, `feat/adventure-event`: acts 2 and 3, joined with the first jobs and the castle. The Adventure told of a split that had already
-happened; now a new one begins before it, and the player sees it. Only a land made with the story (`Settings.story` 1) has
-any of this. All of it is the game's own monsters, skies and sounds.
+happened; now a new one begins before it, and the player sees it. All of it is the game's own monsters, skies and sounds.
 
 ### What it is
 
@@ -1112,15 +1108,15 @@ any of this. All of it is the game's own monsters, skies and sounds.
 - **Laid to rest.** When both of the elder's quests in a place by the town are paid, `OverworldStory.rested` counts it,
   the elder and the screen say so, `OverworldCastle.stage` is called with the count (a ward breaks, at the fourth the gate opens), and with Lost and Found its monsters
   are no longer brought back by a rest (`OverworldDeath.roster` lets its list go). The fourth begins act 4: he says that
-  the castle's gate is open, and gives no task there yet (the finale's).
-- **A Story page** in the quest log, the fourth, only in a land with the story: what has happened, and the places laid to rest.
+  the castle's gate is open (and, from the seventeenth step, gives his last task there).
+- **A Story page** in the quest log, the fourth: what has happened, and the places laid to rest.
 - **The far entrances** count quests from the event on, so the first act's jobs do not open one.
 - **A land with no hill** (about one in 140) has no castle, and nothing waits for one: the day comes as in any other, the fifth job
   goes to the nearest place of interest, the elder speaks of four places to be laid to rest and of no castle or wards, each place at rest is
-  told as so many of four, and the Story page leaves the castle out. After the fourth there is nothing more: what the finale does there is its to settle.
+  told as so many of four, and the Story page leaves the castle out. After the fourth there was nothing more until the seventeenth step.
 - **Waking in the raid** (`OverworldStory.calm`, called as the player wakes): the looters are no enemies again for 8 seconds
   at least and are put back 7 squares off, and beasts that had followed the player from a lair go back to it.
-- **The ending** (`OverworldStory.ending`) turns the sky back to the evening's. Nothing calls it but `/story?end=1`.
+- **The ending** (`OverworldStory.ending`) turns the sky back to the evening's. Nothing called it but `/story?end=1` until the seventeenth step.
 - **Requests**: `/story?event=1` (begin it), `event=2` (all of it at once), `looters=kill` or `turn`, `rest=K` (lay place K
   to rest), `end=1`. `/openings` lists the near mouths, `/overworld` the lairs waiting and how many of each are held back.
 
@@ -1131,7 +1127,7 @@ and by `test-death.ps1 -Parts own` on seed 9 (2026-12-21): both passed with no e
 parts of the death test and Delver HD were not run on the three together. An earlier whole run stopped at the castle's part on a fault of the
 test's own, and the death test failed twice before it passed, each time in its own steps (it had killed the three monsters outdoors, not in the
 place laid to rest; then it asked for three fewer in the place and
-found 33 and 32, two more having come from somewhere: not found where, and 38 and 35, 31 and 28, 20 and 17 in other runs). The game's code was not changed for either.
+found 33 and 32, and 38 and 35, 31 and 28, 20 and 17 in other runs: why is in the seventeenth step). The game's code was not changed for either.
 
 - **The day.** Begun by the elder paying the fifth job; the castle rose while the ground shook, 0 to whole in the 5 seconds after the split, from a
   save made 2 seconds into the shaking too. Three looters, no far entrance opened early, the five jobs not counted.
@@ -1140,7 +1136,7 @@ found 33 and 32, two more having come from somewhere: not found where, and 38 an
 - **Frame rate** from one spot in the town with no other Delver running: 485 a second before the day, 424 after.
 - **Room in the pack.** The test made room 7 times (2 in the chain, 5 on the board) and nothing went wrong, but in the board's last rounds
   there was nothing left to use up, with 3 places free where it needs 2: a longer run would fill it.
-- **Weak:** seen from before the elder, on seed 9, the words on screen lie over the castle as it rises.
+- **Weak** (mended in the seventeenth step): seen from before the elder, on seed 9, the words on screen lay over the castle as it rose.
 
 What follows is the branch by itself, before the first jobs and the castle were merged in (the elder's first talk began the day
 then, and no castle rose). One PC, without Delver HD unless said. The chores and castle threads were running games of their own, so **the frame rates
@@ -1182,16 +1178,249 @@ don't count**: 524 a second before and 493 after on seed 9, 545 and 490 on seed 
 
 - **Nobody has played it.** Whether three thieves are fair to a One Life player with 8 health is for a person to say: a
   thief takes one health a second once beside them.
-- **A land with no hill was not run with the event**: what is said of it above is read from the code.
+- **A land with no hill was not run with the event** (it was in the seventeenth step): what is said of it above is read from the code.
 - **Joined, seed 9 alone was run**, and with Delver HD not at all.
 - **The shaking** was read as a figure, not seen: the test holds the view still, and a picture doesn't show it. The sounds
   were not heard (tests are mute).
 - **A looter that wanders off** more than 24 squares from the town is no longer waited for, and is still about.
 - **Beasts held back** are held for as long as the elder is not spoken to: a player who walks off first finds the lairs near
   the town tame until one of their beasts is struck.
-- **Followers are sent home only on a waking**, and only in a land with the story. A lair near the town still sees a
+- **Followers are sent home only on a waking**. A lair near the town still sees a
   player in the square after the telling, as it did before.
 - **Not tried**: a player's copy (no `DELVERFLOORS_TEST`), a controller, One Life through the raid with a person playing,
   Safe Return in the raid. Co-op has no Adventure.
 - The "GFX ERROR" square behind the pack left in the game's own dungeon was the elder's Blue Gem: its picture number, and the
   Silver Candlestick's, were 8 too high (a row of the game's items), so one was a blank and the other a shield. Mended (93 and 90).
+
+## The lord of the castle, and the ending (2026-12-21, seventeenth step)
+
+The last branch of the story, `feat/adventure-finale`. The story stopped at the castle's open gate; now it has a last task, a lord
+to slay, an ending, and a game that goes on after it. `STORY.md` is the story's own doc.
+
+### What it is
+
+- **The castle behind the gate** (`Overworld.behind`, `OverworldCastle.FLOORS`): **4 floors** in place of 6, of the smallest size,
+  the storeys Gatehouse, Lord's Chambers, Cisterns and Crypts. There is no fire below, so a death at the bottom is the whole
+  way down again. (Since the twentieth step it is gone up, and its storeys are others.) **The dead hold it** (`Settings.dead`, `Castle.theDead`): the game's own undead, skeletons, their
+  mages (none on the first floor), minions and skulls, 9 on the first floor and 2 more on each below it; left to itself the
+  game would have put 86 in it. The theme is the castle's own, stone and timber, with the dead in it and not the game's
+  `UNDEAD` rooms, so it is still a castle someone lived in.
+- **Its lord** (`OverworldCastle.lord`) is the game's one boss, the lich, by the place an orb would lie, with twice his life
+  and four of the dead standing 3 to 6 steps from him. The orb itself is taken out: it is no part of this story.
+- **The last task** is one of the elder's slays, given as the fourth place is paid for, or the next time he is spoken to. It is
+  in the quest log, on the Story page, among the tasks on screen and on the map as his others are, and is kept
+  through a save and a death. It pays 250 gold and one of the game's items chosen as the others are. Nothing is to be carried.
+- **The ending**, when the elder is told: he pays, the sky turns back to the evening's, and once his words are shut a card of
+  our own is shown (the game's `MessageOverlay`: "The Sky Clears", two pages). The game's win is never called.
+- **The castle made ours** (`OverworldCastle.ours`, `furnish`; a tenth field of its record): a fire on each tower where the ward burned, torches down
+  the court's side walls, and a fire in the court with a log to sit on, a crate and a barrel; Old Tam, who has left the square for
+  it with his guitar, a watch by the keep's door, a mason and a traveller, each with a word to say. But for One Life the fire is one to rest and wake by
+  ("the castle's court"). All this is before the gate since the nineteenth step, and the court is gone. What was slain in the castle stays dead from the moment its lord falls.
+- **The game goes on.** The elder has words that fit and goes on to give a task in the next far entrance that opens, as he did before
+  there was a story; the board, the traders and the sealed ways are untouched.
+- **A land with no hill** (seeds 161 and 242 of the first 300; 7 of seeds 51 to 1000) ends with the last place laid to rest. The
+  elder: "Listen. Do you hear? Nothing. The ground is still. The old tales had a castle in them, that would come up out of the hills
+  if the ways were left open. None has, and now none will." The sky clears, the card tells of the old places where it
+  would have told of the lord, the Story page says the same, and nobody speaks of a castle to be taken.
+- **A land with fewer than four places by the town** (seed 161 has three) could never lay a fourth to rest, and the story
+  would have waited for ever. It counts the places the land has (`OverworldStory.places`), and the wards of the missing ones break with the first.
+- **Old saved games** are no longer looked after, by the user's decision: `Settings.story`, what it guarded, the older forms of the
+  records and the test's `story=0` are gone.
+
+### So that the story can't get stuck
+
+- **A kill whose monsters have nowhere to stand** (`OverworldQuestWatch`) held the elder's chain for good. They are now looked a
+  place for in three tries, each less choosy (near the player, anywhere on the floor, any ground that holds one); where that fails, any
+  monster of the place counts; where there are too few, fewer are asked for; and with none left at all the task is done.
+- **A kill whose monsters can't be got to**: come back to with none more slain since the last visit, only
+  those that can be walked to are counted on, and the rest made up as above.
+- **The lord**: where a castle came out with no boss, one is put by the orb's place, looked for up to 60 steps round (`Goal.seeToBoss`).
+- **The parcel put down** is pointed to when the elder is asked for another, and not given twice.
+- **Things asked for** that are lost come back as they did (the hermit's parcel, keepsakes, gathered things): read through and
+  nothing else found.
+
+### Mended on the way
+
+- **The words of a rescue** ("find Old Hob, somewhere at the far end of this place") ran off both sides of the screen: they are two lines.
+- **The words over the rise.** The castle comes up with nothing written across it; what the elder shouts comes once it stands.
+- **33 monsters that became 32 after three kills.** None had come in. A monster killed more than 17 squares off is not taken out of the level
+  until the player comes near, and `/overworld` counted it as living. It counts the living now.
+- **Monsters that stayed dead** (Lost and Found): what a quest put into a place as the player came in was not on its list of who stands there, and
+  afterwards answered for a dead one of its kind. In the castle, 2 of 4 came back. The list is written once they are in, and 4 of 4 do.
+- **The Silver Candlestick** is the Brass Candlestick: looked at in the game, its picture is a brass one, lit.
+
+### What was found
+
+One PC, no frame cap, without Delver HD, no other Delver running. Every picture was looked at.
+
+| | What was seen |
+|---|---|
+| `test-overworld.ps1 -Seed 9`, whole, once | Every part ran to its end, the castle's too, no exceptions, and one check failed, of the test's own making: the new part leaves a notice in hand, so the board's part found two papers up where it looked for three. It allows for that now, and the two parts by themselves passed (`-Parts ending,board`, seed 9, no exceptions). All 17 of the elder's quests paid, 15 notices, 4 far entrances opened |
+| The castle behind the gate, seed 9 | 54 monsters (15 skeletons, 7 mages, 15 minions, 16 skulls, the lich at level 13 with 118 life), 1,085 to 1,272 squares a floor, walked from the gate to him and back, no square to be stuck in |
+| `test-overworld.ps1 -Seed 1 -Parts ending` | Passed, no exceptions. The castle: 51 monsters (19 skeletons, 5 mages, 16 minions, 10 skulls, the lich at level 12 with 114 life), 1,040 to 1,376 squares a floor, walked from the gate to him and back, no square to be stuck in |
+| `test-death.ps1 -Seed 9 -Parts castle` | Passed at the third try, no exceptions (the first two found the monsters that stayed dead, and a fault of the test's own). Four killed of 54; fallen, and woken by the fire at the gate; 4 of 4 brought back, never the lord. The lord and three more slain: 50 left, and none brought back by two rests. Fallen after the ending, and woken in the castle's court |
+| `test-death.ps1 -Seed 9 -Parts own` | Passed, no exceptions: run again as the list of who stands in a place is written later. 57, three killed, 54 after each of two rests in a place laid to rest |
+| Frames a second, before the ending and after | Seed 1: before the castle's front 373 and 409, in the town 403 and 419. Seed 9: 630 and 611, 408 and 398 in the whole run, 641 and 642, 405 and 402 in the two parts |
+| A land with no hill, seed 161, by hand | All 12 of the elder's quests there driven through: three places laid to rest, the ending and its card with the third, no castle spoken of, 3 of 3 on the Story page; the elder then gave a task in a far entrance. No exceptions |
+| Kills that can't be made up, by hand | Three liches asked for in the game's dungeon: put in. With nowhere for them to stand: any three monsters. Ninety asked for: 53, as many as there were |
+| A player's copy, once | The game's untouched jar in a `steamapps` folder, the loader put in by the setup's launch line, no `DELVERFLOORS_TEST`. From the menu: an empty slot, Play, Adventure, Lost and Found. The town on a quiet evening (seed 959700, its own), the kit in the pack, the elder's words turned page by page to the end, and the first job on screen, 0 of 5 apples. No exceptions. The mod had to be in the `mods` folder, as Steam was not running, and the dev server was put in by a second mod to work the menu |
+
+The pictures: the castle risen with nothing over it; the lich in his hall with the dead about him; the card over the town;
+the evening sky; the castle from its track with fire on its four broken towers, and its court with torches, the fire and the four of
+the town's folk about it.
+
+### What is not done, and what is weak
+
+- **Nobody has played it.** How hard the lord is (level 12 and 13 in the tests, twice a lich's life, four dead about him) for the player who has come that far, and whether
+  four floors are enough of a last place, are for a person to say.
+- **The castle outside and inside are not one shape**, and its people stay in the court: the floors below stay empty.
+- **For a person to judge**: the hermit's camp is 113 to 149 squares' walk from the town; and a player with 8 health who stood still
+  died 14 seconds after the looters turned, which may be unfair in One Life.
+- **The town shut off by its river** in a few of the lands with no hill was not mended. On seed 161 the three places could all be walked to.
+- **The elder's window opens on a page with only his name**, as it has since it was made, and his first telling is seven pages.
+- **Not tried**: a person playing it, seed 1 whole, Delver HD, a controller, co-op (which has no Adventure), the ending in
+  Safe Return (the outdoor test's Adventures are One Life, the death test's Lost and Found), and a castle's keep of the small kind with its court lit.
+
+## Room for what is found (2026-12-21, eighteenth step)
+
+On the same branch, `feat/adventure-finale`. The user, reading what the last step left weak: there is no storage, and would it be
+possible in the story to unlock a chest? The game has none to open: no container, no window for one, no model of one. It has a way
+to a bigger pack. Both are here now, in `OverworldStore`.
+
+### What it is
+
+- **A pack that grows.** One place more as the elder tells what must be done after the ground split ("the saddler has sewn a
+  pocket onto your pack"), and one for each of the castle's wards broken: 23 places to 28 by the time its gate opens, in a land
+  with three places by the town too. The elder says so, the screen says so ("Your pack holds one thing more: 24 in all."), and the
+  Story page says how many. They are given by the game's `Player.addInventorySlot`, to this player alone. The game's own item for it
+  (`BagUpgrade`) can write to `Game.progression`, which outlives the game being played: it is not used.
+- **A strongbox, for 110 gold.** Bran the smith stands in the square. On the quiet evening he has nothing to offer. Once the looters
+  are seen off and the elder has told of the day, he does: "There was not a lock in the town worth the name." Without the gold he says
+  what it costs; with it, his words come in a window with two buttons, so that talking to him never takes gold by itself.
+  **The price**: a new player has 40 gold and the five jobs pay 55, so 95 as the ground splits; the elder's next tasks pay 11 to 13 each.
+  One is not enough and two are, for a player who buys nothing.
+- **Where**: beside the town's fire, or by the elder in One Life, which has none. The spot is found as the land is made
+  (`build`): off the streets, clear of everything standing, and only where the smith and the box shut no ground off.
+- **What it looks like**: the game's crate with the iron-bound plate of its floor traps on four sides and for a lid. They are plain
+  models, so nothing breaks or pushes them; what is used, and walked into, is one trigger round them.
+- **The window** (`OverworldStoreWindow`): the strongbox on the left, the pack on the right, a click moves a thing across, and what is
+  under the pointer is named at the foot. A stack goes as a stack and joins its own kind. It **holds 30**: more than the pack at its
+  biggest, so all of a pack goes in at one stop, and as much as the window shows with no scrolling.
+- **A second one**, free, by the fire in the castle's court (before its gate since the nineteenth step) after the ending, onto the same things.
+- **Kept on the player** (`seenMessages`), a line to a thing, as the pack a fallen player leaves is. A thing is read back as it goes in and
+  refused if it would not come out the same.
+- **The rules of death**: Lost and Found leaves the strongbox and the pack's places alone, Safe Return changes nothing, and in One Life all
+  of it goes with the save. The window that asks for the rule says so.
+- **Things a quest asks for** are not carried while they are stored: the count goes down as they go in and up as they come out.
+  The elder and the board look in the strongbox before giving a parcel again or scattering more to gather, and say where it is; so do the
+  quest log and the tasks on screen. A notice pinned back up takes its parcel out of the strongbox too.
+- The keepsake that was called the Iron Strongbox is the **Iron Coffer**.
+
+### What was found
+
+Seed 9, one PC, no exceptions in any run, every picture looked at.
+
+| | What was seen |
+|---|---|
+| `test-overworld.ps1 -Parts store` | Passed. Nothing offered before the day or among the looters; refused at 109 gold; sold for 110, once. 11 things put in (a plain dagger, a mace with two enchantments, a wand with 2 charges, potions, 7 arrows), saved, started again, taken out: each the same to the letter. Arrows 7 and 7 made 14 stored, and 21 carried. Five apples counted 5, 0 while stored, 0 after asking, 5 taken out; no more scattered. One parcel, never two. The pack's places 23, 24, 25, 26, 27, 28, and the game's lasting upgrade untouched. After the ending the court's strongbox had the same 17 things, and again after a save |
+| `test-death.ps1 -Parts own` | Passed. A mace, a wand and arrows in the strongbox and the pack's 24 places the same after a death, a save and a start again, and two more deaths |
+| `test-overworld.ps1 -Parts ending`, `board`, `event` | Passed, each by itself |
+| Safe Return, by hand | Fallen and woken: the strongbox's arrows and the 24 places as they were |
+| Every item of the game's (`/store?sweep=1`) | 144 items and 66 enchantments come back as they went in. The first try refused a wand or two at random: the game deals each missile a count to its next spark by chance as it is made, which is left out of the comparison now |
+| Frames a second in the town | 425 to 444 before, 413 to 430 after, with the smith and the strongbox there: within what two runs differ by, or 2 to 3% |
+
+The pictures: the smith and his strongbox by the fire, the box in the castle's court by its fire, the offer, the window full and empty, the
+Story page, the message as a place is laid to rest, and the window that asks for the rule of death, its words within it.
+
+### What is not done, and what is weak
+
+- **Nobody has played it**: whether 110 gold is the right wait is for a person to say.
+- **The pack can still fill**, far from the town: five places and a strongbox put it off, and the strongbox has to be walked to.
+- **The strongbox can fill too**, at 30 things, and nothing sells from it.
+- **Rewards look at what is carried, not at what is stored**: a player who locks their best blade away and then hands in a quest may be paid
+  a lesser one.
+- **A weapon taken out goes to the pack**, not back into the hand it was in.
+- **The smith is the game's townsman in the purple coat**, as one of the traders is: there are only so many.
+- **In One Life the strongbox is by the elder**, with no fire near it.
+- **Not tried**: a person playing it, any seed but 9, a controller, Delver HD, a player's copy with it.
+
+## The door in the wall (2026-12-22, nineteenth step)
+
+On the same branch. The user played it on seed 9, stood in the court, and wrote: "The outside of the castle looks great, however, the
+inside is a big empty thing with a column in the center. Can you just move the door to the outside, so we dont have the big empty open area?"
+
+### What it is
+
+- **The gate is the way in.** Its arch is one square deep, three wide and two high, with the keep's old door at the back of it and a
+  torch on each side. The game's warp lies under the arch, so walking in anywhere goes in. Coming out puts the player before it, facing away.
+- **Inside the walls there is no open ground.** The keep stands as it was, and the rest is roofed: a hall down each side and one from the
+  keep to the gate, tiled as the town's houses are, eaves at 2.8 and ridges at 4 and 4.4, under the walls' 4 and 4.5. From before the
+  castle none of it shows until a wall falls. Where one does, the edge of the hall behind falls too, 1.8 at its lowest, and the roofs and a hall's
+  broken end are seen past the rubble in place of paving. The walls, towers, keep, wards, rubble and the rock in the gate are as they were.
+- **Boards lie over the gatehouse.** The game gives a square with a way through it no top, so from higher ground there was a
+  hole over the arch. There always had been.
+- **After the ending** the folk are on the flat ground before the gate: the watch and the mason on its left with a crate and a barrel, Old
+  Tam and the traveller on its right with a log and the second strongbox. The track up the middle is left clear. The fire is the one that has
+  burned there since before the castle rose; the court's is gone, as two fires to rest by would have stood 6 squares apart. In One Life there
+  is no fire (the court had one that could not be rested by).
+- **`/keep`**: `walkToGate` in place of `walkToCourt`, `lit` in place of `courtLit`, `courtFire` gone, and `camp` in place of the court's
+  views. Each view is the nearest open ground with nothing solid within a square and no trunk in the way: `far` was in a tree on seed 9.
+  `/store?look=castle` is the second strongbox.
+
+### Mended on the way
+
+- **`/overlays?clear=1` in a game being played** left the keys with a window that was gone when two were up, as the game's own clear shuts them
+  from the bottom. They are shut from the top now, and it says what the keys go to (`keysGoTo`).
+- **An entrance's name** ("The Risen Castle", "The Old Cellars") is shown as the player comes near, but only ever was until the game had said
+  anything at all, as the game keeps its last words after they have faded. It is shown now, and gives way to whatever else is said.
+- **A strip of far land missing** when a cave's mouth or the castle's gate is looked over from above (`SightLines` took what is over a roofed square for
+  rock). Found by the new picture of the roofs. Outdoors such a square is open above now.
+
+### What was found
+
+Seed 9, one PC, no exceptions in any run, every picture looked at.
+
+| | What was seen |
+|---|---|
+| `test-overworld.ps1 -Parts castle` | The first run failed on one thing, the missing strip above, in its seven pictures of the roofs. Mended, it passed: 48 pictures the same with everything drawn (one dot in 20,000 different in one of them); 11 tries at the shut gate and the fallen walls, never in; nobody stuck at any of `/keep`'s 11 views; in by the gate on foot from the fire, out again before it. The rise: 137 steps, 0.20 ms each, 0.84 at most |
+| `-Parts ending`, `-Parts store` | Passed. The castle's front ran at 628 frames a second before the ending and 614 after, the town at 410 and 407 |
+| `test-death.ps1 -Parts castle` | Passed. Woken by the gate's fire before the ending and after it |
+| In `play.ps1`, by hand | The castle's name over its gate, the card, the strongbox and the folk. The pause menu over the quest log, shut: the keys back with the game |
+| A small keep, seed 23, by hand | Risen, open and the town's: roofed the same, no open ground from the air, the folk and the strongbox on its flat ground, in and out by the gate |
+
+The pictures: each stage from the air on all sides, from before the gate and from behind; the rise; the folk and the strongbox by the fire; the
+first room inside; the way out. From no side is there open ground to see inside the walls.
+
+### What is weak, and what was not tried
+
+- **The door is as small as a house's** in so big a gate: the game's picture of one is a square.
+- **The halls can't be gone into**: they are roofs on solid stone, and a fallen wall shows broken stone and no room.
+- **The folk have no fire in One Life**, only the torches and the towers.
+- **What the folk say when spoken to** in a game being played was read and not seen: the keys sent to the window did not reach it.
+- **Not tried**: the test's parts on any seed but 9, Safe Return's words at the ending, Delver HD, a controller, and a whole
+  run of `test-overworld.ps1`, left for when the user asks for no more changes.
+
+## Up, not down (2026-12-22, twentieth step)
+
+On the same branch. The user: "for this castle, we start at the top and go down, like a dungeon. But a castle goes up, can we reverse it so
+it's like we go up it four floors and back down?"
+
+- **The castle behind the gate is gone up**: in on the lowest floor, up a corner tower at a time
+  through the Gatehouse, the Garrison and the Great Hall to the Lord's Chambers, and down again to the way out. More of the dead on each
+  floor up, and no casters on the first, as before. `CASTLE.md` has how it is laid.
+- **The lord's hall** is a room of its own in place of the crypt's: raised, carpeted, a seat against a wall, braziers and paintings.
+- **A short way down**: his floor has a gallery over the great hall, which can be jumped from.
+- **The words** say up and top: the elder's, the quest log's, the story's page and the message on going in. The map counts floors from the gate,
+  and no longer marks or lists an orb, which this castle never had. The log's "Deepest floor" doesn't count the castle's floors.
+- **A castle gone into before this is not kept as it was**: its floors still go down, but the map names them the other way about.
+
+| | What was seen |
+|---|---|
+| Plans, outside the game | 600 castles gone up, of 1 to 16 floors and every size: none failed, every room joined. 12 that go down, drawn before and after: the same |
+| `test-styles.ps1`, as the story has it, seeds 9 and 47, 4 floors | Passed: in on the lowest floor, the lord's place on the highest, every square walked both ways, each stair both ways with no crossing seen, the jump into the great hall, the map |
+| `test-overworld.ps1 -Seed 9 -Parts ending` | Passed: in on floor 1, the lord (level 14, 122 life) on floor 4, 66 monsters in all, saved and loaded inside, the ending |
+| `test-death.ps1 -Seed 9 -Parts castle` | Passed: fallen at the top, woken at the gate, the dead back, then not back once he is slain |
+
+**Weak, or not tried**: nobody has played it. All four floors have the dungeon's looks now, where two of the storeys before had their own.
+There are no windows, so nothing inside shows how high one is. The `castle` part (the gate walked into) was not run again, as nothing outdoors
+but words changed. (The Custom Game window's castle went up later the same day: `CASTLE.md`.)

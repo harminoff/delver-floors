@@ -260,7 +260,8 @@ final class SightLines {
             Tile t = level.getTileOrNull(mx, my);
             if (t == null || t.renderSolid) continue;
             float low = t.data != null && t.data.darkenFloor ? -1e6f : t.floorHeight + Math.min(Math.min(t.slopeNE, t.slopeNW), Math.min(t.slopeSE, t.slopeSW));
-            float high = !t.drawCeiling || !t.drawWalls ? 1e6f : t.ceilHeight + Math.max(Math.max(t.ceilSlopeNE, t.ceilSlopeNW), Math.max(t.ceilSlopeSE, t.ceilSlopeSW));
+            // Outdoors a roofed square (a cave's mouth, the castle's gate) has the open sky over its stone too, to be looked over from higher ground.
+            float high = !t.drawCeiling || !t.drawWalls || Overworld.STYLE.equals(layout.kind) ? 1e6f : t.ceilHeight + Math.max(Math.max(t.ceilSlopeNE, t.ceilSlopeNW), Math.max(t.ceilSlopeSE, t.ceilSlopeSW));
             if (t.hide) {
                 low = -1e6f;
                 high = 1e6f;

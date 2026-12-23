@@ -24,18 +24,19 @@
   tall rooms are looked down into from galleries two layers up, and wells drop through several layers. Rooms of every
   kind, the game's own among them, and our caverns; alcoves, clutter and hanging chains along the passages; more
   monsters and loot the deeper it goes. Rooms are come into by doorways, many with a door to open.
-- **The Castle**, a new Style in the Custom Game window: a keep sunk in the ground, every floor packed with rooms that
+- **The Castle**, a new Style in the Custom Game window: a keep gone up from its gate, every floor packed with rooms that
   share their walls and open straight into each other, with no passages. Each floor is a storey with a use, from the
-  gatehouse and the great hall down past the lord's chambers, garrison, cellars, cisterns and dungeons to the crypts,
+  gatehouse up through the storerooms, garrison, baths, prison, great hall and chapel to the lord's chambers,
   and its rooms belong there: a kitchen with its pantry, a bedchamber with its wardrobe, a guardroom with its cells.
-  Stairs wind down the corner towers, halls two floors high are looked down into from galleries, and some closets are
+  The orb is at the top, in the lord's hall, and the way out is the gate: the undead come up at you as you carry it down.
+  Stairs wind up the corner towers, halls two floors high are looked down into from galleries, and some closets are
   behind hidden doors. About three quarters of each floor is the game's own hand-made rooms. The map names each storey. Choose its
   size, how many of the game's rooms, how many doors join its rooms, and its tall halls.
 - **Every custom game runs faster**: only what can be seen from where you stand is drawn, not what is behind walls, floors and
   shut doors. Mazes run two to three times as fast, the pit and the stacked dungeon half as fast again, and games already
   saved gain too.
 - Two of the town's keepsakes in an Adventure are drawn as what they are: the Blue Gem was a pink square that said GFX
-  ERROR, and the Silver Candlestick a shield.
+  ERROR, and the candlestick a shield. It is brass in its picture, so it is called the Brass Candlestick now.
 - Furniture in a maze no longer comes out red and yellow when furniture on another floor is in view.
 - **The Layered Maze's map** washes the ground you have walked in red, apart from what you have only seen, and numbers
   each ramp and stair with the layer it leads to.
@@ -47,8 +48,7 @@
     fell, under a blue light and marked on the map: walk over them to have them back. Fall again first and they are gone,
     all but quest things. After a rest or a death the monsters below are back, but never a guardian.
   - **Safe Return**: you wake at the last fire you rested by with everything you had, and what you killed stays dead.
-  - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves. An Adventure begun before
-    this stays One Life.
+  - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves.
 - **The Adventure's story begins.** A new Adventure starts on a quiet evening: no beasts in the land, the cave mouths by the
   town shut with fallen rock and the notice board empty. As the last of the elder's first jobs is done, the ground splits. It shakes, the sky turns, the four mouths
   burst open together, the beasts come up, and looters run into the town. See them off, and the elder tells what must be
@@ -58,20 +58,37 @@
   - Waking in the town while the looters are about, you have a moment before they are on you again, and what had followed you
     there from its lair has gone home.
   - **A castle rises out of the hill** as the ground splits, a cold fire on each of its four towers. Each place laid to rest
-    puts one out and brings down a length of its wall, and the fourth opens its gate. What waits below is not finished yet.
+    puts one out and brings down a length of its wall, and the fourth opens its gate: walk into it to go in.
+  - **The castle's lord.** With the gate open the elder has a last task: go in and slay him. The castle is gone up, not
+    down: four small floors of the dead, from the gatehouse through the garrison and the great hall to his chambers, and the lich sits at the top, twice as hard to kill as the game's own, with four of his dead about him.
+  - **An ending.** With the lord slain and the elder told, the sky clears and the castle is the town's, and yours: its towers
+    are lit, and some of the townsfolk have made a camp before its gate, by the fire to rest and wake by there where death is not
+    the end. The game goes on: the board, the traders and the ways far out are there as before.
+  - **A bigger pack.** It is given one more place when the elder tells what must be done, and one for each place laid to rest:
+    28 in all, from 23.
+  - **A strongbox.** After the looters have been, Bran the smith makes you one for 110 gold and stands it in the square, by the
+    fire where there is one. It holds 30 things, and a death doesn't empty it (but in One Life, which ends all). When the castle is
+    yours a second stands before its gate, free, with the same things in it.
+  - In the rare land with no hill for a castle, the story ends with the last place laid to rest.
+- **A kill the elder or the board asks for can always be done.** Where the monsters it named could not be found or got to, the
+  quest, and all the elder's after it, stopped for good. Now others count, or fewer.
+- A parcel put down is pointed to when you ask for another, where a second one was given.
+- An entrance's name is shown as you come near it, all through an Adventure: it stopped once the game had said anything else.
+- What a rescue notice says on arriving no longer runs off the sides of the screen.
+- With Lost and Found, monsters a quest had put into a place no longer keep others there from coming back after a rest.
 - An Adventure begun again after a death is always a new Adventure in a new land. Loaded from a save first, it was the same land
   again, or another kind of game if the player had died below.
-- **An Adventure's mazes are Layered Mazes**: each maze entrance not yet gone into. One already gone into stays as it was.
+- **An Adventure's mazes are Layered Mazes**: every maze entrance.
 - **A new Adventure begins with the same kit every time**: a dagger, leather armour, a lesser missile wand with 20 charges in
   place of whatever wand the game dealt, a health potion you know for one, and bread. A player who never saw the game's
   tutorial, who began with nothing, has it too.
 - **Bats, vampire bats and floating eyes outdoors keep near the ground**, within reach of a blade, where they flew as high as
-  the sky. In an Adventure already begun too.
+  the sky.
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
 - **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
   hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay a loaf, an iron
   sword, health potions, a shortbow with arrows, and gold, before the ground splits. A woodlot by the town has trees
-  that any blade will fell. An Adventure already begun is as it was.
+  that any blade will fell.
 - **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
   they are, the day the ground splits tells.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
@@ -80,8 +97,7 @@
 - **On trial too: bridges across rooms and galleries along their walls** (`maze=5`): a bridge spans a hall with the room
   below it, and a gallery climbs inside a room to a balcony that leads out through the far wall or ends at a cache.
 - While the orb is carried, the undead no longer wait in a room because a monster rests at the edge of its doorway.
-- A maze or a castle saved with an older version of the mod is no longer kept as it was, an Adventure's mazes among them:
-  begin a new one.
+- An Adventure, a maze or a castle saved with an older version of the mod is no longer kept as it was: begin a new one.
 - An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
   kill of a kind whose mod has since been switched off takes any monster, and says so.
 

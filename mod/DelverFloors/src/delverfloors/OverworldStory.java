@@ -3,6 +3,7 @@ package delverfloors;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.utils.Array;
 import com.interrupt.dungeoneer.Audio;
 import com.interrupt.dungeoneer.entities.Entity;
 import com.interrupt.dungeoneer.entities.Monster;
@@ -14,6 +15,7 @@ import com.interrupt.dungeoneer.game.Level;
 import com.interrupt.dungeoneer.gfx.GlRenderer;
 import com.interrupt.dungeoneer.gfx.drawables.DrawableMesh;
 import com.interrupt.dungeoneer.gfx.shaders.ShaderInfo;
+import com.interrupt.dungeoneer.overlays.MessageOverlay;
 import com.interrupt.dungeoneer.overlays.OverlayManager;
 import com.interrupt.dungeoneer.tiles.Tile;
 import com.interrupt.managers.MonsterManager;
@@ -21,6 +23,7 @@ import com.interrupt.managers.MonsterManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Where an Adventure's story is (STORY.md), in four acts:
@@ -28,23 +31,27 @@ import java.util.Locale;
  *   1  a quiet town        the first jobs: no beasts in the land, the cave mouths by the town shut, the board bare
  *   2  the ground splits   the event, begun when the last job is handed in (choresDone), until the elder has told of it
  *   3  the uproar          the elder's chain; each place laid to rest breaks one of the castle's wards
- *   4  the castle          its gate open, its lord below
+ *   4  the castle          its gate open, its lord at the top
  *
- * The quiet is made with the land (build, in a land made with Settings.story): the lairs are chosen and left empty
+ * The quiet is made with the land (build): the lairs are chosen and left empty
  * (OverworldCreatures), the four mouths near the town are filled with fallen rock as the far ones are
  * (OverworldOpenings.shut), the board stays shut, and the sky is the game's evening one (sky2.png).
  *
  * The event takes some seconds (everyFrame): the ground shakes harder and harder, the fog closes in and the sky darkens;
  * then, under a white flash, the ground splits (split): the near mouths open together, the lairs' creatures come up, the
- * sky and its light become the night every Adventure had before there was a story (sky.png), and the castle rises
- * (OverworldCastle.stage 0); a little after, three looters are in the town (raid: the game's thieves, at level 1, who
- * leave the player be until they come near or strike one), the elder shouts to arm, and the board opens. How far it has
+ * sky and its light become night (sky.png), and the castle rises
+ * (OverworldCastle.stage 0), with no words over it; once it stands, three looters are in the town (raid: the game's
+ * thieves, at level 1, who leave the player be until they come near or strike one), the elder shouts to arm, and the board
+ * opens. How far it has
  * got is in the record, so a game saved in the middle of it goes on from the step it was at.
  *
  * A place by the town is laid to rest when the elder's quests there are both paid (rested, from OverworldQuests.talk):
  * it is counted in the record, the castle told (OverworldCastle.stage 1 to 4), and its monsters no longer come back
- * with a rest (OverworldDeath asks atRest). The fourth opens the castle's gate, and the fourth act begins. What is asked
- * of the player then, and when the story ends, is the finale's: ending clears the sky again.
+ * with a rest (OverworldDeath asks atRest). The fourth opens the castle's gate, and the fourth act begins: the elder's last
+ * task is its lord (OverworldQuests.castle). With him slain the castle's dead stay down too, and once the elder has been
+ * told the story ends (ending): the sky clears, the castle is the town's (OverworldCastle.ours), and a card of our own says
+ * so, in the game's message window and never its win screen, which would end the game. The act stays the fourth, and all
+ * else goes on. A land with no hill has no castle: there it ends as the fourth place is laid to rest.
  *
  * The record is a hidden trigger of its own (STORY) in the outdoor level, saved with it by the game:
  *
@@ -53,22 +60,21 @@ import java.util.Locale;
  *                                           step: how far the event has got (0 not begun, 1 shaking, 2 split, 3 the raid, 4 over)
  *                                           ended: 1 once the sky has cleared (the last two left out while both are 0)
  *
- * No record, no story: only a land made with Settings.story has one, so an Adventure saved before there was a story goes
- * on as it was, and everything new asks act() first (0 there). The act is written on the player as well (seenMessages,
+ * The act is written on the player as well (seenMessages,
  * saved with them wherever they are), beside the rule of death, so it can be asked inside a place behind an entrance,
  * where the outdoor level and its record are not to hand, and with it the places laid to rest and their names
  * ("1|act[|key~name,key~name|ended]"); the record is the one that counts, and outdoors the player's line is kept the same.
  */
 final class OverworldStory {
     /** The record's trigger in the outdoor level, and the line on the player; the looters' id; a land with no castle, on the player. */
-    static final String STORY = "dfo-story", LOOTER = "dfo-looter", NO_CASTLE = "dfo-story-no-castle";
+    static final String STORY = "dfo-story", LOOTER = "dfo-looter", NO_CASTLE = "dfo-story-no-castle", CARD = "dfo-story-card";
     static final int NONE = 0, QUIET = 1, SPLIT = 2, UPROAR = 3, CASTLE = 4;
     /** The castle's wards: a place laid to rest breaks one. */
     static final int WARDS = 4;
     /** The event's steps. */
     static final int SHAKING = 1, SPLIT_DONE = 2, RAID = 3, OVER = 4;
-    /** Seconds: the shaking before the ground splits, from the split to the looters, and from the split until it is over. */
-    static final float SHAKE = 6f, TO_RAID = 2.5f, SETTLE = 9f;
+    /** Seconds: the shaking before the ground splits, from the split to the looters (once the castle stands), until the storm is gone, and until it is over. */
+    static final float SHAKE = 6f, TO_RAID = OverworldCastle.RISE + 0.7f, CLEARED = 9f, SETTLE = 11f;
     /** How many looters come, how near the player may come before they turn on them, and how long they hold off at first and after a death. */
     static final int LOOTERS = 3;
     static final float NEAR = 5.5f, WARNING = 4f, TRUCE = 8f;
@@ -104,11 +110,10 @@ final class OverworldStory {
     // ---- the record
 
     /**
-     * With the land, if it is made with the story, once everything else is in it: its record, at the first act, and the
+     * With the land, once everything else is in it: its record, at the first act, and the
      * quiet of that act (the mouths near the town shut, the evening sky; the lairs were left empty as they were chosen).
      */
     static void build(OverworldLand l) {
-        if (l.o.story < 1) return;
         Trigger t = new Trigger();
         t.id = STORY;
         t.triggersId = null;
@@ -135,7 +140,7 @@ final class OverworldStory {
 
     static Trigger trigger(Level level) {
         if (level == null) return null;
-        if (foundIn == level) return found;   // looked for once a level: a land with no story is not gone through every frame
+        if (foundIn == level) return found;   // looked for once a level
         foundIn = level;
         found = null;
         for (int ei = 0; ei < level.entities.size; ei++) {
@@ -145,7 +150,7 @@ final class OverworldStory {
         return found;
     }
 
-    /** The story's record in the outdoor level, or null: no story there. Read, not to be changed (write a changed copy). */
+    /** The story's record in the outdoor level, or null anywhere else. Read, not to be changed (write a changed copy). */
     static Record record(Level level) {
         Trigger t = Overworld.named(level) ? trigger(level) : null;
         if (t == null) return null;
@@ -173,7 +178,7 @@ final class OverworldStory {
         if (!r.rested.isEmpty() || r.ended) {
             line.append('|');
             for (int i = 0; i < r.rested.size(); i++) line.append(i > 0 ? "," : "").append(r.rested.get(i)).append('~').append(name(g.level, r.rested.get(i)));
-            line.append('|').append(r.ended ? 1 : 0);
+            line.append('|').append(r.ended ? 1 : 0).append('|').append(places(g.level));
         }
         g.player.seenMessages.put(STORY, line.toString());
         // A land with no hill for a castle: noted for the quest log's page, which is read inside a place too.
@@ -189,11 +194,10 @@ final class OverworldStory {
 
     // ---- what the rest of the mod asks
 
-    /** A new Adventure: that it has the story, and its first act, written on the player. One without is left with nothing written. */
-    static void begin(Player p, Settings s) {
-        if (s.story < 1) return;
-        p.seenMessages.put(STORY, s.story + "|" + QUIET);
-        Main.log("this Adventure has the story (" + s.story + ")");
+    /** A new Adventure: its first act, written on the player. */
+    static void begin(Player p) {
+        p.seenMessages.put(STORY, "1|" + QUIET);
+        Main.log("this Adventure's story begins");
     }
 
     private static String[] line(Player p) {
@@ -201,14 +205,8 @@ final class OverworldStory {
         return line == null ? new String[0] : line.split("\\|", -1);
     }
 
-    /** Whether this player's Adventure has the story: 0 for one begun before there was one. */
-    static int story(Player p) {
-        String[] f = line(p);
-        return f.length == 0 ? 0 : Math.max(0, Main.number(f[0], 0));
-    }
-
     /**
-     * The act the story is in, 0 where there is none: outdoors by the land's record, inside a place behind an entrance
+     * The act the story is in, 0 outside an Adventure: outdoors by the land's record, inside a place behind an entrance
      * by what is written on the player.
      */
     static int act(Game g) {
@@ -223,20 +221,30 @@ final class OverworldStory {
     /** The act by what is written on the player (the quest log's, which is read anywhere). */
     static int act(Player p) {
         String[] f = line(p);
-        return f.length < 2 || Main.number(f[0], 0) < 1 ? NONE : Math.max(QUIET, Math.min(CASTLE, Main.number(f[1], QUIET)));
+        return f.length < 2 ? NONE : Math.max(QUIET, Math.min(CASTLE, Main.number(f[1], QUIET)));
     }
 
-    /** Sets the act (outdoors, where the record is); false where there is no story. */
+    /** Sets the act (outdoors, where the record is); false anywhere else. */
     static boolean setAct(Game g, int act) {
         Record r = g == null ? null : changing(g.level);
         if (r == null) return false;
         r.act = Math.max(QUIET, Math.min(CASTLE, act));
         write(g, r);
+        pockets(g, r);
         if (act >= UPROAR) {
             int freed = OverworldCreatures.hold(g.level, false);
             if (freed > 0) Main.log("the uproar: " + freed + " beasts near the town held back no longer");
         }
         return true;
+    }
+
+    /**
+     * The pack's places that go with how far the story is (OverworldStore.pockets): one once the elder has told of the
+     * day, and one for each ward broken, so five with the gate open, in a land with three places too. What to say of
+     * those given now.
+     */
+    private static String pockets(Game g, Record r) {
+        return OverworldStore.more(g.player, OverworldStore.pockets(g.player, (r.act >= UPROAR ? 1 : 0) + r.stage));
     }
 
     /** The places laid to rest, by what is written on the player: each its entrance's travel path and its name. */
@@ -250,10 +258,23 @@ final class OverworldStory {
         return out;
     }
 
+    /** How many places there are to lay to rest, by what is written on the player. */
+    static int places(Player p) {
+        String[] f = line(p);
+        return f.length >= 5 ? Main.number(f[4], WARDS) : WARDS;
+    }
+
     /** Whether a place (its entrance's travel path) is laid to rest: asked anywhere, of the player. */
     static boolean atRest(Player p, String key) {
         if (key != null) for (String[] kn : restedPlaces(p)) if (kn[0].equals(key)) return true;
-        return false;
+        return OverworldCastle.key(key) && lordSlain(p);
+    }
+
+    /** Whether the castle's lord is slain: the elder's task for it done, whether or not he has been told. */
+    static boolean lordSlain(Player p) {
+        if (ended(p)) return true;
+        OverworldQuestWatch.Task t = OverworldQuestWatch.held(p);
+        return t != null && OverworldCastle.key(t.key) && t.done();
     }
 
     /** Whether the story has come to its end (the sky cleared), by what is written on the player. */
@@ -262,7 +283,7 @@ final class OverworldStory {
         return f.length >= 4 && "1".equals(f[3]);
     }
 
-    /** How far the event has got outdoors: 0 before it (and where there is no story), OVER after. */
+    /** How far the event has got outdoors: 0 before it, OVER after. */
     static int step(Level level) {
         Record r = record(level);
         return r == null ? 0 : r.step;
@@ -277,7 +298,7 @@ final class OverworldStory {
     /** Once a frame outdoors (Overworld.everyFrame): the event's turn, the looters watched, the sky's. */
     static void everyFrame(Game g) {
         Record r = record(g.level);
-        if (r == null) return;   // no story in this land
+        if (r == null) return;
         // The game held still (its menu, the quest log, a level gained): the event waits with it.
         boolean held = OverlayManager.instance != null && OverlayManager.instance.shouldPauseGame();
         float dt = held ? 0f : Math.min(0.1f, Gdx.graphics.getDeltaTime());
@@ -320,13 +341,14 @@ final class OverworldStory {
         }
         r = record(g.level);
         sky(g.level, r, dt);
+        if (r.ended && g.player.seenMessages.containsKey(CARD)) card(g);
         truce = Math.max(0f, truce - dt);
         if (r.act == SPLIT && r.step >= RAID && ++frames % 10 == 0) watchLooters(g);
     }
 
     /**
      * The last of the first jobs has been handed in to the elder: the quiet is over, and the ground begins to shake.
-     * Outdoors, once; nothing where there is no story or it is past its first act.
+     * Outdoors, once; nothing past the first act.
      */
     static void choresDone(Game g) {
         Record r = g == null ? null : changing(g.level);
@@ -381,7 +403,9 @@ final class OverworldStory {
         clock = Math.max(clock, SHAKE);
         // The castle rises now, over some seconds (its own turn: nothing of it is made here); in a land with no hill, none does.
         OverworldCastle.stage(g, 0);
-        Game.ShowMessage("The ground splits.", 4f, 1f);
+        // The castle rises now, seen from wherever they stand: no window before it, and few words.
+        OverworldQuests.shut();
+        Game.ShowMessage("The ground splits.", 1.2f, 1f);
         Main.log("the day the ground split: " + opened.size() + " mouths by the town opened (" + String.join(", ", opened) + "), " + woke[1] + " creatures come up in " + woke[0] + " lairs (" + held + " near the town held back), the sky turned");
     }
 
@@ -406,36 +430,87 @@ final class OverworldStory {
     }
 
     /**
+     * How many places by the town there are to lay to rest: four, but for the odd land (one in a few hundred) where one of
+     * its ways down had no room, and there are three.
+     */
+    static int places(Level level) {
+        OverworldOpenings.Record o = OverworldOpenings.record(level);
+        return o == null || o.near.isEmpty() ? WARDS : Math.min(WARDS, o.near.size());
+    }
+
+    /**
      * A place has been laid to rest: both of its quests are paid (key: its entrance's travel path as the land was made).
-     * It is counted, one more of the castle's wards breaks (OverworldCastle.stage), and at the fourth the castle's gate
-     * is open and the last act begins. Outdoors (the elder's, as he pays). The stage it made, or 0 if it was at rest already.
+     * It is counted, one more of the castle's wards breaks (OverworldCastle.stage; with fewer places than wards, the first
+     * breaks what the missing ones would have), and at the last the castle's gate is open and the last act begins. Outdoors (the elder's, as he pays). The stage it made, or 0 if it was at rest already.
      */
     static int rested(Game g, String key) {
         Record r = g == null ? null : changing(g.level);
         if (r == null || key == null || r.rested.contains(key) || r.rested.size() >= WARDS) return 0;
         r.rested.add(key);
-        r.stage = Math.min(WARDS, r.rested.size());
+        int places = places(g.level);
+        r.stage = Math.min(WARDS, r.rested.size() + WARDS - places);
         if (r.stage >= WARDS) r.act = CASTLE;
         write(g, r);
         String name = name(g.level, key);
         boolean castle = OverworldCastle.record(g.level) != null;
-        Main.log("laid to rest: " + name + " (" + key + "), " + r.stage + " of " + WARDS + (r.stage >= WARDS && castle ? "; the castle's gate is open" : ""));
+        Main.log("laid to rest: " + name + " (" + key + "), " + r.rested.size() + " of " + places + (r.stage >= WARDS && castle ? "; the castle's gate is open" : ""));
         OverworldCastle.stage(g, r.stage);
-        Game.ShowMessage(name + " is laid to rest.\n" + (r.stage >= WARDS && castle ? "The castle's gate is open." : r.stage + " of " + WARDS + "."), 6f, 1f);
+        String more = pockets(g, r);
+        Game.ShowMessage(name + " is laid to rest.\n" + (r.stage >= WARDS && castle ? "The castle's gate is open." : r.rested.size() + " of " + places + ".") + (more.isEmpty() ? "" : "\n" + more), 7f, 1f);
         return r.stage;
     }
 
-    /** The castle's lord is slain and the elder told: the sky clears. (When, and what else comes of it, is the finale's.) */
+    /**
+     * The castle's lord is slain and the elder told (in a land with no castle, the fourth place laid to rest): the story
+     * ends. The sky clears, the castle is made the town's, and the card is shown once the elder's window is shut. Outdoors.
+     */
     static void ending(Game g) {
         Record r = g == null ? null : changing(g.level);
         if (r == null || r.ended) return;
         r.ended = true;
         write(g, r);
+        g.player.seenMessages.put(CARD, "1");   // kept until it is shown, over a save too
+        cardWait = 0;
         Game.flash(Color.WHITE, 90);
         look(g.level, CALM);
+        OverworldCastle.ours(g);
         g.level.isDirty = true;
         g.level.rendererDirty = true;
         Main.log("the story's ending: the sky clears");
+    }
+
+    private static int cardWait;
+    /** The card last shown, for the dev requests. */
+    static String cardSaid = "";
+
+    /** The ending's card: a little after the elder's window is shut, in the game's message window, a page at a time. */
+    private static void card(Game g) {
+        if (OverlayManager.instance == null || OverlayManager.instance.current() != null || g.getShowingMenu()) {
+            cardWait = 0;
+            return;
+        }
+        if (++cardWait < 45 || g.player.hp <= 0) return;
+        Player p = g.player;
+        p.seenMessages.remove(CARD);
+        boolean castle = !p.seenMessages.containsKey(NO_CASTLE);
+        Map<String, Integer> c = OverworldLog.counts(p);
+        int quests = c.getOrDefault("elder", 0) + c.getOrDefault("board", 0), falls = c.getOrDefault("falls", 0);
+        Array<String> lines = new Array<String>();
+        lines.add("The Sky Clears\n" + (castle ? "The lord of the castle is slain, and his dead lie down. The ground is still, for the first time since the day it split."
+                : "The old places by the town are laid to rest, and nothing rose from the hills. The ground is still, for the first time since the day it split."));
+        lines.add((castle ? "In the town they take the shutters down. Some go up the hill with torches, and by nightfall there are lights in the castle." : "In the town they take the shutters down, and the lantern is lit at the gate.")
+                + " You came here a stranger, looking for work.");
+        lines.add(quests + (quests == 1 ? " quest done" : " quests done") + (falls > 0 ? ", and " + (falls == 1 ? "one fall" : falls + " falls") + " got up from" : "") + ". They will tell of it here for a hundred years.");
+        lines.add("The land is open to you still: the board has its notices, and the far ways go deeper.");
+        cardSaid = lines.toString(" / ");
+        Main.log("the ending's card: " + cardSaid);
+        try {
+            MessageOverlay message = new MessageOverlay(lines, null, null);
+            message.pausesGame = false;   // the sky goes on clearing behind it
+            OverlayManager.instance.push(message);
+        } catch (Throwable problem) {
+            Game.ShowMessage("The sky clears.", 6f, 1f);
+        }
     }
 
     // ---- the looters
@@ -600,8 +675,8 @@ final class OverworldStory {
     }
 
     /**
-     * The quiet's sky is the game's evening one, blue over a red horizon; the sky after the ground splits is the night
-     * every Adventure had before there was a story (OverworldLand.make's own figures); and at the split itself the fog
+     * The quiet's sky is the game's evening one, blue over a red horizon; the sky after the ground splits is
+     * night (OverworldLand.make's own figures); and at the split itself the fog
      * closes in dark and near (STORM: its light is the colour the sky's picture is dimmed to).
      */
     private static final Look CALM = new Look("sky2.png", new float[] {0.80f, 0.74f, 0.72f}, new float[] {0.32f, 0.27f, 0.44f, 16f, 58f}),
@@ -664,7 +739,7 @@ final class OverworldStory {
         Look want = r.step >= SPLIT_DONE && !r.ended ? TURNED : CALM;
         float dark = 0f;   // how far into the storm
         if (r.step == SHAKING) dark = smooth(clock / SHAKE);
-        else if (r.step == SPLIT_DONE || r.step == RAID) dark = 1f - smooth((clock - SHAKE) / SETTLE);
+        else if (r.step == SPLIT_DONE || r.step == RAID) dark = 1f - smooth((clock - SHAKE) / CLEARED);
         if (r.step >= SHAKING && r.step < OVER) {
             float[] a = want.fog, b = STORM.fog;
             fog(level, a[0] + (b[0] - a[0]) * dark, a[1] + (b[1] - a[1]) * dark, a[2] + (b[2] - a[2]) * dark, a[3] + (b[3] - a[3]) * dark, a[4] + (b[4] - a[4]) * dark);
@@ -691,22 +766,30 @@ final class OverworldStory {
 
     /** The story so far, for the quest log's page: a heading and what to tell under it. Read from the player, so anywhere. */
     static String[] page(Player p) {
+        String[] page = told(p);
+        page[1] += OverworldStore.page(p);
+        return page;
+    }
+
+    private static String[] told(Player p) {
         int act = act(p);
-        if (ended(p)) return new String[] {"The Sky Clears", "The lord of the castle is slain, and the sky over the town is clear again."};
+        if (ended(p)) return new String[] {"The Sky Clears", p.seenMessages.containsKey(NO_CASTLE) ? "All the places by the town are laid to rest. The ground is still, and the sky over the town is clear again."
+                : "The lord of the castle is slain, and the sky over the town is clear again. The castle on the hill is the town's now, and yours. " + (OverworldDeath.wakes(p) ? "A fire burns before its gate to rest by." : "Its torches are lit.")};
         if (act <= QUIET) return new String[] {"A Quiet Town", "You came to this town a stranger, looking for work. It is a quiet place: the elder in the square has odd jobs for a newcomer, and nothing has troubled anyone here in years."};
         if (act == SPLIT) return new String[] {"The Day the Ground Split", "The ground shook and split. The old ways under the hills are open, the sky has turned, and looters came into the town in the uproar. See them off, and speak to the elder."};
         boolean castle = !p.seenMessages.containsKey(NO_CASTLE);
         if (act == UPROAR) return new String[] {"The Uproar", "The old ways under the hills are open. Beasts have come up into the land, and the town's keepsakes were carried down. " + (castle ? "A castle has risen out of the hill, held shut by four wards. " : "")
-                + "Each of the four places by the town is laid to rest when both of the elder's tasks there are done" + (castle ? ", and each one laid to rest breaks a ward." : ".")};
-        if (!castle) return new String[] {"The Four Places", "All four places by the town are laid to rest, and what was slain there stays down."};
-        return new String[] {"The Castle", "All four places by the town are laid to rest. The last ward is broken, and the castle's gate stands open."};
+                + "Each of the places by the town is laid to rest when both of the elder's tasks there are done" + (castle ? ", and each one laid to rest breaks a ward." : ".")};
+        if (!castle) return new String[] {"The Old Places", "All the places by the town are laid to rest, and what was slain there stays down."};
+        return new String[] {"The Castle", "All the places by the town are laid to rest. The last ward is broken, and the castle's gate stands open. "
+                + (lordSlain(p) ? "Its lord is slain, and what fell there stays down. Tell the elder." : "Its lord sits at the top of it, among his dead: the elder has asked you to slay him.")};
     }
 
     // ---- dev
 
     /**
-     * /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]: whether there is a story here and where it is (the
-     * land's record, the line on the player, what the land was made with), the event's step and clock, the looters, the
+     * /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]: where the story is (the land's record, the
+     * line on the player), the event's step and clock, the looters, the
      * sky and fog as they are drawn, the quest log's page, and the kit this run's new Adventure was given. First, outdoors:
      * act=N sets the act; event=1 begins the event as the last job handed in does (choresDone), event=2 does all that is
      * left of it at once; looters=kill kills them by the game's own blow from the player, looters=turn turns them on the
@@ -743,15 +826,15 @@ final class OverworldStory {
         Record r = record(g.level);
         Trigger t = outdoors ? trigger(g.level) : null;
         StringBuilder out = new StringBuilder("{\"outdoors\":").append(outdoors);
-        out.append(",\"story\":").append(story(g.player)).append(",\"act\":").append(act(g));
+        out.append(",\"act\":").append(act(g));
         out.append(",\"record\":").append(t == null ? "null" : DevServer.quote(String.valueOf(t.triggerValue)));
         out.append(",\"rested\":[");
         for (int i = 0; r != null && i < r.rested.size(); i++) out.append(i > 0 ? "," : "").append(DevServer.quote(r.rested.get(i)));
         out.append("],\"stage\":").append(r == null ? 0 : r.stage);
         out.append(",\"step\":").append(r == null ? 0 : r.step).append(",\"ended\":").append(r != null && r.ended).append(String.format(Locale.ROOT, ",\"clock\":%.2f", clock));
         out.append(",\"did\":").append(DevServer.quote(did)).append(",\"said\":").append(DevServer.quote(said));
+        out.append(",\"card\":").append(DevServer.quote(cardSaid)).append(",\"cardWaiting\":").append(g.player.seenMessages.containsKey(CARD)).append(",\"lordSlain\":").append(lordSlain(g.player));
         out.append(",\"player\":").append(g.player.seenMessages.get(STORY) == null ? "null" : DevServer.quote(g.player.seenMessages.get(STORY)));
-        out.append(",\"madeWith\":").append(outdoors && Layout.now != null && Layout.now.settings != null ? Layout.now.settings.story : -1);
         if (act > 0) out.append(",\"set\":").append(set);
         out.append(",\"restedPlaces\":[");
         List<String[]> places = restedPlaces(g.player);

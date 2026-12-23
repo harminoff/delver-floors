@@ -203,7 +203,6 @@ final class FloorsMenu {
         s.style = Overworld.STYLE;
         s.seedFixed = false;
         s.death = Settings.menu.death;
-        s.story = Settings.STORY;
         return s;
     }
 
@@ -363,9 +362,9 @@ final class FloorsMenu {
         @Override
         public Table makeContent() {
             Table content = titled("A new Adventure: when you fall...");
-            rule(content, OverworldDeath.ONE, "It is over. The Adventure ends there, and its save with it.");
+            rule(content, OverworldDeath.ONE, "It is over. The Adventure ends there, and its save with it, and all you have stored.");
             rule(content, OverworldDeath.FOUND, "You wake at the last fire you rested by. Your pack, gold and experience since your last level stay where you fell: "
-                    + "fetch them before you fall again. Resting brings the monsters below back.");
+                    + "fetch them before you fall again. What you have stored in the town is safe. Resting brings the monsters below back.");
             rule(content, OverworldDeath.SAFE, "You wake at the last fire you rested by, with everything you had. What you killed stays dead.");
             back(content);
             return content;
@@ -637,7 +636,7 @@ final class FloorsMenu {
                         count.setText("" + s.floors);
                     }
                 });
-                line(lines, "Floors", floors, count, "How many floors down to the orb, 1 to " + Settings.MOST + ". More floors take longer to make when a new game starts.");
+                line(lines, "Floors", floors, count, "How many floors to the orb, 1 to " + Settings.MOST + ". More floors take longer to make when a new game starts.");
                 if (Settings.MAZE.equals(s.style)) {
                     choose(lines, "Floor size", SIZES, "" + s.size, new Taken() {
                         public void take(String v) {
@@ -686,7 +685,7 @@ final class FloorsMenu {
                     public void take(String v) {
                         s.theme = v;
                     }
-                }, "Which of the game's places the floors look like, with that place's monsters. They still get harder going down.");
+                }, "Which of the game's places the floors look like, with that place's monsters. They still get harder the nearer the orb.");
                 choose(lines, "Monsters", MONSTERS, "" + s.monsters, new Taken() {
                     public void take(String v) {
                         s.monsters = Float.parseFloat(v);
@@ -796,7 +795,7 @@ final class FloorsMenu {
         if (Settings.PIT.equals(s.style)) return "A huge open shaft with rooms and caves off every floor. Get down it, take the orb at the bottom, and climb back out.";
         if (s.layered()) return "Passages over and under each other, two layers to a floor, joined by ramps and wells. Find the way down to the orb, and back up and out.";
         if (Settings.MAZE.equals(s.style)) return "A maze on every floor. Find the stairs down, take the orb at the bottom, and find your way back up and out.";
-        if (Settings.CASTLE.equals(s.style)) return "A castle sunk in the earth, room against room with no passages. Find the stairs in its towers down to the crypts, take the orb, and get back out.";
+        if (Settings.CASTLE.equals(s.style)) return "A castle, room against room with no passages. Find the stairs in its towers up to the lord's chambers, take the orb at the top, and get back down and out.";
         if (Settings.DUNGEON.equals(s.style)) return "The game's own floors, one above another, joined by holes. No way back up: the way out is at the bottom.";
         return "";
     }

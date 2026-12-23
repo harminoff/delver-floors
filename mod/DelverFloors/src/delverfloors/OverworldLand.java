@@ -231,6 +231,8 @@ final class OverworldLand {
         OverworldOpenings.build(this);
         // Where a death is not the end, fires to rest by (OverworldDeath); the land without them is as it always was.
         OverworldDeath.build(this, o.death);
+        // The smith, and room beside him for the strongbox he will offer, by the town's fire (OverworldStore).
+        OverworldStore.build(this);
         decorate();
 
         level.skybox = new DrawableMesh("meshes/sky.obj", "sky.png");
@@ -243,7 +245,7 @@ final class OverworldLand {
         level.spawnMonsters = false;   // the game's spawner would bring the level's theme (people) out of nowhere
         level.needsSaving = true;
         level.makeStairsDown = false;
-        // Where the story is (OverworldStory): its record, the quiet of its first act and its sky, in a land made with it.
+        // Where the story is (OverworldStory): its record, the quiet of its first act and its sky.
         OverworldStory.build(this);
         for (int i = 0; i < biome.length; i++) if (level.tiles[i] != null && !level.tiles[i].renderSolid) biomeCount[biome[i]]++;
     }

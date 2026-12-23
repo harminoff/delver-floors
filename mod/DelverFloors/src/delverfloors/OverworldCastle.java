@@ -18,6 +18,7 @@ import com.interrupt.dungeoneer.game.Game;
 import com.interrupt.dungeoneer.game.Level;
 import com.interrupt.dungeoneer.gfx.WorldChunk;
 import com.interrupt.dungeoneer.tiles.Tile;
+import com.interrupt.managers.EntityManager;
 import com.interrupt.managers.TileManager;
 
 import java.util.ArrayDeque;
@@ -27,7 +28,7 @@ import java.util.Locale;
 
 /**
  * The story's castle outdoors (STORY.md): the hill it rises out of, the castle risen, its four wards broken one by one
- * as places are laid to rest, and its gate. Only a land made with the story has one (Overworld.story).
+ * as places are laid to rest, and its gate.
  *
  * The hill. With the land, a place is chosen on high ground NEAR to FAR squares' walk from the town, dry and big
  * enough for a castle 23 squares across (BIG), or for a keep of 17 (SMALL) where that does not fit. It is made flat, and
@@ -36,30 +37,39 @@ import java.util.Locale;
  * leads there, and where the land has fires one burns beside it.
  *
  * The castle is built of raised squares, as the ruins and the town's houses are: a wall with a tower at each corner, a
- * gatehouse in its south side, a court, and a keep against the north wall with a door in it. stage(game, 0) raises it
- * out of the ground: every square of it comes up together over RISE seconds, as one block from below, the towers' tops
- * first (the game builds the pieces of the map it changes again each step, as it does for its own lifts). Each tower
- * carries a ward, a cold fire. stage(game, n) breaks the first n: the tower's fire goes out, its top falls in and a
- * length of the wall beside it falls to rubble (never low enough to climb). With the fourth, the rock that fills the
- * gate is taken away and the game's warp is put in the keep's door, to a castle of ours (Overworld.behind).
+ * gatehouse in its south side, and inside the walls no open ground at all: a keep against the north wall and roofed halls
+ * all round it, lower than the walls, so from before it nothing of them is seen until a wall falls. The way in is the gate
+ * itself: an arch in the gatehouse with a door at the back of it. stage(game, 0) raises it out of the ground: every square
+ * of it comes up together over RISE seconds, as one block from below, the towers' tops first (the game builds the pieces
+ * of the map it changes again each step, as it does for its own lifts). Each tower carries a ward, a cold fire.
+ * stage(game, n) breaks the first n: the tower's fire goes out, its top falls in and a length of the wall beside it falls
+ * to rubble, with the edge of the hall behind (never low enough to climb). With the fourth, the rock that fills the gate
+ * is taken away and the game's warp is put under its arch, to a castle of ours (Overworld.behind).
+ *
+ * Behind the gate is a castle of FLOORS small floors, gone up from it, whose people are the game's dead
+ * (Settings.dead), and at the top of it its lord (lord): the game's one boss, with twice his life, and four of his dead about him. No orb is kept there
+ * (arrived). With him slain and the story ended the castle is the town's (ours): fires burn on its towers where the wards
+ * were, and some of the town's folk are camped on the flat ground before its gate, round the fire that has burned there
+ * since before it rose (where a death is not the end: in a One Life land there is none).
  *
  * Its record is a hidden trigger of its own (CASTLE), saved with the outdoor level:
  *
- *   castle 1|x|y|half|ground|sky|stage|walk|key      stage: -1 not risen, 0 risen, 1 to 4 that many wards broken
+ *   castle 1|x|y|half|ground|sky|stage|walk|key|ours      stage: -1 not risen, 0 risen, 1 to 4 that many wards broken;
+ *                                                         ours: 1 once it is the town's
  *
  * What stands at each stage is worked out from the record alone (plan), so a game loaded at any stage, and stage asked
  * for twice, or for a later one before an earlier, all come to the same castle. A game saved while it was rising is
  * finished as it is loaded (settle).
  */
 final class OverworldCastle {
-    /** The record's trigger, where to stand to look, the gate's blocker, the wards' lights, the torches of the open gate, and the fire by it. */
+    /** The record's trigger, where to stand to look, the gate's blocker, the wards' lights, the torches of the open gate, the fire before it, and the first of the towers' lights once the castle is the town's. */
     static final String CASTLE = "dfo-castle", SITE = "dfo-castle-site", GATE = "dfo-castle-gate", WARD = "dfo-castle-ward-", TORCH = "dfo-castle-torch",
-            FIRE = OverworldDeath.FIRE + "castle";
+            FIRE = OverworldDeath.FIRE + "castle", LIT = "dfo-castle-lit", FOLK = "dfo-castle-folk-", LORD = "dfo-castle-lord";
     static final String NAME = "The Risen Castle";
     /** Half the castle's width (the squares from -half to half): the castle, and the keep for a hill too small for it. */
     static final int BIG = 11, SMALL = 8;
     /** How much flat ground lies round its walls, the walk from the town it is looked for at (FURTHEST only where there is none by FAR), and the floors behind its gate. */
-    static final int APRON = 3, FLOORS = 6;
+    static final int APRON = 3, FLOORS = 4;
     static final float NEAR = 35f, FAR = 60f, FURTHEST = 90f;
     /** The most the ground of its hill may differ before it is made flat. */
     static final float STEEPEST = 6f;
@@ -68,14 +78,21 @@ final class OverworldCastle {
     static final int WARDS = 4;
 
     /** What a square of the castle's ground is. */
-    private static final byte LAND = 0, COURT = 1, WALL = 2, TOWER = 3, GATEHOUSE = 4, KEEP = 5, PASSAGE = 6, DOOR = 7, RUBBLE = 8, BROKEN = 9, STONE = 10;
+    private static final byte LAND = 0, HALL = 1, WALL = 2, TOWER = 3, GATEHOUSE = 4, KEEP = 5, PASSAGE = 6, DOOR = 7, RUBBLE = 8, BROKEN = 9, STONE = 10;
     /** The towers, by the ward each carries (which breaks first to last): south-west, north-east, north-west, south-east. */
     private static final int[][] TOWERS = {{-1, 1}, {1, -1}, {-1, -1}, {1, 1}};
     private static final String[] TOWER_NAMES = {"south-west", "north-east", "north-west", "south-east"};
-    /** The game's pictures: plain stone, stone with dark courses, carved stone, mossy stone, flagstones, cobbles, rubble, the keep's door. */
-    private static final int STONE_WALL = 0, DARK_WALL = 7, CARVED = 17, MOSSY = 28, FLAGS = 22, GREEN_FLAGS = 30, COBBLES = 2, RUBBLE_TOP = 33, DOOR_FACE = 6;
+    /** The game's pictures: plain stone, stone with dark courses, carved stone, mossy stone, flagstones, cobbles, rubble, the gate's door, the halls' roofs. */
+    private static final int STONE_WALL = 0, DARK_WALL = 7, CARVED = 17, MOSSY = 28, FLAGS = 22, GREEN_FLAGS = 30, COBBLES = 2, RUBBLE_TOP = 33, DOOR_FACE = 6, ROOF = 54;
+    /** The halls inside the walls: how high their eaves are over the ground, and how much their roofs rise a square: those down each side, and the one between the keep and the gate. */
+    private static final float EAVES = 2.8f, SIDE_ROOF = 0.6f, MIDDLE_ROOF = 0.4f;
 
     private OverworldCastle() {
+    }
+
+    /** Whether a travel path is the castle's: no other way down leads to one. */
+    static boolean key(String travelPath) {
+        return travelPath != null && travelPath.startsWith(Overworld.KEY + Settings.CASTLE + "-");
     }
 
     // ------------------------------------------------------------------------------------------------ the record
@@ -84,9 +101,10 @@ final class OverworldCastle {
         int x, y, r, stage = -1;
         float ground, sky, walk;
         String key = "";
+        boolean ours;
 
         String write() {
-            return "castle 1|" + x + '|' + y + '|' + r + '|' + ground + '|' + sky + '|' + stage + '|' + walk + '|' + key;
+            return "castle 1|" + x + '|' + y + '|' + r + '|' + ground + '|' + sky + '|' + stage + '|' + walk + '|' + key + '|' + (ours ? 1 : 0);
         }
 
         static Record read(String text) {
@@ -103,6 +121,7 @@ final class OverworldCastle {
                 c.stage = Math.max(-1, Math.min(WARDS, Integer.parseInt(p[6])));
                 c.walk = Float.parseFloat(p[7]);
                 c.key = p[8];
+                c.ours = p.length > 9 && "1".equals(p[9]);
             } catch (NumberFormatException wrong) {
                 Main.log("the castle's record can't be read: " + wrong);
                 return null;
@@ -169,7 +188,6 @@ final class OverworldCastle {
     static void site(OverworldLand l, float[] walk) {
         sitedFor = l;
         sited = null;
-        if (l.o.story < 1) return;
         int[] at = null;
         int r = BIG;
         float[] most = limit(l, 1f), least = limit(l, -1f);
@@ -339,18 +357,23 @@ final class OverworldCastle {
             float fx = c.x + 4.5f, fy = c.y + r + 2.5f;
             l.prop("Generator", "Campfire", fx, fy, c.ground, 0f, true);
             level.entities.add(new Light(fx, fy, c.ground + 0.9f, new Color(1f, 0.6f, 0.3f, 1f), 5f, false, false));
-            Trigger fire = hidden(FIRE, fx, fy, c.ground + 0.5f, "the old stones" + '|' + (fx - 1f) + '|' + fy);
-            fire.triggerType = Trigger.TriggerType.USE;
-            fire.useVerb = "Rest by the fire";
-            fire.triggerResets = true;
-            fire.triggerResetTime = 0.4f;
-            fire.isSolid = true;
-            fire.collision.set(0.3f, 0.3f, 0.9f);
-            level.entities.add(fire);
+            level.entities.add(restFire(FIRE, "the old stones", fx, fy, fx - 1f, fy, c.ground));
             for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) l.clean[l.sq((int) fx + dx, (int) fy + dy)] = true;
         }
         Main.log(String.format(Locale.ROOT, "the story's castle: a hill for a %s at (%d, %d), ground %.1f, %.0f squares' walk from the town, behind its gate %s",
                 r >= BIG ? "castle" : "keep", c.x, c.y, c.ground, c.walk, c.key));
+    }
+
+    /** A fire's trigger to rest by (OverworldDeath): what it is by, and where to stand. */
+    private static Trigger restFire(String id, String by, float fx, float fy, float standX, float standY, float ground) {
+        Trigger fire = hidden(id, fx, fy, ground + 0.5f, by + '|' + standX + '|' + standY);
+        fire.triggerType = Trigger.TriggerType.USE;
+        fire.useVerb = "Rest by the fire";
+        fire.triggerResets = true;
+        fire.triggerResetTime = 0.4f;
+        fire.isSolid = true;
+        fire.collision.set(0.3f, 0.3f, 0.9f);
+        return fire;
     }
 
     private static Trigger hidden(String id, float x, float y, float z, String value) {
@@ -424,7 +447,7 @@ final class OverworldCastle {
         }
 
         boolean stone(int i) {
-            return kind[i] != LAND && kind[i] != COURT;
+            return kind[i] != LAND;
         }
     }
 
@@ -441,11 +464,20 @@ final class OverworldCastle {
         int a = Math.abs(u), b = Math.abs(v), w = r - 1;
         if (a > r || b > r) return LAND;
         if (a >= r - 2 && b >= r - 2) return TOWER;
-        if (v >= w && a <= 3) return a <= 1 ? PASSAGE : GATEHOUSE;
+        if (v >= w && a <= 3) return v == r && a <= 1 ? PASSAGE : v == w && a == 0 ? DOOR : GATEHOUSE;   // an arch, and a door at the back of it
         if (a > w || b > w) return LAND;
         if (a == w || b == w) return WALL;
-        if (a <= keepHalf(r) && v <= -2) return u == 0 && v == -2 ? DOOR : KEEP;
-        return COURT;
+        if (a <= keepHalf(r) && v <= -2) return KEEP;
+        return HALL;
+    }
+
+    /**
+     * How high the halls' roofs are over their eaves at a corner cu of the hall square u: a ridge runs north and south down
+     * the hall on each side and down the one between the keep and the gate, with a valley where two of them meet.
+     */
+    private static float roof(int r, int u, int cu) {
+        int k = keepHalf(r), from = u > k ? k + 1 : u < -k ? 2 - r : -k, to = u > k ? r - 1 : u < -k ? -k : k + 1;
+        return (Math.abs(u) > k ? SIDE_ROOF : MIDDLE_ROOF) * Math.min(cu - from, to - cu);
     }
 
     /** How high a square of the whole castle stands over the ground (a way through counted as the stone over it). */
@@ -455,12 +487,13 @@ final class OverworldCastle {
             case WALL: return 4f + (merlon ? 0.5f : 0f);
             case TOWER: return 7f + (merlon && !(Math.abs(u) == r - 1 && Math.abs(v) == r - 1) ? 0.5f : 0f);
             case GATEHOUSE: return 6f + (merlon && v == r ? 0.5f : 0f);
-            case PASSAGE: return 6f;
-            case KEEP: case DOOR: {
+            case PASSAGE: case DOOR: return 6f;
+            case HALL: return EAVES;
+            case KEEP: {
                 int k = keepHalf(r);
                 boolean rim = Math.abs(u) == k || v == -2 || v == -(r - 2);
                 boolean turret = u <= -k + 1 && v <= -(r - 3);
-                return keepTop(r) + (turret ? 1.5f : 0f) + (rim && merlon && kind == KEEP ? 0.5f : 0f);
+                return keepTop(r) + (turret ? 1.5f : 0f) + (rim && merlon ? 0.5f : 0f);
             }
             default: return 0f;
         }
@@ -494,6 +527,7 @@ final class OverworldCastle {
                 }
                 p.kind[i] = k;
                 p.top[i] = height(r, u, v, k);
+                if (k == HALL) for (int n = 0; n < 4; n++) p.jag[i * 4 + n] = roof(r, u, u + (n & 1));
             }
         }
         for (int w = 1; w <= stage; w++) {
@@ -511,6 +545,12 @@ final class OverworldCastle {
                 p.kind[i] = RUBBLE;
                 p.top[i] = (at[2] == 0 ? 2.7f : at[2] == 1 ? 1.9f : 1.45f) + 0.6f * roll(c, at[0], at[1], 4);
                 rough(c, p, at[0], at[1], 0.3f);
+                // And the edge of the hall behind it.
+                int hu = at[0] - at[3], hv = at[1] - at[4], h = p.at(hu, hv);
+                if (p.kind[h] != HALL) continue;
+                p.kind[h] = RUBBLE;
+                p.top[h] = 2.1f + 0.7f * roll(c, hu, hv, 4);
+                rough(c, p, hu, hv, 0.3f);
             }
         }
         return p;
@@ -556,7 +596,7 @@ final class OverworldCastle {
                 byte k = p.kind[i];
                 float was = t.floorHeight + t.slopeNE + 2f * t.slopeNW + 3f * t.slopeSE + 5f * t.slopeSW + 7f * t.ceilHeight;
                 if (rising) {
-                    if (!p.stone(i)) continue;   // its court is paved when it stands
+                    if (!p.stone(i)) continue;
                     float before = from.stone(i) ? from.top[i] : 0f, h = p.top[i] - sunk;
                     if (h <= before) {
                         if (!from.stone(i)) continue;
@@ -565,7 +605,7 @@ final class OverworldCastle {
                     // Its pictures come up with it: they are drawn by the height in the world, so they are moved by what it still has to rise.
                     t.materials = null;
                     if (h > before) t.offsetBottomWallSurfaces(-sunk);
-                } else if (k == LAND || k == COURT) {
+                } else if (k == LAND) {
                     // Open ground. Beside a way through, its sky comes down to the top of the stone over the way, so the
                     // wall the game draws over the way's roof is that stone and no higher (OverworldLand.entranceRocks).
                     float sky = c.sky;
@@ -574,12 +614,6 @@ final class OverworldCastle {
                         if (p.roofed(nu, nv)) sky = c.ground + height(r, nu, nv, p.kind(nu, nv));
                     }
                     t.ceilHeight = Math.max(sky, t.floorHeight + 2f);
-                    if (k == COURT) {
-                        float pick = roll(c, u, v, 5);
-                        t.floorHeight = c.ground;
-                        t.slopeNE = t.slopeNW = t.slopeSE = t.slopeSW = 0f;
-                        t.floorTex = (byte) (pick < 0.62f ? FLAGS : pick < 0.86f ? COBBLES : GREEN_FLAGS);
-                    }
                 } else if (k == PASSAGE || k == DOOR) {
                     float lintel = k == PASSAGE ? 2f : 1f;
                     int face = k == PASSAGE ? STONE_WALL : CARVED;
@@ -595,12 +629,13 @@ final class OverworldCastle {
                     t.materials = null;
                 } else {
                     float top = p.top[i], most = Math.max(Math.max(p.jag[i * 4], p.jag[i * 4 + 1]), Math.max(p.jag[i * 4 + 2], p.jag[i * 4 + 3]));
-                    // Beside a way through, its own sky comes down to its top: no wall is drawn from the sky to the way's roof.
-                    boolean beside = false;
-                    for (int d = 0; d < 4; d++) beside |= p.roofed(u + DX[d], v + DY[d]);
-                    stone(t, c, p, i, top, true, beside ? c.ground + top + most + 0.02f : Math.max(c.sky, c.ground + top + most + 1.5f));
+                    // Beside a way through, its own sky comes down to its top, or to the top of the stone over the way if that is
+                    // higher: no wall is drawn from the sky to the way's roof.
+                    float beside = 0f;
+                    for (int d = 0; d < 4; d++) if (p.roofed(u + DX[d], v + DY[d])) beside = Math.max(top + most, height(r, u + DX[d], v + DY[d], p.kind(u + DX[d], v + DY[d])));
+                    stone(t, c, p, i, top, true, beside > 0f ? c.ground + beside + 0.02f : Math.max(c.sky, c.ground + top + most + 1.5f));
                     t.materials = null;
-                    // The keep's door, on the stone at the back of its doorway.
+                    // The gate's door, on the stone at the back of its doorway.
                     if (p.kind(u, v + 1) == DOOR) OverworldTown.side(t, 0, 1, DOOR_FACE);
                 }
                 if (TileManager.instance != null && level.isLoaded) t.init(Level.Source.LEVEL_LOAD);
@@ -612,9 +647,10 @@ final class OverworldCastle {
 
     private static final int[] DX = {1, -1, 0, 0}, DY = {0, 0, 1, -1};
 
-    /** A square of stone standing h over the ground, with the pictures of what it is (rough: with its corners uneven). */
+    /** A square of stone standing h over the ground, with the pictures of what it is (rough: with its corners uneven, as a roof's always are). */
     private static void stone(Tile t, Record c, Plan p, int i, float h, boolean rough, float sky) {
         byte k = p.kind[i];
+        rough |= k == HALL;
         float ne = rough ? p.jag[i * 4] : 0f, nw = rough ? p.jag[i * 4 + 1] : 0f, se = rough ? p.jag[i * 4 + 2] : 0f, sw = rough ? p.jag[i * 4 + 3] : 0f;
         float lo = Math.min(Math.min(ne, nw), Math.min(se, sw));
         t.floorHeight = c.ground + h + lo;
@@ -622,8 +658,8 @@ final class OverworldCastle {
         t.slopeNW = nw - lo;
         t.slopeSE = se - lo;
         t.slopeSW = sw - lo;
-        int face = k == STONE ? MOSSY : k == TOWER || k == BROKEN ? DARK_WALL : k == KEEP || k == DOOR ? CARVED : STONE_WALL;
-        t.floorTex = (byte) (k == STONE || k == RUBBLE || k == BROKEN ? RUBBLE_TOP : FLAGS);
+        int face = k == STONE ? MOSSY : k == TOWER || k == BROKEN ? DARK_WALL : k == KEEP ? CARVED : STONE_WALL;
+        t.floorTex = (byte) (k == STONE || k == RUBBLE || k == BROKEN ? RUBBLE_TOP : k == HALL ? ROOF : FLAGS);
         t.ceilTex = OverworldLand.SKY_WALL;
         t.wallTex = OverworldLand.SKY_WALL;   // open above: no wall stands over it where the sky beside it is lower
         t.wallBottomTex = (byte) face;
@@ -732,6 +768,7 @@ final class OverworldCastle {
             step(g);
             return;
         }
+        if (folkIn != g.level || !folkHere.isEmpty()) folkSpeak(g);
         if (settled == g.level) return;
         settled = g.level;
         Record c = record(g.level);
@@ -797,18 +834,16 @@ final class OverworldCastle {
         int r = c.r;
         c.stage = w;
         write(g.level, c);
-        // What lies where the stone falls (on the wall, and beside it inside and out) is moved clear of it.
+        // What lies where the stone falls (on the wall, and at its foot) is moved clear of it.
         List<int[]> falls = fallen(r, w);
         for (int[] at : falls) clear(g, c, at[0] - 1, at[1] - 1, at[0] + 1, at[1] + 1, false);
         apply(g.level, c, plan(c, w), null, 1f);
-        // Stone fallen at the wall's foot, outside it and in the court.
+        // Stone fallen at the wall's foot.
         java.util.Random dice = new java.util.Random(Dungeon.mix(c.x * 1000L + c.y, 810 + w, 0));
         for (int[] at : falls) {
-            for (int side = -1; side <= 1; side += 2) {
-                if (dice.nextFloat() > 0.6f) continue;
-                float along = 0.4f * (dice.nextFloat() - 0.5f), off = side * 1.05f + 0.3f * (dice.nextFloat() - 0.5f);
-                rock(g.level, c.x + 0.5f + at[0] + (at[3] != 0 ? at[3] * off : along), c.y + 0.5f + at[1] + (at[4] != 0 ? at[4] * off : along), c.ground, dice.nextFloat() * 360f, true);
-            }
+            if (dice.nextFloat() > 0.6f) continue;
+            float along = 0.4f * (dice.nextFloat() - 0.5f), off = 1.05f + 0.3f * (dice.nextFloat() - 0.5f);
+            rock(g.level, c.x + 0.5f + at[0] + (at[3] != 0 ? at[3] * off : along), c.y + 0.5f + at[1] + (at[4] != 0 ? at[4] * off : along), c.ground, dice.nextFloat() * 360f, true);
         }
         things(g.level, c);
         told(g.level, c);
@@ -830,7 +865,7 @@ final class OverworldCastle {
 
     /**
      * What stands on the castle besides its stone, made to fit its stage: a ward's fire and light on each tower not yet
-     * broken, rock filling the gate until the last breaks, and then the warp in the keep's door and torches by both.
+     * broken, rock filling the gate until the last breaks, and then the warp under its arch, two torches before it and two beside its door.
      */
     private static void things(Level level, Record c) {
         if (c.stage < 0) return;
@@ -874,19 +909,22 @@ final class OverworldCastle {
             wall.useVerb = "Fallen rock blocks the gate";
             wall.collision.set(1.5f, 1f, 1.6f);
             level.SpawnEntity(wall);
+            // A way through has no top of its own: boards over it, for who looks down on the gatehouse from higher ground.
+            for (int u = -1; u <= 1; u++) prop(level, "Misc Meshes", "Wood Bridge", gx + u, gy, g + 6.3f);
+            prop(level, "Misc Meshes", "Wood Bridge", gx, gy - 1f, g + 6.3f);
             solids = true;
         } else if (c.stage >= WARDS && blocker != null) {
             remove(level, blocker);
             for (Array<Entity> list : Dungeon.lists(level)) for (int i = list.size - 1; i >= 0; i--) {
                 Entity e = list.get(i);
-                if (e instanceof Model && inGate(c, e.x, e.y)) remove(level, e);
+                if (e instanceof Model && inGate(c, e)) remove(level, e);
             }
             solids = true;
         }
         if (c.stage >= WARDS && warp(level, c) == null) {
             level.SpawnEntity(newWarp(c));
             Color warm = new Color(1f, 0.62f, 0.3f, 1f);
-            float[][] at = {{c.x - 1.5f, c.y + r + 1.06f}, {c.x + 2.5f, c.y + r + 1.06f}, {c.x - 0.5f, c.y - 0.94f}, {c.x + 1.5f, c.y - 0.94f}};
+            float[][] at = {{c.x - 1.5f, c.y + r + 1.06f}, {c.x + 2.5f, c.y + r + 1.06f}, {c.x - 0.5f, c.y + r + 0.06f}, {c.x + 1.5f, c.y + r + 0.06f}};
             for (float[] a : at) {
                 Entity torch = Pit.torch(a[0], a[1], g + 1.25f, warm);
                 torch.id = TORCH;
@@ -894,10 +932,172 @@ final class OverworldCastle {
             }
             lights = true;
         }
+        if (c.ours && byId(level, LIT) == null) {
+            furnish(level, c);
+            lights = solids = true;
+        }
         if (solids) level.updateStaticSpatialHash();
         if (lights) level.updateLights(Level.Source.LEVEL_LOAD);
         if (lights || solids) level.needsSaving = true;
     }
+
+    /** The story ended: the castle is the town's, and stands so from now on. Outdoors, once. */
+    static void ours(Game g) {
+        Record c = g == null ? null : record(g.level);
+        if (c == null || c.ours) return;
+        if (c.stage < WARDS) stage(g, WARDS);
+        c = record(g.level);
+        c.ours = true;
+        write(g.level, c);
+        things(g.level, c);
+        told(g.level, c);
+        OverworldDeath.forgetFires();
+        Main.log("the castle is the town's: its towers lit, " + folk.length + " of the town's folk before its gate");
+    }
+
+    /** Who of the town is at the castle once it is ours: the game's person, where (from the middle of the gate's front, and out from it), what to use them by, and what they say. */
+    private static final String[][] folk = {
+        {"Guitar", "5.6", "2.4", "Listen", "Old Tam plays on. \"This one is about you. I have not found the rhyme for it yet.\""},
+        {"Jeff", "-2.6", "0.8", "Talk to the watch", "\"Nobody goes in and nothing comes out, but you. It is quiet in there. I listen at the door.\""},
+        {"Joff", "-5.2", "1.5", "Talk to the mason", "\"We will have those walls up again by spring. Good stone, whoever raised it.\""},
+        {"Samson", "6.4", "1.1", "Talk to the traveller", "\"They carried me up out of the dark. I said I would see this place with its lights lit, and here I sit.\""},
+    };
+
+    /**
+     * The castle lit and lived by: a fire on each tower, where its ward burned, and before the gate, clear of the track up to
+     * it, the town's folk with a few of their goods and a strongbox, round the fire that is there already. Before it and not
+     * in it: inside the walls there is no open ground, and here whoever comes up to the castle, or out of it, is among them.
+     */
+    private static void furnish(Level level, Record c) {
+        float g = c.ground, mx = c.x + 0.5f, my = c.y + c.r + 1f;   // the middle of the gate's front
+        for (int w = 1; w <= WARDS; w++) {
+            float[] at = c.ward(w);
+            Tile top = level.getTileOrNull((int) at[0], (int) at[1]);
+            float z = top == null ? at[2] : top.getFloorHeight(at[0], at[1]) + 0.5f;
+            prop(level, "Generator", "Campfire", at[0], at[1], z);
+            Light glow = new Light(at[3], at[4], at[5], new Color(1f, 0.55f, 0.25f, 1f), 7f, false, false);
+            if (w == 1) glow.id = LIT;
+            level.SpawnEntity(glow);
+        }
+        prop(level, "Misc Meshes", "Log", mx + 4.1f, my + 2.6f, g + 0.5f);   // by the fire (build), 4 along and 1.5 out
+        OverworldStore.castle(level, mx + 5.2f, my + 0.7f, g);
+        prop(level, "Breakables", "Crate", mx - 6.3f, my + 1.2f, g + 0.5f);
+        prop(level, "Breakables", "Barrel", mx - 6.5f, my + 2.2f, g + 0.5f);
+        // Old Tam has left the square for the castle.
+        for (Array<Entity> list : Dungeon.lists(level)) for (int i = list.size - 1; i >= 0; i--) if (OverworldTown.MUSICIAN.equals(list.get(i).id)) list.removeIndex(i);
+        for (int i = 0; i < folk.length; i++) {
+            String[] f = folk[i];
+            float x = mx + Float.parseFloat(f[1]), y = my + Float.parseFloat(f[2]);
+            Entity person = EntityManager.instance == null ? null : EntityManager.instance.getEntity("NPCs", f[0]);
+            if (person == null) continue;
+            person.x = x;
+            person.y = y;
+            person.z = g + 0.5f;
+            level.SpawnEntity(person);
+            Trigger talk = hidden(FOLK + i, x, y, g + 0.5f, "");
+            talk.triggerType = Trigger.TriggerType.USE;
+            talk.useVerb = f[3];
+            talk.triggerResets = true;
+            talk.triggerResetTime = 0.4f;
+            talk.isSolid = true;
+            talk.collision.set(0.3f, 0.3f, 0.9f);
+            level.SpawnEntity(talk);
+        }
+        folkIn = null;
+    }
+
+    private static void prop(Level level, String category, String name, float x, float y, float z) {
+        Prefab p = new Prefab(category, name);
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        level.SpawnEntity(p);
+    }
+
+    private static Level folkIn;
+    private static final List<Trigger> folkHere = new ArrayList<Trigger>();
+    private static Trigger spoken;
+
+    /** Once a frame outdoors, with the castle ours: whoever of its folk is spoken to says their word. */
+    private static void folkSpeak(Game g) {
+        if (folkIn != g.level) {
+            folkIn = g.level;
+            folkHere.clear();
+            spoken = null;
+            for (int i = 0; i < folk.length; i++) {
+                Entity e = byId(g.level, FOLK + i);
+                if (e instanceof Trigger) folkHere.add((Trigger) e);
+            }
+        }
+        for (Trigger t : folkHere) {
+            boolean waiting = t.getTriggerStatus() == Trigger.TriggerStatus.WAITING;
+            if (waiting && spoken == t) spoken = null;
+            if (waiting || spoken == t) continue;
+            spoken = t;
+            Game.ShowMessage(folk[Main.number(t.id.substring(FOLK.length()), 0)][4].replace(". \"", ".\n\""), 5f, 1f);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ behind the gate
+
+    /** The castle behind the gate has been made or loaded: the orb the game's boss keeps is not this one's, and goes. What was done, for the log. */
+    static String arrived(Level level) {
+        int orbs = 0;
+        for (Array<Entity> list : Dungeon.lists(level)) for (int i = list.size - 1; i >= 0; i--) if (list.get(i) instanceof com.interrupt.dungeoneer.entities.items.QuestItem) {
+            list.get(i).isActive = false;
+            list.removeIndex(i);
+            orbs++;
+        }
+        if (orbs > 0) {
+            level.needsSaving = true;
+            Main.log("behind the castle's gate: no orb is kept here (" + orbs + " taken out)");
+        }
+        return orbs > 0 ? "the orb taken out" : null;
+    }
+
+    /**
+     * The castle's lord, seen to as the player comes in with the elder's word against him: the boss by the orb's place (one
+     * was put there if none stood) is given twice his life, once, and four of the game's dead stand about him.
+     */
+    static void lord(Game g, List<Monster> bosses) {
+        for (Monster m : bosses) if (LORD.equals(m.id)) return;
+        if (bosses.isEmpty()) return;
+        Monster lord = bosses.get(0);
+        lord.id = LORD;
+        lord.maxHp *= 2;
+        lord.hp = lord.maxHp;
+        Level level = g.level;
+        Layout l = Layout.now;
+        com.interrupt.managers.MonsterManager mm = Game.GetMonsterManager();
+        int k = l == null ? -1 : l.floorAt(lord.x, lord.y), put = 0;
+        if (k >= 0 && mm != null) {
+            int ox = l.originX[k], oy = l.originY[k], w = l.width[k];
+            int[] steps = Goal.steps(level, ox, oy, w, l.depth[k], (int) Math.floor(lord.x) - ox, (int) Math.floor(lord.y) - oy, 6);
+            String[] guard = {"SKELETON", "SKELETON MAGE", "SKELETON", "SKELETON MINION"};
+            for (int far = 3; far <= 6 && put < guard.length; far++) for (int i = 0; i < steps.length && put < guard.length; i++) {
+                if (steps[i] != far) continue;
+                Monster m = mm.GetMonster("UNDEAD", guard[put]);
+                if (m == null) break;
+                m.x = ox + i % w + 0.5f;
+                m.y = oy + i / w + 0.5f;
+                m.z = level.getTile((int) m.x, (int) m.y).getFloorHeight(m.x, m.y) + 0.5f;
+                boolean near = false;
+                for (Entity e : stood) near |= Math.hypot(e.x - m.x, e.y - m.y) < 1.8;
+                if (near) continue;
+                m.Init(level, g.player.level);
+                if (!m.isActive) continue;
+                level.SpawnEntity(m);
+                stood.add(m);
+                put++;
+            }
+            stood.clear();
+        }
+        level.needsSaving = true;
+        Main.log(String.format(Locale.ROOT, "the castle's lord: a %s of level %d with %d life at (%.1f, %.1f), %d of his dead about him", lord.name, lord.level + 1, lord.hp, lord.x, lord.y, put));
+    }
+
+    /** The guard as it is put in, to stand apart. */
+    private static final List<Entity> stood = new ArrayList<Entity>();
 
     private static Entity byId(Level level, String id) {
         for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) if (id.equals(list.get(i).id)) return list.get(i);
@@ -909,9 +1109,9 @@ final class OverworldCastle {
         for (Array<Entity> list : Dungeon.lists(level)) list.removeValue(e, true);
     }
 
-    /** Whether (x, y) is where the rock that fills the gate lies. */
-    static boolean inGate(Record c, float x, float y) {
-        return x >= c.x - 1.3f && x <= c.x + 2.3f && y >= c.y + c.r - 1.2f && y <= c.y + c.r + 2.6f;
+    /** Whether a thing is where the rock that fills the gate lies. */
+    private static boolean inGate(Record c, Entity e) {
+        return e.x >= c.x - 1.3f && e.x <= c.x + 2.3f && e.y >= c.y + c.r - 1.2f && e.y <= c.y + c.r + 2.6f && e.z < c.ground + 4f;
     }
 
     static TriggeredWarp warp(Level level, Record c) {
@@ -919,13 +1119,13 @@ final class OverworldCastle {
         return null;
     }
 
-    /** The game's warp in the keep's doorway, which goes in on a touch, as a cave mouth's does (OverworldLand.warp). */
+    /** The game's warp under the gate's arch, before its door, which goes in on a touch, as a cave mouth's does (OverworldLand.warp). */
     private static TriggeredWarp newWarp(Record c) {
         TriggeredWarp warp = new TriggeredWarp();
         warp.x = c.x + 0.5f;
-        warp.y = c.y - 1.5f;
+        warp.y = c.y + c.r;
         warp.z = c.ground + 0.5f;
-        warp.collision.set(0.45f, 0.4f, 0.7f);
+        warp.collision.set(1.4f, 0.45f, 0.7f);
         warp.travelPath = c.key;
         warp.levelName = NAME;
         warp.generated = true;
@@ -950,7 +1150,7 @@ final class OverworldCastle {
     /**
      * What lies on squares that are about to change, from (u0, v0) to (u1, v1) round the castle's middle: the player, a
      * monster, a thing lying there and the pack a fallen player left are moved to open ground beside the castle; with
-     * all, the grass and the old stones' rocks are taken away, as stone or paving will be there.
+     * all, the grass and the old stones' rocks are taken away, as stone will be there.
      */
     private static void clear(Game g, Record c, int u0, int v0, int u1, int v1, boolean all) {
         Level level = g.level;
@@ -1075,7 +1275,7 @@ final class OverworldCastle {
 
     /**
      * /keep[?stage=N][&stepped=0|1][&now=1]: the castle's record and what stands (its squares against its plan, the wards
-     * alight, the rock in its gate, its warp, the fire, the walk from the town to before its gate and into its court),
+     * alight, the rock in its gate, its warp, the fire, the walk from the town to where it is looked at from, to its gate and to its door),
      * the places to look at it from, and the last rise's figures. stage=N asks for a stage as the story does
      * (OverworldCastle.stage); stepped=0 raises it at once under a flash; now=1 ends a rise at once.
      */
@@ -1092,7 +1292,10 @@ final class OverworldCastle {
         StringBuilder out = new StringBuilder("{\"castle\":true");
         out.append(String.format(Locale.ROOT, ",\"at\":[%d,%d],\"half\":%d,\"kind\":\"%s\",\"ground\":%.2f,\"sky\":%.2f,\"stage\":%d,\"was\":%d,\"walkAtSite\":%.1f,\"key\":%s",
                 c.x, c.y, r, r >= BIG ? "castle" : "keep", c.ground, c.sky, c.stage, before, c.walk, DevServer.quote(c.key)));
-        out.append(",\"record\":").append(DevServer.quote(c.write()));
+        out.append(",\"record\":").append(DevServer.quote(c.write())).append(",\"ours\":").append(c.ours);
+        int here = 0;
+        for (int i = 0; i < folk.length; i++) if (byId(level, FOLK + i) != null) here++;
+        out.append(",\"folk\":").append(here).append(",\"lit\":").append(byId(level, LIT) != null);
         out.append(",\"rising\":").append(rising != null).append(String.format(Locale.ROOT, ",\"risen\":%.3f", rising == null ? (c.stage >= 0 ? 1f : 0f) : rising.done));
         out.append(",\"stands\":").append(rising == null && stands(level, c, plan(c, c.stage)));
         int alight = 0, fires = 0, rocks = 0, stones = 0, torches = 0;
@@ -1112,7 +1315,7 @@ final class OverworldCastle {
         }
         for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) {
             Entity e = list.get(i);
-            if (e instanceof Model && inGate(c, e.x, e.y)) rocks++;
+            if (e instanceof Model && inGate(c, e)) rocks++;
             else if (e instanceof Model && Math.abs(e.x - c.x - 0.5f) <= r + 2 && Math.abs(e.y - c.y - 0.5f) <= r + 2 && ((Model) e).meshFile != null && ((Model) e).meshFile.contains("debris")) stones++;
             if (TORCH.equals(e.id)) torches++;
         }
@@ -1131,8 +1334,8 @@ final class OverworldCastle {
         int tx = elder == null ? -1 : (int) elder.x, ty = elder == null ? -1 : (int) elder.y + 4;
         if (site != null && elder != null) {
             out.append(",\"walkToSite\":").append(walk(level, c, tx, ty, (int) site.x, (int) site.y));
-            out.append(",\"walkToCourt\":").append(walk(level, c, tx, ty, c.x, c.y + 3));
-            out.append(",\"walkToDoor\":").append(walk(level, c, tx, ty, c.x, c.y - 2));
+            out.append(",\"walkToGate\":").append(walk(level, c, tx, ty, c.x, c.y + r + 1));
+            out.append(",\"walkToDoor\":").append(walk(level, c, tx, ty, c.x, c.y + r - 1));
         }
         // What is in the way of someone looking: things lying on the castle's squares that should have been moved off.
         int onStone = 0;
@@ -1142,18 +1345,66 @@ final class OverworldCastle {
             int u = (int) Math.floor(e.x) - c.x, v = (int) Math.floor(e.y) - c.y;
             if (Math.abs(u) > r || Math.abs(v) > r || e.z < c.ground - 5f || !(e instanceof Monster || e instanceof Item)) continue;
             byte k = p.kind[p.at(u, v)];
-            if (k != LAND && k != COURT && k != PASSAGE && k != DOOR) onStone++;
+            if (k != LAND && k != PASSAGE && k != DOOR) onStone++;
         }
         OverworldDeath.Lost lost = OverworldDeath.lostHere(g.player);
         out.append(",\"thingsInStone\":").append(onStone);
         out.append(",\"lost\":").append(lost == null ? "null" : String.format(Locale.ROOT, "[%.1f,%.1f,%.2f]", lost.x, lost.y, lost.z));
-        // Where to look from: before the gate, each corner, each side, and inside the court.
-        float gx = c.x + 0.5f, gy = c.y + 0.5f;
-        out.append(String.format(Locale.ROOT, ",\"views\":{\"front\":[%.1f,%.1f,270,6],\"far\":[%.1f,%.1f,270,4],\"southwest\":[%.1f,%.1f,315,8],\"southeast\":[%.1f,%.1f,225,8],\"northwest\":[%.1f,%.1f,45,8],\"northeast\":[%.1f,%.1f,135,8],\"west\":[%.1f,%.1f,0,8],\"east\":[%.1f,%.1f,180,8],\"gate\":[%.1f,%.1f,270,2],\"court\":[%.1f,%.1f,270,10],\"courtSouth\":[%.1f,%.1f,90,6],\"door\":[%.1f,%.1f,270,0]}",
-                gx, gy + r + 9, gx, gy + r + 16, gx - r - 8, gy + r + 8, gx + r + 8, gy + r + 8, gx - r - 8, gy - r - 8, gx + r + 8, gy - r - 8, gx - r - 10, gy, gx + r + 10, gy,
-                gx, gy + r + 3.5f, gx, gy + r - 3f, gx, gy + 1f, gx, gy + 0.5f));
+        // Where to look from: before the gate, each corner, each side, close to its door, and at the camp by it.
+        out.append(",\"views\":").append(views(level, c));
         out.append(String.format(Locale.ROOT, ",\"lastRise\":{\"stepped\":%b,\"steps\":%d,\"meanMs\":%.2f,\"worstMs\":%.2f,\"frames\":%d,\"longestFrameMs\":%.1f,\"seconds\":%.2f,\"stoodMs\":%.1f}", stepped, lastSteps, lastMeanMs, lastWorstMs, lastFrames, lastLongestMs, lastSeconds, lastStoodMs));
         return out.append('}').toString();
+    }
+
+    /**
+     * The places to look at the castle from, each its x, y, way to face and pitch: on open ground with nothing solid within
+     * a square, the nearest such to where it would be best seen from that has no trunk in the way (a far one can fall in the
+     * woodlot, where whoever is stood there is stuck in a tree), and turned to what is looked at if it had to be moved.
+     */
+    private static String views(Level level, Record c) {
+        float mx = c.x + 0.5f, my = c.y + 0.5f, r = c.r;
+        String[] names = {"front", "far", "southwest", "southeast", "northwest", "northeast", "west", "east", "gate", "door", "camp"};
+        // Where from and where to look, round the castle's middle, and the pitch.
+        float[][] at = {{0, r + 9, 0, 0, 6}, {0, r + 16, 0, 0, 4}, {-r - 8, r + 8, 0, 0, 8}, {r + 8, r + 8, 0, 0, 8}, {-r - 8, -r - 8, 0, 0, 8}, {r + 8, -r - 8, 0, 0, 8}, {-r - 10, 0, 0, 0, 8}, {r + 10, 0, 0, 0, 8},
+                {0, r + 3.5f, 0, 0, 2}, {0, r + 2f, 0, 0, 0}, {-0.5f, r + 3.4f, 5, r + 1.6f, -4}};
+        List<Entity> solid = new ArrayList<Entity>();
+        for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) {
+            Entity e = list.get(i);
+            if (e.isSolid && !(e instanceof Player) && !(e instanceof Monster) && Math.abs(e.x - mx) < r + 30 && Math.abs(e.y - my) < r + 30) solid.add(e);
+        }
+        StringBuilder out = new StringBuilder("{");
+        for (int n = 0; n < names.length; n++) {
+            float[] a = at[n], best = null;
+            float near = Float.MAX_VALUE;
+            for (int dy = -8; dy <= 8; dy++) for (int dx = -8; dx <= 8; dx++) {
+                float d = dx * dx + dy * dy, x = mx + a[0] + dx, y = my + a[1] + dy;
+                if (d >= near || !clearGround(level, solid, x, y)) continue;
+                // Each solid thing outside the walls within two squares of the line to what is looked at, before it, counts against it.
+                float lx = mx + a[2] - x, ly = my + a[3] - y, len = (float) Math.hypot(lx, ly);
+                if (n < 8) for (Entity e : solid) {
+                    if (Math.max(Math.abs(e.x - mx), Math.abs(e.y - my)) <= r + 2) continue;
+                    float along = ((e.x - x) * lx + (e.y - y) * ly) / len, off = Math.abs((e.x - x) * ly - (e.y - y) * lx) / len;
+                    if (along > 0f && along < len && off < 2f) d += 20f;
+                }
+                if (d >= near) continue;
+                near = d;
+                best = new float[] {x, y};
+            }
+            if (best == null) continue;
+            double face = Math.toDegrees(Math.atan2(my + a[3] - best[1], mx + a[2] - best[0]));
+            out.append(out.length() > 1 ? "," : "").append(String.format(Locale.ROOT, "\"%s\":[%.1f,%.1f,%.0f,%.0f]", names[n], best[0], best[1], (face + 360) % 360, a[4]));
+        }
+        return out.append('}').toString();
+    }
+
+    /** Whether someone can be stood at (x, y) and walk off again: ground no steeper than they climb, and nothing solid within a square. */
+    private static boolean clearGround(Level level, List<Entity> solid, float x, float y) {
+        int tx = (int) Math.floor(x), ty = (int) Math.floor(y);
+        com.interrupt.dungeoneer.tiles.TileData data = TileManager.instance == null || level.getTileOrNull(tx, ty) == null ? null : TileManager.instance.getDataForTile(level.getTileOrNull(tx, ty));
+        if (data != null && data.isWater) return false;
+        for (int d = 0; d < 4; d++) if (!steps(level, tx, ty, tx + DX[d], ty + DY[d])) return false;
+        for (Entity e : solid) if (Math.abs(e.x - x) < 1f + e.collision.x && Math.abs(e.y - y) < 1f + e.collision.y) return false;
+        return true;
     }
 
     /**
@@ -1168,7 +1419,6 @@ final class OverworldCastle {
         for (long seed = first; seed <= last; seed++) {
             Overworld o = new Overworld();
             o.seed = seed;
-            o.story = 1;
             Record c = null;
             try {
                 new OverworldLand(o).make();

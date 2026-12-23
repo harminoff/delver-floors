@@ -5,13 +5,17 @@
 #            there; in again, the monsters killed are back; saved there, the game started again, and all of it taken back.
 #            A log of the story's woodlot (OverworldWood) is felled for it first and lost with the rest; then two deaths
 #            outdoors, the second before the first's things are fetched: the log, the elder's, is still there to fetch.
-#            Then the place laid to rest (the story's, OverworldStory): what is killed there stays dead after a rest.
+#            A strongbox (OverworldStore) with an enchanted blade, a wand and arrows in it, and the pack's new place, are
+#            as they were after every one of those deaths. Then the place laid to rest (the story's, OverworldStory): what is killed there stays dead after a rest.
 #   floors   first a death at the looters' hands in the square, the day the ground splits: woken by the town's fire, they
 #            leave the player be at first; then Lost and Found in a maze, a pit and a stacked dungeon of ours, on a floor below the first, with the elder's
 #            thing in the pack; then a second death outdoors before it is fetched: the thing goes with the player's new
 #            things, the rest is gone.
 #   dying    the game saved and closed while the player lies dying: started again, they wake by the fire, nothing taken twice.
 #   safe     Safe Return: woken by the town's fire (none rested at) with everything, and what was killed still dead.
+#   castle   the story's castle: a fall at the top of it with the elder's last task in hand; woken by the fire at its
+#            gate, the task still in hand, what was killed there back; its lord slain, a rest: none is back, twice; the story
+#            ended, and a fall in the land after the ending: woken by the fire before the castle's gate, among the folk there.
 #   one      One Life: no fires, and a death ends the game and deletes its save, as before there was a choice.
 #
 # Figures go to test\shots\death-<seed>.json, pictures beside it (death<seed>-*.png). A passing run is the figures, no
@@ -22,14 +26,14 @@ param(
     [string]$Seed = '9',
     [int]$Port = 47830,
     [int]$Slot = 6,
-    [string]$Parts = 'own,floors,dying,safe,one'
+    [string]$Parts = 'own,floors,dying,safe,castle,one'
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
 $slotDir = Join-Path $root "test\game\save\$Slot"
-$want = $Parts -split ','
+$want = @($Parts -split '[,\s]+' | Where-Object { $_ })
 $r = [ordered]@{ seed = $Seed }
 $fail = @()
 $script:exceptions = 0
@@ -77,6 +81,8 @@ function Fall($gold, $exp) {
     throw 'the player never woke'
 }
 function Check($ok, $said) { if (-not $ok) { $script:fail += $said; Write-Host "FAIL: $said" } }
+# What is in the strongbox, each thing with the print of all of it (OverworldStore.info).
+function Stored($s) { (@($s.stored | ForEach-Object { "$($_.name) x$($_.count) $($_.charges) [$($_.enchanted)] $($_.print)" }) | Sort-Object) -join '; ' }
 function Same($a, $b) { ((@($a) | Sort-Object) -join ';') -eq ((@($b) | Sort-Object) -join ';') }
 # Woken by a fire: where they stand, whole, the game not over and its save there.
 function Check-Woken($d, $fire, $what) {
@@ -106,6 +112,13 @@ try {
         Ask '/chores?pick=1' | Out-Null; Start-Sleep 1
         Ask '/monsters?on=1' | Out-Null
         Check ("$((Ask '/death').pack -join ';')" -match ':Log x1') 'own: no log was felled and picked up'
+        # A strongbox (OverworldStore), once the elder has told of the day, with three things in it, and the pack's new place.
+        Ask '/story?act=3' | Out-Null
+        $st = Ask '/store?gold=110&buy=1&give=1'
+        foreach ($thing in 'Steel mace', 'Fire wand', 'Arrows') { $st = Ask "/store?put=$thing" }
+        $kept = Stored $st
+        $places = $st.places
+        Check ($st.bought -and $st.gold -eq 0 -and @($st.stored).Count -eq 3 -and $st.pockets -eq 1) "own: no strongbox to try (bought $($st.bought), $(@($st.stored).Count) stored, $($st.pockets) places given)"
         $in = Go-In 0
         $d0 = Ask '/death'
         $k = Ask '/questkill?n=4&kind=any'
@@ -119,6 +132,9 @@ try {
         Ask "/shot?name=death$Seed-woken&frames=60" | Out-Null
         Check ($d.lost.key -eq $in.travelKey -and $d.lost.gold -eq 123 -and $d.gold -eq 0) 'own: the gold is not where the player fell'
         Check ($before.pack.Count -ge 3 -and $d.lost.things.Count -eq $before.pack.Count - 1 -and $d.pack.Count -eq 1 -and $d.held -eq $before.held -and (Same $d.worn $before.worn)) 'own: not the pack left, and the weapon and what is worn kept'
+        $st = Ask '/store'
+        $r.store = [ordered]@{ stored = $kept; afterTheFall = Stored $st; places = "$places, then $($st.places)" }
+        Check ((Stored $st) -ceq $kept -and $st.places -eq $places -and $st.square) "own: the strongbox or the pack's places were not left alone by a death: $($r.store | ConvertTo-Json -Compress)"
         $in2 = Go-In 0
         $d2 = Ask '/death'
         Check ($d2.shownHere -eq 3) "own: what was lost is not shown ($($d2.shownHere))"
@@ -143,12 +159,19 @@ try {
         Ask '/place?floor=0&x=99.5&y=92.5' | Out-Null
         Start-Sleep 1
         $two = Fall 5 0
+        $st = Ask '/store'
+        $r.store.afterThree = "$(Stored $st) / $($st.places) places"
+        Check ((Stored $st) -ceq $kept -and $st.places -eq $places) "own: the strongbox or the pack's places were not as they were after a save, a start again and two more deaths: $($r.store.afterThree)"
         $r.log = [ordered]@{ first = $one.lost.things; second = $two.lost.things; gold = $two.lost.gold }
         Check ($one.lost.things -contains 'Log' -and $two.lost.things -contains 'Log' -and $two.lost.things.Count -lt $one.lost.things.Count) "own: the log was not kept through a second death ($($one.lost.things -join ', ') / $($two.lost.things -join ', '))"
         $r.own = [ordered]@{ place = $d.lost.place; monsters = $in.monsters; written = $d0.monsters; afterKills = $after; back = $d2.monsters; monstersAgain = $in2.monsters; lost = $d.lost; packBefore = $before.pack; packAfter = $d4.pack; expBefore = $before.exp; expAfter = $d4.exp }
         # Laid to rest: monsters killed, the place left and laid to rest, a rest by the fire; in again, none is back, twice.
         # The deaths with the log leave the player outdoors, so in again first: killed there, they would be a lair's.
-        $full = (Go-In 0).monsters
+        # (Those missing are put back as the player comes in, a few frames after: counted only once that is done.)
+        $first = (Go-In 0).monsters
+        Start-Sleep 2
+        $backFirst = (Ask '/death').monsters
+        $full = (Ask '/overworld').monsters
         $k = Ask '/questkill?n=3&kind=any'
         Start-Sleep 1
         Ask '/overlays?clear=1' | Out-Null
@@ -159,7 +182,7 @@ try {
         for ($i = 0; $i -lt 60 -and -not (Ask '/overworld').outdoors; $i++) { Start-Sleep -Milliseconds 500 }
         Start-Sleep 1
         $laid = Ask '/story?rest=0'
-        $r.atRest = [ordered]@{ laid = $laid.did; full = $full; killed = $k.killed; left = $left; again = @() }
+        $r.atRest = [ordered]@{ laid = $laid.did; asCountedAtOnce = $first; broughtBack = $backFirst; full = $full; killed = $k.killed; left = $left; again = @() }
         foreach ($time in 1, 2) {
             $turn = (Ask '/rest?n=1').turn
             Start-Sleep 1
@@ -243,7 +266,6 @@ try {
         Ask '/place?floor=0&x=99.5&y=92.5' | Out-Null
         Start-Sleep 1
         $two = Fall 5 0
-        $keepsakes = 'Elder''s Lantern', 'Silver Candlestick', 'Faded Map', 'Sealed Letter'
         $had = @($one.lost.things)
         Check ($two.lost.gold -eq 5 -and $one.lost.gold -eq 77) 'a second death did not leave the new gold alone'
         Check ($two.lost.things.Count -ge 1 -and $two.lost.things.Count -lt $had.Count) 'a second death did not leave only what a quest asks for'
@@ -286,6 +308,69 @@ try {
         $again = Go-In 1
         Check ($again.monsters -le $left) "safe: what was killed is back ($left left, $($again.monsters) now)"
         $r.safe = [ordered]@{ monsters = $in.monsters; left = $left; again = $again.monsters; pack = $d.pack }
+        Stop-Game
+    }
+    if ('castle' -in $want) {
+        Start-Game 'found' -Fresh
+        Day-Done
+        foreach ($n in 0..3) { Ask "/story?rest=$n" | Out-Null }
+        Start-Sleep 1
+        $asked = (Ask '/talk').held
+        $k = Ask '/keep'
+        Check ($asked.type -eq 'slay' -and $asked.key -eq $k.key) "castle: the last task was not given ($($asked | ConvertTo-Json -Compress))"
+        function Fire($id) { [array]::IndexOf(@((Ask '/death').fires | ForEach-Object { $_.id }), $id) }
+        function Out-Again { Ask '/overlays?clear=1' | Out-Null; Ask '/leave' | Out-Null; for ($i = 0; $i -lt 60 -and -not (Ask '/overworld').outdoors; $i++) { Start-Sleep -Milliseconds 500 }; Start-Sleep 1 }
+        Ask "/rest?n=$(Fire 'dfo-fire-castle')" | Out-Null
+        Start-Sleep 1
+        # Four of the dead killed, and a fall at the top, by the lord.
+        $in = Go-In $k.entrance
+        $k1 = Ask '/questkill?n=4&kind=any'
+        Start-Sleep 1
+        $left = (Ask '/overworld').monsters
+        Ask '/questdeep' | Out-Null
+        Start-Sleep 1
+        $d = Fall 50 0
+        Check-Woken $d 'dfo-fire-castle' 'castle'
+        Ask "/shot?name=death$Seed-castle-woken&frames=60" | Out-Null
+        $held = (Ask '/quests').held
+        Check ($d.lost.key -eq $k.key -and $d.lost.gold -eq 50) 'castle: what was lost does not lie in the castle'
+        Check ($held.type -eq 'slay' -and $held.key -eq $k.key -and -not $held.done) 'castle: the last task was not kept through the death'
+        $again = Go-In $k.entrance
+        Start-Sleep 2
+        $back = (Ask '/death').monsters
+        $full = (Ask '/overworld').monsters
+        $bosses = @((Ask '/boss').bosses)
+        Check ($back -match '^(\d+) brought back of (\d+) missing' -and [int]$Matches[2] -ge 4 -and [int]$Matches[1] -ge [int]$Matches[2] - 1 -and $bosses.Count -eq 1 -and $bosses[0].maxHp -ge 100) "castle: the dead are not back, or their lord not as he was: $back, $($bosses.Count) lords"
+        # The lord slain, and three more: a rest brings none back.
+        $s = Ask '/questkill?n=1&kind=boss'
+        Ask '/questkill?n=3&kind=any' | Out-Null
+        Start-Sleep 1
+        Check $s.held.done 'castle: the lord slain was not the task done'
+        $slain = (Ask '/overworld').monsters
+        $r.castle = [ordered]@{ monsters = $in.monsters; leftAfterFour = $left; back = $back; full = $full; afterTheLord = $slain; again = @() }
+        Out-Again
+        foreach ($time in 1, 2) {
+            Ask "/rest?n=$(Fire 'dfo-fire-castle')" | Out-Null
+            Start-Sleep 1
+            $in3 = Go-In $k.entrance
+            Start-Sleep 2
+            $m = (Ask '/overworld').monsters; $said = (Ask '/death').monsters
+            $r.castle.again += "$m monsters, $said"
+            Check ($m -le $slain -and $said -like 'laid to rest: none brought back*' -and -not @((Ask '/boss').bosses | Where-Object { $_.active -and $_.hp -gt 0 }).Count) "castle: the dead are back with their lord slain ($slain left, $m now, $said)"
+            Out-Again
+            # The second time the elder has been told: the story has ended.
+            if ($time -eq 1) { $t = Ask '/talk'; Start-Sleep 3; Ask '/overlays?clear=1' | Out-Null; Check ((Ask '/story').ended -and $t.said -match 'fire before its gate') 'castle: the story did not end, or no fire was told of' }
+        }
+        # The fire before its gate, with the castle the town's: rested by, and woken by.
+        Ask "/rest?n=$(Fire 'dfo-fire-castle')" | Out-Null
+        Start-Sleep 1
+        Ask "/shot?name=death$Seed-gate-rest&frames=60" | Out-Null
+        Ask '/place?floor=0&x=120.5&y=40.5' | Out-Null
+        Start-Sleep 1
+        $d = Fall 9 0
+        Check-Woken $d 'dfo-fire-castle' 'the gate'
+        Ask "/shot?name=death$Seed-gate-woken&frames=60" | Out-Null
+        $r.castle.gate = [ordered]@{ rested = $d.rested; at = (Ask '/overworld').player }
         Stop-Game
     }
     if ('one' -in $want) {
