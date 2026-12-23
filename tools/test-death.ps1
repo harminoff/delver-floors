@@ -45,16 +45,16 @@ function Ask($path) { (Invoke-WebRequest -UseBasicParsing "$u$path" -TimeoutSec 
 function Count-Exceptions {
     if (Test-Path $log) { $script:exceptions += @(Select-String -Path $log -Pattern 'Exception|a frame failed|rules of death failed' -Context 1, 0 | Where-Object { $_.Context.PreContext -notmatch 'DelverAudio\] Error loading' }).Count }
 }
+# An Adventure begins with nothing (OverworldKit), and the elder's first jobs, which arm the player, are not done here: what
+# they pay (OverworldWood.chores) is given and put on, as a player would have it by the day the ground splits.
+function Earned { Ask ('/spar?wear=1&pack=' + [Uri]::EscapeDataString('Iron dagger^worn^^^1+Bread^normal^^^1+Iron sword^normal^^^1+Leather armor^normal^^^1+potion:health^normal^^^2+Shortbow^normal^^^1')) | Out-Null }
 function Start-Game($rule, [switch]$Fresh) {
     if ($script:games++ -gt 0) { Count-Exceptions; Copy-Item $log (Join-Path $root "test\shots\death-$Seed-game$($script:games - 1).log") }
     if ($Fresh -and (Test-Path $slotDir)) { Remove-Item -Recurse -Force $slotDir }   # the test copy's own save, never the real game's
-    # A first ever game in a slot starts empty-handed, as the game's tutorial does: said to be seen, for the usual pack.
-    $progress = Join-Path $root "test\game\save\game_$Slot.dat"
-    if (-not (Test-Path $progress)) { New-Item -ItemType Directory -Force (Split-Path $progress) | Out-Null; [IO.File]::WriteAllText($progress, "{`n`"sawTutorial`": true`n}") }
     & (Join-Path $PSScriptRoot 'run-test.ps1') -Level overworld -Seed $Seed -Port $Port -Slot $Slot -Settings "death=$rule" | Out-Null
     for ($i = 0; $i -lt 90; $i++) {
         Start-Sleep 1
-        try { $d = Ask '/death'; if ($d.rule -and ($w = Ask '/overworld') -and ($w.levelOfFloors -or $w.travelKey -like 'dfo-*')) { Start-Sleep 1; return } } catch { }
+        try { $d = Ask '/death'; if ($d.rule -and ($w = Ask '/overworld') -and ($w.levelOfFloors -or $w.travelKey -like 'dfo-*')) { Start-Sleep 1; if ($Fresh) { Earned }; return } } catch { }
     }
     throw 'the game did not come up'
 }
