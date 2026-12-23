@@ -401,7 +401,7 @@ final class EscapeTests {
         out.append(",\"spawns\":[").append(String.join(",", Escape.spawns)).append(']');
         // Every square a chaser came at, checked again (ground with room, in its floor's band and above its crossing
         // height, not over the shaft nor on a path, walked to from the start and back), and the rules at the time:
-        // 6 squares or more from the player, on their floor or one or two above.
+        // 6 squares or more from the player, on their floor or one or two above (in a castle, whose way out is down, below: Ways.chaserFloor).
         if (ways != null) {
             int bad = 0, tooNear = 0, wrongFloor = 0;
             List<String> badAt = new ArrayList<String>();
@@ -414,7 +414,8 @@ final class EscapeTests {
                 }
                 if (s[4] < Escape.NEAR) tooNear++;
                 int ks = layout.storeyOf(k), ps = layout.storeyOf(pk);   // floors counted as storeys
-                if (ks > ps || ks < ps - 2) wrongFloor++;
+                int ahead = Settings.CASTLE.equals(layout.kind) ? ks - ps : ps - ks;
+                if (ahead < 0 || ahead > 2) wrongFloor++;
             }
             out.append(",\"spawnsOnBadGround\":").append(bad).append(",\"spawnsOnBadGroundAt\":").append(PitTests.strings(badAt));
             out.append(",\"spawnsTooNear\":").append(tooNear).append(",\"spawnsOnWrongFloor\":").append(wrongFloor);

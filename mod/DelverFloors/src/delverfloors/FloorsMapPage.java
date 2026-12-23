@@ -232,11 +232,11 @@ final class FloorsMapPage extends Overlay {
             }
         }
         if (Settings.CASTLE.equals(layout.kind)) {   // each floor of the castle has a name of its own
-            String name = CastlePlan.storeyOf(floor, layout.floors, layout.settings.rises).name;
+            String name = CastlePlan.storeyOf(floor, layout.floors).name;
             title.setText(name);
             title.setFontScale(0.8f * Math.min(1f, 12f / name.length()));
         }
-        boolean up = Settings.CASTLE.equals(layout.kind) && layout.settings.rises;   // counted from the gate, on the ground
+        boolean up = Settings.CASTLE.equals(layout.kind);   // counted from the gate, on the ground
         floorName.setText((layout.thin() ? "Layer " : "Floor ") + (up ? layout.storeys() - floor : floor + 1) + " of " + layout.storeys());
     }
 
