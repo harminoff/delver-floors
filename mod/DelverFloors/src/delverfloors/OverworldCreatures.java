@@ -125,7 +125,8 @@ final class OverworldCreatures {
             boolean sameKind = false;
             for (Lair c : lairs) sameKind |= c.first && c.kind == lair.kind;
             if (pass == 0 && sameKind) continue;
-            lair.count = plan(lair, lair.wanted, 1);
+            // (Three in the very first, the nearest: four spiders cost more life than a player who has just been armed has.)
+            lair.count = plan(lair, chosen == 0 ? Math.min(3, lair.wanted) : lair.wanted, 1);
             lair.filled = true;
             if (lair.count == 0) continue;
             lair.first = true;
@@ -652,6 +653,7 @@ final class OverworldCreatures {
                 if (!(e instanceof Monster)) continue;
                 Monster m = (Monster) e;
                 if (m.id == null || !m.id.startsWith(LAIR)) {
+                    if (m.hp <= 0) continue;   // one killed far from the player lies in the list until they come near
                     others++;
                     if (!otherNames.contains(m.name)) otherNames.add(m.name);
                     continue;

@@ -184,11 +184,18 @@ import java.util.concurrent.TimeUnit;
  *   /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]
  *                                            where the story is (OverworldStory: the land's record, the line on the player, the
  *                                            event's step, its looters, the sky and the fog, the quest log's page), and
- *                                            the kit this run's new Adventure was given (OverworldKit); first, outdoors:
+ *                                            what this run's new Adventure took from the player (OverworldKit); first, outdoors:
  *                                            act=N sets the act (1 to 4), event=1 begins the day the ground splits as the
  *                                            last job handed in does, event=2 does all of it at once, looters=kill or
  *                                            turn kills them or turns them on the player, rest=K lays the K-th place by
  *                                            the town to rest, end=1 clears the sky; answered anywhere
+ *   /spar?id=X | monsters=THIEF&n=3[&theme=DUNGEON&from=6] [&wear=1&potions=N&exp=0&seconds=90]
+ *                                            a fight fought out with the player's own blade, armour and life by a plain hand
+ *                                            that never steps back (OverworldSpar), with the monsters of that id or n put
+ *                                            round the player at level 1: what it cost, whether it was won; wear: the best
+ *                                            the pack holds put on first (by itself: that alone, and what the player has);
+ *                                            exp=0: the player left as they were; pack=REWARD: everything taken from them
+ *                                            first and this given (as OverworldRewards writes it), at level 1
  *   /store[?smith=1][&buy=1][&gold=N][&give=1][&put=NAME|all][&take=NAME|all]
  *         [&open=1|offer=1|shut=1][&over=box:N|pack:N][&click=box:N|pack:N][&look=square|castle|smith][&sweep=1]
  *                                            the smith, the strongboxes, what is stored and carried, and the pack's places
@@ -1205,6 +1212,15 @@ final class DevServer {
             boolean step(Game game) {
                 Layout.nearLinksOnly = !"0".equals(s("on", "1"));
                 body = "{\"nearLinksOnly\":" + Layout.nearLinksOnly + ",\"squaresSeen\":" + SightLines.squaresSeen + ",\"piecesSeen\":" + SightLines.piecesSeen + ",\"known\":" + SightLines.known(Layout.now) + ",\"sightMillis\":" + SightLines.millis + ",\"thingsResting\":" + SightLines.resting + "}";
+                return true;
+            }
+        };
+        if (path.equals("/spar")) return new Job(ask) {
+            final OverworldSpar fight = new OverworldSpar(ask);
+
+            boolean step(Game game) {
+                if (!fight.step(main, game)) return false;
+                body = fight.body;
                 return true;
             }
         };
