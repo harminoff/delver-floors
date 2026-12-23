@@ -143,7 +143,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
   **Room for what is found** (`OverworldStore`): the pack's five new places, one as the elder tells of the day and one for each ward
   broken (never by `Game.progression`, which outlives the game), and a strongbox bought from the smith after the looters for 110 gold, by the
   town's fire or the elder, holding 30, a second before the castle's gate after the ending. Proved by `test-overworld.ps1 -Parts store` on seed 9.
-- **The town made whole** (2026-12-22, `feat/adventure-town`, not on Steam yet; `OVERWORLD.md`, twenty-first step): 14 buildings that can be
+- **The town made whole** (2026-12-22, `feat/adventure-town`, not on Steam yet; `OVERWORLD.md`, twenty-third step): 14 buildings that can be
   gone into, streets, stalls, gardens and lamps, all shapes and pictures of our own (`tools\town`, `tools\make-town.ps1`), and 21 folk
   and beasts on rounds of their own (`OverworldFolk`), who run indoors when the ground splits. Round the fire in the square, in every
   Adventure, sit those of the game's own camp (`OverworldCamp`), as they do there: the elder, Old Tam, Joff, the mage and Samson.
@@ -238,7 +238,7 @@ Elsewhere in the repository:
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
 | `MAZE-LAYERS.md` | The maze in thin layers (`Settings.maze` 6): what it is, how to run it, the code, what is proved, what is weak and what is left. Start there before touching `MazeLayers*`. |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
-| `STORY.md` | The Adventure's story: its four acts and ending, the first jobs, lands that lack something, how it is built and what the rules of death ask of it. What was found building it is in `OVERWORLD.md`, thirteenth to twenty-second steps. |
+| `STORY.md` | The Adventure's story: its four acts and ending, the first jobs, lands that lack something, how it is built and what the rules of death ask of it. What was found building it is in `OVERWORLD.md`, thirteenth to twenty-third steps. |
 | `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
 | `tools\town\`, `tools\make-town.ps1` | Draws the town's pictures and makes its shapes (Python with Pillow) into `mod\DelverFloors` (`dfo_*.png`, `meshes\dfo`, `data`), which are in git: run only after changing the scripts. The townsfolk and beasts come from `folk_art.png`: drawn by `folk.py`, redrawn in the manner of the game's people by a model on this PC (`redraw.py draw`, `read`, `keep`; its docstring says how), the tries kept named in `picks.json`; `steps.py` makes the people's walk out of three pictures; `beasts.py` draws the hens, dog and cat and makes their walks and rests out of six (`redraw.py beasts`). |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
@@ -769,6 +769,9 @@ Levels:
 - Several threads' scripts share `$env:TEMP`: one overwrote another's. Keep a thread's own in a folder of its own.
 - Monsters held out of the level (`/monsters?on=0`) are not saved with it, and the elder counts a lair's living as he asks for
   it: held out then, the lair is cleared and paid for at once. Put them back before a save and before he gives a clear.
+- The test's walker outdoors goes at hundreds of frames a second: judge it stuck by time as well as frames, as the town's folk let a
+  player by only after 0.9 s (`DungeonTests`). And start it with the looters gone: they stand in the way.
+- What is made last in the land finds its place taken: keep the place from the start (`OverworldWood.keepCorner`, the pond's).
 - The game's `Breakable` leaves one of its `spawns` when it breaks, splinters that lie for `gibLifetime` (thousands of ticks
   unless told), and chips of the blade's colour, white for a plain one. A blade's blow reaches 0.45: stand 0.6 from a trunk.
 - The pack's 23 places fill in a test whose player uses nothing: `/quests` gives `packFree`, `/chores?room=N` makes room.

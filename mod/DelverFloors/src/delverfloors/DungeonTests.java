@@ -372,6 +372,8 @@ final class DungeonTests {
         final float toX, toY, speed, seconds;
         float[][] legs;
         int leg, replans, stuckFrames;
+        /** How long, in seconds: 60 frames are a sixth of one when the game runs at 400 a second. */
+        float stuckFor;
         float time, lastX, lastY;
         String result;
         final java.util.Set<Integer> avoid = new java.util.HashSet<Integer>();
@@ -440,16 +442,22 @@ final class DungeonTests {
                 break;
             }
             if (leg >= legs.length) return finish(main, player, null);
-            if (Math.abs(lx - lastX) + Math.abs(ly - lastY) < 0.004f) stuckFrames++;
-            else stuckFrames = 0;
+            if (Math.abs(lx - lastX) + Math.abs(ly - lastY) < 0.004f) {
+                stuckFrames++;
+                stuckFor += Gdx.graphics.getRawDeltaTime();
+            } else {
+                stuckFrames = 0;
+                stuckFor = 0f;
+            }
             lastX = lx;
             lastY = ly;
-            if (stuckFrames > 60) {
+            if (stuckFrames > 60 && stuckFor > 1.1f) {   // (one of the town's folk lets a player by after 0.9 s of it)
                 // The square the player is pushing into can't be entered: go round it.
                 int ax = (int) Math.floor(lx + Math.signum(main.walkXa) * 0.45f), ay = (int) Math.floor(ly + Math.signum(main.walkYa) * 0.45f);
                 avoid.add(ax + ay * 10000);
                 replans++;
                 stuckFrames = 0;
+                stuckFor = 0f;
                 if (replans > 12 || !plan(level, player)) return finish(main, player, "stuck at the square (" + ax + ", " + ay + ")");
             }
             if (time > seconds) return finish(main, player, "out of time");
