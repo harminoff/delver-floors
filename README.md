@@ -814,7 +814,7 @@ laid in such layers: `MAZE-LAYERS.md` is its doc. Its rooms have doorways and do
 from the ground only seen and numbers each ramp with the layer it leads to.
 
 **The Castle** (`Settings.CASTLE`) is packed with rooms that share their walls and open straight into each other, with no
-passages: `CASTLE.md` is its doc.
+passages, and is gone up, the orb at its top: `CASTLE.md` is its doc.
 
 ## Build and run
 

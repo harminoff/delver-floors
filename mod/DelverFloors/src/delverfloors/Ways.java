@@ -270,7 +270,7 @@ abstract class Ways {
         }
     }
 
-    /** The castle: the stairs winding down its towers. */
+    /** The castle: the stairs winding up its towers. The orb is at the top, so the player with it goes down. */
     private static final class OfCastle extends Ways {
         private final CastlePlan plan;
 
@@ -294,6 +294,11 @@ abstract class Ways {
         void over(int k, boolean up, float px, float py, float[] to) {
             CastlePlan.Stair s = plan.stairs[up ? k - 1 : k];
             s.place(s.along(px, py) + (up ? -1.2f : 1.2f), to);
+        }
+
+        /** Ahead of a player on their way out, as in the other styles: here that is below them. */
+        int chaserFloor(int own, float roll) {
+            return Math.min(plan.floors - 1, own + (roll < 0.5f ? 0 : roll < 0.85f ? 1 : 2));
         }
 
         boolean end(int upper, boolean top, float[] to) {

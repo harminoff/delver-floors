@@ -64,8 +64,8 @@ final class Settings {
      * Adventure's mazes. 1 and 2, the first ways, are gone: read as 3.
      */
     int maze = 3;
-    /** Which way a castle is laid: 3, most of its rooms the game's hand-made ones (CastleRooms), side by side (CastlePlan). 1 and 2, the first ways, are gone: read as 3. */
-    int castle = 3;
+    /** Which way a castle is laid: 4, gone up from its gate, most of its rooms the game's hand-made ones (CastleRooms), side by side (CastlePlan). 1 to 3, gone down, are gone: read as 4. */
+    int castle = 4;
     /** The way a Layered Maze is laid (Settings.maze): in thin layers. */
     static final int LAYERED = 6;
 
@@ -77,8 +77,6 @@ final class Settings {
     String death = OverworldDeath.ONE;
     /** The castle: its people are the game's dead, all of them (the one of an Adventure's story, OverworldCastle). */
     boolean dead;
-    /** The castle: gone up and not down, its gate on the lowest floor and its end on the highest (the story's too). */
-    boolean rises;
     /** The dungeon: whether the game's room maker is used beside its hand-made pieces. */
     boolean rooms = true;
 
@@ -148,7 +146,7 @@ final class Settings {
 
     String write() {
         return "style=" + style + "\nfloors=" + floors + "\nseed=" + seed + "\nseedFixed=" + seedFixed + "\ntheme=" + theme + "\nmonsters=" + monsters
-                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\ndeath=" + death + "\ndead=" + dead + "\nrises=" + rises + "\n";
+                + "\nloot=" + loot + "\nlight=" + light + "\nchase=" + chase + "\nsize=" + size + "\ntangle=" + tangle + "\nwells=" + wells + "\nchambers=" + chambers + "\nmaze=" + maze + "\ncastle=" + castle + "\nrooms=" + rooms + "\ndeath=" + death + "\ndead=" + dead + "\n";
     }
 
     /** Takes in what write wrote; a line that makes no sense is left out. */
@@ -172,11 +170,10 @@ final class Settings {
                 else if (key.equals("wells")) wells = Integer.parseInt(value);
                 else if (key.equals("chambers")) chambers = Integer.parseInt(value);
                 else if (key.equals("maze")) maze = Math.max(3, Integer.parseInt(value));
-                else if (key.equals("castle")) castle = Math.max(3, Integer.parseInt(value));
+                else if (key.equals("castle")) castle = Math.max(4, Integer.parseInt(value));
                 else if (key.equals("rooms")) rooms = Boolean.parseBoolean(value);
                 else if (key.equals("death")) death = value;
                 else if (key.equals("dead")) dead = Boolean.parseBoolean(value);
-                else if (key.equals("rises")) rises = Boolean.parseBoolean(value);
             } catch (NumberFormatException wrong) {
                 Main.log("settings: left out " + line);
             }

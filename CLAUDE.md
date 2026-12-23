@@ -68,10 +68,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
   user; a player's copy and a release are next. Weakest: fliers coming down in the chase. Its passages are dressed and it has two to four times the monsters (2026-12-20).
 - **The castle** (2026-12-21, not released, its first version tried by the user; `Castle`, `DELVERFLOORS_LEVEL=castle`, 1 to 16 floors, 8 by
   default; the Custom Game window's **The Castle**): a keep packed with rooms that share their walls, with no passages, each floor
-  a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 3;
-  1 and 2, the first ways, are gone). **`CASTLE.md` is its doc.**
-  Proved with `test-styles.ps1 -Level castle`. With `Settings.rises` (the story's castle; not in the Custom Game window) it is gone up:
-  the start and the way out on the lowest floor, the orb's place on the highest. Floor A is still the highest.
+  a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 4;
+  1 to 3, the first ways, are gone). **`CASTLE.md` is its doc.**
+  Proved with `test-styles.ps1 -Level castle`. It is gone up (2026-12-22), in a Custom Game and in the story: the start and the way out on the
+  lowest floor, the orb on the highest, so the player with it goes down. Floor A is still the highest.
 - **Only what can be seen is drawn** in any level of floors (`SightLines`, 2026-12-21, not on Steam yet): lines from the eye
   through the map's squares, stopped by rock, slabs and shut doors. The Layered Maze went from 291 frames a second to 663, the
   Downward Maze 286 to 834, the stacked dungeon 631 to 925, the pit 403 to 610 (README, "Drawing only what can be seen").
@@ -112,7 +112,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
   walked into and out of the first version's entrances. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests
   fetched from random dungeons, with trade outdoors.
 - **The Adventure's story** (`STORY.md` is its doc: four acts and an ending; 2026-12-21, not on Steam yet; built whole, in five
-  branches, and played by nobody). Its base: a new Adventure begins with nothing (`OverworldKit`, 2026-12-22; OVERWORLD.md, twenty-first
+  branches, and played by nobody). Its base: a new Adventure begins with nothing (`OverworldKit`, 2026-12-22; OVERWORLD.md, twenty-second
   step: no thing, no gold, level 1, whichever player the game made), all of it earned; fliers outdoors keep within 0.9 of the
   ground (`OverworldCreatures.keepLow`); the elder's first lairs are never fliers and are at level 1; and every land carries
   the story's record (`OverworldStory`). An Adventure saved with an older build need not keep working (the user's word, in beta).
@@ -125,13 +125,16 @@ was proved with what figures, how to build and run, and what is not done. Read i
   the next needs, the armour before the first fight. Then his eleven quests, the first two lairs paying for what the player
   is weakest in (a buckler, a cap), the third a first wand with a potion. One woodlot by the
   town has trees that any blade fells for a log (`OverworldWood`).
+- **Every quest of an Adventure can be finished** (2026-12-22, `fix/adventure-quests-finishable`, not on Steam yet; `OVERWORLD.md`, twenty-first step): the
+  user found 4 of the first job's 5 apples. What is asked for is put only where it can be walked to (`OverworldReach`), counted so and made up
+  (`OverworldFinish`), and the task on screen says how far off the nearest is. Proved with `test-overworld.ps1 -Parts finish` over many seeds.
 - **The day the ground splits** (2026-12-21, `feat/adventure-event`, not on Steam yet; `OVERWORLD.md`, sixteenth step): a new
   Adventure begins on a quiet evening (no beasts but the pond's slimes, the four near mouths shut, the board shut). The last of the
   first jobs paid begins the day (`OverworldStory.choresDone`): shaking, a flash, the sky and fog turned, the castle risen, the
   mouths open, the lairs filled, three looters in the town. Then the elder tells what must be done, and a place whose quests are
   both paid is laid to rest (its monsters stay dead) and breaks a ward of the castle, the fourth opening its gate.
 - **The lord of the castle, and the ending** (2026-12-21, `feat/adventure-finale`, not on Steam yet; `OVERWORLD.md`, seventeenth to twentieth steps):
-  the gate open, the elder's last task is to slay the castle's lord, the game's lich with twice his life, at the top of 4 small floors, gone up from the gate (`Settings.rises`, twentieth step), of
+  the gate open, the elder's last task is to slay the castle's lord, the game's lich with twice his life, at the top of 4 small floors, gone up from the gate (twentieth step), of
   the game's undead (`Settings.dead`). With the lord slain and the elder told, the sky clears, a card is shown, and the castle is the
   town's: lit, with four of its folk camped by the fire before its gate. The game goes on. In a land with no hill the story ends with the last place
   laid to rest, and a land with three places by the town counts three. A kill that can't be made up no longer stops the
@@ -217,6 +220,8 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `OverworldTrack.java` | The tasks in hand on screen while playing, at the top left, in the game's own screen stage (`Game.ui`); `/questtrack`. |
 | `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his story, starter gifts and items, his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill, or other or fewer monsters asked for when that can't be, the elder's task and the board's notice watched at once; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
 | `OverworldDeath.java` | What a death is in an Adventure: the three rules, the fires rested by, what is left where the player fell and taking it back, waking, a place's monsters written down and brought back; `/death`, `/die`, `/rest`, `/lost`. |
+| `OverworldReach.java` | Where a body can walk to in a level laid flat (outdoors, or one of the game's own), by half squares round everything solid: `town` (from the elder), `walk`, `near`, `nearest`, `farthest`, `way`. Anything a quest puts down is asked of it. |
+| `OverworldFinish.java` | That a quest can always be finished: things to gather counted by whether they can be walked to, moved or made up (`supply`), strayed beasts sent back (`home`), a kill's count set right, a keepsake put again (`keepsake`), the words on screen for how far off the nearest is (`hint`); `/finishable`. |
 | `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
 
@@ -227,7 +232,7 @@ Elsewhere in the repository:
 | `mod\DelverFloors\java\main.txt` | Names `delverfloors.Main` for the loader. The compiled classes go beside it (git-ignored). |
 | `MAZE-LAYERS.md` | The maze in thin layers (`Settings.maze` 6): what it is, how to run it, the code, what is proved, what is weak and what is left. Start there before touching `MazeLayers*`. |
 | `OVERWORLD.md` | Two trials (2026-12-17): the game's own unfinished overworld (broken, not built on), and the outdoor level of our own that followed (`Overworld.java`), then its land, town and quests: what works, what is weak, what is not done. |
-| `STORY.md` | The Adventure's story: its four acts and ending, the first jobs, lands that lack something, how it is built and what the rules of death ask of it. What was found building it is in `OVERWORLD.md`, thirteenth to twenty-first steps. |
+| `STORY.md` | The Adventure's story: its four acts and ending, the first jobs, lands that lack something, how it is built and what the rules of death ask of it. What was found building it is in `OVERWORLD.md`, thirteenth to twenty-second steps. |
 | `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
 | `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-death.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
@@ -296,7 +301,7 @@ somewhere else.
 .\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
 .\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
-.\tools\test-overworld.ps1 -Seed S [-Parts land,chores,event,chain,ending,board,save,openings,castle,store] [-Settings 'death=safe'] [-Player bare]  # the outdoor level, its town, quests and entrances (20 minutes whole): starts and stops its own games
+.\tools\test-overworld.ps1 -Seed S [-Parts land,chores,event,chain,ending,board,save,openings,castle,store,finish] [-Settings 'death=safe'] [-Player bare]  # the outdoor level, its town, quests and entrances (20 minutes whole): starts and stops its own games
 .\tools\test-death.ps1 -Seed S [-Parts own,floors,castle,dying,safe,one] # an Adventure's rules of death (a minute or two a part): starts and stops its own games
 .\tools\test-floors-hd.ps1                    # the tower's proofs with Delver HD (after make-test-copy.ps1 -WithHD and run-test.ps1 -HDDev)
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
@@ -319,7 +324,8 @@ somewhere else.
   | The map (`FloorsMap`, `FloorsMapPage`) | `-Parts map` of `test-styles` (a maze, a pit, a dungeon), `test-crossover` and `test-maze-layers` |
   | Water, lava, particles | `test-water.ps1` |
   | Saving (`ThingsSave`) | `test-things.ps1 -Parts save` |
-  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `chores`, `event`, `chain`, `ending`, `board`, `save`, `openings`, `castle`, `store`: `castle` 10 minutes by itself) |
+  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `chores`, `event`, `chain`, `ending`, `board`, `save`, `openings`, `castle`, `store`, `finish`: `castle` 10 minutes by itself; `finish`, every quest's things walked to and picked up, 4) |
+  | What a quest asks for, or where it is put (`OverworldFinish`, `OverworldReach`, `OverworldBoard.spots`) | `test-overworld.ps1 -Parts finish` on several seeds, 993600 among them |
   | What a death is (`OverworldDeath`) | `test-death.ps1` |
   | The menu, the pause menu, a player's copy | `/menu`, and a player's copy as in the lessons |
 
@@ -778,6 +784,13 @@ Levels:
   space to the test game's window. In a player's copy the second mod must set `Main.instance.dev = DevServer.start(...)`, or nothing
   answers, and `DELVERFLOORS_PORT` alone may be set, to keep off the user's port.
 - A test run that ends at once without a results file did not pass, whatever its exit code: look for the file and its date.
+- That a square is open says nothing of whether it can be walked to: a fence is a thing, not a square, and the first job's apples lay
+  inside one. Ask `OverworldReach`, and prove it by walking the way it gives (`/goto?fine=1`): the flood was wrong four times before
+  the walks agreed (thin fences between two middles, solid triggers, steps taken at a square's middle and not at its edge, water).
+- A player steps up 0.35, and out of water 0.35 over its surface, though `Tile.getFloorHeight` gives water's floor 0.4 under it.
+- An item lies on the highest ground under its breadth, so one put at the foot of a bank lies up on it.
+- A walk with no frame cap keeps to its line to a hundredth of a square or sticks on a trunk's corner: `Goto` with `fine` gets back onto
+  the line first.
 - To prove a change leaves the land as it was, build `master`'s `mod` (from `git archive`) into the test copy, run both, and compare
   `/overworld`, `/quests`, `/talk`, `/board` and the picture `/land` makes.
 

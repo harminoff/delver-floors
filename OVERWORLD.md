@@ -573,7 +573,7 @@ give a reason too (the spiders take the sheep; the slimes foul the water).
 
 **The elder first.** His first words tell the story. His three lairs by the town are the first steps, each with a
 starter gift: a better weapon than they carry, a body armour, two health potions (a first wand and one potion since the
-twenty-first step). When the third is paid he
+twenty-second step). When the third is paid he
 tells the player about the board, which is shut until then (its notices hidden, a line in his hand on it), and says he
 will still have tasks. His chain goes on beside the board, each of his later quests paying an item for whatever the
 player is weakest in.
@@ -868,7 +868,7 @@ cuts the seams the next three branches fill side by side. A land made now is the
 
 ### What it is
 
-- **The kit** (gone since the twenty-first step: a new Adventure begins with nothing) (`OverworldKit`, called from `Main.install` beside `OverworldDeath.begin`). A new Adventure is begun with an
+- **The kit** (gone since the twenty-second step: a new Adventure begins with nothing) (`OverworldKit`, called from `Main.install` beside `OverworldDeath.begin`). A new Adventure is begun with an
   iron dagger in hand, leather armour and trousers worn, a lesser missile wand (20 charges), a health potion already known
   for one, and bread. The game's kit (`player.dat`) has a wand, a potion and a food by its dice: the wand is taken, whatever
   it is, and the potion and the food are left. A player the game made bare (a slot whose tutorial was never seen: nothing
@@ -949,9 +949,10 @@ The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five sma
 - **The log**: a gathered thing (`OverworldBoard.LYING`, third in the list), a stack in the pack, lying as the game's own
   log model where the tree stood. No notice of the board asks for it.
 - **The pond** (`pond`): a pool a few squares across in a free corner of the town's level ground, a little below its banks,
-  with a lair of three slimes at level 1, `dfo-lair-pond-at-X-Y-the_pond`.
+  with a lair of three slimes at level 1, `dfo-lair-pond-at-X-Y-the_pond`. (Where no corner had room there was no pond and no
+  job: from the twenty-first step it is then dug outside the town.)
 - **The five jobs**, put before the chain by `OverworldQuests.begin` (`OverworldWood.chores`; what they pay was changed in the
-  twenty-first step, which has the table as it is now):
+  twenty-second step, which has the table as it is now):
 
   | # | Job | Kind | Pays |
   |---|---|---|---|
@@ -963,6 +964,7 @@ The story's second branch, `feat/adventure-chores` (`STORY.md`, act 1): five sma
 
   Gathered things are handed over as they are paid for. A parcel lost is given again on asking, apples and logs run short
   are topped up (new apples lie, a felled wood is no dead end), and with no hermit in the land the parcel's job is let go.
+  Where the apples lay was put right in the twenty-first step: by squares alone some could not be got to.
 - **A visit** is a new kind of quest: within 5 squares of the place, outdoors (`OverworldQuestWatch.reached`).
 - **The elder** opens with a quiet town, says at the first talk that the fire is where the player will wake (only in a land
   with fires), and calls `OverworldStory.choresDone` once, when the fifth is paid. It begins the day the ground splits (the sixteenth step).
@@ -1300,7 +1302,7 @@ to a bigger pack. Both are here now, in `OverworldStore`.
   are seen off and the elder has told of the day, he does: "There was not a lock in the town worth the name." Without the gold he says
   what it costs; with it, his words come in a window with two buttons, so that talking to him never takes gold by itself.
   **The price**: chosen when a new player had 40 gold: with the five jobs' 55 that was 95 as the ground splits, and two of the elder's next
-  tasks (11 to 13 each) made it up. Since the twenty-first step there is no gold to begin with, so it takes about five.
+  tasks (11 to 13 each) made it up. Since the twenty-second step there is no gold to begin with, so it takes about five.
 - **Where**: beside the town's fire, or by the elder in One Life, which has none. The spot is found as the land is made
   (`build`): off the streets, clear of everything standing, and only where the smith and the box shut no ground off.
 - **What it looks like**: the game's crate with the iron-bound plate of its floor traps on four sides and for a lid. They are plain
@@ -1407,14 +1409,14 @@ first room inside; the way out. From no side is there open ground to see inside 
 On the same branch. The user: "for this castle, we start at the top and go down, like a dungeon. But a castle goes up, can we reverse it so
 it's like we go up it four floors and back down?"
 
-- **The castle behind the gate is gone up** (`Settings.rises`, set in `Overworld.behind`): in on the lowest floor, up a corner tower at a time
+- **The castle behind the gate is gone up**: in on the lowest floor, up a corner tower at a time
   through the Gatehouse, the Garrison and the Great Hall to the Lord's Chambers, and down again to the way out. More of the dead on each
   floor up, and no casters on the first, as before. `CASTLE.md` has how it is laid.
 - **The lord's hall** is a room of its own in place of the crypt's: raised, carpeted, a seat against a wall, braziers and paintings.
 - **A short way down**: his floor has a gallery over the great hall, which can be jumped from.
 - **The words** say up and top: the elder's, the quest log's, the story's page and the message on going in. The map counts floors from the gate,
   and no longer marks or lists an orb, which this castle never had. The log's "Deepest floor" doesn't count the castle's floors.
-- **A castle gone into before this keeps the way it was made**, going down, though the words now say up.
+- **A castle gone into before this is not kept as it was**: its floors still go down, but the map names them the other way about.
 
 | | What was seen |
 |---|---|
@@ -1423,11 +1425,81 @@ it's like we go up it four floors and back down?"
 | `test-overworld.ps1 -Seed 9 -Parts ending` | Passed: in on floor 1, the lord (level 14, 122 life) on floor 4, 66 monsters in all, saved and loaded inside, the ending |
 | `test-death.ps1 -Seed 9 -Parts castle` | Passed: fallen at the top, woken at the gate, the dead back, then not back once he is slain |
 
-**Weak, or not tried**: nobody has played it. All four floors have the dungeon's looks now, where the cisterns and the crypts each had their own.
+**Weak, or not tried**: nobody has played it. All four floors have the dungeon's looks now, where two of the storeys before had their own.
 There are no windows, so nothing inside shows how high one is. The `castle` part (the gate walked into) was not run again, as nothing outdoors
-but words changed. The Custom Game window's castle still goes down.
+but words changed. (The Custom Game window's castle went up later the same day: `CASTLE.md`.)
 
-## Nothing to begin with (2026-12-22, twenty-first step)
+## Every quest can be finished (2026-12-22, twenty-first step)
+
+Branch `fix/adventure-quests-finishable`. The user: "First quest was to collect 5 apples, however, I could only find 4. We need to make sure that
+the quest and what it needs is in line and can be completed."
+
+### What had happened
+
+In the user's own game (seed 993600) seven apples had been laid, and four were picked up. The other three lay at the top of the bank on the
+town's own ground behind the farm: two outside its fence in tufts of grass, one inside it, where the fence has no gate. The "wood" was a bare
+hillside with not a tree near its middle. A place was good enough if its square was open, and the elder counted all three as still to be
+found, so he never laid more.
+
+### What it is
+
+- **Where one can walk to** (`OverworldReach`): a flood from the elder over half squares, round every solid thing, up no more than a body
+  steps, there and back; 10 to 60 ms. What a quest puts down is put only where it gets to: apples, logs, skulls, what a lair's beasts leave,
+  the lairs themselves, a keepsake or a lost one in the game's own dungeon.
+- **The apples** (`OverworldBoard.spots`): one under each tree first, 1 to 1.8 squares from the trunk, clear of grass and stones, off the
+  steep, never on the town's ground, and three over the number. The wood is chosen by its real trees, and given more up to eleven
+  (`OverworldWood.apples`). The board's apples and skulls are laid the same way.
+- **How far off** (`OverworldFinish.hint`): the task on screen ends "The nearest is 12 steps off, to your left." within 24 squares of a
+  thing asked for, 40 of a beast.
+- **What went wrong is put right** (`OverworldFinish`): every 20 seconds, what lies where nobody can walk is brought to where they can, and
+  what is short (eaten, sold, left at a death) is made up. Asked again, the elder and the board have more laid, somewhere else. A beast
+  out of reach or over 30 squares off goes back to its lair; one gone without being slain counts. A keepsake that is nowhere is back in its
+  place. The board's parcel is given again as the elder's was.
+- **The pond** is dug outside the town where no corner of it has level ground (`OverworldWood.pondWest`): the land had no slimes, and so no job.
+- **Requests**: `/finishable` (what every quest in the land asks for, and whether it can be got to), with ways to put things out of reach or
+  lose them; `/goto?fine=1`, the flood's own way walked.
+
+### What else was found wanting, quest by quest
+
+| Quest | What was wrong |
+|---|---|
+| Apples | Above |
+| Logs | Nothing: every tree of the lot is walked to, and a log is laid where there are none left |
+| The parcel, the board's deliver | The board's, lost, was never given again |
+| The pond's slimes | No pond in some lands (seed 993600, once the castle's hill had lifted a corner of the town) |
+| The hill | Nothing |
+| A clear | On seed 4 a lair by the river under a crag, up a bank no body climbs: nobody could have cleared it. A beast that strayed or vanished could not be made up |
+| A gather from a lair | What a beast left could lie where it died, in the river or on a crag |
+| A gather from a ground | As the apples; some "woods" had no trees |
+| A kill, a slay, a deep | Monsters put in to make up a kill could stand behind a locked door or furniture |
+| A fetch, a rescue | In the game's own dungeon, put at the farthest square whatever stood in the way: behind a locked door, or down a drop with no way back up. A keepsake lost for good (left at a second death) ended the chain |
+
+### What was found
+
+One PC, without Delver HD, four games at once, so no frame rate here counts.
+
+| | What was seen |
+|---|---|
+| `test-overworld.ps1 -Parts finish`, 24 lands (seeds 1 to 14, 47, 100, 555, 2024, 4242, 31337, 77777, 123456, 959700, 993600) | Passed on all, no exceptions. In each: five apples walked to and picked up by the game's own use, with the rest put out of reach half way and brought back, and the elder asked again; paid. The woodlot, pond, hermit, hill, three lairs and a notice's apples or skulls walked to. Beasts put out of reach sent home, one gone counted. A lair's trophies and the hermit's parcel lost and had again. Each of the four places by the town gone into: its bottom, its orb's place walked to and back, its keepsake lost and there again. The first sweep failed on half of the lands, on the faults in the table above and on the flood's own |
+| The game's own dungeon alone, in 56 new lands | The keepsake walked to there and back in all, 13 to 209 squares in. Before the last mending one in five was not |
+| `-Parts chores,event,chain`, seeds 9, 1 and 993600 | Passed. On 993600 the river lies before the maze's mouth, so the test goes there from the town now |
+| `-Parts board` and `store`, seeds 9 and 1; `openings` on 9; `land` on 993600; `test-death.ps1 -Parts own` on 9 | Passed. Five apples would not go into the strongbox on seed 9: a thing come to rest at a speed of minus nothing read back as nothing, and was refused. Mended |
+| The pictures of the apples, all of those lands | Apples plainly seen under the trees on nearly all from where the test stands; on three or four a rock, a bush or a trunk stands in front, and the words on screen say how far and which way |
+
+Found on the way, and now in the test: the flood was wrong several times where the walk was not. A fence thinner than half a square lay between two
+of its middles; the elder's own trigger is solid; a small stone on a slope can be stepped on from above and not from below; the shoulders of the
+dungeon's arches hang low and are gone under all the same. Each was found by walking.
+
+### What is weak, or was not tried
+
+- **Nobody has played it.** The words for how far off are new on the screen, and may be more help than is wanted.
+- **In the game's own dungeon** the ways are reckoned by the flood, not walked by the test. Where a drop by the door has no way back up, the
+  keepsake is on the near side of it, 13 to 20 squares in; what the game itself put below stays there.
+- **A kill's beasts** in such a place are counted wherever they stand on the first visit; come back, and those out of reach are made up.
+- **The far places** that open later are seen to by the same code, but only the four by the town are gone into by the test.
+- **Not tried**: a player's copy, Delver HD, other mods' monsters, a controller.
+
+## Nothing to begin with (2026-12-22, twenty-second step)
 
 On `feat/adventure-bare-start`. The user, after playing it: "Have the player start with either nothing or something very basic, they need to
 earn their way and weapons etc through gameplay."
@@ -1487,6 +1559,7 @@ Runs, without exceptions, every picture looked at:
 | The first three lairs fought with what was earned (`/spar`, rested before each), seeds 9 and 1 | None lost. Spiders: four for 12 life and two potions (three since), three for 7. Slimes 1 and 5, with a buckler. Worms 3, and 0 with two of the four out of reach |
 | `-Parts chain`, seeds 9 and 1; the rewards' sweep | Passed: all eleven quests; 94 made-up rewards, none against the rule. A buckler, a skullcap, then a lesser missile wand (9) or ice wand (1) with a potion |
 | `-Parts store`, seed 9; `test-death.ps1 -Parts own,dying,safe`, seed 9 | Passed |
+| With the twenty-first step merged in: `-Parts chores,event`, seed 993600 | Passed. The dagger thrown away with the logs in hand was lent again, once. The slimes at that land's mended pond: 3 of 3 for 3 life. The looters: 3 of 3 for 4, no potion drunk |
 | A Custom Game (a maze) | Starts as the game has it: 40 gold, level 2 and 12 health in a slot never played in |
 
 Two runs stopped for the PC and not the mod: other threads' games were up, and `/paths` (which times the game's own slow path finding, 65 seconds here
@@ -1500,4 +1573,5 @@ looters' bodies, killed by request from 50 squares off and counted as living: th
   further on can still have four.
 - **The strongbox** (110 gold) is about three of the elder's tasks later than it was, with no 40 gold to begin with. Its price was left alone.
 - **A few monsters hang back** behind houses or up a slope and never come to a fighter who only walks straight at them: such fights were counted by those that came.
-- **Not tried**: the parts `ending`, `openings`, `castle` and `save`, any seed but 9 and 1, a player's copy, Delver HD, a controller.
+- **Not tried**: the parts `ending`, `openings`, `castle`, `save` and `finish`, any seed but 9, 1 and 993600, the slimes fought at a pond dug outside
+  the town, a player's copy, Delver HD, a controller.

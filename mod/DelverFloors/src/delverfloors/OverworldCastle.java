@@ -46,7 +46,7 @@ import java.util.Locale;
  * to rubble, with the edge of the hall behind (never low enough to climb). With the fourth, the rock that fills the gate
  * is taken away and the game's warp is put under its arch, to a castle of ours (Overworld.behind).
  *
- * Behind the gate is a castle of FLOORS small floors, gone up from it (Settings.rises), whose people are the game's dead
+ * Behind the gate is a castle of FLOORS small floors, gone up from it, whose people are the game's dead
  * (Settings.dead), and at the top of it its lord (lord): the game's one boss, with twice his life, and four of his dead about him. No orb is kept there
  * (arrived). With him slain and the story ended the castle is the town's (ours): fires burn on its towers where the wards
  * were, and some of the town's folk are camped on the flat ground before its gate, round the fire that has burned there

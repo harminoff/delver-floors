@@ -196,6 +196,8 @@ public final class Main implements Runnable {
         OverworldDeath.everyFrame(this, game);
         // The elder's task in hand, watched in the place it names, ours or the game's own (OverworldQuestWatch).
         OverworldQuestWatch.everyFrame(this, game);
+        // What the tasks in hand ask for kept where it can be had (OverworldFinish).
+        OverworldFinish.everyFrame(this, game);
         // The quest log's key, and the places and floors reached (OverworldLog).
         OverworldLog.everyFrame(this, game);
         if (game != null && game.level != gamesOwn) gamesOwn = null;

@@ -1,15 +1,16 @@
 # The castle
 
-A style of Custom Game, **The Castle** (`Settings.CASTLE`, `DELVERFLOORS_LEVEL=castle`), as it stands on 2026-12-21: a
-keep sunk in the ground, gone into at the top, packed with rooms that share their walls and open straight into each
+A style of Custom Game, **The Castle** (`Settings.CASTLE`, `DELVERFLOORS_LEVEL=castle`), as it stands on 2026-12-22: a
+keep gone into at its gate, on the ground, and gone up, packed with rooms that share their walls and open straight into each
 other. There are no passages. The idea came from *Claustrophobia: The Downward Struggle*. This is the one place to
 start from: what it is, how to run it, the code, what is proved and what is weak.
 
 ## What it is
 
-- **Storeys with a use.** Each floor is a storey of the castle, and its rooms are the ones that storey would have, down
-  from the daylight to the dead: the Gatehouse, the Great Hall, the Lord's Chambers, the Garrison, the Cellars, the
-  Cisterns, the Dungeons, the Crypts. With fewer than 8 floors some are left out, always keeping the last (and the first, from 2 floors); with more,
+- **Storeys with a use.** Each floor is a storey of the castle, and its rooms are the ones that storey would have, up
+  from the gate: the Gatehouse, the Storerooms, the Garrison, the Baths (the sewer's looks), the Prison, the Great Hall, the
+  Chapel (the ruins' looks, with its tombs), the Lord's Chambers. With 4 floors it is the Gatehouse, the Garrison, the Great Hall
+  and the Lord's Chambers. With fewer than 8 floors some are left out, always keeping the last (and the first, from 2 floors); with more,
   some last two floors (`CastlePlan.STOREYS`, `storeyOf`). The map names the storey at the top of its page.
 - **Rooms in suites.** A kitchen has its pantry beside it, a lord's bedchamber its wardrobe and privy, a guardroom its
   cells. A room that only serves another has one door and is never on the way anywhere.
@@ -19,16 +20,18 @@ start from: what it is, how to run it, the code, what is proved and what is weak
   whatever the storey's theme has. Each is 17 squares a side with a ring of wall round it and its ways in at the middle of
   its sides, so in the castle that ring *is* the wall it shares with its neighbours, with one of the castle's doors where a
   way in was. They bring their own shapes, heights, water, props, lights and monsters.
-- **Towers at the corners.** A stair winds down inside one of them from each floor to the next, round a solid middle, never
-  in the tower the last one came down, so every floor has to be crossed.
+- **Towers at the corners.** A stair winds up inside one of them from each floor to the next, round a solid middle, never
+  in the tower the last one came up, so every floor has to be crossed.
 - **A landing at each stair**: a room as big as one of the game's, bent round the stair's tower, with a row of pillars down
   the middle of each arm and tables or goods between them.
 - **Halls two floors high**: a hole in the upper floor with a gallery round it, looked down into (and jumped into) from
   above.
 - **Doorways**: open, arched (two squares wide), with a door, or hidden: a door that looks like the wall, with the game's
   secret marker behind it. Behind one is a closet with something to find.
-- The goal is the other styles': the orb and its boss on the last floor, the door by the start, and the undead after the
-  player while they carry it.
+- The goal is the other styles', the other way up: the orb and its boss at the top, in the lord's hall (`lordhall`: carpeted, raised, a
+  seat against a wall), the door by the start on the lowest floor, and the undead after the player while they carry it down. New ones
+  come on the player's floor or the two below, ahead of them (`Ways.OfCastle.chaserFloor`), and those left above come down after them.
+  With tall halls, the lord's floor has a gallery over the one below, which can be jumped from.
 
 | | |
 |---|---|
@@ -44,8 +47,8 @@ start from: what it is, how to run it, the code, what is proved and what is weak
 
 From the settings alone, with nothing of the game's in it, so that the level, the chasers' ways, the map and a loaded
 save each make it again, and it can be swept outside the game. **Changing how it is laid changes castles already saved**,
-so a new way needs a number of its own: `Settings.castle` is 3. The first two ways (1, with none of the game's rooms, and
-2, with about a third of each floor) are gone, and a castle saved with one is not kept as it was.
+so a new way needs a number of its own: `Settings.castle` is 4. The first two ways (1, with none of the game's rooms, and
+2, with about a third of each floor) are gone, and so is 3, gone down from its gate at the top; a castle saved with one is not kept as it was.
 
 A floor is 3, 4 or 5 places a side, each of 15 squares, which with the wall round it is one of the
 game's rooms exactly. A stair's tower stands in a corner place, whose landing is bent round it (`landing`); a hall two floors
@@ -104,11 +107,22 @@ java -cp <the compiled mod> delverfloors.CastlePlan map 9 8 4           # one pl
 | `Castle.java` | The level built from it: walls a face at a time, doors, lights shared by two floors, the orb, boss and door; each floor finished as the maze's are. |
 | `CastleSets.java` | The rooms' walls, floors and furniture: the maze's sets where a castle has the same, and its own. |
 | `CastleRooms.java` | The game's hand-made rooms chosen for the plan's places and made to fit (with `MazePieces`' and `MazeLayersBuild`'s steps). `/gamerooms?theme=DUNGEON&map=1` lists what the game has. |
-| `Ways.OfCastle` | The way chasers are led up the stairs. |
+| `Ways.OfCastle` | The way chasers are led up and down the stairs, and which floors they come on. |
 
 ## What is proved
 
-Some of it was proved on castles laid the second way, which is gone; it says where:
+**Gone up** (`Settings.castle` 4, 2026-12-22):
+
+- **Plans**: 415 swept, of 1 to 16 floors, every size, and few, normal and many of the game's rooms: none failed, every room joined. The
+  story's castle (4 floors) is laid as it was before the others were turned: 4 seeds drawn before and after, the same.
+- **The walk to the orb and back, and to every square of its own rooms**: seeds 9 and 47 (8 floors), 2 (1 floor), 14 (ruins looks), 21 (16
+  floors), 33 (sewer looks, large, few of the game's rooms) and the story's on seed 9.
+- **The stairs and the halls**: seed 9, all 7 stairs both ways and 3 halls, no crossing seen. **The map**: seeds 9 and 47.
+- **The escape**: seeds 9 and 47: the boss and orb at the top, the first undead on the player's floor or the two below, chasers coming down the
+  stair after the player (8 of 8) and climbing it to them (7 of 8: a skeleton mage on seed 9 stayed at the stair's foot for a minute and a
+  half, and why was not looked into), a save mid-escape, and the win. The chase was tried at the top stair only, not over a whole way out.
+
+**Gone down**, the ways before, which are gone (some of it on the second way; it says where):
 
 - **Plans**: 336 swept, of 1 to 16 floors, every size, and few, normal and many of the game's rooms: none failed, every room of
   every floor joined.
@@ -129,7 +143,7 @@ Some of it was proved on castles laid the second way, which is gone; it says whe
 ## What is weak
 
 - **Hardly played.** The user liked the first version, but found its rooms boxy, which the game's rooms are for, and asked for
-  more of them after the second. The third, as it is now, has not been played yet.
+  more of them after the second. Gone up, as it is now, it has not been played yet.
 - **The game's rooms repeat.** It has about 78 of its dungeon, 32 of its sewer, 17 of its cave and 15 of its ruins, and a castle of 8
   medium floors has 100 places, so one all of sewer, cave or ruins looks shows each several times, turned otherwise.
 - The floors are a grid of squares, plain to see on the map.
@@ -140,7 +154,7 @@ Some of it was proved on castles laid the second way, which is gone; it says whe
   more furniture than a maze.
 - A flame flickering, or the orb's glow, lights only its own floor's props, as in every style. In a hall two floors high
   that can be seen as a small change on props across the crossing.
-- No roof or battlements: it starts under the ground.
+- No roof, battlements or windows: nothing inside shows how high one is.
 - It was not tried with Delver HD or in co-op.
 
 ## In an Adventure
@@ -150,15 +164,13 @@ seventeenth and twentieth steps): 4 floors of size 3, about 930 to 1,220 squares
 `Settings.dead`: the game's undead in place of its other monsters, 9 on the first floor and 2 more on each after it (`Castle.theDead`).
 There is no orb; its boss is the castle's lord.
 
-**It is gone up** (`Settings.rises`, 2026-12-22): the start and the way out are on the lowest floor, and the lord's hall, where the orb
-would be, on the highest. The storeys are those of a castle standing on the ground (`CastlePlan.RISING`): the Gatehouse, the Garrison, the
-Great Hall, the Lord's Chambers, all of the dungeon's looks. The floors are laid in the map as ever, floor A the highest, so crossing,
-drawing and the chasers' ways are the same; only the order the plan is made in is turned (`start`, `end`, `before`, a floor's way `on`).
-The lord's floor has a gallery over the great hall, which can be jumped down into on the way out, and his hall (`lordhall`) is carpeted, with a
-seat against a wall. The map counts floors from the gate. A castle that goes down is laid exactly as before. It isn't in the Custom Game
-window: there the orb would be at the top, and the chase has only been tried with the player climbing.
+**Up, not down** (2026-12-22): the user asked for the story's castle to be gone up, "a castle goes up", and then for every castle. The
+floors are laid in the map as ever, floor A the highest, so crossing, drawing and the chasers' ways are the same; the player starts on
+the last floor and the orb is on the first (`CastlePlan.start`, `end`, `before`), and the storeys were put in the order they are climbed
+through, four of them under other names (the Cellars, Cisterns, Dungeons and Crypts were made to be under the ground). The map counts
+floors from the gate.
 
 ```
-.\tools\test-styles.ps1 -Level castle -Seed 9 -Floors 4 -Settings 'size=3;dead=true;rises=true;chase=0' -Parts goal,stairs,map
-java -cp <the compiled mod> delverfloors.CastlePlan map 9 4 3 1 1 2 up
+.\tools\test-styles.ps1 -Level castle -Seed 9 -Floors 4 -Settings 'size=3;dead=true;chase=0' -Parts goal,stairs,map
+java -cp <the compiled mod> delverfloors.CastlePlan map 9 4 3 1 1 2
 ```

@@ -2,7 +2,7 @@
 
 What the story of an Adventure is, and how it is built. It was a plan first (2026-12-21), written after a first play in
 which the elder's first quest was to kill bats and the only wand in the pack was a greater fire wand; all of the plan is
-built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to twenty-first steps. Nobody has
+built. What was found while building it, with the figures, is in `OVERWORLD.md`, thirteenth to twenty-second steps. Nobody has
 played it from start to end yet.
 
 ## The story

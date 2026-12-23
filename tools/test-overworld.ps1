@@ -50,6 +50,12 @@
 #             were, the arrows to those already carried; the elder's apples and his parcel locked away (not counted, none
 #             given twice) and taken out; the pack's places, one as the elder has told of the day and one for each place
 #             laid to rest; the story ended, and the strongbox before the castle's gate with the same things in it
+#   finish    whether every quest can be finished (OverworldFinish), in a game of its own from a new save, and quick (3 to 4
+#             minutes), to be run over many seeds: what each quest of the elder's and the board's asks for, every lair, ground
+#             and mouth, reckoned to be there and walked to, in the quiet and after the day; each apple walked to and picked
+#             up; the pond, the woodlot, the hermit, the hill and three lairs walked to; then things gone wrong and put
+#             right: apples out of reach, asked for again, beasts astray and gone unseen, trophies, a notice's parcel lost;
+#             and in each place by the town its bottom reached, its keepsake walked to, and put there again once lost
 #
 # (The day comes with the last of the first jobs, and the chain after it: run without the part "chores", "event" and "chain"
 # do the jobs in short first.)
@@ -76,7 +82,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
-$known = 'land', 'chores', 'event', 'chain', 'ending', 'board', 'save', 'openings', 'castle', 'store'
+$known = 'land', 'chores', 'event', 'chain', 'ending', 'board', 'save', 'openings', 'castle', 'store', 'finish'
 # (A list arrives as one string, with commas from powershell -File and with spaces from a prompt: split here.)
 $want = @($Parts -split '[,\s]+' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
 foreach ($p in $want) { if ($p -notin $known) { throw "no such part: $p (the parts are $($known -join ', '))" } }
@@ -698,6 +704,10 @@ try {
         # test's walk waits, and goes on once out again).
         $foot = $n -eq 1
         if ($foot) {
+            # From the town by the way there is (a river can lie 7 squares before a mouth), then straight in.
+            $e = (Ask '/quests').elder
+            Ask "/place?floor=A&x=$($e[0])&y=$($e[1] + 4)&bearing=270&pitch=0" | Out-Null
+            Ask "/goto?x=$($m.at[0] + 0.5)&y=$($m.at[1] + 2)&speed=0.08&seconds=100&fine=1" | Out-Null
             Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=5' | Out-Null
             $foot = -not (Ask '/overworld').outdoors
             if (-not $foot) { $fail += "$($m.name) was not gone into on foot" }
@@ -1648,6 +1658,215 @@ try {
     Say ($c.castle -and $c.parts -eq 12 -and (Same-Things $c.stored $kept) -and $c.places -eq $places + 5) "after the ending, saved and started again: $($s.after)"
 } finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
 }   # store
+if (Want 'finish') {
+if (Test-Path $slotDir) { Remove-Item -Recurse -Force $slotDir }
+$z = [ordered]@{ walks = @() }
+$r.finish = $z
+function Say($ok, $said) { if (-not $ok) { $script:fail += "finish: $said" } }
+# Everything the land's quests ask for, there and walked to.
+function Sound($when) {
+    $f = Ask '/finishable'
+    $bad = @($f.checks | Where-Object { -not $_.ok } | ForEach-Object { "$($_.what) $($_.key): $($_.said)" })
+    Say ($bad.Count -eq 0 -and $f.checks.Count -gt 20) "${when}: $($bad -join '; ') ($($f.checks.Count) looked at)"
+    $z.$when = "$($f.checks.Count) looked at, $($bad.Count) that can't be finished"
+    $f
+}
+# What lies of a gather in hand: walked to, off the town's ground, in nothing, and under a tree if it grows on one.
+function Lying($f, $least, $trees, $when) {
+    $l = @($f.lying)
+    $bad = @($l | Where-Object { -not $_.walked -or $_.fromTown -lt 15 -or $_.covered -lt 0.28 -or ($trees -and $_.trunk -gt 2.6) })
+    Say ($l.Count -ge $least -and $bad.Count -eq 0) "${when}: $($l.Count) lie there, for $least; badly: $($bad | ConvertTo-Json -Compress)"
+    "$($l.Count) lying, $($bad.Count) badly; the nearest two $(Closest $l) apart"
+}
+function Closest($l) {
+    $best = 999.0
+    for ($i = 0; $i -lt $l.Count; $i++) { for ($j = 0; $j -lt $i; $j++) { $best = [Math]::Min($best, [Math]::Sqrt([Math]::Pow($l[$i].at[0] - $l[$j].at[0], 2) + [Math]::Pow($l[$i].at[1] - $l[$j].at[1], 2))) } }
+    [Math]::Round($best, 1)
+}
+function Go($what, $x, $y, $near = 1.2) {
+    for ($try = 0; $try -lt 3; $try++) {
+        $g = Ask "/goto?x=$x&y=$y&speed=0.08&seconds=100&fine=1"
+        Clear-Screens
+        $p = (Ask '/chores').player
+        if ($g.arrived -or $g.error -ne 'out of time') { break }
+    }
+    $off = [Math]::Sqrt([Math]::Pow($p[0] - $x, 2) + [Math]::Pow($p[1] - $y, 2))
+    $z.walks += "$what $(if ($off -le $near) { 'reached' } else { "NOT reached, $([Math]::Round($off, 1)) off: $($g.error)" })"
+    Say ($off -le $near) "$what could not be walked to, $([Math]::Round($off, 1)) off: $($g.error)"
+}
+# (The walk is the one the reckoning itself found, by half squares: a way it is wrong about is a walk that sticks.)
+# The nearest thing lying walked to on foot and picked up by the game's own use of it.
+function Pick-Nearest($what) {
+    $f = Ask '/finishable'
+    $p = (Ask '/chores').player
+    $a = $f.lying | Sort-Object { [Math]::Sqrt([Math]::Pow($_.at[0] - $p[0], 2) + [Math]::Pow($_.at[1] - $p[1], 2)) } | Select-Object -First 1
+    if (-not $a) { Say $false "no more $what lie anywhere"; return }
+    Go $what $a.at[0] $a.at[1] 1.0
+    Start-Sleep -Milliseconds 500
+    $u = Ask '/chores?pick=1'
+    Say ($u.picked -ge 1) "$what at ($($a.at -join ', ')) was walked to and could not be picked up"
+    Start-Sleep -Milliseconds 300
+}
+function By-Elder { Ask "/place?floor=A&x=$($town[0] + 0.5)&y=$($town[1] + 6.5)&bearing=270&pitch=0" | Out-Null }
+try {
+    Start-Game
+    Wait-Fade
+    $town = (Ask '/overworld').town
+    # The quiet: five jobs in every land, and all that is asked for there.
+    $c = Ask '/chores'
+    $z.jobs = @($c.chores | ForEach-Object { "$($_.type) $($_.need) $($_.what)" }) -join ', '
+    Say ((@($c.chores).type -join ',') -eq 'gather,gather,deliver,clear,visit') "the first jobs are $($z.jobs)"
+    Sound 'the quiet land' | Out-Null
+    # The apples: asked for, two walked to and picked; the rest put out of reach, and brought back; asked for again; all paid.
+    $z.asked = (Ask '/talk').said
+    $f = Ask '/finishable'
+    $z.applesAsked = Lying $f 8 $true 'the apples asked for'
+    $l = $f.lying[0].at
+    Ask '/questtrack?ui=1' | Out-Null
+    Ask "/place?floor=A&x=$($c.apples[0] + 0.5 + 9 * [Math]::Sign($town[0] - $c.apples[0]))&y=$($c.apples[1] + 0.5)&bearing=$(if ($town[0] -gt $c.apples[0]) { 180 } else { 0 })&pitch=-6" | Out-Null
+    Ask "/shot?name=ow$Seed-finish-apples&frames=90" | Out-Null
+    $z.onScreen = (Ask '/questtrack').lines
+    Say ("$($z.onScreen)" -match 'The nearest is') "nothing on screen of the nearest apple: $($z.onScreen -join ' / ')"
+    Ask '/questtrack?ui=0' | Out-Null
+    By-Elder
+    Pick-Nearest 'an apple'
+    Pick-Nearest 'an apple'
+    $f = Ask '/finishable?lift=apple'
+    $z.applesLifted = "$($f.'dfo-quest'.outOfReach) out of reach, $($f.'dfo-quest'.lying) not"
+    Say ($f.'dfo-quest'.outOfReach -ge 6) "the apples were not put out of reach: $($z.applesLifted)"
+    $f = Ask '/finishable?look=1'
+    $z.applesBack = "$($f.'dfo-quest'.lying) within reach, $($f.'dfo-quest'.outOfReach) not"
+    Say ($f.'dfo-quest'.lying -ge 3 -and $f.'dfo-quest'.outOfReach -eq 0) "the apples were not brought back within reach: $($z.applesBack)"
+    By-Elder
+    $t = Ask '/talk'
+    $z.askedAgain = $t.said
+    Say ($t.said -match 'more have come down' -and $t.held.count -eq 2) "asked again, the elder said: $($t.said)"
+    $z.applesAgain = Lying (Ask '/finishable') 6 $true 'the apples laid again'
+    foreach ($i in 1..3) { Pick-Nearest 'an apple' }
+    $q = (Ask '/quests').held
+    Say ($q.done) "$($q.count) of 5 apples counted"
+    By-Elder
+    Say ((Ask '/talk').paid -gt 0) 'the five apples were not paid for'
+    # The rest of the first jobs' places, on foot from the town.
+    Ask '/monsters?on=0' | Out-Null
+    Go 'the woodlot' ($c.woodlot[0] + 0.5) ($c.woodlot[1] + 5.5) 2
+    Go 'the pond' ($c.pond[0] + 0.5) ($c.pond[1] + 3.5) 2
+    $h = (Ask '/board').hermit
+    if ($h) { Go 'the hermit' ([double]$h.at[0] + 1) ([double]$h.at[1] + 1.5) 2.2 }
+    By-Elder
+    Go 'the hill' $c.hill[0] ($c.hill[1] + 3) 4
+    Ask '/monsters?on=1' | Out-Null
+    # The day the ground splits, by hand.
+    Ask '/story?event=2' | Out-Null
+    for ($i = 0; $i -lt 30 -and (Ask '/keep').rising; $i++) { Start-Sleep -Milliseconds 500 }
+    Ask '/story?looters=kill' | Out-Null
+    Clear-Screens
+    Sound 'after the day' | Out-Null
+    $w = Ask '/overworld'
+    $lairs = @($w.beasts.lairs | Where-Object { $_.id -notlike 'dfo-lair-pond*' })
+    Ask '/monsters?on=0' | Out-Null
+    By-Elder
+    foreach ($a in $lairs | Select-Object -First 3) { $p = $a.id -split '-'; Go "the lair $($a.kind)" ([int]$p[4] + 0.5) ([int]$p[5] + 0.5) 3.5 }
+    Ask '/monsters?on=1' | Out-Null
+    # A clear: its beasts where nobody can get at them brought back, one gone unseen counted, the rest killed.
+    By-Elder
+    $a = $lairs[0]
+    Ask "/finishable?hold=clear&key=$([uri]::EscapeDataString($a.id))&need=$($a.alive)&what=DUNGEON:$($a.kind)" | Out-Null
+    Start-Sleep 1
+    $f = Ask '/finishable?astray=1'
+    $s1 = @($f.checks | Where-Object { $_.what -eq 'lair' -and $_.key -eq $a.id })[0]
+    $f = Ask '/finishable?look=1'
+    $s2 = @($f.checks | Where-Object { $_.what -eq 'lair' -and $_.key -eq $a.id })[0]
+    Ask '/finishable?vanish=1' | Out-Null
+    Start-Sleep 6
+    $n = (Ask '/quests').held.count
+    $k = Ask "/questkill?n=$($a.alive)"
+    $z.clear = "$($s1.said); then $($s2.said), $($f.sentHome) sent home; one gone: $n counted; $($k.count) of $($a.alive) in the end"
+    Say (-not $s1.ok -and $s2.ok -and $f.sentHome -ge $a.alive - 1 -and $n -eq 1 -and $k.held.done) "a clear: $($z.clear)"
+    Clear-Screens
+    # The board: a trophy put out of reach, all of them lost once; a parcel lost; a ground's things asked for again.
+    $z.lair = (Ask '/finishable?post=lair').posted
+    $t = Ask '/boardtake?n=0'
+    Start-Sleep 2
+    Ask '/questkill?kind=job&n=20' | Out-Null
+    Start-Sleep 1
+    Clear-Screens
+    By-Elder
+    $what = $t.held.what
+    $f = Ask "/finishable?lift=$([uri]::EscapeDataString("$what".ToLower()))"
+    $out1 = $f.'dfo-job'.outOfReach
+    $f = Ask '/finishable?look=1'
+    $z.trophies = "$($f.'dfo-job'.lying) $what lying for $($t.held.need), $out1 put out of reach, $($f.'dfo-job'.outOfReach) still"
+    Say ($out1 -ge $t.held.need -and $f.'dfo-job'.outOfReach -eq 0 -and $f.'dfo-job'.lying -ge $t.held.need) "the trophies: $($z.trophies)"
+    Ask '/questgather' | Out-Null
+    Ask '/finishable?lose=1' | Out-Null
+    Start-Sleep 1
+    $t2 = Ask '/boardtake?n=0'
+    $f = Ask '/finishable'
+    $z.trophiesLost = "$($t2.said) $($f.'dfo-job'.yield) beasts there, for $($t.held.need)"
+    Say ($f.'dfo-job'.yield + $f.'dfo-job'.lying -ge $t.held.need) "trophies lost, and none to be had: $($z.trophiesLost)"
+    Clear-Screens
+    if ($h) {
+        $z.parcel = (Ask '/finishable?post=deliver').posted
+        $t = Ask '/boardtake?n=0'
+        $one = (Ask '/finishable?lose=1').lost
+        $t2 = Ask '/boardtake?n=0'
+        $z.parcelLost = $t2.said
+        Say ($one -eq 1 -and $t2.said -match 'another' -and @(Pack | Where-Object { $_ -eq $t.held.what }).Count -eq 1) "a notice's parcel lost: $($t2.said)"
+    }
+    $z.ground = (Ask '/finishable?post=ground').posted
+    $t = Ask '/boardtake?n=0'
+    $f = Ask '/finishable'
+    $z.groundLying = Lying $f ($t.held.need + 3) ($t.held.what -eq 'Wild Apple') "the notice's $($t.held.what)"
+    Ask '/monsters?on=0' | Out-Null
+    $at = @($f.lying)[0].at
+    Go "one of the notice's $($t.held.what)" $at[0] $at[1] 1.0
+    Ask '/monsters?on=1' | Out-Null
+    By-Elder
+    $t2 = Ask '/boardtake?n=0'
+    Say ($t2.said -match 'More have been seen') "asked for again, the board said: $($t2.said)"
+    $z.groundAgain = Lying (Ask '/finishable') ($t.held.need + 3) ($t.held.what -eq 'Wild Apple') "the notice's $($t.held.what), again"
+    # Behind each mouth by the town: its bottom, its keepsake, and the keepsake again once it is lost.
+    $z.places = @()
+    $w = Ask '/overworld'
+    for ($n = 0; $n -lt @($w.entrances).Count; $n++) {
+        Clear-Screens
+        Ask "/enter?n=$n" | Out-Null
+        $in = Wait-Level $false
+        $key = [uri]::EscapeDataString($in.travelKey)
+        $f = Ask '/finishable'
+        $row = "$($in.level): $(@($f.checks | ForEach-Object { "$($_.what) $($_.said)" }) -join ', ')"
+        Say (@($f.checks | Where-Object { $_.what -eq 'keepsake' }).Count -eq 1 -and $f.bad -eq 0) "the keepsake in $row"
+        if ($in.levelOfFloors) {
+            $floors = [int](($in.travelKey -split '-')[2])
+            Ask "/finishable?hold=deep&key=$key&need=$floors" | Out-Null
+            Start-Sleep 1
+            Ask '/questdeep' | Out-Null
+            Start-Sleep 2
+            $deep = (Ask '/quests').held
+            $row += "; floor $($deep.count) of $floors at the bottom"
+            Say ($deep.done) "the bottom of ${row}"
+            if ($in.kind -ne 'dungeon') {
+                $goal = Ask '/goal'
+                $row += "; the orb's place walked to and back: $($goal.orbWalkedBothWays)"
+                Say ($goal.orbWalkedBothWays) "the way to $row"
+            }
+        }
+        Ask "/finishable?hold=fetch&key=$key&need=1" | Out-Null
+        $got = (Ask '/takething').taken
+        Ask '/finishable?lose=1' | Out-Null
+        Start-Sleep 7   # looked at every five seconds
+        $q = Ask '/quests'
+        $f = Ask '/finishable'
+        $row += "; $got taken and lost, $($q.lying) lying after"
+        Say ($got -and $q.lying -eq 1 -and $f.bad -eq 0) "the keepsake lost in $row"
+        $z.places += $row
+        Clear-Screens
+        Ask '/leave' | Out-Null
+        Wait-Level $true | Out-Null
+    }
+} finally { & (Join-Path $PSScriptRoot 'stop-test.ps1') | Out-Null }
+}   # finish
 $r.screensCleared = $script:screensCleared
 $r.exceptions = $script:exceptions + @(Select-String -Path $log -Pattern 'Exception|a frame failed').Count
 if ($r.exceptions -gt 0) { $fail += 'exceptions in test\game.log' }

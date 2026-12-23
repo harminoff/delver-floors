@@ -78,8 +78,15 @@ final class OverworldCreatures {
         this.N = l.N;
     }
 
+    /** Where can be walked to from the elder as the lairs are chosen. */
+    private OverworldReach reach;
+
     /** Puts the lairs in the new level (after the roads and the trees, before the game's decoration). */
     void place(float[] walk) {
+        // The land's own reckoning wades a river and climbs out anywhere, up banks no body climbs: a lair between the river
+        // and a crag was got to by nobody. So each has to be walked to as a body walks.
+        Trigger elder = OverworldQuests.elder(l.level);
+        if (elder != null) reach = new OverworldReach(l.level, elder.x, elder.y, false, false);
         float most = 0f;
         for (int i = 0; i < walk.length; i++) if (walk[i] < Float.MAX_VALUE && !l.wet(i % N, i / N)) most = Math.max(most, walk[i]);
         for (int w = 0; w < WANTED.length; w++) {
@@ -242,13 +249,14 @@ final class OverworldCreatures {
 
     /** How many squares round a centre a creature of the lair could stand on (the same step, no cliff between). */
     private int room(int cx, int cy) {
+        if (!spot(cx, cy, cx, cy)) return 0;
         int n = 0;
         for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) if (spot(cx, cy, cx + dx, cy + dy)) n++;
         return n;
     }
 
     private boolean spot(int cx, int cy, int x, int y) {
-        return open(x, y) && l.sameStep(l.sq(cx, cy), l.sq(x, y)) && Math.abs(l.mean(x, y) - l.mean(cx, cy)) < 1.2f;
+        return open(x, y) && (reach == null || reach.walk(x + 0.5f, y + 0.5f) >= 0) && l.sameStep(l.sq(cx, cy), l.sq(x, y)) && Math.abs(l.mean(x, y) - l.mean(cx, cy)) < 1.2f;
     }
 
     /** What the elder calls the place: "the woods", "the marsh", "the crags", "the burnt land", "the old chapel". */

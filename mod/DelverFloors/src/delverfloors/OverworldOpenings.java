@@ -159,6 +159,16 @@ final class OverworldOpenings {
         if (t != null) t.triggerValue = r.write();
     }
 
+    /** Where a body stands before the mouth that leads to a place, open or shut still: x, y and the ground's height; or null. */
+    static float[] mouth(Level level, String key) {
+        for (TriggeredWarp w : Overworld.warps(level)) if (key.equals(w.travelPath)) return new float[] {w.x, w.y + 2.4f, w.z - 0.5f};
+        Record r = record(level);
+        if (r != null) for (List<String[]> all : java.util.Arrays.asList(r.near, r.sites)) for (String[] s : all) {
+            if (key.equals(s[0])) return new float[] {Main.number(s[2], 0) + 0.5f, Main.number(s[3], 0) + 4.5f, Float.parseFloat(s[5])};
+        }
+        return null;
+    }
+
     /** The quests the player has done: the elder's and the board's. */
     static int done(Player p) {
         java.util.Map<String, Integer> c = OverworldLog.counts(p);

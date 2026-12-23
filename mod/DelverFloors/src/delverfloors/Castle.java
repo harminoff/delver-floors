@@ -31,10 +31,10 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * The castle (CASTLE.md): a keep sunk in the ground, gone into at the top (the story's stands on it, and is gone up:
- * Settings.rises, the start on the lowest floor and the orb's place on the highest), every floor packed with rooms that share their
+ * The castle (CASTLE.md): a keep gone into at its gate, on the lowest floor, and gone up to the orb's place on the
+ * highest, every floor packed with rooms that share their
  * walls and open straight into one another by doors, with no passages. Each floor is a storey with a use, from the
- * gatehouse down to the crypts, and its rooms are what that storey would have. Planned by CastlePlan, furnished by
+ * gatehouse up to the lord's chambers, and its rooms are what that storey would have. Planned by CastlePlan, furnished by
  * CastleSets, with the game's own hand-made rooms among them (CastleRooms), and finished as the maze's floors are (Maze.finish).
  */
 final class Castle {

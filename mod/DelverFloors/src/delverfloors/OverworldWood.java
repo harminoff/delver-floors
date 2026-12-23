@@ -221,25 +221,41 @@ final class OverworldWood {
 
     /**
      * The pond: a pool a few squares across in a corner of the town's own level ground, behind its houses, its water a
-     * little below its banks as the land's is. The north corners first, away from where the player starts.
+     * little below its banks as the land's is. The north corners first, away from where the player starts. Where no corner
+     * is free, the nearest level ground outside the town: the slimes are one of the first jobs in every land.
      */
     private static void pond(OverworldLand l, Made m) {
         int[][] corners = {{-12, -12}, {12, -12}, {-12, 12}, {12, 12}};
-        int first = l.roll(l.townX, l.townY, 510) < 0.5f ? 0 : 1;
-        for (int k = 0; k < corners.length && m.pondX < 0; k++) {
+        int first = pondWest(l) ? 0 : 1;
+        List<int[]> places = new ArrayList<int[]>();
+        for (int k = 0; k < corners.length; k++) {
             int[] c = corners[k < 2 ? (k + first) % 2 : k];
-            int cx = l.townX + c[0], cy = l.townY + c[1];
+            places.add(new int[] {l.townX + c[0], l.townY + c[1], 0});
+        }
+        List<int[]> outside = new ArrayList<int[]>();
+        for (int y = 12; y < l.N - 12; y++) for (int x = 12; x < l.N - 12; x++) {
+            int far = Math.max(Math.abs(x - l.townX), Math.abs(y - l.townY));
+            if (far >= 20 && far <= 45 && m.walk[l.sq(x, y)] < 70f && (m.lotX < 0 || Math.hypot(x - m.lotX, y - m.lotY) > 12) && OverworldCastle.clearOf(l, x, y, 0f)) outside.add(new int[] {x, y, 1});
+        }
+        outside.sort((a, b) -> Float.compare(m.walk[l.sq(a[0], a[1])], m.walk[l.sq(b[0], b[1])]));
+        places.addAll(outside);
+        for (int[] c : places) {
+            if (m.pondX >= 0) break;
+            int cx = c[0], cy = c[1];
+            boolean town = c[2] == 0;
+            float bank = town ? l.townGround : l.low(cx, cy), uneven = town ? 0.02f : 0.35f;
+            if (!town) for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) bank = Math.min(bank, l.low(cx + dx, cy + dy));
             List<int[]> water = new ArrayList<int[]>();
             boolean fits = true;
             for (int dy = -3; dy <= 3 && fits; dy++) for (int dx = -3; dx <= 3 && fits; dx++) {
                 int x = cx + dx, y = cy + dy;
-                fits = open(l, x, y) && Math.abs(l.high(x, y) - l.townGround) < 0.02f && Math.abs(l.low(x, y) - l.townGround) < 0.02f;
+                fits = open(l, x, y) && Math.abs(l.high(x, y) - bank) < uneven && Math.abs(l.low(x, y) - bank) < uneven && l.sameStep(l.sq(cx, cy), l.sq(x, y));
                 if (fits && Math.hypot(dx * 0.9, dy) < 1.5 + 0.8 * l.roll(x, y, 511) && Math.abs(dx) < 3 && Math.abs(dy) < 3) water.add(new int[] {x, y});
             }
             if (!fits || water.size() < 6) continue;
             for (int[] w : water) {
                 int i = l.sq(w[0], w[1]);
-                Tile t = l.ground(l.townGround - OverworldLand.SINK);
+                Tile t = l.ground(bank - OverworldLand.SINK);
                 t.floorTex = 3;
                 t.wallBottomTex = 5;
                 l.level.tiles[i] = t;
@@ -251,9 +267,27 @@ final class OverworldWood {
             for (int i : pondBank) l.blocked[i] = true;
             m.pondX = cx;
             m.pondY = cy;
-            Main.log(String.format(Locale.ROOT, "the pond: %d squares of water at (%d, %d), in the town's %s-%s corner", water.size(), cx, cy, c[1] < 0 ? "north" : "south", c[0] < 0 ? "west" : "east"));
+            Main.log(String.format(Locale.ROOT, "the pond: %d squares of water at (%d, %d), %s", water.size(), cx, cy, town ? "in the town's " + (cy < l.townY ? "north" : "south") + "-" + (cx < l.townX ? "west" : "east") + " corner"
+                    : String.format(Locale.ROOT, "outside the town, %.0f squares' walk off: no corner of it is free", m.walk[l.sq(cx, cy)])));
         }
-        if (m.pondX < 0) Main.log("the pond: no corner of the town free for it");
+        if (m.pondX < 0) Main.log("the pond: no level ground for it in the town or near it");
+    }
+
+    /**
+     * Whether the pond is meant for the town's north-west corner, not its north-east. As it falls, where the ground of both
+     * is as level as the town's: a hill beside the town (the castle's) can lift one, and then it is the other.
+     */
+    static boolean pondWest(OverworldLand l) {
+        boolean west = level(l, l.townX - 12, l.townY - 12), east = level(l, l.townX + 12, l.townY - 12);
+        return west != east ? west : l.roll(l.townX, l.townY, 510) < 0.5f;
+    }
+
+    /** Whether the ground for a pond and its banks is all at the town's own height. */
+    private static boolean level(OverworldLand l, int cx, int cy) {
+        for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) {
+            if (!l.inside(cx + dx, cy + dy, 2) || Math.abs(l.high(cx + dx, cy + dy) - l.townGround) >= 0.02f || Math.abs(l.low(cx + dx, cy + dy) - l.townGround) >= 0.02f) return false;
+        }
+        return true;
     }
 
     /** The squares round the pond, kept bare while the land's trees are put, then given back. */
@@ -314,10 +348,29 @@ final class OverworldWood {
         return OverworldQuests.VISIT.equals(q.type) || OverworldBoard.GATHER.equals(q.type) || OverworldBoard.DELIVER.equals(q.type) || q.key.startsWith(POND);
     }
 
+    /** How many trees the apples' wood has at the least. */
+    private static final int TREES = 11;
+
     /**
-     * The apples' ground: woods with room, 24 squares' walk or more from the town, clear of every lair, entrance and ruin,
-     * and beyond the woodlot where it can be, so the woodlot is met on the way. Where the land has no woods near enough,
-     * open ground, with a few trees of its own put round it.
+     * How many of the land's trees stand within seven squares of a place, on ground a body walks to from the town. A place
+     * can be woods by its kind of land and have no tree near it: the first apples of one land were laid on a bare bank.
+     */
+    static int trees(OverworldLand l, int x, int y) {
+        Made m = made;
+        int n = 0;
+        for (int k = 0; k < l.level.static_entities.size; k++) {
+            Entity e = l.level.static_entities.get(k);
+            if (Math.abs(e.x - x - 0.5f) > 7f || Math.abs(e.y - y - 0.5f) > 7f || !OverworldBoard.trunk(e) || Math.hypot(e.x - x - 0.5f, e.y - y - 0.5f) > 7) continue;
+            int i = l.sq((int) Math.floor(e.x), (int) Math.floor(e.y));
+            if ((m == null || m.land != l || m.walk[i] < Float.MAX_VALUE) && l.sameStep(i, l.sq(x, y))) n++;
+        }
+        return n;
+    }
+
+    /**
+     * The apples' ground: woods with room, and trees where it can be, 26 squares or more from the town, clear of every
+     * lair, entrance and ruin, and beyond the woodlot where it can be, so the woodlot is met on the way; open ground where
+     * the land has no woods near enough. Where few trees stand there, more are put among them.
      */
     private static int[] apples(OverworldLand l, Made m) {
         int N = l.N, bx = -1, by = -1;
@@ -328,7 +381,7 @@ final class OverworldWood {
             for (int y = 12; y < N - 12; y += 2) for (int x = 12; x < N - 12; x += 2) {
                 int i = l.sq(x, y);
                 float w = m.walk[i];
-                if (w < 24f || w > (woods ? 80f : 50f) || !open(l, x, y) || Math.hypot(x - l.townX, y - l.townY) < 24) continue;
+                if (w < 24f || w > (woods ? 80f : 50f) || !open(l, x, y) || Math.max(Math.abs(x - l.townX), Math.abs(y - l.townY)) < 26) continue;
                 byte b = l.biome[i];
                 if (woods ? b != OverworldLand.FOREST : b != OverworldLand.MEADOW && b != OverworldLand.FOREST) continue;
                 if (!apart(l, x, y)) continue;
@@ -337,7 +390,7 @@ final class OverworldWood {
                 if (room < 24) continue;
                 // The woodlot on the way: how much longer the way through it is than the straight one.
                 float round = m.lotX < 0 ? 0f : (float) (Math.hypot(m.lotX - l.townX, m.lotY - l.townY) + Math.hypot(x - m.lotX, y - m.lotY) - Math.hypot(x - l.townX, y - l.townY));
-                float score = -w - 1.5f * round + 6f * l.roll(x, y, 521);
+                float score = -w - 1.5f * round + 6f * l.roll(x, y, 521) + Math.min(TREES, trees(l, x, y));
                 if (score > best) {
                     best = score;
                     bx = x;
@@ -349,12 +402,19 @@ final class OverworldWood {
             Main.log("the apples: no ground for them");
             return null;
         }
-        int grown = 0;
-        if (!woods) {
-            for (int k = 0; k < 14 && grown < 8; k++) {
-                double a = k * 2.4, d = 3.2 + 1.6 * l.roll(bx + k, by, 522);
+        // A wood to anyone who comes to it, however thinly the land's own trees stand there: some more put among them.
+        int stood = trees(l, bx, by), grown = 0;
+        if (stood < TREES) {
+            for (int k = 0; k < 40 && stood + grown < TREES; k++) {
+                double a = k * 2.4, d = 2.4 + 3.6 * l.roll(bx + k, by, 522);
                 int x = bx + (int) Math.round(Math.cos(a) * d), y = by + (int) Math.round(Math.sin(a) * d);
-                if (!open(l, x, y)) continue;
+                if (!open(l, x, y) || !l.sameStep(l.sq(bx, by), l.sq(x, y)) || m.walk[l.sq(x, y)] == Float.MAX_VALUE) continue;
+                boolean beside = false;   // each to be walked round
+                for (int n = 0; n < l.level.static_entities.size && !beside; n++) {
+                    Entity e = l.level.static_entities.get(n);
+                    beside = OverworldBoard.trunk(e) && Math.hypot(e.x - x - 0.5f, e.y - y - 0.5f) < 1.9;
+                }
+                if (beside) continue;
                 Model t = new Model("meshes/tree.obj");
                 t.x = x + 0.5f;
                 t.y = y + 0.5f;
@@ -368,7 +428,7 @@ final class OverworldWood {
                 grown++;
             }
         }
-        Main.log(String.format(Locale.ROOT, "the apples: in %s at (%d, %d), %.0f squares' walk from the town%s", woods ? "the woods" : "open ground", bx, by, m.walk[l.sq(bx, by)], woods ? "" : ", " + grown + " trees put round it"));
+        Main.log(String.format(Locale.ROOT, "the apples: in %s at (%d, %d), %.0f squares' walk from the town%s", woods ? "the woods" : "open ground", bx, by, m.walk[l.sq(bx, by)], ", " + stood + " trees there" + (grown == 0 ? "" : " and " + grown + " put among them")));
         return new int[] {bx, by};
     }
 

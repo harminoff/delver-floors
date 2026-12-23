@@ -24,11 +24,12 @@
   tall rooms are looked down into from galleries two layers up, and wells drop through several layers. Rooms of every
   kind, the game's own among them, and our caverns; alcoves, clutter and hanging chains along the passages; more
   monsters and loot the deeper it goes. Rooms are come into by doorways, many with a door to open.
-- **The Castle**, a new Style in the Custom Game window: a keep sunk in the ground, every floor packed with rooms that
+- **The Castle**, a new Style in the Custom Game window: a keep gone up from its gate, every floor packed with rooms that
   share their walls and open straight into each other, with no passages. Each floor is a storey with a use, from the
-  gatehouse and the great hall down past the lord's chambers, garrison, cellars, cisterns and dungeons to the crypts,
+  gatehouse up through the storerooms, garrison, baths, prison, great hall and chapel to the lord's chambers,
   and its rooms belong there: a kitchen with its pantry, a bedchamber with its wardrobe, a guardroom with its cells.
-  Stairs wind down the corner towers, halls two floors high are looked down into from galleries, and some closets are
+  The orb is at the top, in the lord's hall, and the way out is the gate: the undead come up at you as you carry it down.
+  Stairs wind up the corner towers, halls two floors high are looked down into from galleries, and some closets are
   behind hidden doors. About three quarters of each floor is the game's own hand-made rooms. The map names each storey. Choose its
   size, how many of the game's rooms, how many doors join its rooms, and its tall halls.
 - **Every custom game runs faster**: only what can be seen from where you stand is drawn, not what is behind walls, floors and
@@ -71,6 +72,18 @@
   - In the rare land with no hill for a castle, the story ends with the last place laid to rest.
 - **A kill the elder or the board asks for can always be done.** Where the monsters it named could not be found or got to, the
   quest, and all the elder's after it, stopped for good. Now others count, or fewer.
+- **What a quest in an Adventure asks for can always be found and got to.** The first job's apples could lie in a farm's shut
+  field or up a bank, and one could be left with 4 of 5.
+  - The wood of the first job has trees now, and its apples lie under them, clear of the grass, more than are asked for. Whatever
+    has to be gathered is put only where one can walk to it, and moved there if it ends up elsewhere.
+  - Near what is asked for, the task on screen says how many steps off the nearest is, and which way.
+  - Ask again and there is more: eaten, sold, dropped somewhere far or left where you fell, it can always be made up. A lost
+    parcel, the board's too, is given again, and a keepsake that is nowhere any more is back in its place.
+  - Beasts that have strayed out of reach are brought back to their lair, and one that is gone without being slain counts.
+  - A lair is never where nobody can walk to, and in the game's own dungeons a keepsake is never behind a locked door or down a
+    drop with no way back up.
+  - What was picked up at rest always goes into the strongbox, where the apples were sometimes refused.
+  - The town's pond is there in every land. Where the ground by the town had no room for it, the slimes' job was left out.
 - A parcel put down is pointed to when you ask for another, where a second one was given.
 - An entrance's name is shown as you come near it, all through an Adventure: it stopped once the game had said anything else.
 - What a rescue notice says on arriving no longer runs off the sides of the screen.
