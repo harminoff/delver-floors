@@ -1405,14 +1405,14 @@ first room inside; the way out. From no side is there open ground to see inside 
 On the same branch. The user: "for this castle, we start at the top and go down, like a dungeon. But a castle goes up, can we reverse it so
 it's like we go up it four floors and back down?"
 
-- **The castle behind the gate is gone up** (`Settings.rises`, set in `Overworld.behind`): in on the lowest floor, up a corner tower at a time
+- **The castle behind the gate is gone up**: in on the lowest floor, up a corner tower at a time
   through the Gatehouse, the Garrison and the Great Hall to the Lord's Chambers, and down again to the way out. More of the dead on each
   floor up, and no casters on the first, as before. `CASTLE.md` has how it is laid.
 - **The lord's hall** is a room of its own in place of the crypt's: raised, carpeted, a seat against a wall, braziers and paintings.
 - **A short way down**: his floor has a gallery over the great hall, which can be jumped from.
 - **The words** say up and top: the elder's, the quest log's, the story's page and the message on going in. The map counts floors from the gate,
   and no longer marks or lists an orb, which this castle never had. The log's "Deepest floor" doesn't count the castle's floors.
-- **A castle gone into before this keeps the way it was made**, going down, though the words now say up.
+- **A castle gone into before this is not kept as it was**: its floors still go down, but the map names them the other way about.
 
 | | What was seen |
 |---|---|
@@ -1421,6 +1421,6 @@ it's like we go up it four floors and back down?"
 | `test-overworld.ps1 -Seed 9 -Parts ending` | Passed: in on floor 1, the lord (level 14, 122 life) on floor 4, 66 monsters in all, saved and loaded inside, the ending |
 | `test-death.ps1 -Seed 9 -Parts castle` | Passed: fallen at the top, woken at the gate, the dead back, then not back once he is slain |
 
-**Weak, or not tried**: nobody has played it. All four floors have the dungeon's looks now, where the cisterns and the crypts each had their own.
+**Weak, or not tried**: nobody has played it. All four floors have the dungeon's looks now, where two of the storeys before had their own.
 There are no windows, so nothing inside shows how high one is. The `castle` part (the gate walked into) was not run again, as nothing outdoors
-but words changed. The Custom Game window's castle still goes down.
+but words changed. (The Custom Game window's castle went up later the same day: `CASTLE.md`.)

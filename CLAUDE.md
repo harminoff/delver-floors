@@ -68,10 +68,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
   user; a player's copy and a release are next. Weakest: fliers coming down in the chase. Its passages are dressed and it has two to four times the monsters (2026-12-20).
 - **The castle** (2026-12-21, not released, its first version tried by the user; `Castle`, `DELVERFLOORS_LEVEL=castle`, 1 to 16 floors, 8 by
   default; the Custom Game window's **The Castle**): a keep packed with rooms that share their walls, with no passages, each floor
-  a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 3;
-  1 and 2, the first ways, are gone). **`CASTLE.md` is its doc.**
-  Proved with `test-styles.ps1 -Level castle`. With `Settings.rises` (the story's castle; not in the Custom Game window) it is gone up:
-  the start and the way out on the lowest floor, the orb's place on the highest. Floor A is still the highest.
+  a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 4;
+  1 to 3, the first ways, are gone). **`CASTLE.md` is its doc.**
+  Proved with `test-styles.ps1 -Level castle`. It is gone up (2026-12-22), in a Custom Game and in the story: the start and the way out on the
+  lowest floor, the orb on the highest, so the player with it goes down. Floor A is still the highest.
 - **Only what can be seen is drawn** in any level of floors (`SightLines`, 2026-12-21, not on Steam yet): lines from the eye
   through the map's squares, stopped by rock, slabs and shut doors. The Layered Maze went from 291 frames a second to 663, the
   Downward Maze 286 to 834, the stacked dungeon 631 to 925, the pit 403 to 610 (README, "Drawing only what can be seen").
@@ -129,7 +129,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
   mouths open, the lairs filled, three looters in the town. Then the elder tells what must be done, and a place whose quests are
   both paid is laid to rest (its monsters stay dead) and breaks a ward of the castle, the fourth opening its gate.
 - **The lord of the castle, and the ending** (2026-12-21, `feat/adventure-finale`, not on Steam yet; `OVERWORLD.md`, seventeenth to twentieth steps):
-  the gate open, the elder's last task is to slay the castle's lord, the game's lich with twice his life, at the top of 4 small floors, gone up from the gate (`Settings.rises`, twentieth step), of
+  the gate open, the elder's last task is to slay the castle's lord, the game's lich with twice his life, at the top of 4 small floors, gone up from the gate (twentieth step), of
   the game's undead (`Settings.dead`). With the lord slain and the elder told, the sky clears, a card is shown, and the castle is the
   town's: lit, with four of its folk camped by the fire before its gate. The game goes on. In a land with no hill the story ends with the last place
   laid to rest, and a land with three places by the town counts three. A kill that can't be made up no longer stops the

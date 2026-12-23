@@ -24,11 +24,12 @@
   tall rooms are looked down into from galleries two layers up, and wells drop through several layers. Rooms of every
   kind, the game's own among them, and our caverns; alcoves, clutter and hanging chains along the passages; more
   monsters and loot the deeper it goes. Rooms are come into by doorways, many with a door to open.
-- **The Castle**, a new Style in the Custom Game window: a keep sunk in the ground, every floor packed with rooms that
+- **The Castle**, a new Style in the Custom Game window: a keep gone up from its gate, every floor packed with rooms that
   share their walls and open straight into each other, with no passages. Each floor is a storey with a use, from the
-  gatehouse and the great hall down past the lord's chambers, garrison, cellars, cisterns and dungeons to the crypts,
+  gatehouse up through the storerooms, garrison, baths, prison, great hall and chapel to the lord's chambers,
   and its rooms belong there: a kitchen with its pantry, a bedchamber with its wardrobe, a guardroom with its cells.
-  Stairs wind down the corner towers, halls two floors high are looked down into from galleries, and some closets are
+  The orb is at the top, in the lord's hall, and the way out is the gate: the undead come up at you as you carry it down.
+  Stairs wind up the corner towers, halls two floors high are looked down into from galleries, and some closets are
   behind hidden doors. About three quarters of each floor is the game's own hand-made rooms. The map names each storey. Choose its
   size, how many of the game's rooms, how many doors join its rooms, and its tall halls.
 - **Every custom game runs faster**: only what can be seen from where you stand is drawn, not what is behind walls, floors and
