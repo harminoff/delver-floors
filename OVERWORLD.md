@@ -1575,3 +1575,87 @@ looters' bodies, killed by request from 50 squares off and counted as living: th
 - **A few monsters hang back** behind houses or up a slope and never come to a fighter who only walks straight at them: such fights were counted by those that came.
 - **Not tried**: the parts `ending`, `openings`, `castle`, `save` and `finish`, any seed but 9, 1 and 993600, the slimes fought at a pond dug outside
   the town, a player's copy, Delver HD, a controller.
+
+
+## A town to live in (2026-12-22, twenty-third step)
+
+Branch `feat/adventure-town`, on top of the finale's. The user: "our starting town is pretty basic with just a few buildings we can't enter, and
+people in the middle. Can you review this area and enhance it so it is more lively and looks better?"
+
+### What it is
+
+- **Fourteen buildings, all with an inside to walk into**: the inn, the elder's hall with a bell tower, four shops, the smith's forge, a barn and six
+  cottages. They are shapes and pictures of our own (`tools\town`, made into `meshes\dfo` and `dfo_*.png` by `tools\make-town.ps1`), dealt out by
+  the seed, and mirrored where the pond lies in the north-east. Boxes unseen stop a body at their walls and furniture.
+- **The traders are in their shops**, behind a counter, and are traded with over it.
+- **Outside**: cobbled streets under four arches, a well, a tree with a bench round it, two market stalls, a notice board with a roof, lamps,
+  pennants, flower beds, gardens, washing, a field with a scarecrow, a hen run, smoke from the chimneys.
+- **Twenty-one folk and beasts** (`OverworldFolk`): fifteen people, a dog, a cat and four hens. All but three keepers have rounds: the watchman from gate to gate, the
+  farmer between field, trough, pen and inn, the prentice at the anvil with a clang and sparks, children at play with the dog after them. They walk
+  round what is in the way, go in and out by the doors, turn to the player who comes near, and say something else at each act of the story.
+  One who stands in the way is walked past once pressed up against for a moment (a walk to the east gate stuck on one of them).
+- **They look like the game's own people.** The first ones, drawn by code, were stiff and wide-faced beside them. Each is now drawn by us
+  from three sides in the game's colours and build (`folk.py`), redrawn by the art model on this PC (FLUX.2 klein 4B, as for Delver
+  Multiplayer's backs) with a sheet of the game's people beside it for the manner (`atlas.py`, `redraw.py`), and read back to 32 dots in the
+  colours we drew them in. Eight to 24 tries each, about 3 seconds a try; the ones kept are named in `picks.json` and are in `folk_art.png`. No picture of the people shares more than 17 dots in 100 with any
+  of the game's, where two of the game's own share up to 30. The sheet of the game's people, and all the tries, stay in `test\art`, out of git.
+- **They walk as the game's people do** (`steps.py`): a foot forward, the body up a dot over the feet together, the other foot forward, up again, with
+  the arms swung against the feet and what they carry going with the body, from the front, from behind and from the side; the smith lifts his hammer
+  and brings it down. At first they only bobbed, and coming towards the player they were seen from the side: asked for three sides in one picture,
+  the model turns the front to the left. The fronts were asked for again by themselves (`redraw.py front`), looking straight at the viewer.
+- **The dog, the cat and the hens** (`beasts.py`) go by the nearest the game has, which is no nearer than its spider, its worm and Samson, the shaggy
+  sleeper by the fire: they were the model's pattern (`atlas.py ... beasts`, `redraw.py beasts`). As those are, they are drawn at the size they are, so
+  a dot of a hen is as big as a dot of a person (the first ones were shrunk, and finer than all round them); they have big heads and dark coats in clumps;
+  they walk in four pictures, legs in pairs across from each other, the body and the head never still (they had two, from the side alone, and came at
+  the player sideways); and at rest they breathe. A hen looks, pecks and looks; the cat dozes; Button wags at whoever stands by, and follows at
+  Nell's heels where the dog had walked inside her. 6 to 22 tries each; two of a hen's six pictures are our own drawing, as the model turned a
+  hen pecking towards the viewer to its side every time. No picture of them shares more than 17 dots in 100 with any of the game's.
+- **The game's own camp is round the fire** (`OverworldCamp`; the user, having played the town: "Put the original cast around a fire like they are in the
+  main game"). The game's Camp level was read for who sits where, and they sit so round the fire in the square, to within a hand: the scholar, who has
+  been the town's elder all along, north-west of it; Joff north-east with his two crates and a candle; the guitar player, Old Tam, east before his log, with
+  his music; the mage south before another; and the third log, on the west side, empty for the player. Samson lies south-east and not east, where a lamp
+  and the way to the weapons are. Left out for want of room: the three tents, and the table with a tankard. The north side is open: there the player
+  wakes, facing the fire with everyone about it. The fire burns in every Adventure (before, One Life had none), and is one to rest by where it was.
+  Each has words of ours at each act and for the looters, and Samson can be petted, which lifts his head as it does in the game.
+- **They stay when the looters come.** Old Tam's hand lies still and there is no music; Samson keeps his head up; no looter is put in their ring. After the
+  ending Old Tam, Joff and Samson are before the castle's gate (in place of a mason and a traveller with their faces), and the mage and
+  the elder keep the one in the square.
+- **Nobody is there twice.** Joff had stood in for Bran the smith and for the keeper of the weapons, and the mage for the keeper of the potions. Those
+  three are now the town's own (`folk.py`: Bran, Isolde, Sabine), drawn as the rest were and stood still (at most 21 dots in 100 as in any of the game's pictures). Hoody and Jeff keep their shops.
+- **The story reaches them**: as the ground splits they run indoors, and they come out when the looters are gone. The roofs and walls take the
+  light of the evening's or the night's sky.
+- **The town goes round the pond** (`OverworldWood.pondWest`, `pondFits`, `keepCorner`). The pond is dug last, and with the town in the other
+  three corners it had one left. That one was also where a road out of the town, the woodlot or the castle's track might go first: of 83 lands,
+  the pond was outside the town in 14 that had room for it, and 7 had none at all, and no slimes for the elder's fourth job. The corner is now kept from the
+  moment the town is laid until the pond is dug. Where neither north corner is level, the town has the ground itself, and the pond is outside.
+
+### What was found
+
+Seeds 9 and 1 (1 is a mirrored town), one PC, no exceptions in any run, the pictures looked at.
+
+| | What was seen |
+|---|---|
+| `test-overworld.ps1 -Seed 9 -Parts land,chores,event,board,store,save` | All held but one thing: from the town no entrance could be walked to, as the test's walker knew only the square a solid thing is put on, and walked into the notice board. It knows a thing's whole width outdoors now (`DungeonTests.walls`). `land` and `event` again: passed, all four walks with no second try |
+| `test-overworld.ps1 -Seed 1 -Parts land`, `test-death.ps1 -Seed 9 -Parts own` | Passed |
+| The folk's ways | 122 places to be on seed 9, a way to each, on both seeds |
+| On foot | Seed 9: into 13 buildings by their doors, and up to the forge, which has no door. Seed 1: into the inn and the hall |
+| The day the ground splits | All indoors with the looters about, out again 25 seconds after the last was killed |
+| Saved, stopped, started, loaded | The folk back on their rounds |
+| With the camp round the fire: `test-overworld.ps1 -Seed 9 -Parts land,chores,event,save`, `-Seed 1 -Parts land,ending`, `test-death.ps1 -Seed 9 -Parts own,dying` | Passed, but that the first two still counted 18 folk where there are 21; `land` again with that put right: passed on both seeds |
+| The ring, by hand | All there and speaking in the quiet, with the looters about, saved and loaded among them, after a death in the square (the player woke by the fire, facing it), and after the last looter; the mage and the elder alone after the ending |
+| Frames a second, in the town | 370 to 409, where the old town ran at 336 |
+| With `master` merged in (the new start, the swap at the board, what can be finished): `test-overworld.ps1 -Seed 9 -Parts land,chores,event,board,save` | All held but two walks through the square, which gave up behind one of the folk: the walker counted 60 frames, a sixth of a second, where they let a player by after 0.9. It counts a second too now; 20 of 20 such walks arrived, and `chores,event` again passed |
+| The pond on 83 lands (seeds 1 to 80, 993600, 959700, 123456) | 80 in the town's free corner, 3 outside (3, 71, 78: no level corner), none without; nothing of the town's on water, all three slimes walked to in each |
+| The pond, the town and the fire in pictures | Seeds 993600, 24 (mirrored), 71 and 3 (the pond outside): all there, `/finishable` finds nothing wrong |
+
+### What is weak, and what was not tried
+
+- **The user has walked about it, and not since `master` was merged in.** Doors stand open: none can be shut.
+- **The folk only walk and talk.** They have no quests, can't be hurt, and don't sleep: it is always the same hour.
+- **The looters walk through nobody's house**: they stay in the square and the streets.
+- **The one brought back in a rescue has Samson's picture** (`OverworldBoard`, from before), and he is by the fire now.
+- **Joff and the mage only talk.** In the game's camp they sell; here the shops do.
+- **The insides are not known to the flood that says what can be walked to** (`OverworldReach`, by half squares: a door is narrower), so no quest
+  puts anything in a building.
+- **Not tried**: the parts `chain`, `openings`, `castle`, `finish` and `ending` with this start and this town together, a player's copy, co-op,
+  Delver HD's look on our shapes, a controller.

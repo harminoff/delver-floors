@@ -170,6 +170,8 @@ final class Overworld {
         OverworldStory.everyFrame(g);
         OverworldCastle.everyFrame(g);
         OverworldStore.everyFrame(g);
+        OverworldFolk.everyFrame(g);
+        OverworldCamp.everyFrame(g);
         // Near an entrance, its name is shown (unless the game is saying something else).
         if ((Game.messageTimer <= 0f || Game.message.size == 1 && Game.message.get(0).equals(nameShown)) && Main.PLAY) {
             nameShown = null;

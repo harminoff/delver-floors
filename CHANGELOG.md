@@ -49,6 +49,15 @@
     all but quest things. After a rest or a death the monsters below are back, but never a guardian.
   - **Safe Return**: you wake at the last fire you rested by with everything you had, and what you killed stays dead.
   - **Fires** burn in the town, by every way down and in the camps. Resting by one heals and saves.
+- **The town is a town.** Its buildings stand along cobbled streets, and every one has an inside to walk into: an inn with a fire
+  and its keeper, the elder's hall, four shops with a counter to trade over, a forge, a barn and cottages. Outside are a well,
+  market stalls, gardens, a field, a hen run, lamps, and pennants over the square.
+  - **Its people have days of their own.** Twelve new townsfolk, a dog, a cat and hens walk their rounds, go in and out by the
+    doors, sit, sell and hammer at the forge. Speak to them: what they say changes as the story goes on.
+  - When the ground splits they run indoors, and come out once the looters are seen off.
+  - **The old camp is here.** Round the fire in the square sit the ones you know from the game's own: Old Tam with his guitar,
+    Joff with his crates, the mage and Samson, with the elder among them and a log left for you. The fire burns in every
+    Adventure now, One Life too, though there it is only to sit by. Speak to them, and pet Samson.
 - **The Adventure's story begins.** A new Adventure starts on a quiet evening: no beasts in the land, the cave mouths by the
   town shut with fallen rock and the notice board empty. As the last of the elder's first jobs is done, the ground splits. It shakes, the sky turns, the four mouths
   burst open together, the beasts come up, and looters run into the town. See them off, and the elder tells what must be

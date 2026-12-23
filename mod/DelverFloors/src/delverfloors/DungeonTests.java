@@ -260,6 +260,7 @@ final class DungeonTests {
             }
         }
         int sx = (int) Math.floor(player.x) - x0, sy = (int) Math.floor(player.y) - y0, tx = (int) Math.floor(toX), ty = (int) Math.floor(toY);
+        java.util.Map<Integer, List<Entity>> walls = thingsBlock && Overworld.named(level) ? walls(level) : new java.util.HashMap<Integer, List<Entity>>();
         boolean anywhere = tx < 0 || ty < 0 || tx >= w || ty >= h;   // no place: find all the floor that can be reached
         if (anywhere) {
             tx = 0;
@@ -282,6 +283,7 @@ final class DungeonTests {
                 if (!step(level, x0 + ax, y0 + ay, x0 + bx, y0 + by)) continue;
                 if (st[0] != 0 && st[1] != 0 && (blocked[bx + ay * w] || blocked[ax + by * w] || !step(level, x0 + ax, y0 + ay, x0 + bx, y0 + ay)
                         || !step(level, x0 + ax, y0 + ay, x0 + ax, y0 + by))) continue;
+                if (stopped(walls, x0 + ax + 0.5f, y0 + ay + 0.5f, x0 + bx + 0.5f, y0 + by + 0.5f)) continue;
                 from[bx + by * w] = at;
                 queue.add(bx + by * w);
             }
@@ -307,6 +309,40 @@ final class DungeonTests {
             out.append(String.format(Locale.ROOT, "%.2f,%.2f", b[0] + 0.5f, b[1] + 0.5f));
         }
         return out.length() == 0 ? String.format(Locale.ROOT, "%.2f,%.2f", tx + 0.5f, ty + 0.5f) : out.toString();
+    }
+
+    /** The solid things outdoors by the squares they reach into (x + y * 10000), as the town's walls and tables stop a body on more than the one they are put on. */
+    private static java.util.Map<Integer, List<Entity>> walls(Level level) {
+        java.util.Map<Integer, List<Entity>> out = new java.util.HashMap<Integer, List<Entity>>();
+        for (int i = 0; i < level.static_entities.size; i++) {
+            Entity e = level.static_entities.get(i);
+            if (e == null || !e.isSolid) continue;
+            for (int y = (int) (e.y - e.collision.y - 0.22f); y <= (int) (e.y + e.collision.y + 0.22f); y++) {
+                for (int x = (int) (e.x - e.collision.x - 0.22f); x <= (int) (e.x + e.collision.x + 0.22f); x++) {
+                    List<Entity> there = out.get(x + y * 10000);
+                    if (there == null) out.put(x + y * 10000, there = new ArrayList<Entity>());
+                    there.add(e);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Whether one of those stands in the way of a body going straight from the middle of one square to the next's. */
+    private static boolean stopped(java.util.Map<Integer, List<Entity>> walls, float ax, float ay, float bx, float by) {
+        return stopped(walls.get((int) ax + (int) ay * 10000), ax, ay, bx, by) || stopped(walls.get((int) bx + (int) by * 10000), ax, ay, bx, by);
+    }
+
+    private static boolean stopped(List<Entity> walls, float ax, float ay, float bx, float by) {
+        if (walls == null) return false;
+        for (int i = 0; i < walls.size(); i++) {
+            Entity e = walls.get(i);
+            float wide = e.collision.x + 0.22f, deep = e.collision.y + 0.22f;
+            for (int s = 1; s <= 8; s++) {
+                if (Math.abs(ax + (bx - ax) * s / 8f - e.x) < wide && Math.abs(ay + (by - ay) * s / 8f - e.y) < deep) return true;
+            }
+        }
+        return false;
     }
 
     /** Whether a body can go from square a to square b: up no more than a step where they meet, down any way. */
@@ -336,6 +372,8 @@ final class DungeonTests {
         final float toX, toY, speed, seconds;
         float[][] legs;
         int leg, replans, stuckFrames;
+        /** How long, in seconds: 60 frames are a sixth of one when the game runs at 400 a second. */
+        float stuckFor;
         float time, lastX, lastY;
         String result;
         final java.util.Set<Integer> avoid = new java.util.HashSet<Integer>();
@@ -404,16 +442,22 @@ final class DungeonTests {
                 break;
             }
             if (leg >= legs.length) return finish(main, player, null);
-            if (Math.abs(lx - lastX) + Math.abs(ly - lastY) < 0.004f) stuckFrames++;
-            else stuckFrames = 0;
+            if (Math.abs(lx - lastX) + Math.abs(ly - lastY) < 0.004f) {
+                stuckFrames++;
+                stuckFor += Gdx.graphics.getRawDeltaTime();
+            } else {
+                stuckFrames = 0;
+                stuckFor = 0f;
+            }
             lastX = lx;
             lastY = ly;
-            if (stuckFrames > 60) {
+            if (stuckFrames > 60 && stuckFor > 1.1f) {   // (one of the town's folk lets a player by after 0.9 s of it)
                 // The square the player is pushing into can't be entered: go round it.
                 int ax = (int) Math.floor(lx + Math.signum(main.walkXa) * 0.45f), ay = (int) Math.floor(ly + Math.signum(main.walkYa) * 0.45f);
                 avoid.add(ax + ay * 10000);
                 replans++;
                 stuckFrames = 0;
+                stuckFor = 0f;
                 if (replans > 12 || !plan(level, player)) return finish(main, player, "stuck at the square (" + ax + ", " + ay + ")");
             }
             if (time > seconds) return finish(main, player, "out of time");

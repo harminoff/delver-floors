@@ -86,9 +86,9 @@ final class OverworldReach {
         flood(x, y);
     }
 
-    /** Whether a thing of the level stands in a body's way and stays there: not what lives, nor what can be picked up. */
+    /** Whether a thing of the level stands in a body's way and stays there: not what lives (the town's folk among it, who move on), nor what can be picked up. */
     static boolean stops(Entity e) {
-        return e != null && e.isSolid && e.isActive && !(e instanceof Player) && !(e instanceof Monster) && !(e instanceof Item) && !(e instanceof Light);
+        return e != null && e.isSolid && e.isActive && !(e instanceof Player) && !(e instanceof Monster) && !(e instanceof OverworldFolk.Person) && !(e instanceof Item) && !(e instanceof Light);
     }
 
     private static Level townOf;

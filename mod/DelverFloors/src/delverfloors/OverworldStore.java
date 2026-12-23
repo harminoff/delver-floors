@@ -20,7 +20,6 @@ import com.interrupt.dungeoneer.game.Level;
 import com.interrupt.dungeoneer.overlays.MessageOverlay;
 import com.interrupt.dungeoneer.overlays.OverlayManager;
 import com.interrupt.dungeoneer.tiles.Tile;
-import com.interrupt.managers.EntityManager;
 import com.interrupt.managers.ItemManager;
 import com.interrupt.utils.JsonUtil;
 
@@ -299,13 +298,7 @@ final class OverworldStore {
             return;
         }
         float ground = l.mean(at[0], at[1]), sx = at[2] + 0.5f, sy = at[3] + 0.5f, sz = l.mean(at[2], at[3]) + 0.5f;
-        Entity bran = EntityManager.instance == null ? null : EntityManager.instance.getEntity("NPCs", "Joff");
-        if (bran != null) {
-            bran.x = sx;
-            bran.y = sy;
-            bran.z = sz;
-            l.level.entities.add(bran);
-        }
+        // (Bran himself is one of the town's folk: OverworldFolk.)
         l.level.entities.add(trigger(SMITH, "Talk to the smith", sx, sy, sz, 0.3f, 0.9f));
         Trigger place = trigger(PLACE, "", at[0] + 0.5f, at[1] + 0.5f, ground - 50f, 0.01f, 0.01f);   // out of anyone's way
         place.isSolid = false;

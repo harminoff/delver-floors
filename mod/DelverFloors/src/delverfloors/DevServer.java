@@ -222,6 +222,10 @@ import java.util.concurrent.TimeUnit;
  *                                            to look at it from, and the last rise's figures; stage=N asks for a stage (0:
  *                                            it rises; 1 to 4: so many wards broken); stepped=0 raises it at once; now=1
  *                                            ends a rise at once
+ *   /camp[?say=N]                           who is round the fire in the square (OverworldCamp), and the picture each shows; say=N
+ *                                           speaks to one (0 Old Tam, 1 Joff, 2 the mage, 3 Samson)
+ *   /folk[?say=NAME][&ways=1]                who lives in the town (OverworldFolk): where each is and what they are at; say
+ *                                            speaks to one; ways lists the places nobody can walk to from the square
  *   /fliers[?low=0|1]                        the flying beasts outdoors: each one's height over its ground now, and the
  *                                            highest any has been since last asked; low=0 lets them fly as the game has
  *                                            them, for the figure to compare with
@@ -1093,6 +1097,18 @@ final class DevServer {
             job.anywhere = true;
             return job;
         }
+        if (path.equals("/folk")) return new Job(ask) {
+            boolean step(Game game) {
+                body = Overworld.named(game.level) ? OverworldFolk.info(game, s("say", ""), f("ways", 0f) > 0f) : "{\"error\":\"not outdoors\"}";
+                return true;
+            }
+        };
+        if (path.equals("/camp")) return new Job(ask) {
+            boolean step(Game game) {
+                body = Overworld.named(game.level) ? OverworldCamp.info(game, (int) f("say", -1f)) : "{\"error\":\"not outdoors\"}";
+                return true;
+            }
+        };
         if (path.equals("/fliers")) return new Job(ask) {
             boolean step(Game game) {
                 body = Overworld.named(game.level) ? OverworldCreatures.fliers(game.level, (int) f("low", -1f)) : "{\"error\":\"not outdoors\"}";

@@ -594,6 +594,8 @@ final class OverworldStory {
             if (!square && !street) continue;
             Tile tile = level.getTileOrNull(tx + dx, ty + dy);
             if (tile == null || tile.blockMotion || tile.renderSolid || Math.abs(tile.getFloorHeight(tx + dx + 0.5f, ty + dy + 0.5f) - ground) > 0.3f) continue;
+            if (OverworldCamp.round(tx + 0.5f, ty + 0.5f, tx + dx + 0.5f, ty + dy + 0.5f)) continue;
+            if (OverworldTown.stands(level, tx + dx + 0.5f, ty + dy + 0.5f, 0.35f)) continue;
             spots.add(new int[] {tx + dx, ty + dy});
         }
         for (float far = 7f; far >= 3f && used.size() < 3 * LOOTERS; far -= 2f) {
@@ -687,6 +689,7 @@ final class OverworldStory {
     private static void look(Level level, Look look) {
         if (level.skybox == null || !look.picture.equals(level.skybox.textureFile)) level.skybox = new DrawableMesh("meshes/sky.obj", look.picture);
         level.skyLightColor.set(look.light[0], look.light[1], look.light[2], 1f);
+        OverworldTown.light(level, look == TURNED);
         if (Game.instance != null && Game.instance.level == level) GlRenderer.skybox = level.skybox;
     }
 

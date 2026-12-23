@@ -129,7 +129,7 @@ final class OverworldDeath {
     }
 
     /**
-     * With the land, unless a death ends the Adventure: a fire in the town's square and one by every entrance (the sealed
+     * With the land, unless a death ends the Adventure: the fire in the town's square, a fire by every entrance (the sealed
      * ones too, for when they open), and the hermit's and the woodsmen's fires made ones to rest by.
      */
     static void build(OverworldLand l, String rule) {
@@ -137,11 +137,15 @@ final class OverworldDeath {
         int n = 0;
         StringBuilder said = new StringBuilder();
         List<Object[]> wanted = new ArrayList<Object[]>();
-        wanted.add(new Object[] {"the town", l.townX + 2, l.townY + 4, l.townX, l.townY + 6, true});
-        for (Overworld.Entrance e : l.o.entrances) wanted.add(new Object[] {"", e.x + 3, e.y + 7, e.x, e.y + 6, false});
+        // The town's burns in every Adventure (OverworldCamp): here it is made one to rest by.
+        float tx = l.townX + 0.5f + OverworldCamp.X, ty = l.townY + 0.5f + OverworldCamp.Y;
+        l.level.entities.add(trigger(l, n++, "the town", tx, ty, tx + OverworldCamp.WAKE_X, ty + OverworldCamp.WAKE_Y));
+        l.blocked[l.sq((int) Math.floor(tx + OverworldCamp.WAKE_X), (int) Math.floor(ty + OverworldCamp.WAKE_Y))] = true;
+        said.append(String.format(Locale.ROOT, " (%d, %d)", (int) Math.floor(tx), (int) Math.floor(ty)));
+        for (Overworld.Entrance e : l.o.entrances) wanted.add(new Object[] {"", e.x + 3, e.y + 7, e.x, e.y + 6});
         for (Object[] w : wanted) {
             int wx = (Integer) w[1], wy = (Integer) w[2], ax = (Integer) w[3], ay = (Integer) w[4];
-            int[] at = spot(l, wx, wy, ax, ay, (Boolean) w[5]);
+            int[] at = spot(l, wx, wy, ax, ay);
             if (at == null) {
                 Main.log("no room for a fire by (" + ax + ", " + ay + ")");
                 continue;
@@ -204,9 +208,9 @@ final class OverworldDeath {
      * round, off the road, with nothing standing close and no tree over it; and the square beside it to wake on, on the
      * side one comes from. Null if there is none.
      */
-    private static int[] spot(OverworldLand l, int wx, int wy, int ax, int ay, boolean town) {
+    private static int[] spot(OverworldLand l, int wx, int wy, int ax, int ay) {
         int N = l.N, sx = -1, sy = -1;
-        for (int d = 0; d <= 4 && sx < 0; d++) for (int s = -1; s <= 1 && sx < 0; s += 2) if (free(l, ax + s * (d / 2), ay + (d + 1) / 2, town)) {
+        for (int d = 0; d <= 4 && sx < 0; d++) for (int s = -1; s <= 1 && sx < 0; s += 2) if (free(l, ax + s * (d / 2), ay + (d + 1) / 2, false)) {
             sx = ax + s * (d / 2);
             sy = ay + (d + 1) / 2;
         }
@@ -229,7 +233,7 @@ final class OverworldDeath {
             int[] c = open.poll();
             int i = l.sq(c[0], c[1]);
             float score = (float) Math.hypot(c[0] - wx, c[1] - wy);
-            if (score < least && clear(l, c[0], c[1], ax, town, things)) {
+            if (score < least && clear(l, c[0], c[1], ax, things)) {
                 least = score;
                 int side = 0;
                 for (int k = 1; k < 4; k++) if (Math.hypot(c[0] + dx[k] - ax, c[1] + dy[k] - ay) < Math.hypot(c[0] + dx[side] - ax, c[1] + dy[side] - ay)) side = k;
@@ -238,7 +242,7 @@ final class OverworldDeath {
             if (steps[i] > 12) continue;
             for (int k = 0; k < 4; k++) {
                 int nx = c[0] + dx[k], ny = c[1] + dy[k];
-                if (!free(l, nx, ny, town) || steps[l.sq(nx, ny)] > 0 || !l.sameStep(i, l.sq(nx, ny))) continue;
+                if (!free(l, nx, ny, false) || steps[l.sq(nx, ny)] > 0 || !l.sameStep(i, l.sq(nx, ny))) continue;
                 steps[l.sq(nx, ny)] = steps[i] + 1;
                 open.add(new int[] {nx, ny});
             }
@@ -246,12 +250,12 @@ final class OverworldDeath {
         return best;
     }
 
-    private static boolean clear(OverworldLand l, int x, int y, int ax, boolean town, List<float[]> things) {
+    private static boolean clear(OverworldLand l, int x, int y, int ax, List<float[]> things) {
         int i = l.sq(x, y);
         if (l.biome[i] == OverworldLand.ROAD) return false;
-        if (Math.abs(x - ax) < 2) return false;   // not in the middle of the way in, nor of the town's street
+        if (Math.abs(x - ax) < 2) return false;   // not in the middle of the way in
         for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
-            if (!free(l, x + dx, y + dy, town) || !l.sameStep(i, l.sq(x + dx, y + dy)) || Math.abs(l.mean(x + dx, y + dy) - l.mean(x, y)) > 0.4f) return false;
+            if (!free(l, x + dx, y + dy, false) || !l.sameStep(i, l.sq(x + dx, y + dy)) || Math.abs(l.mean(x + dx, y + dy) - l.mean(x, y)) > 0.4f) return false;
         }
         for (float[] t : things) if (Math.hypot(t[0] - x - 0.5f, t[1] - y - 0.5f) < t[2]) return false;
         return true;

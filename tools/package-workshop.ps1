@@ -6,6 +6,7 @@
 # What goes in, and nothing else:
 #   java\main.txt, java\delverfloors\*.class   the mod's code, compiled by tools\build.ps1 (no source)
 #   setup\CustomGameSetup.jar       the setup launcher Steam's launch options run (tools\workshop\build-setup.ps1)
+#   dfo_*.png, meshes\dfo\*, data\spritesheets.dat   the town's own pictures and shapes (tools\make-town.ps1)
 #   modPreview.png                         workshop\modPreview.png (the title picture, made from a test game's screens)
 #   README.txt                             workshop\README.txt, with the item's id filled in once there is one
 #   version.txt                            which build this is
@@ -82,6 +83,11 @@ Get-ChildItem -Recurse -File -Filter *.class $javaIn | ForEach-Object {
     New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
     Copy-Item -LiteralPath $_.FullName -Destination $target
 }
+# The town's own pictures and shapes (made by tools\make-town.ps1).
+Get-ChildItem -LiteralPath $mod -Filter 'dfo_*.png' | Copy-Item -Destination $OutDir
+New-Item -ItemType Directory -Force (Join-Path $OutDir 'meshes\dfo'), (Join-Path $OutDir 'data') | Out-Null
+Get-ChildItem -LiteralPath (Join-Path $mod 'meshes\dfo') -File | Copy-Item -Destination (Join-Path $OutDir 'meshes\dfo')
+Copy-Item -LiteralPath (Join-Path $mod 'data\spritesheets.dat') -Destination (Join-Path $OutDir 'data')
 Copy-Item -LiteralPath $setupJar -Destination (Join-Path $OutDir 'setup\CustomGameSetup.jar')
 Copy-Item -LiteralPath $preview -Destination (Join-Path $OutDir 'modPreview.png')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -94,7 +100,7 @@ if ($kept) { [IO.File]::WriteAllText((Join-Path $OutDir 'modInfo.json'), $kept, 
 $problems = New-Object System.Collections.Generic.List[string]
 $warnings = New-Object System.Collections.Generic.List[string]
 
-foreach ($must in @('java\main.txt', 'java\delverfloors\Main.class', 'setup\CustomGameSetup.jar', 'modPreview.png', 'README.txt', 'version.txt')) {
+foreach ($must in @('java\main.txt', 'java\delverfloors\Main.class', 'setup\CustomGameSetup.jar', 'modPreview.png', 'README.txt', 'version.txt', 'dfo_town.png', 'dfo_town_evening.png', 'dfo_town_night.png', 'dfo_folk.png', 'data\spritesheets.dat', 'meshes\dfo\town.txt', 'meshes\dfo\inn.obj')) {
     if (-not (Test-Path -LiteralPath (Join-Path $OutDir $must))) { $problems.Add("missing $must") }
 }
 if (-not (Select-String -LiteralPath (Join-Path $OutDir 'java\main.txt') -Pattern '^\s*delverfloors\.Main\s*$' -Quiet)) { $problems.Add("java\main.txt does not name delverfloors.Main") }
@@ -105,6 +111,8 @@ foreach ($file in $files) {
     $relative = $file.FullName.Substring($OutDir.Length + 1)
     $allowed = ($relative -match '^java\\main\.txt$') -or ($relative -match '^java\\.+\.class$') -or
                ($relative -in @('setup\CustomGameSetup.jar', 'modPreview.png', 'README.txt', 'version.txt')) -or
+               ($relative -match '^dfo_[a-z_]+\.png$') -or ($relative -match '^meshes\\dfo\\[a-z0-9_]+\.obj$') -or
+               ($relative -in @('meshes\dfo\town.txt', 'data\spritesheets.dat')) -or
                ($relative -eq 'modInfo.json' -and $kept)
     if (-not $allowed) { $problems.Add("does not belong in the upload: $relative") }
 }

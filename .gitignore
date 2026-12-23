@@ -8,3 +8,6 @@
 # Anything built for release
 /dist/
 build/
+
+# What Python leaves beside its scripts (tools\town)
+__pycache__/

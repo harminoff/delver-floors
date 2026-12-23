@@ -227,6 +227,7 @@ final class OverworldWood {
     private static void pond(OverworldLand l, Made m) {
         int[][] corners = {{-12, -12}, {12, -12}, {-12, 12}, {12, 12}};
         int first = pondWest(l) ? 0 : 1;
+        if (pondFits(l)) keepCorner(l, false);
         List<int[]> places = new ArrayList<int[]>();
         for (int k = 0; k < corners.length; k++) {
             int[] c = corners[k < 2 ? (k + first) % 2 : k];
@@ -282,8 +283,20 @@ final class OverworldWood {
         return west != east ? west : l.roll(l.townX, l.townY, 510) < 0.5f;
     }
 
-    /** Whether the ground for a pond and its banks is all at the town's own height. */
+    /** Whether the corner it is meant for is level enough to dig it in; where it isn't (neither is, then) the town has the ground itself. */
+    static boolean pondFits(OverworldLand l) {
+        return level(l, l.townX + (pondWest(l) ? -12 : 12), l.townY - 12);
+    }
+
+    /** Keeps everything off the corner the pond is meant for, or gives it back: the town asks for it before the roads and the woodlot are laid. */
+    static void keepCorner(OverworldLand l, boolean keep) {
+        int cx = l.townX + (pondWest(l) ? -12 : 12), cy = l.townY - 12;
+        for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) l.blocked[l.sq(cx + dx, cy + dy)] = keep;
+    }
+
+    /** Whether the ground for a pond and its banks is all at the town's own height, and not the castle's. */
     private static boolean level(OverworldLand l, int cx, int cy) {
+        if (!OverworldCastle.clearOf(l, cx, cy, 0f)) return false;
         for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) {
             if (!l.inside(cx + dx, cy + dy, 2) || Math.abs(l.high(cx + dx, cy + dy) - l.townGround) >= 0.02f || Math.abs(l.low(cx + dx, cy + dy) - l.townGround) >= 0.02f) return false;
         }

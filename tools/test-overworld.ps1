@@ -485,6 +485,14 @@ try {
     if ($st.act -ne 1 -or $st.record -ne 'story 1|1||0') { $fail += "the story's record is not as a new land's should be: $($st | Select-Object act, record, player | ConvertTo-Json -Compress)" }
     if (-not $w.outdoors -or $mouths.Count -ne 4 -or @($w.entrances).Count -ne 0) { $fail += 'not outdoors with four entrances' }
     if ($w.houses -lt 6 -or $w.ruins.Count -ne 3 -or $w.shops.Count -ne 4 -or -not $w.elder) { $fail += 'the town or the ruins are not all there' }
+    # The town's folk (OverworldFolk): all of them there, and a way on foot to every place they go.
+    $fk = Ask '/folk?ways=1'
+    $r.folk = [ordered]@{ here = @($fk.folk).Count; places = $fk.places; noWayTo = $fk.noWayTo }
+    if (@($fk.folk).Count -ne 21 -or @($fk.noWayTo).Count) { $fail += "the town's folk: $(@($fk.folk).Count) of 21, no way to $($fk.noWayTo -join '; ')" }
+    # Those of the game's own camp, round the fire in the square (OverworldCamp): all four there, each with a word to say.
+    $cp = Ask '/camp'
+    if (@($cp.round | Where-Object { $_.here -and $_.speaks }).Count -ne 4) { $fail += 'they are not all round the fire in the square' }
+    for ($k = 0; $k -lt 4; $k++) { if (-not (Ask "/camp?say=$k").said) { $fail += "nothing said by $($cp.round[$k].name)" } }
     if ($r.paths.differing -ne 0 -or $r.paths.gridDiffering -ne 0) { $fail += 'the quick path finding differs from the game''s' }
     Ask "/land?name=ow$Seed-land&scale=5" | Out-Null
     # Water lies below its banks: none level with or above the ground beside it, which looked laid on top of the land.
@@ -501,7 +509,7 @@ try {
     $r.walks = @()
     foreach ($e in $mouths) {
         $g = Ask "/goto?x=$($e.at[0])&y=$($e.at[1] + 5)&speed=0.08&seconds=150"
-        $r.walks += [ordered]@{ to = $e.name; arrived = $g.arrived; replans = $g.replans }
+        $r.walks += [ordered]@{ to = $e.name; arrived = $g.arrived; replans = $g.replans; error = $g.error }
         if (-not $g.arrived) { $fail += "could not walk to $($e.name)" }
     }
     # The regions (OverworldRegions) and a place of interest in each (OverworldLand.pickPlaces), each with its cache.
@@ -656,8 +664,11 @@ try {
     $ev.saidWithLooters = $t.said
     if ($t.held -or $t.said -notmatch 'see them off') { $fail += 'the elder gave a task with looters about' }
     $one = (Ask '/story').looters[0]
-    $ty = if ($one.at[1] -gt $town[1]) { $one.at[1] - 3 } else { $one.at[1] + 3 }
-    Ask "/place?floor=A&x=$($one.at[0])&y=$ty&bearing=$(if ($ty -gt $one.at[1]) { 270 } else { 90 })&pitch=-4" | Out-Null
+    # From the side the town's middle is on: past them may be the inside of a house.
+    $dx = $town[0] + 0.5 - $one.at[0]; $dy = $town[1] + 0.5 - $one.at[1]
+    $len = [Math]::Max([Math]::Sqrt($dx * $dx + $dy * $dy), 0.1); $back = [Math]::Min(2.5, [Math]::Max(1.2, $len - 1.2))
+    $bearing = ([Math]::Atan2(-$dy, -$dx) * 180 / [Math]::PI + 360) % 360
+    Ask "/place?floor=A&x=$($one.at[0] + $dx / $len * $back)&y=$($one.at[1] + $dy / $len * $back)&bearing=$bearing&pitch=-4" | Out-Null
     Start-Sleep 1
     Ask "/shot?name=ow$Seed-ev-looters&frames=5" | Out-Null
     $s4 = Ask '/story'
