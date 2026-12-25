@@ -171,6 +171,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
    this PC hosts (Delver Multiplayer's slot 20): that is a custom game when the last game begun from the menu was one (`Coop`).
 6. **Build output stays out of git**: `test\`, the compiled classes, `dist\`, every `build\`. Commit only when
    asked. Ask before each push and each Workshop upload, and before changing who can see either.
+   **"Ship it"** is that yes for the work in hand: commit it, push it, open a pull request to `master`, merge it once
+   the build and the tests for what changed pass, bring the main checkout level if it is clean and on `master`, and
+   tidy up the branch. Make the sensible choices yourself and say what they were. It is not a yes to a Workshop
+   upload, to changing who can see anything, or to anything else that cannot be undone: ask for those.
 
 ## Where things are
 
