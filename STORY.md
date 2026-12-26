@@ -39,11 +39,11 @@ their mages, minions and skulls), and the castle rose for him.
 
 | # | Job | Kind | What it pays | What it teaches |
 |---|-----|------|--------------|-----------------|
-| 1 | Pick 5 wild apples in the wood by the town | gather | gold, a worn dagger, bread | the tasks on screen, the map, picking up |
-| 2 | Fell trees and bring 4 logs to the smith | gather | gold, a sword | swinging a blade |
-| 3 | Carry a parcel to the hermit's camp | deliver | gold, leather armour | the roads, how far things are, a cache on the way; putting armour on |
-| 4 | Kill the three slimes at the pond | clear | gold, two health potions | a fight on the ground |
-| 5 | Go up to the old stones on the hill and look | visit | gold, a shortbow and arrows | where the castle will be; a bow before any flier |
+| 1 | Pick 5 wild apples in the wood by the town | gather | a worn dagger, bread | the tasks on screen, the map, picking up |
+| 2 | Fell trees and bring 4 logs to the smith | gather | a sword | swinging a blade |
+| 3 | Carry a parcel to the hermit's camp | deliver | 20 gold, leather armour | the roads, the trail and its signpost, how far things are, a cache on the way; putting armour on |
+| 4 | Kill the three slimes at the pond | clear | two health potions | a fight on the ground |
+| 5 | Go up to the old stones on the hill and look | visit | 35 gold, a shortbow and arrows | where the castle will be; a bow before any flier |
 
 The player begins with nothing at all (`OverworldKit`), so each job pays what the next one asks for: a blade before the trees,
 armour before the first fight. After these they have a sword, leather armour, a bow, two potions and 55 gold, and nothing they did
