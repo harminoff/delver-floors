@@ -29,6 +29,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Parts = @($Parts | ForEach-Object { $_ -split ',' })   # given through -File, a list is one string
+foreach ($p in $Parts) { if ($p -notin 'goal', 'pictures', 'still', 'walks', 'falls', 'map', 'doors', 'chase', 'fps') { throw "no such part: $p" } }
 $u = "http://127.0.0.1:$Port"
 $shots = Join-Path $PSScriptRoot '..\test\shots'
 $results = Join-Path $shots 'maze-layers-results.txt'
@@ -200,7 +201,7 @@ Get-Dev '/auto?on=1' | Out-Null
 Out-Result "still crossings, the most a picture changed: $(Num $script:worst) (the same picture again: $(Num $script:worstAlone))"
 }
 
-# Walks and falls at 60 frames a second, as in test-layers.ps1.
+# Walks and falls at 60 frames a second.
 function Out-Walk($what, $json, $want = -1) {
     Out-Result "$what`: $json"
     $w = $json | ConvertFrom-Json
@@ -208,6 +209,8 @@ function Out-Walk($what, $json, $want = -1) {
         if ($c.crossing) { Out-Result ("  crossed {0}: across {1} ({2}), before {3} ({4})" -f $c.crossing.Split(':')[0], $c.acrossCrossing.meanDifference, $c.acrossCrossing.pixelsDiffering, $c.beforeCrossing.meanDifference, $c.beforeCrossing.pixelsDiffering) }
         else { Out-Result ("  passed {0}: across {1} ({2}), before {3} ({4})" -f $c.passedHeight, $c.acrossIt.meanDifference, $c.acrossIt.pixelsDiffering, $c.beforeIt.meanDifference, $c.beforeIt.pixelsDiffering) }
     }
+    # Come to rest first: read on the walk's last frame, the player was once still settling off a stair's top step.
+    Get-Dev '/shot?name=ml-settle&frames=20' | Out-Null
     $status = Get-Dev '/status'
     Out-Result "  then: $status"
     if ($want -ge 0) {
@@ -495,3 +498,4 @@ foreach ($name in @('game.log', 'game-errors.log')) {
 $failed = @(Select-String -Path $results -Pattern 'FAILED').Count
 Out-Result "done in $([int]((Get-Date) - $started).TotalSeconds) s; $failed failed"
 Write-Host "Figures written to $((Resolve-Path $results).Path)"
+exit $(if ($failed) { 1 } else { 0 })

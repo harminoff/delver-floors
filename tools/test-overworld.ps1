@@ -929,7 +929,9 @@ try {
         if ($q.lying -ne $expectLying -or $q.marked -ne 1 -or $in.orbsLying -ne 0) { $fail += "step ${step}: the quest's thing is not there once, in place of the orb" }
         switch ($held.type) {
             'kill' {
-                if ($q.watch.ofKind -lt $held.need - $held.count) { $fail += "step ${step}: too few $($held.what) here to kill" }
+                # (Where too few of the kind could be put in, any monster is asked for instead, or fewer: what is asked for on arriving.)
+                $here = if ($q.held.what) { $q.watch.ofKind } else { $q.watch.monsters }
+                if ($here -lt $q.held.need - $q.held.count) { $fail += "step ${step}: too few $(if ($q.held.what) { $q.held.what } else { 'monsters' }) here to kill" }
                 if ($firstKill) {
                     # One killed, the game saved where the player stands, started again: the kill is kept.
                     $row.firstKill = (Ask '/questkill?n=1').count
@@ -1106,7 +1108,8 @@ try {
     Ask '/monsters?on=1' | Out-Null
     # The game goes on: the elder, a save and a start again with nothing lost, the board.
     $en.afterwards = (Ask '/talk').said
-    if ($en.afterwards -notmatch 'children play|The board will always want hands') { $fail += "the elder after the ending: $($en.afterwards)" }
+    # (By this part alone his earlier quests are not done, and he still has those to ask for.)
+    if ((Want 'chain') -and $en.afterwards -notmatch 'children play|The board will always want hands') { $fail += "the elder after the ending: $($en.afterwards)" }
     $s4 = Ask '/story'; $q4 = Ask '/quests'
     Ask '/questsave' | Out-Null
     Restart
@@ -1499,11 +1502,12 @@ try {
         Same-Drawn "broke$n" 6
         Ask '/clock?scale=1' | Out-Null
         Check-Stage (Twice $n) $n "ward $n broken"
-        Picture-Castle "stage$n"
+        # From every side whole and open; between, from the two that show the most of what fell.
+        if ($n -eq 4) { Picture-Castle "stage$n" } else { Picture-Castle "stage$n" @('air', 'roofs') }
         Ask '/save' | Out-Null
         Next-Game
         Check-Stage (Keep) $n "stage $n loaded"
-        if ($n -in 1, 4) { Picture-Castle "loaded$n" @('air', 'roofs') }
+        if ($n -eq 4) { Picture-Castle "loaded$n" @('air', 'roofs') }
     }
     # In by the gate, on foot from the fire.
     Ask "/rest?n=$mine&look=1" | Out-Null

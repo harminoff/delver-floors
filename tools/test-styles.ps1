@@ -26,6 +26,7 @@ param(
     [switch]$PlanOnly
 )
 $Parts = @($Parts | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # powershell -File gives one string
+foreach ($p in $Parts) { if ($p -notin 'goal', 'stairs', 'map', 'escape') { throw "no such part: $p" } }
 if ($PlanOnly) { $Parts = @('goal') }
 foreach ($part in $Parts) { if ($part -notin 'goal', 'stairs', 'map', 'escape') { throw "no part $part`: goal, stairs, map, escape" } }
 $ErrorActionPreference = 'Stop'

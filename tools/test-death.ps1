@@ -34,6 +34,7 @@ $log = Join-Path $root 'test\game.log'
 $u = "http://127.0.0.1:$Port"
 $slotDir = Join-Path $root "test\game\save\$Slot"
 $want = @($Parts -split '[,\s]+' | Where-Object { $_ })
+foreach ($p in $want) { if ($p -notin 'own', 'floors', 'dying', 'safe', 'castle', 'one') { throw "no such part: $p" } }
 $r = [ordered]@{ seed = $Seed }
 $fail = @()
 $script:exceptions = 0
