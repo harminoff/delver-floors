@@ -6,12 +6,11 @@ through a hole to the floor below with no loading, and sees one floor from anoth
 the code mod loader. This file is the orientation for a new session. The depth is in `README.md`: the idea, what
 was proved with what figures, how to build and run, and what is not done. Read it before changing anything.
 
-## Where it stands (2026-12-20)
+## Where it stands (2026-12-26)
 
-- **Released: 0.3.1 as Delver: Expeditions** (2026-12-18; 0.3.0 the same day), after 0.2.0 as Custom Game (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, **public** (Steam's own answer, 2026-12-26; an upload goes to its subscribers at once); the code is in the private GitHub repository
+- **Released: 0.4.0** (2026-12-26: the Adventure's story and all below), after 0.3.1 as Delver: Expeditions (2026-12-18; 0.3.0 the same day) and 0.2.0 as Custom Game (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, **public** (Steam's own answer, 2026-12-26; an upload goes to its subscribers at once); the code is in the private GitHub repository
   `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
-- **On `master`, not on Steam yet** (2026-12-19): big rooms and our caverns in every level of floors, and the fixes
-  listed under "Not released yet" in `CHANGELOG.md`. Upload only when the user asks.
+- **What is on `master` and not on Steam** goes under a heading "Not released yet" at the top of `CHANGELOG.md`. Upload only when the user asks.
 - **Four kinds of level.** The test tower (`Tower`, built by hand, 1 to 256 floors, 3 by default) and a stack of
   the game's own generated floors (`Dungeon`, `DELVERFLOORS_LEVEL=dungeon`, 1 to 32 floors, 8 by default, joined
   by holes only), and the pit (`Pit`, `DELVERFLOORS_LEVEL=pit`, 1 to 16 floors, 8 by default): random rooms round an
@@ -66,13 +65,13 @@ was proved with what figures, how to build and run, and what is not done. Read i
   game's rooms, our caverns and furnished rooms), proved at 16 and 32 layers (`test-maze-layers.ps1`,
   `test-styles.ps1 -Settings 'maze=6'`). Step 6, played, has begun: merged, in the menu and the Adventure, played by the
   user; a player's copy and a release are next. Weakest: fliers coming down in the chase. Its passages are dressed and it has two to four times the monsters (2026-12-20).
-- **The castle** (2026-12-21, not released, its first version tried by the user; `Castle`, `DELVERFLOORS_LEVEL=castle`, 1 to 16 floors, 8 by
+- **The castle** (2026-12-21, its first version tried by the user; `Castle`, `DELVERFLOORS_LEVEL=castle`, 1 to 16 floors, 8 by
   default; the Custom Game window's **The Castle**): a keep packed with rooms that share their walls, with no passages, each floor
   a storey with a use (`CastlePlan.STOREYS`), stairs in its corner towers, halls two floors high, and the game's hand-made rooms about three quarters of each floor (`Settings.castle` 4;
   1 to 3, the first ways, are gone). **`CASTLE.md` is its doc.**
   Proved with `test-styles.ps1 -Level castle`. It is gone up (2026-12-22), in a Custom Game and in the story: the start and the way out on the
   lowest floor, the orb on the highest, so the player with it goes down. Floor A is still the highest.
-- **Only what can be seen is drawn** in any level of floors (`SightLines`, 2026-12-21, not on Steam yet): lines from the eye
+- **Only what can be seen is drawn** in any level of floors (`SightLines`, 2026-12-21): lines from the eye
   through the map's squares, stopped by rock, slabs and shut doors. The Layered Maze went from 291 frames a second to 663, the
   Downward Maze 286 to 834, the stacked dungeon 631 to 925, the pit 403 to 610 (README, "Drawing only what can be seen").
 - **The map shows a floor at a time** in any level of floors, with other floors' pages, marks for the ways, holes, exit and
@@ -86,7 +85,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
   window). What was begun last is chosen first (`Settings.start`). The game's Play keeps working for saved games: ours stands
   in front of its listener. The launch line's jar and the log files keep their old names.
 - **The pause menu keeps Quit last** (`PauseMenu`), under other mods' buttons, with a Quest log button during an Adventure.
-- **Every window works with a controller, and can be read at 1280 by 800** (2026-12-26, `feat/use-mod-loader`, not on Steam yet; README, "A
+- **Every window works with a controller, and can be read at 1280 by 800** (2026-12-26, `feat/use-mod-loader`; README, "A
   controller, and a small screen"): all are made from `PadWindow`, the quest log opens with View, words name the button in use (`Pad`). Tried with
   the test server's presses (`/pad`), never with a real controller or on a Steam Deck.
 - **Players set up through Harminoff's Mod Loader** (2026-12-26; its plan is `..\Delver Mod Loader\PLAN.md`), once for all the user's mods, with no
@@ -111,13 +110,13 @@ was proved with what figures, how to build and run, and what is not done. Read i
   (`OverworldRewards`). In play the board opens a window of its three notices side by side, to choose by the reward.
   A quest log (J), in three pages, shows the elder's task and the notice in hand, the quests done and the player's deeds, anywhere, and
   the tasks in hand stay on screen at the top left with how far they have gone.
-  **What a death is** is asked when an Adventure is begun (`OverworldDeath`, `Settings.death`; 2026-12-21, not on Steam yet): One Life
+  **What a death is** is asked when an Adventure is begun (`OverworldDeath`, `Settings.death`; 2026-12-21): One Life
   (the save goes), Lost and Found (wake at the last fire rested by, pack, gold and experience left where the player fell, one
   chance to fetch them, monsters below back) or Safe Return (wake with everything). Proved with `test-death.ps1` on seeds 1 and 9.
   Proved with `test-overworld.ps1` on seeds 9 and 1 (walking, every quest done, in and out, save and load); the user
   walked into and out of the first version's entrances. `OVERWORLD.md` has what is weak. The end it serves: a roguelike of quests
   fetched from random dungeons, with trade outdoors.
-- **The Adventure's story** (`STORY.md` is its doc: four acts and an ending; 2026-12-21, not on Steam yet; built whole, in five
+- **The Adventure's story** (`STORY.md` is its doc: four acts and an ending; 2026-12-21; built whole, in five
   branches, and played by nobody). Its base: a new Adventure begins with nothing (`OverworldKit`, 2026-12-22; OVERWORLD.md, twenty-second
   step: no thing, no gold, level 1, whichever player the game made), all of it earned; fliers outdoors keep within 0.9 of the
   ground (`OverworldCreatures.keepLow`); the elder's first lairs are never fliers and are at level 1; and every land carries
@@ -125,21 +124,21 @@ was proved with what figures, how to build and run, and what is not done. Read i
   **The castle outdoors** (`OverworldCastle`; OVERWORLD.md, fifteenth step): a hill kept for it in a new land, old stones,
   `stage(game, n)` raising it out of the ground over 5 seconds, its four wards broken one by one, its gate the way into a
   castle of 4 small floors. Inside its walls outdoors there is no open ground: a keep and roofed halls (nineteenth step).
-- **The story's first jobs** (2026-12-21, not on Steam yet; `OVERWORLD.md`, fourteenth step): in a
+- **The story's first jobs** (2026-12-21; `OVERWORLD.md`, fourteenth step): in a
   new Adventure the elder begins with five jobs (apples, logs, a parcel to the hermit, three slimes at the town's pond, a stone
   tablet from the hill), paying a worn dagger and bread, a sword, leather armour, two potions, a bow, and a little gold for the two long walks: what
   the next needs, the armour before the first fight. Then his eleven quests, the first two lairs paying for what the player
   is weakest in (a buckler, a cap), the third a first wand with a potion. One woodlot by the
   town has trees that any blade fells for a log (`OverworldWood`).
-- **Every quest of an Adventure can be finished** (2026-12-22, `fix/adventure-quests-finishable`, not on Steam yet; `OVERWORLD.md`, twenty-first step): the
+- **Every quest of an Adventure can be finished** (2026-12-22, `fix/adventure-quests-finishable`; `OVERWORLD.md`, twenty-first step): the
   user found 4 of the first job's 5 apples. What is asked for is put only where it can be walked to (`OverworldReach`), counted so and made up
   (`OverworldFinish`), and the task on screen says how far off the nearest is. Proved with `test-overworld.ps1 -Parts finish` over many seeds.
-- **The day the ground splits** (2026-12-21, `feat/adventure-event`, not on Steam yet; `OVERWORLD.md`, sixteenth step): a new
+- **The day the ground splits** (2026-12-21, `feat/adventure-event`; `OVERWORLD.md`, sixteenth step): a new
   Adventure begins on a quiet evening (no beasts but the pond's slimes, the four near mouths shut, the board shut). The last of the
   first jobs' tablet taken begins the day (`OverworldStory.choresDone`): shaking, a flash, the sky and fog turned, the castle risen, the
   mouths open, the lairs filled, three looters in the town. Then the elder tells what must be done, and a place whose quests are
   both paid is laid to rest (its monsters stay dead) and breaks a ward of the castle, the fourth opening its gate.
-- **The lord of the castle, and the ending** (2026-12-21, `feat/adventure-finale`, not on Steam yet; `OVERWORLD.md`, seventeenth to twentieth steps):
+- **The lord of the castle, and the ending** (2026-12-21, `feat/adventure-finale`; `OVERWORLD.md`, seventeenth to twentieth steps):
   the gate open, the elder's last task is to slay the castle's lord, the game's lich with twice his life, at the top of 4 small floors, gone up from the gate (twentieth step), of
   the game's undead (`Settings.dead`). With the lord slain and the elder told, the sky clears, a card is shown, and the castle is the
   town's: lit, with four of its folk camped by the fire before its gate. The game goes on. In a land with no hill the story ends with the last place
@@ -149,15 +148,15 @@ was proved with what figures, how to build and run, and what is not done. Read i
   **Room for what is found** (`OverworldStore`): the pack's five new places, one as the elder tells of the day and one for each ward
   broken (never by `Game.progression`, which outlives the game), and a strongbox bought from the smith after the looters for 110 gold, by the
   town's fire or the elder, holding 30, a second before the castle's gate after the ending. Proved by `test-overworld.ps1 -Parts store` on seed 9.
-- **The town made whole** (2026-12-22, `feat/adventure-town`, not on Steam yet; `OVERWORLD.md`, twenty-third step): 14 buildings that can be
+- **The town made whole** (2026-12-22, `feat/adventure-town`; `OVERWORLD.md`, twenty-third step): 14 buildings that can be
   gone into, streets, stalls, gardens and lamps, all shapes and pictures of our own (`tools\town`, `tools\make-town.ps1`), and 21 folk
   and beasts on rounds of their own (`OverworldFolk`), who run indoors when the ground splits. Round the fire in the square, in every
   Adventure, sit those of the game's own camp (`OverworldCamp`), as they do there: the elder, Old Tam, Joff, the mage and Samson.
-- **What is said is so** (2026-12-25, `fix/adventure-things-said`, not on Steam yet; `OVERWORLD.md`, twenty-fourth step): the user found the hermit
+- **What is said is so** (2026-12-25, `fix/adventure-things-said`; `OVERWORLD.md`, twenty-fourth step): the user found the hermit
   up to the neck in a hillside and no path to him. People stand on the ground (`OverworldFooting`), a trail with a signpost goes to the hermit
   (`OverworldTrail`), the cave mouths and the castle's gate have doors to open (`OverworldDoors`), the tasks lie in different directions, and the
   elder's words and pay change from one to the next.
-- **A path hardly seen, and the castle seen to rise** (2026-12-26, `t3/hermit-path-castle-rumble-quest`, not on Steam yet; `OVERWORLD.md`, twenty-fifth step): the
+- **A path hardly seen, and the castle seen to rise** (2026-12-26, `t3/hermit-path-castle-rumble-quest`; `OVERWORLD.md`, twenty-fifth step): the
   hermit is far off, hidden among trees, and a faint path goes to him from the town's gate; the last of the first jobs is a stone tablet to fetch from before the
   castle's hill, and taking it begins the day: the player's eye is turned to the castle as it rises, with no words on screen (`OverworldScene`). The elder pays for
   it with the looters about. The ground trembles now and then before it.
@@ -578,8 +577,8 @@ Levels:
   two copies of one wand differ in it, so leave it out when comparing (`OverworldStore.json`).
 - A game window has about 500 by 281 units to fill on a wide screen, however sharp (about 420 wide by `WindowOverlay`'s sums at 4:3): the
   strongbox's five rows of 27 with a line or two fill its height.
-- `check.ps1`'s `store` failed once in six runs of the same code (2026-12-26): the dagger in the hand read otherwise once it was put away than
-  when listed just before ("not everything went in as it was"). What differed was not found (not its wear, nor its attack's power and time). Run it again.
+- A thing in the pack still carries where it lay when it was picked up, and the last figure of its height comes back otherwise from
+  being written down (5.4397836, 5.439784): two copies are the same thing whatever their `x`, `y` and `z` (`OverworldStore.json`).
 - The game gives every window in its list a turn, those under another too, and each reads the controller: a window of ours must extend `PadWindow`,
   whose turn is only for the one in front. The game's restyles every button in `buttonOrder` too, and marks the chosen one by gold words only.
 - While a window holds the game still, the game doesn't work out a controller's stick or D-pad unless the window calls `gamepadManager.tick`
