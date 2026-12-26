@@ -123,20 +123,28 @@ final class OverworldCreatures {
             lairs.add(lair);
         }
         // The elder's first lairs are settled as they are filled: the nearest that are not fliers, of different kinds where
-        // there are (then of any), their creatures at level 1 however far out they lie. Then the rest, by their ring.
-        List<Lair> near = new ArrayList<Lair>(lairs);
-        near.sort((a, b) -> Float.compare(a.walk, b.walk));
+        // there are (then of any), another way from the town than the jobs before them where it costs no great walk, their
+        // creatures at level 1 however far out they lie. Then the rest, by their ring.
         int chosen = 0;
-        for (int pass = 0; pass < 2; pass++) for (Lair lair : near) {
-            if (chosen >= FIRST || lair.filled || flies(lair.kind)) continue;
-            boolean sameKind = false;
-            for (Lair c : lairs) sameKind |= c.first && c.kind == lair.kind;
-            if (pass == 0 && sameKind) continue;
+        for (int pass = 0; pass < 2; pass++) while (chosen < FIRST) {
+            Lair lair = null;
+            float least = Float.MAX_VALUE;
+            for (Lair a : lairs) {
+                if (a.filled || flies(a.kind)) continue;
+                boolean sameKind = false;
+                for (Lair c : lairs) sameKind |= c.first && c.kind == a.kind;
+                float cost = a.walk + 25f * l.crowded(a.x, a.y);
+                if (pass == 0 && sameKind || cost >= least) continue;
+                least = cost;
+                lair = a;
+            }
+            if (lair == null) break;
             // (Three in the very first, the nearest: four spiders cost more life than a player who has just been armed has.)
             lair.count = plan(lair, chosen == 0 ? Math.min(3, lair.wanted) : lair.wanted, 1);
             lair.filled = true;
             if (lair.count == 0) continue;
             lair.first = true;
+            l.send(lair.x, lair.y, 0.6f);
             chosen++;
         }
         for (Lair lair : lairs) if (!lair.filled) {

@@ -119,7 +119,7 @@ final class OverworldWood {
     }
 
     /** How far a square is from the nearest road or street, up to `most`. */
-    private static int fromRoad(OverworldLand l, int x, int y, int most) {
+    static int fromRoad(OverworldLand l, int x, int y, int most) {
         int best = most;
         for (int dy = -most; dy <= most; dy++) for (int dx = -most; dx <= most; dx++) {
             if (!l.inside(x + dx, y + dy, 0)) continue;
@@ -136,8 +136,8 @@ final class OverworldWood {
     private static void lot(OverworldLand l, Made m) {
         int N = l.N, bx = -1, by = -1, r = 4;
         float best = -Float.MAX_VALUE;
-        // The nearest woods with some size to them, where the apples will be (apples): the lot is on that side of the town
-        // where the ground lets it be, so the first job passes the second's place.
+        // The nearest woods with some size to them, where the apples will be (apples): the lot is on another side of the town,
+        // so the second job shows the player ground the first didn't.
         int wx = -1, wy = -1;
         float near = Float.MAX_VALUE;
         for (int y = 12; y < N - 12; y += 2) for (int x = 12; x < N - 12; x += 2) {
@@ -167,8 +167,8 @@ final class OverworldWood {
                 byte b = l.biome[i];
                 float land = b == OverworldLand.FOREST ? 0.5f : b == OverworldLand.MEADOW ? 0.3f : -1f;
                 int road = fromRoad(l, x, y, 12);
-                float round = wx < 0 ? 0f : (float) (d + Math.hypot(x - wx, y - wy) - Math.hypot(wx - l.townX, wy - l.townY));
-                float score = land - (hi - lo) * 0.6f - Math.abs(road - 6) * 0.12f - round * 0.04f + 0.4f * l.roll(x, y, 500);
+                float same = wx < 0 ? 0f : (float) Math.max(0, ((x - l.townX) * (wx - l.townX) + (y - l.townY) * (wy - l.townY)) / (d * Math.hypot(wx - l.townX, wy - l.townY)));
+                float score = land - (hi - lo) * 0.6f - Math.abs(road - 6) * 0.12f - 1.2f * same - l.crowded(x, y) + 0.4f * l.roll(x, y, 500);
                 if (score > best) {
                     best = score;
                     bx = x;
@@ -182,6 +182,7 @@ final class OverworldWood {
         }
         m.lotX = bx;
         m.lotY = by;
+        l.send(bx, by, 0.8f);
         // Rows two apart, every other row shifted a square, some places left empty; each tree a little off its square's middle.
         for (int dy = -r; dy <= r; dy += 2) for (int dx = -r; dx <= r; dx += 2) {
             int x = bx + dx + ((dy / 2) % 2 != 0 && dx < r ? 1 : 0), y = by + dy;
@@ -317,7 +318,8 @@ final class OverworldWood {
      * The first jobs, in the order they are given, for the elder's chain (OverworldQuests.begin):
      * apples for a worn dagger and bread (the player has nothing: OverworldKit), logs, felled with it, for a sword, a parcel
      * to the hermit for leather armour, before the first fight (the pond's slimes kill a player with no armour on), the
-     * pond's slimes for two potions, a walk up to the hill for a shortbow and its arrows; each pays a little gold as well.
+     * pond's slimes for two potions, a walk up to the hill for a shortbow and its arrows. The first two and the slimes pay in what the player
+     * needs and no gold; the two long walks, the hermit's and the hill's, in gold as well (55 in all).
      * None before the lairs are in (the chain is written twice as the land is made). What each needs in the land is
      * settled here, once.
      */
@@ -331,14 +333,14 @@ final class OverworldWood {
         for (int i : pondBank) l.blocked[i] = false;
         pondBank.clear();
         int[] apples = apples(l, m);
-        if (apples != null) m.chores.add(chore(OverworldBoard.GATHER, APPLES + apples[0] + "-" + apples[1] + "-the_wood", OverworldBoard.LYING[0][0], APPLES_WANTED, 6, OverworldRewards.of(OverworldKit.BLADE, Item.ItemCondition.worn, 1) + "+" + OverworldRewards.of(OverworldKit.FOOD, 1)));
-        if (m.trees >= LOGS_WANTED + 2) m.chores.add(chore(OverworldBoard.GATHER, WOOD + m.lotX + "-" + m.lotY + "-the_woodlot", LOG, LOGS_WANTED, 10, OverworldRewards.of("Iron sword", 1)));
+        if (apples != null) m.chores.add(chore(OverworldBoard.GATHER, APPLES + apples[0] + "-" + apples[1] + "-the_wood", OverworldBoard.LYING[0][0], APPLES_WANTED, 0, OverworldRewards.of(OverworldKit.BLADE, Item.ItemCondition.worn, 1) + "+" + OverworldRewards.of(OverworldKit.FOOD, 1)));
+        if (m.trees >= LOGS_WANTED + 2) m.chores.add(chore(OverworldBoard.GATHER, WOOD + m.lotX + "-" + m.lotY + "-the_woodlot", LOG, LOGS_WANTED, 0, OverworldRewards.of("Iron sword", 1)));
         String[] parcel = OverworldBoard.PARCELS[(int) (Dungeon.mix(o.seed, 520, 0) >>> 20 & 0xFFFF) % OverworldBoard.PARCELS.length];
-        m.chores.add(chore(OverworldBoard.DELIVER, OverworldBoard.HERMIT, parcel[0], 1, 12, OverworldRewards.of(OverworldKit.ARMOUR, 1)));
+        m.chores.add(chore(OverworldBoard.DELIVER, OverworldBoard.HERMIT, parcel[0], 1, 20, OverworldRewards.of(OverworldKit.ARMOUR, 1)));
         slimes(l, m);
-        if (m.slimes > 0) m.chores.add(chore(OverworldQuests.CLEAR, POND + m.pondX + "-" + m.pondY + "-the_pond", OverworldCreatures.KINDS[OverworldCreatures.SLIME][0] + ":" + OverworldCreatures.KINDS[OverworldCreatures.SLIME][1], m.slimes, 12, OverworldRewards.of("potion:health", 2)));
+        if (m.slimes > 0) m.chores.add(chore(OverworldQuests.CLEAR, POND + m.pondX + "-" + m.pondY + "-the_pond", OverworldCreatures.KINDS[OverworldCreatures.SLIME][0] + ":" + OverworldCreatures.KINDS[OverworldCreatures.SLIME][1], m.slimes, 0, OverworldRewards.of("potion:health", 2)));
         String hill = hill(l, m);
-        if (hill != null) m.chores.add(chore(OverworldQuests.VISIT, hill, "", 1, 15, OverworldRewards.of("Shortbow", 1)));
+        if (hill != null) m.chores.add(chore(OverworldQuests.VISIT, hill, "", 1, 35, OverworldRewards.of("Shortbow", 1)));
         for (OverworldQuests.Quest q : m.chores) Main.log("  the elder's first jobs: " + q.write());
         return m.chores;
     }
@@ -382,7 +384,7 @@ final class OverworldWood {
 
     /**
      * The apples' ground: woods with room, and trees where it can be, 26 squares or more from the town, clear of every
-     * lair, entrance and ruin, and beyond the woodlot where it can be, so the woodlot is met on the way; open ground where
+     * lair, entrance and ruin, and another way from the town than the woodlot where it can be; open ground where
      * the land has no woods near enough. Where few trees stand there, more are put among them.
      */
     private static int[] apples(OverworldLand l, Made m) {
@@ -401,9 +403,7 @@ final class OverworldWood {
                 int room = 0;
                 for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) if (open(l, x + dx, y + dy) && l.sameStep(i, l.sq(x + dx, y + dy)) && Math.abs(l.mean(x + dx, y + dy) - l.mean(x, y)) < 1.5f) room++;
                 if (room < 24) continue;
-                // The woodlot on the way: how much longer the way through it is than the straight one.
-                float round = m.lotX < 0 ? 0f : (float) (Math.hypot(m.lotX - l.townX, m.lotY - l.townY) + Math.hypot(x - m.lotX, y - m.lotY) - Math.hypot(x - l.townX, y - l.townY));
-                float score = -w - 1.5f * round + 6f * l.roll(x, y, 521) + Math.min(TREES, trees(l, x, y));
+                float score = -w - 25f * l.crowded(x, y) + 6f * l.roll(x, y, 521) + Math.min(TREES, trees(l, x, y));
                 if (score > best) {
                     best = score;
                     bx = x;
@@ -415,6 +415,7 @@ final class OverworldWood {
             Main.log("the apples: no ground for them");
             return null;
         }
+        l.send(bx, by, 0.8f);
         // A wood to anyone who comes to it, however thinly the land's own trees stand there: some more put among them.
         int stood = trees(l, bx, by), grown = 0;
         if (stood < TREES) {

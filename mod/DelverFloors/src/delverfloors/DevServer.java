@@ -210,6 +210,11 @@ import java.util.concurrent.TimeUnit;
  *                                            apples lying and carried, the pond's slimes, the hill, the elder's five; stand
  *                                            = tree, lot, log, apple, pond, hill, hermit, elder: the player stood there;
  *                                            pick=1: uses each log and apple in reach; hp=N: each tree's hit points
+ *   /standing[?sink=1]                  outdoors: everyone's feet over the ground, and how many are in it (OverworldFooting); sink=1 puts
+ *                                       the hermit half in it, to be lifted out
+ *   /mouthdoors                         outdoors: the door in each cave mouth (OverworldDoors); /use presses the game's Use where the player looks
+ *   /lands?from=S&n=N                   N lands made from seed S on, without playing them: which way each task lies (OverworldSweep); start
+ *                                       the game again afterwards
  *   /finishable[?look=1&lift=apple&astray=1&vanish=N]
  *                                            whether each task can be finished (OverworldFinish): outdoors every quest of
  *                                            the elder's and the board's, lair, gathering ground and mouth walked to, and
@@ -1097,6 +1102,25 @@ final class DevServer {
             job.anywhere = true;
             return job;
         }
+        if (path.equals("/standing") || path.equals("/mouthdoors")) return new Job(ask) {
+            boolean step(Game game) {
+                body = !Overworld.named(game.level) ? "{\"error\":\"not outdoors\"}" : path.equals("/standing") ? OverworldFooting.info(game.level, f("sink", 0f) > 0f) : OverworldDoors.info(game.level);
+                return true;
+            }
+        };
+        if (path.equals("/lands")) return new Job(ask) {
+            final StringBuilder out = new StringBuilder("[");
+            int made;
+            boolean step(Game game) {
+                int n = (int) f("n", 10f);
+                if (made >= n) {
+                    body = out.append(']').toString();
+                    return true;
+                }
+                out.append(made > 0 ? "," : "").append(OverworldSweep.land(Long.parseLong(s("from", "1")) + made++));
+                return false;
+            }
+        };
         if (path.equals("/folk")) return new Job(ask) {
             boolean step(Game game) {
                 body = Overworld.named(game.level) ? OverworldFolk.info(game, s("say", ""), f("ways", 0f) > 0f) : "{\"error\":\"not outdoors\"}";
@@ -1216,6 +1240,13 @@ final class DevServer {
         if (path.equals("/monsters")) return new Job(ask) {
             boolean step(Game game) {
                 body = DungeonTests.monsters(game.level, !"0".equals(s("on", "1")));
+                return true;
+            }
+        };
+        if (path.equals("/use")) return new Job(ask) {
+            boolean step(Game game) {
+                game.player.Use(game.level);
+                body = OverworldDoors.info(game.level);
                 return true;
             }
         };

@@ -800,6 +800,76 @@ def small():
     b.box(0.05, 0.05, 0, 0.95, 0.95, 0.05, 'hay', 'SNEWT')
 
 
+def signpost():
+    """A post with one board, its point to the east: where a trail leaves the road (OverworldTrail turns it the trail's way)."""
+    b = make('signpost', 1, 1)
+    b.box(0.38, 0.38, 0, 0.62, 0.62, 0.10, 'footing', 'SNEWT')
+    b.box(0.455, 0.455, 0.10, 0.545, 0.545, 1.30, 'beam', 'SNEW', grain=True)
+    b.box(0.43, 0.43, 1.30, 0.57, 0.57, 1.36, 'iron', 'SNEWTB')
+    x0, x1, x2, h0, h1, y0, y1 = 0.30, 0.98, 1.16, 0.92, 1.18, 0.55, 0.60
+    mid = (h0 + h1) / 2
+    b.face((0, y1, h1), (1, 0, 0), (0, 0, -1), [(x0, 0), (x1, 0), (x2, h1 - mid), (x1, h1 - h0), (x0, h1 - h0)], 'boards')
+    b.face((x2, y0, h1), (-1, 0, 0), (0, 0, -1), [(x2 - x0, 0), (x2 - x1, 0), (0, h1 - mid), (x2 - x1, h1 - h0), (x2 - x0, h1 - h0)], 'boards')
+    b.box(x0, y0, h0, x1, y1, h1, 'beam', 'WTB', grain=True)
+    b.quad((x1, y0, h1), (x1, y1, h1), (x2, y1, mid), (x2, y0, mid), 'beam', (0, 0, 0.3, 0.2), RAW, True)
+    b.quad((x1, y0, h0), (x1, y1, h0), (x2, y1, mid), (x2, y0, mid), 'beam', (0, 0, 0.3, 0.2), RAW, True)
+    # A white mark painted on both its faces, so it is seen from a way off.
+    for y, r, o in ((y1 + 0.004, (1, 0, 0), x0 + 0.12), (y0 - 0.004, (-1, 0, 0), x1 - 0.06)):
+        b.pic((o, y, mid + 0.035), r, (0, 0, -1), x1 - x0 - 0.18, 0.07, 'linen')
+
+
+def mouths():
+    """
+    The ways in at the land's cave mouths (OverworldDoors): a frame across the back of the mouth's hall, three squares wide, with
+    a hole a square wide and a square high in its middle for one of the game's doors, by what lies behind it; and the steps
+    behind the door, going down into the dark.
+    """
+    def frame(name, post, wide, lintel, over, fill, out=0.62):
+        b = make(name, 3, 1)
+        for x0, x1 in ((1.0 - wide, 1.0), (2.0, 2.0 + wide)):
+            b.box(x0, 0.30, -0.05, x1, out, 1.0, post, 'SNEW', grain=post == 'beam')
+        b.box(1.0 - wide - over, 0.30, 1.0, 2.0 + wide + over, out + 0.03, 1.0 + lintel, post, 'SNEWTB', grain=post == 'beam')
+        b.box(0.0, 0.40, 1.0 + lintel, 3.0, 0.54, 2.4, fill, 'S')
+        b.box(1.0, 0.36, -0.05, 2.0, 0.66, 0.02, 'footing', 'SNT')
+        return b
+
+    b = frame('mouth_cellar', 'beam', 0.14, 0.15, 0.08, 'boards')            # a cellar's timbers
+    b = frame('mouth_maze', 'chimney', 0.24, 0.22, 0.10, 'footing', 0.64)    # rough stones round a barred door
+    b = frame('mouth_mine', 'beam', 0.20, 0.22, 0.24, 'barn', 0.66)          # a shaft's head: heavy timbers, braced
+    for x, k in ((1.0 - 0.10, -1), (2.0 + 0.10, 1)):
+        b.bar_free((x + 0.55 * k, 0.60, 0.0), (x, 0.60, 0.98), 0.11, 'beam')
+    b = frame('mouth_halls', 'hall_stone', 0.34, 0.30, 0.10, 'hall_stone', 0.68)   # dressed stone, a keystone over it
+    b.box(1.36, 0.30, 0.98, 1.64, 0.76, 1.38, 'footing', 'SEWTB')
+    for x0, x1 in ((0.60, 1.0), (2.0, 2.40)):
+        b.box(x0, 0.30, -0.05, x1, 0.74, 0.16, 'footing', 'SNEWT')
+
+    # Two doors of ours beside the game's: hung by it, so made as its own are, from the hinge along, up from the ground, about
+    # the middle of its thickness (a shape no squares across is written from its corner).
+    for name, wood, dark in (('leaf_mine', 'barn', 'beam'), ('leaf_halls', 'beam', 'iron')):
+        b = make(name, 0, 0)
+        b.box(0.0, -0.045, 0.0, 1.0, 0.045, 1.0, wood, 'SNEWT')
+        for y0, y1, n in ((0.045, 0.075, 'SEWTB'), (-0.075, -0.045, 'NEWTB')):
+            for h in ((0.10, 0.76) if wood == 'barn' else (0.08, 0.46, 0.84)):
+                b.box(0.0, y0, h, 1.0, y1, h + (0.12 if wood == 'barn' else 0.08), dark, n, grain=dark == 'beam')
+            out = y1 + 0.002 if y1 > 0 else y0 - 0.002
+            if wood == 'barn':     # a brace from corner to corner
+                b.bar_free((0.06, (y0 + y1) / 2, 0.20), (0.94, (y0 + y1) / 2, 0.80), 0.09, 'beam')
+            else:                  # studs along its bands
+                for h in (0.12, 0.50, 0.88):
+                    for x in (0.12, 0.31, 0.50, 0.69, 0.88):
+                        b.pic((x - 0.02 if y1 > 0 else x + 0.02, out, h + 0.02), (1, 0, 0) if y1 > 0 else (-1, 0, 0), (0, 0, -1), 0.04, 0.04, 'gold')
+            side = 1 if y1 > 0 else -1
+            b.box(0.80, min(out, out + 0.05 * side), 0.56, 0.88, max(out, out + 0.05 * side), 0.70, 'gold' if wood != 'barn' else 'iron', 'SNEWTB')
+
+    b = make('mouth_steps', 1, 1)
+    n, drop = 4, 0.51    # as OverworldLand.entranceRocks slopes the ground under them
+    for k in range(n):
+        b.box(0.0, 1.0 - (k + 1.0) / n, -drop - 0.2, 1.0, 1.0 - k * 1.0 / n, 0.012 - drop * k / n, 'footing', 'SNT')
+    # The dark they go down into: no wood or stone in it, or it looks like another door shut in the first.
+    b.pic((0.0, -0.10, 2.0), (1, 0, 0), (0, 0, -1), 1.0, 2.8, 'iron', DARK, (0.4, 0.4, 0.6, 0.6))
+
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     for f in os.listdir(out):
@@ -827,6 +897,8 @@ def main(out):
     pennants('pennants_9', 9)
     pennants('pennants_4', 4)
     small()
+    signpost()
+    mouths()
     total = 0
     with open(os.path.join(out, 'town.txt'), 'w', newline='\n') as f:
         f.write('# made by tools/town/buildings.py: what the mod must know of each shape (OverworldTown reads it)\n')

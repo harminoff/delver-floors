@@ -314,10 +314,11 @@ final class OverworldBoard {
     /** The hermit's camp: a tent, a campfire and a log, on the hills or in the woods some way out; x, y, place, ring. */
     private static String[] camp(OverworldLand l, float[] walk, float most) {
         int N = l.N, bx = -1, by = -1;
-        float best = -1f;
+        float best = -Float.MAX_VALUE;
         Record none = new Record();
         if (l.o.creatures != null) for (OverworldCreatures.Lair lair : l.o.creatures.lairs) none.lairs.add(new String[] {lair.id});
-        for (int y = 12; y < N - 12; y += 2) for (int x = 12; x < N - 12; x += 2) {
+        // On level ground first, then on what there is: a camp once stood on a mountainside, its hermit in the ground to the chin.
+        for (int pass = 0; pass < 3 && bx < 0; pass++) for (int y = 12; y < N - 12; y += 2) for (int x = 12; x < N - 12; x += 2) {
             int i = l.sq(x, y);
             if (walk[i] == Float.MAX_VALUE || !open(l, x, y)) continue;
             byte b = l.biome[i];
@@ -331,7 +332,15 @@ final class OverworldBoard {
                 even = open(l, x + dx, y + dy) && l.sameStep(i, l.sq(x + dx, y + dy)) && Math.abs(l.mean(x + dx, y + dy) - l.mean(x, y)) < 0.5f;
             }
             if (!even) continue;
-            float score = l.roll(x, y, 410) + (b == OverworldLand.HIGH ? 0.3f : b == OverworldLand.FOREST ? 0.2f : 0f) - Math.abs(share - 0.5f);
+            float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+            for (int cy = y - 1; cy <= y + 2; cy++) for (int cx = x - 1; cx <= x + 2; cx++) {
+                lo = Math.min(lo, l.corner[l.at(cx, cy)]);
+                hi = Math.max(hi, l.corner[l.at(cx, cy)]);
+            }
+            if (hi - lo > 0.45f + 0.45f * pass) continue;
+            // Not up in the mountains round the edge where there is room elsewhere, and another way from the town than the other jobs.
+            boolean rim = Math.min(Math.min(x, y), Math.min(N - x, N - y)) < 26;
+            float score = l.roll(x, y, 410) + (b == OverworldLand.HIGH ? 0.3f : b == OverworldLand.FOREST ? 0.2f : 0f) - Math.abs(share - 0.5f) - 0.6f * (hi - lo) - (rim ? 0.5f : 0f) - 0.8f * l.crowded(x, y) - 0.06f * (12 - OverworldWood.fromRoad(l, x, y, 12));   // and off by itself, not by a road
             if (score > best) {
                 best = score;
                 bx = x;
@@ -339,7 +348,7 @@ final class OverworldBoard {
             }
         }
         if (bx < 0) return null;
-        float g = l.mean(bx, by), x = bx + 0.5f, y = by + 0.5f;
+        float g = l.level(bx, by, 1), x = bx + 0.5f, y = by + 0.5f;   // the camp's own ground made level
         byte b = l.biome[l.sq(bx, by)];
         String place = b == OverworldLand.HIGH ? "the hills" : b == OverworldLand.FOREST ? "the woods" : "the fields";
         // A clearing: no tree within reach of its crown, nor rock, bush or log, where the camp goes.
@@ -356,7 +365,7 @@ final class OverworldBoard {
         }
         for (int k = l.level.entities.size - 1; k >= 0; k--) {
             Entity e = l.level.entities.get(k);
-            if (!(e instanceof Prefab) || Math.hypot(e.x - x, e.y - y) > 2.6f) continue;
+            if (!(e instanceof Prefab) || Math.hypot(e.x - x, e.y - y) > 3.6f) continue;
             l.level.entities.removeIndex(k);
             l.blocked[l.sq((int) Math.floor(e.x), (int) Math.floor(e.y))] = false;
             cleared++;
@@ -370,7 +379,7 @@ final class OverworldBoard {
         if (hermit != null) {
             hermit.x = x + 0.9f;
             hermit.y = y - 0.3f;
-            hermit.z = g + 0.5f;
+            OverworldFooting.stand(l.level, hermit);
             hermit.id = HERMIT + "-person";
             l.level.entities.add(hermit);
         }
@@ -386,9 +395,10 @@ final class OverworldBoard {
         talk.collision.set(0.3f, 0.3f, 0.9f);
         talk.x = x + 0.9f;
         talk.y = y - 0.3f;
-        talk.z = g + 0.5f;
+        OverworldFooting.stand(l.level, talk);
         l.level.entities.add(talk);
         l.blocked[l.sq((int) Math.floor(x + 0.9f), (int) Math.floor(y - 0.3f))] = true;
+        OverworldTrail.make(l, bx, by);
         float share = walk[l.sq(bx, by)] / most;
         Main.log(String.format(Locale.ROOT, "the hermit's camp in %s at (%d, %d), %.0f squares' walk from the town, %d trees and stones cleared", place, bx, by, walk[l.sq(bx, by)], cleared));
         return new String[] {String.valueOf(bx), String.valueOf(by), place, String.valueOf(share < 0.4f ? 0 : share < 0.6f ? 1 : 2), String.valueOf(Math.round(walk[l.sq(bx, by)]))};
@@ -719,7 +729,7 @@ final class OverworldBoard {
         }
         if (DELIVER.equals(q.type)) {
             String[] h = r.hermit;
-            return "The hermit lives by a campfire in " + h[2] + " to the " + OverworldQuests.way(Main.number(h[0], 0) - r.tx, Main.number(h[1], 0) - r.ty) + " of the town. Take them this " + q.what.toLowerCase(Locale.ROOT) + ". They will pay.";
+            return "The hermit lives by a campfire in " + h[2] + " to the " + OverworldQuests.way(Main.number(h[0], 0) - r.tx, Main.number(h[1], 0) - r.ty) + " of the town. " + OverworldTrail.directions(g.level, r.tx + 0.5f, r.ty + 0.5f) + " Take them this " + q.what.toLowerCase(Locale.ROOT) + ". They will pay.";
         }
         return q.type;
     }
@@ -1028,7 +1038,7 @@ final class OverworldBoard {
         if (person == null) return "the game has no one to stand for " + name;
         person.x = x;
         person.y = y;
-        person.z = level.getTile((int) Math.floor(x), (int) Math.floor(y)).getFloorHeight(x, y) + 0.5f;
+        OverworldFooting.stand(level, person);
         person.id = LOST + name;
         level.SpawnEntity(person);
         return String.format(Locale.ROOT, "%s put at (%.1f, %.1f)", name, x, y);
@@ -1043,6 +1053,7 @@ final class OverworldBoard {
         person.x = r.tx + 0.5f + at[0];
         person.y = r.ty + 0.5f + at[1];
         person.z = r.ground + 0.5f;
+        OverworldFooting.stand(level, person);
         person.id = RESCUED + name;
         level.SpawnEntity(person);
     }
@@ -1066,7 +1077,7 @@ final class OverworldBoard {
             answered.clear();
             for (int ei = 0; ei < g.level.entities.size; ei++) {
                 Entity e = g.level.entities.get(ei);
-                if (e instanceof Trigger && e.id != null && (e.id.startsWith(NOTICE) || HERMIT.equals(e.id))) watched.add((Trigger) e);
+                if (e instanceof Trigger && e.id != null && (e.id.startsWith(NOTICE) || HERMIT.equals(e.id) || OverworldTrail.POST.equals(e.id))) watched.add((Trigger) e);
             }
             if (!watched.isEmpty()) {
                 Record r = record(g.level);
@@ -1082,6 +1093,7 @@ final class OverworldBoard {
             if (answered.containsKey(t)) continue;
             answered.put(t, Boolean.TRUE);
             if (HERMIT.equals(t.id)) hermit(g);
+            else if (OverworldTrail.POST.equals(t.id)) finish(g, record(g.level), OverworldTrail.sign(g), "A Signpost");
             else {
                 Record r = record(g.level);
                 // In play, the board's window: every notice side by side, to choose by what each pays.
@@ -1273,7 +1285,7 @@ final class OverworldBoard {
                 delivered++;
                 Game.RefreshUI();
                 said.add("\"A " + sent.what.toLowerCase(Locale.ROOT) + ", and from the elder. So the old man still counts me among his own.\"");
-                said.add("\"You came by the road? Mind the hills. The ground has been talking in its sleep.\"");
+                said.add("\"" + (OverworldTrail.record(g.level) == null ? "You found your own way here?" : "You came up my trail? I keep it clear, though nobody walks it.") + " Mind the hills. The ground has been talking in its sleep.\"");
                 said.add("Go back to the elder.");
                 Main.log("the hermit: the elder's " + sent.what + " delivered; the elder pays for it");
                 return finish(g, r, said, "The Hermit");

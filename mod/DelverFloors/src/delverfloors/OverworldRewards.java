@@ -414,6 +414,7 @@ final class OverworldRewards {
 
     /** Gold and what comes with it, as a player reads them: "12 gold and a Shortbow", "6 gold, a Worn Iron dagger and a loaf of bread". */
     static String withGold(int gold, String things) {
+        if (gold <= 0 && !things.isEmpty()) return things;
         return gold + " gold" + (things.isEmpty() ? "" : (things.contains(" and ") ? ", " : " and ") + things);
     }
 

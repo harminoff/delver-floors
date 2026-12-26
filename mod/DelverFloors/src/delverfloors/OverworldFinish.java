@@ -265,6 +265,7 @@ final class OverworldFinish {
     /** " The nearest is 12 steps off, to your left.": for the tasks on screen, of the things or beasts asked for; "" with none near. */
     static String hint(Game g, OverworldQuestWatch.Task t) {
         if (g == null || g.level == null || t == null || t.done() || !Overworld.named(g.level)) return "";
+        if (OverworldBoard.DELIVER.equals(t.type)) return OverworldTrail.hint(g);
         boolean gather = OverworldBoard.GATHER.equals(t.type), clear = OverworldQuests.CLEAR.equals(t.type);
         if (!gather && !clear) return "";
         Player p = g.player;
@@ -280,12 +281,17 @@ final class OverworldFinish {
             best = e;
         }
         if (best == null) return "";
-        float dx = best.x - p.x, dy = best.y - p.y;
+        return " The nearest is " + off(p, best.x, best.y) + ".";
+    }
+
+    /** "12 steps off, to your left": how far a place is from the player and on which side of them. */
+    static String off(Player p, float x, float y) {
+        float dx = x - p.x, dy = y - p.y;
         int steps = Math.max(1, (int) Math.round(Math.hypot(dx, dy)));
         // The game's forward is (sin rot, cos rot), and to its right (-cos rot, sin rot).
         double fx = Math.sin(p.rot), fy = Math.cos(p.rot), along = dx * fx + dy * fy, right = -dx * fy + dy * fx;
         String side = Math.abs(along) >= Math.abs(right) ? along > 0 ? "ahead of you" : "behind you" : right > 0 ? "to your right" : "to your left";
-        return " The nearest is " + (steps == 1 ? "a step" : steps + " steps") + " off, " + side + ".";
+        return (steps == 1 ? "a step" : steps + " steps") + " off, " + side;
     }
 
     // ---- the dev request
@@ -507,6 +513,8 @@ final class OverworldFinish {
     private static void hermit(Level level, OverworldReach walk, Said s, String who) {
         Entity h = null;
         for (int i = 0; i < level.entities.size; i++) if (OverworldBoard.HERMIT.equals(level.entities.get(i).id)) h = level.entities.get(i);
+        String wrong = h == null ? "" : OverworldTrail.wrong(level, walk);
+        s.add("trail", OverworldTrail.TRAIL, wrong.isEmpty(), wrong.isEmpty() ? h == null ? "no hermit, no trail" : "whole, " + OverworldTrail.record(level).squares.size() + " squares" : wrong);
         s.add(who, OverworldBoard.HERMIT, h == null ? "elder's deliver".equals(who) : walk.near(h.x, h.y, h.z - 0.5f, 1.3f), h == null ? "no hermit in this land (the elder's parcel is as good as delivered)" : String.format(Locale.ROOT, "at (%.1f, %.1f)", h.x, h.y));
     }
 }
