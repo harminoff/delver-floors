@@ -106,7 +106,7 @@ if ($kept) { [IO.File]::WriteAllText((Join-Path $OutDir 'modInfo.json'), $kept, 
 $problems = New-Object System.Collections.Generic.List[string]
 $warnings = New-Object System.Collections.Generic.List[string]
 
-foreach ($must in @('java\main.txt', 'java\delverfloors\Main.class', 'setup\CustomGameSetup.jar', 'modPreview.png', 'README.txt', 'version.txt', 'dfo_town.png', 'dfo_town_evening.png', 'dfo_town_night.png', 'dfo_folk.png', 'data\spritesheets.dat', 'meshes\dfo\town.txt', 'meshes\dfo\inn.obj')) {
+foreach ($must in @('java\main.txt', 'java\delverfloors\Main.class', 'setup\CustomGameSetup.jar', 'modPreview.png', 'README.txt', 'version.txt', 'dfo_town.png', 'dfo_town_evening.png', 'dfo_town_night.png', 'dfo_folk.png', 'dfo_things.png', 'data\spritesheets.dat', 'meshes\dfo\town.txt', 'meshes\dfo\inn.obj')) {
     if (-not (Test-Path -LiteralPath (Join-Path $OutDir $must))) { $problems.Add("missing $must") }
 }
 if (-not $loaderId) { $warnings.Add("workshop\loader-id.txt is empty, so README.txt still says {LOADER_ID}: this folder is for trying only, and upload-workshop.ps1 refuses it") }

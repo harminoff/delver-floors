@@ -32,9 +32,11 @@ import java.util.PriorityQueue;
  *                 from the land's lairs by "pond" where they have a number (dfo-lair-pond-at-X-Y-the_pond). It is not in
  *                 the list of lairs, so the board never posts a notice for it.
  *   the wood      where the wild apples lie, in the nearest woods beyond the woodlot, away from every lair.
- *   the hill      where the last job sends the player to look. The story's castle puts a hidden trigger where they should
- *                 stand (SITE); a level without one uses the nearest place of interest thirty squares' walk or more from
- *                 the town, written in the job's key, so the job works either way.
+ *   the hill      where the last job sends the player, for an old tablet that lies there (TABLET). The story's castle puts a
+ *                 hidden trigger where it lies, before a lone stone from which the castle's hill is seen (SITE,
+ *                 OverworldCastle.lookout); a level without one uses the nearest place of interest thirty squares' walk or
+ *                 more from the town, written in the job's key, so the job works either way. It is put there as the elder asks
+ *                 for it (tablet), and taking it begins the day the ground splits.
  *
  * The woodlot and the pond are made before the land's trees (plant), so none grows in them; the apples' ground, the slimes
  * and the place to look at are settled as the elder's chain is written (chores), after the lairs are in.
@@ -46,6 +48,8 @@ final class OverworldWood {
     static final String POND = OverworldCreatures.LAIR + "pond-at-", VISIT = "dfo-visit-at-", SITE = "dfo-castle-site";
     /** The apples' ground and the woodlot, as the board's grounds are named. */
     static final String APPLES = OverworldBoard.GROUND + "apples-at-", WOOD = OverworldBoard.GROUND + "wood-at-";
+    /** What the last job is for. */
+    static final String TABLET = "Stone Tablet";
     static final int HITS = 6, SLIMES = 3, APPLES_WANTED = 5, LOGS_WANTED = 4;
     /** How near the place to look at counts as there. */
     static final float REACH = 5f;
@@ -81,7 +85,7 @@ final class OverworldWood {
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1}, DY = {0, 0, 1, -1, 1, -1, 1, -1};
 
     /** How far each square is from the town on foot (as the land measures it for its entrances: slopes dear, water dearer). */
-    private static float[] walk(OverworldLand l) {
+    static float[] walk(OverworldLand l) {
         int N = l.N;
         float[] cost = new float[N * N];
         Arrays.fill(cost, Float.MAX_VALUE);
@@ -318,7 +322,7 @@ final class OverworldWood {
      * The first jobs, in the order they are given, for the elder's chain (OverworldQuests.begin):
      * apples for a worn dagger and bread (the player has nothing: OverworldKit), logs, felled with it, for a sword, a parcel
      * to the hermit for leather armour, before the first fight (the pond's slimes kill a player with no armour on), the
-     * pond's slimes for two potions, a walk up to the hill for a shortbow and its arrows. The first two and the slimes pay in what the player
+     * pond's slimes for two potions, a tablet fetched from the hill for a shortbow and its arrows. The first two and the slimes pay in what the player
      * needs and no gold; the two long walks, the hermit's and the hill's, in gold as well (55 in all).
      * None before the lairs are in (the chain is written twice as the land is made). What each needs in the land is
      * settled here, once.
@@ -340,7 +344,7 @@ final class OverworldWood {
         slimes(l, m);
         if (m.slimes > 0) m.chores.add(chore(OverworldQuests.CLEAR, POND + m.pondX + "-" + m.pondY + "-the_pond", OverworldCreatures.KINDS[OverworldCreatures.SLIME][0] + ":" + OverworldCreatures.KINDS[OverworldCreatures.SLIME][1], m.slimes, 0, OverworldRewards.of("potion:health", 2)));
         String hill = hill(l, m);
-        if (hill != null) m.chores.add(chore(OverworldQuests.VISIT, hill, "", 1, 35, OverworldRewards.of("Shortbow", 1)));
+        if (hill != null) m.chores.add(chore(OverworldQuests.VISIT, hill, TABLET, 1, 35, OverworldRewards.of("Shortbow", 1)));
         for (OverworldQuests.Quest q : m.chores) Main.log("  the elder's first jobs: " + q.write());
         return m.chores;
     }
@@ -539,6 +543,31 @@ final class OverworldWood {
         return p.length < 6 ? null : new float[] {Main.number(p[3], 0) + 0.5f, Main.number(p[4], 0) + 0.5f};
     }
 
+    /**
+     * The tablet the last job is for, while it is not taken yet: put where it lies, if it is nowhere to be had. What the elder says
+     * of one that is somewhere else than there, or null.
+     */
+    static String tablet(Game g, OverworldQuestWatch.Task t) {
+        if (t.done() || t.what.isEmpty() || OverworldBoard.count(g.player, t.what) > 0 || OverworldStore.holds(g.player, t.what)) return null;
+        if (OverworldDeath.holdsThing(g.player, t.what)) return "\"It lies where you fell. Fetch it, and bring it here to me.\"";
+        if (lying(g.level, t.what) > 0) return null;
+        float[] at = visitAt(g.level, t.key);
+        if (at == null) return null;
+        // On ground the player can walk to; the castle's lookout is chosen for it, a ruin may have stones in the way.
+        OverworldReach walk = OverworldReach.town(g.level, 15f);
+        if (walk != null) for (float r = 1f; r <= 6f; r += 1f) {
+            float[] near = walk.nearest(at[0], at[1], r);
+            if (near == null) continue;
+            if (r > 1f) at = near;
+            break;
+        }
+        Tile under = g.level.getTileOrNull((int) Math.floor(at[0]), (int) Math.floor(at[1]));
+        Item it = OverworldBoard.make(t.what, at[0], at[1], (under == null ? 0f : under.getFloorHeight(at[0], at[1])) + 0.55f);
+        g.level.SpawnEntity(it);
+        Main.log(String.format(Locale.ROOT, "the %s lies at (%.1f, %.1f)", t.what, at[0], at[1]));
+        return null;
+    }
+
     /** What the place a visit sends the player to is called: "the old stones on the hill", or the place its key names. */
     static String visitName(Level level, String key) {
         if (site(level) != null) return "the old stones on the hill";
@@ -686,6 +715,9 @@ final class OverworldWood {
         out.append(",\"logsLying\":").append(lying(level, LOG)).append(",\"logsCarried\":").append(OverworldBoard.count(p, LOG));
         out.append(",\"apples\":").append(ground == null ? "null" : "[" + ground[0] + "," + ground[1] + "]").append(",\"applesLying\":").append(lying(level, OverworldBoard.LYING[0][0])).append(",\"applesCarried\":").append(OverworldBoard.count(p, OverworldBoard.LYING[0][0]));
         out.append(",\"pond\":").append(pondAt == null ? "null" : "[" + pondAt[0] + "," + pondAt[1] + "]").append(",\"pondId\":").append(DevServer.quote(pond)).append(",\"slimes\":").append(pond.isEmpty() ? 0 : OverworldCreatures.living(level, pond));
+        Item tablet = null;
+        for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) if (list.get(i) instanceof Item && list.get(i).isActive && TABLET.equals(((Item) list.get(i)).name)) tablet = (Item) list.get(i);
+        out.append(",\"tabletAt\":").append(tablet == null ? "null" : String.format(Locale.ROOT, "[%.2f,%.2f,%.2f]", tablet.x, tablet.y, tablet.z)).append(",\"tabletCarried\":").append(OverworldBoard.count(p, TABLET));
         out.append(",\"hill\":").append(look == null ? "null" : String.format(Locale.ROOT, "[%.1f,%.1f]", look[0], look[1])).append(",\"hillName\":").append(DevServer.quote(hill.isEmpty() ? "" : visitName(level, hill)))
                 .append(",\"hillKey\":").append(DevServer.quote(hill)).append(",\"castleSite\":").append(site(level) != null);
         out.append(",\"chores\":[");

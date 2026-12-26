@@ -81,6 +81,8 @@ final class OverworldBoard {
         {"Jar of Lamp Oil", "69", "For the hermit's lamp."},
         {"Loaf of Bread", "64", "For the hermit, from the baker."},
     };
+    /** What the elder's last first job is for (OverworldWood): a picture of our own, on a sheet of its own. */
+    static final String[][] TABLET = {{OverworldWood.TABLET, "0", "Letters are cut deep into it, and moss has filled them. It is colder than the day."}};
     /** The townsfolk who go missing. */
     static final String[] LOST_NAMES = {"Tam the woodcutter", "Wenna the miller's girl", "Old Hob", "Marten the tinker", "Agna the herb-wife", "Pip the stable boy", "Corwin the shepherd", "Ysolde the weaver"};
     /** Where the townsfolk brought home stand, from the middle of the town's square. */
@@ -311,40 +313,73 @@ final class OverworldBoard {
         return true;
     }
 
-    /** The hermit's camp: a tent, a campfire and a log, on the hills or in the woods some way out; x, y, place, ring. */
+    /** How far from the town the hermit's camp is at least, and the walk to it that is best. */
+    private static final float HERMIT_OFF = 48f, HERMIT_WALK = 110f;
+
+    /**
+     * The hermit's camp: a tent, a campfire and a log, a long way out in the woods or the hills, off every road and away
+     * from every other place, in a hollow if there is one, with trees put close round it: it is seen from a few steps off
+     * and no further. x, y, place, ring.
+     */
     private static String[] camp(OverworldLand l, float[] walk, float most) {
         int N = l.N, bx = -1, by = -1;
-        float best = -Float.MAX_VALUE;
+        float straightest = Float.MAX_VALUE;
         Record none = new Record();
         if (l.o.creatures != null) for (OverworldCreatures.Lair lair : l.o.creatures.lairs) none.lairs.add(new String[] {lair.id});
         // On level ground first, then on what there is: a camp once stood on a mountainside, its hermit in the ground to the chin.
-        for (int pass = 0; pass < 3 && bx < 0; pass++) for (int y = 12; y < N - 12; y += 2) for (int x = 12; x < N - 12; x += 2) {
-            int i = l.sq(x, y);
-            if (walk[i] == Float.MAX_VALUE || !open(l, x, y)) continue;
-            byte b = l.biome[i];
-            if (b != OverworldLand.HIGH && b != OverworldLand.FOREST && b != OverworldLand.MEADOW) continue;
-            float share = walk[i] / most;
-            if (share < 0.25f || share > 0.75f) continue;
-            if (!apart(l, none, x, y, 12f)) continue;
-            // Room for the tent, the fire, the log and the hermit: the squares round it open, on one step, nearly level.
-            boolean even = true;
-            for (int dy = -1; dy <= 1 && even; dy++) for (int dx = -1; dx <= 1 && even; dx++) {
-                even = open(l, x + dx, y + dy) && l.sameStep(i, l.sq(x + dx, y + dy)) && Math.abs(l.mean(x + dx, y + dy) - l.mean(x, y)) < 0.5f;
+        for (int pass = 0; pass < 3 && straightest > 2.2f; pass++) {
+            List<float[]> all = new ArrayList<float[]>();
+            for (int y = 12; y < N - 12; y += 2) for (int x = 12; x < N - 12; x += 2) {
+                int i = l.sq(x, y);
+                if (walk[i] == Float.MAX_VALUE || !open(l, x, y)) continue;
+                byte b = l.biome[i];
+                if (b != OverworldLand.HIGH && b != OverworldLand.FOREST && b != OverworldLand.MEADOW) continue;
+                float off = (float) Math.hypot(x - l.townX, y - l.townY);
+                if (off < HERMIT_OFF - 8f * pass || walk[i] > 0.95f * most) continue;
+                if (!apart(l, none, x, y, 14f)) continue;
+                // Nor by anything else there is to come upon: whoever goes to an old mine should not trip over his tent.
+                float other = Float.MAX_VALUE;
+                for (int[] p : l.places) other = Math.min(other, (float) Math.hypot(x - p[0], y - p[1]));
+                for (int[] p : l.ruins) other = Math.min(other, (float) Math.hypot(x - p[0], y - p[1]));
+                for (Overworld.Entrance e : l.o.entrances) other = Math.min(other, (float) Math.hypot(x - e.x, y - e.y));
+                if (other < 15 - 2 * pass) continue;
+                // Room for the tent, the fire, the log and the hermit: the squares round it open, on one step, nearly level.
+                boolean even = true;
+                for (int dy = -1; dy <= 1 && even; dy++) for (int dx = -1; dx <= 1 && even; dx++) {
+                    even = open(l, x + dx, y + dy) && l.sameStep(i, l.sq(x + dx, y + dy)) && Math.abs(l.mean(x + dx, y + dy) - l.mean(x, y)) < 0.5f;
+                }
+                if (!even) continue;
+                float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+                for (int cy = y - 1; cy <= y + 2; cy++) for (int cx = x - 1; cx <= x + 2; cx++) {
+                    lo = Math.min(lo, l.corner[l.at(cx, cy)]);
+                    hi = Math.max(hi, l.corner[l.at(cx, cy)]);
+                }
+                if (hi - lo > 0.45f + 0.45f * pass) continue;
+                // Not up in the mountains round the edge where there is room elsewhere, and another way from the town than the other jobs.
+                boolean rim = Math.min(Math.min(x, y), Math.min(N - x, N - y)) < 20;
+                // Ground higher all round hides it.
+                float round = 0;
+                for (int k = 0; k < 8; k++) round += l.mean(x + (int) Math.round(6 * Math.cos(k * Math.PI / 4)), y + (int) Math.round(6 * Math.sin(k * Math.PI / 4))) / 8f;
+                float hollow = Math.max(-0.4f, Math.min(0.4f, 0.3f * (round - l.mean(x, y))));
+                float score = 0.5f * l.roll(x, y, 410) + (b == OverworldLand.FOREST ? 0.7f : b == OverworldLand.HIGH ? 0.4f : 0f) - Math.abs(walk[i] - HERMIT_WALK) / (walk[i] > HERMIT_WALK ? 40f : 70f) - Math.max(0f, walk[i] - 1.8f * off) / 30f + hollow - 0.6f * (hi - lo) - (rim ? 0.5f : 0f) - 0.8f * l.crowded(x, y) - 0.14f * (14 - OverworldWood.fromRoad(l, x, y, 14));   // and off by itself, not by a road
+                all.add(new float[] {score, x, y});
             }
-            if (!even) continue;
-            float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
-            for (int cy = y - 1; cy <= y + 2; cy++) for (int cx = x - 1; cx <= x + 2; cx++) {
-                lo = Math.min(lo, l.corner[l.at(cx, cy)]);
-                hi = Math.max(hi, l.corner[l.at(cx, cy)]);
-            }
-            if (hi - lo > 0.45f + 0.45f * pass) continue;
-            // Not up in the mountains round the edge where there is room elsewhere, and another way from the town than the other jobs.
-            boolean rim = Math.min(Math.min(x, y), Math.min(N - x, N - y)) < 26;
-            float score = l.roll(x, y, 410) + (b == OverworldLand.HIGH ? 0.3f : b == OverworldLand.FOREST ? 0.2f : 0f) - Math.abs(share - 0.5f) - 0.6f * (hi - lo) - (rim ? 0.5f : 0f) - 0.8f * l.crowded(x, y) - 0.06f * (12 - OverworldWood.fromRoad(l, x, y, 12));   // and off by itself, not by a road
-            if (score > best) {
-                best = score;
-                bx = x;
-                by = y;
+            // The best of them that a trail comes to without going half round the land for it (a river lies in some ways): of the
+            // first few, each some way from the others, the one with the straightest.
+            all.sort((a, b) -> Float.compare(b[0], a[0]));
+            List<float[]> tried = new ArrayList<float[]>();
+            for (float[] at : all) {
+                if (tried.size() >= (straightest < 2.2f ? 14 : 40) || straightest < 1.75f) break;
+                boolean near = false;
+                for (float[] t : tried) near |= Math.hypot(t[1] - at[1], t[2] - at[2]) < 18;
+                if (near) continue;
+                tried.add(at);
+                int steps = OverworldTrail.way(l, (int) at[1], (int) at[2], null).size();
+                float bend = steps <= 2 ? 1000f : steps / (float) Math.hypot(at[1] - l.townX, at[2] - l.townY);
+                if (bx >= 0 && bend >= straightest) continue;
+                straightest = bend;
+                bx = (int) at[1];
+                by = (int) at[2];
             }
         }
         if (bx < 0) return null;
@@ -399,8 +434,9 @@ final class OverworldBoard {
         l.level.entities.add(talk);
         l.blocked[l.sq((int) Math.floor(x + 0.9f), (int) Math.floor(y - 0.3f))] = true;
         OverworldTrail.make(l, bx, by);
+        int hidden = l.screen(bx, by, 4.3f, 9f);
         float share = walk[l.sq(bx, by)] / most;
-        Main.log(String.format(Locale.ROOT, "the hermit's camp in %s at (%d, %d), %.0f squares' walk from the town, %d trees and stones cleared", place, bx, by, walk[l.sq(bx, by)], cleared));
+        Main.log(String.format(Locale.ROOT, "the hermit's camp in %s at (%d, %d), %.0f squares off and %.0f squares' walk from the town, %d trees and stones cleared, %d trees put round it", place, bx, by, Math.hypot(bx - l.townX, by - l.townY), walk[l.sq(bx, by)], cleared, hidden));
         return new String[] {String.valueOf(bx), String.valueOf(by), place, String.valueOf(share < 0.4f ? 0 : share < 0.6f ? 1 : 2), String.valueOf(Math.round(walk[l.sq(bx, by)]))};
     }
 
@@ -700,7 +736,7 @@ final class OverworldBoard {
         // The elder's, for the quest log (OverworldLog).
         if (OverworldQuests.VISIT.equals(q.type)) {
             Level out = named != null ? named : Overworld.game == null ? null : Overworld.game.level;
-            return "Go up to " + OverworldWood.visitName(out, q.key) + " and look: " + q.reward + " gold";
+            return "Fetch the " + q.what.toLowerCase(Locale.ROOT) + " from " + OverworldWood.visitName(out, q.key) + ": " + q.reward + " gold";
         }
         if (OverworldQuests.SLAY.equals(q.type) && OverworldCastle.key(q.key)) return "Slay the lord of the castle: " + q.reward + " gold";
         if (OverworldQuests.SLAY.equals(q.type)) return "Slay the guardian of " + place + ": " + q.reward + " gold";
@@ -786,6 +822,7 @@ final class OverworldBoard {
         for (String[] t : LYING) if (t[0].equals(name)) return t;
         for (String[] t : TROPHY) if (t != null && t[0].equals(name)) return t;
         for (String[] t : PARCELS) if (t[0].equals(name)) return t;
+        for (String[] t : TABLET) if (t[0].equals(name)) return t;
         return null;
     }
 
@@ -795,6 +832,7 @@ final class OverworldBoard {
         it.description = t == null ? "" : t[t.length - 1];
         it.cost = 1;
         it.z = z;
+        if (OverworldWood.TABLET.equals(name)) it.spriteAtlas = "dfo_things";
         return it;
     }
 
@@ -1285,7 +1323,7 @@ final class OverworldBoard {
                 delivered++;
                 Game.RefreshUI();
                 said.add("\"A " + sent.what.toLowerCase(Locale.ROOT) + ", and from the elder. So the old man still counts me among his own.\"");
-                said.add("\"" + (OverworldTrail.record(g.level) == null ? "You found your own way here?" : "You came up my trail? I keep it clear, though nobody walks it.") + " Mind the hills. The ground has been talking in its sleep.\"");
+                said.add("\"" + (OverworldTrail.record(g.level) == null ? "You found me with no path to follow?" : "You found the path, then? I let the grass have most of it. I did not come out here to be found.") + " Tell them I feel it too, out here. The ground has been talking in its sleep.\"");
                 said.add("Go back to the elder.");
                 Main.log("the hermit: the elder's " + sent.what + " delivered; the elder pays for it");
                 return finish(g, r, said, "The Hermit");
@@ -1379,6 +1417,9 @@ final class OverworldBoard {
         out.append(",\"gold\":").append(g.player.gold).append(",\"lastSaid\":").append(DevServer.quote(lastSaid));
         out.append(",\"grounds\":[");
         for (int i = 0; i < r.grounds.size(); i++) out.append(i > 0 ? "," : "").append(DevServer.quote(r.grounds.get(i)[0]));
+        OverworldTrail.Record trail = OverworldTrail.record(g.level);
+        out.append("],\"trail\":[");
+        for (int k = 0; trail != null && k < trail.squares.size(); k += 4) out.append(k > 0 ? "," : "").append('[').append(trail.squares.get(k)[0]).append(',').append(trail.squares.get(k)[1]).append(']');
         out.append("],\"hermit\":").append(r.hermit == null ? "null" : String.format(Locale.ROOT, "{\"at\":[%s,%s],\"place\":%s}", r.hermit[0], r.hermit[1], DevServer.quote(r.hermit[2])));
         int townsfolk = 0, papers = 0, lying = 0;
         List<String> names = new ArrayList<String>();

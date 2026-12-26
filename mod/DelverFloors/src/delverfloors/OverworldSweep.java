@@ -61,6 +61,6 @@ final class OverworldSweep {
         OverworldTrail.Record t = OverworldTrail.record(level);
         String wrong = t == null ? "no trail" : OverworldTrail.wrong(level, new OverworldReach(level, o.town.elderX, o.town.elderY, false, false));
         String people = OverworldFooting.info(level, false);
-        return ",\"trail\":" + (t == null ? 0 : t.squares.size()) + ",\"trailWrong\":" + DevServer.quote(wrong) + ",\"byRoad\":" + (t != null && t.road) + ",\"hermit\":" + (OverworldBoard.record(level).hermit != null) + ",\"standing\":" + DevServer.quote(people.substring(0, people.indexOf(",\"all\"")) );
+        return ",\"trail\":" + (t == null ? 0 : t.squares.size()) + ",\"trailWrong\":" + DevServer.quote(wrong) + ",\"gate\":" + DevServer.quote(t == null ? "" : t.gate) + ",\"hermit\":" + (OverworldBoard.record(level).hermit != null) + ",\"standing\":" + DevServer.quote(people.substring(0, people.indexOf(",\"all\"")) );
     }
 }

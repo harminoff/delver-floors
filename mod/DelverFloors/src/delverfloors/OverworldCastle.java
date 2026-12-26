@@ -33,8 +33,10 @@ import java.util.Locale;
  * The hill. With the land, a place is chosen on high ground NEAR to FAR squares' walk from the town, dry and big
  * enough for a castle 23 squares across (BIG), or for a keep of 17 (SMALL) where that does not fit. It is made flat, and
  * nothing else of the land is put on it. Until the day the ground splits only old stones stand there: the tops of a few
- * of its walls, a hand or two out of the grass. A hidden trigger (SITE) marks where to stand to look at them, a track
- * leads there, and where the land has fires one burns beside it.
+ * of its walls, a hand or two out of the grass. A track leads there, and where the land has fires one burns beside them.
+ * Some way short of them, by the track, a lone stone stands on open ground (lookout): the elder's tablet lies before it
+ * (OverworldWood), and from there the whole castle is seen as it rises (OverworldScene). A hidden trigger (SITE) marks the spot,
+ * and nothing grows between it and the castle.
  *
  * The castle is built of raised squares, as the ruins and the town's houses are: a wall with a tower at each corner, a
  * gatehouse in its south side, and inside the walls no open ground at all: a keep against the north wall and roofed halls
@@ -74,7 +76,7 @@ final class OverworldCastle {
     /** The most the ground of its hill may differ before it is made flat. */
     static final float STEEPEST = 6f;
     /** How long it takes to rise, in seconds, and how many times a second its squares are moved. */
-    static final float RISE = 5f, STEPS = 30f;
+    static final float RISE = 8f, STEPS = 30f;
     static final int WARDS = 4;
 
     /** What a square of the castle's ground is. */
@@ -337,7 +339,7 @@ final class OverworldCastle {
         c.sky = l.lowest + Overworld.SKY;
         Level level = l.level;
         int r = c.r;
-        track(l, c);
+        List<Integer> way = track(l, c);
         // The flat ground round it is kept clear too, and the way up to its gate: the story's woodlot looks for just such ground.
         for (int v = -r - APRON - 1; v <= r + APRON + 1; v++) for (int u = -r - APRON - 1; u <= r + APRON + 1; u++) l.blocked[l.sq(c.x + u, c.y + v)] = true;
         Plan stones = plan(c, -1);
@@ -353,8 +355,7 @@ final class OverworldCastle {
             if (dice.nextFloat() < 0.3f && Math.abs(nu) <= r && Math.abs(nv) <= r && stones.kind[stones.at(nu, nv)] == LAND)
                 l.prop("Misc Meshes", "Rock Debris", c.x + nu + 0.5f, c.y + nv + 0.5f, c.ground, dice.nextFloat() * 360f, true);
         }
-        float sx = c.x + 0.5f, sy = c.y + r + 2.5f;
-        level.entities.add(hidden(SITE, sx, sy, c.ground + 0.5f, ""));
+        lookout(l, c, way);
         level.entities.add(hidden(CASTLE, c.x + 0.5f, c.y + 0.5f, c.ground - 50f, c.write()));
         foundIn = null;
         // A fire to rest by, as by every way down, where a death is not the end (OverworldDeath): beside the way up.
@@ -396,8 +397,83 @@ final class OverworldCastle {
         return t;
     }
 
-    /** An old track from the nearest road to before the gate, as the ruins have. */
-    private static void track(OverworldLand l, Record c) {
+    /** How far before the castle's walls the lookout is, at the least, at the most, and best. */
+    private static final int LOOK_NEAR = 9, LOOK_FAR = 21, LOOK_BEST = 14;
+
+    /**
+     * The lookout: a lone stone beside the track, the castle's whole front before it with nothing between that hides it, and
+     * the ground from one to the other kept bare. Where no such place is found, it is before the gate, as near as can be.
+     */
+    private static void lookout(OverworldLand l, Record c, List<Integer> way) {
+        int n = l.N, r = c.r, bx = -1, by = -1;
+        float best = -Float.MAX_VALUE;
+        float[] walk = OverworldWood.walk(l);
+        int out = r + LOOK_FAR;
+        for (int y = c.y - out; y <= c.y + out; y++) for (int x = c.x - out; x <= c.x + out; x++) {
+            if (!l.inside(x, y, 6)) continue;
+            int j = l.sq(x, y);
+            if (l.blocked[j] || l.track[j] || l.wet(x, y) || l.river[j] || l.level.tiles[j] == null || l.level.tiles[j].blockMotion || walk[j] > c.walk + 40f) continue;
+            byte b = l.biome[j];
+            if (b == OverworldLand.ROAD || b == OverworldLand.TOWN || b == OverworldLand.BUILT || b == OverworldLand.WATER) continue;
+            int wall = Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) - r;
+            if (wall < LOOK_NEAR || wall > LOOK_FAR || l.high(x, y) - l.low(x, y) > 0.6f) continue;
+            float off = 99f, rise = behind(l, c, x, y);
+            for (int i : way) off = Math.min(off, (float) Math.hypot(i % n - x, i / n - y));
+            // The foot of the walls may be behind the brow of the hill, as it is from anywhere below it; not much more.
+            float score = -0.12f * Math.abs(wall - LOOK_BEST) - 0.3f * rise - 2f * Math.max(0f, rise - 1.2f) + (y > c.y + r ? 0.8f : 0f) - 0.8f * (l.high(x, y) - l.low(x, y)) - 0.06f * Math.max(0f, off - 2f) - 0.01f * walk[j] + 0.1f * l.roll(x, y, 480);
+            score -= 0.35f * Math.max(0f, 28f - (float) Math.hypot(x - l.townX, y - l.townY));   // out of the town, not at its gate
+            for (Overworld.Entrance e : l.o.entrances) if (between(c, x, y, e.x, e.y)) score -= 3f;
+            for (int[] p : l.ruins) if (between(c, x, y, p[0], p[1])) score -= 3f;
+            for (int[] p : l.places) if (between(c, x, y, p[0], p[1])) score -= 3f;
+            if (score <= best) continue;
+            best = score;
+            bx = x;
+            by = y;
+        }
+        if (bx < 0) {
+            l.level.entities.add(hidden(SITE, c.x + 0.5f, c.y + r + 2.5f, c.ground + 0.5f, ""));
+            Main.log("the castle's lookout: nowhere by its track, so before its gate");
+            return;
+        }
+        // Bare ground between, that a way may still cross: no tree hides the castle, and none stands close by.
+        for (int y = Math.min(by, c.y) - r - 4; y <= Math.max(by, c.y) + r + 4; y++) for (int x = Math.min(bx, c.x) - r - 4; x <= Math.max(bx, c.x) + r + 4; x++) {
+            if (!l.inside(x, y, 1) || l.blocked[l.sq(x, y)] || Math.hypot(x - bx, y - by) > 2.6 && !between(c, bx, by, x, y)) continue;
+            byte b = l.biome[l.sq(x, y)];
+            if (b == OverworldLand.ROAD || b == OverworldLand.TOWN || b == OverworldLand.BUILT || b == OverworldLand.WATER) continue;
+            l.blocked[l.sq(x, y)] = true;
+            l.track[l.sq(x, y)] = true;
+        }
+        float x = bx + 0.5f, y = by + 0.5f, toX = c.x + 0.5f - x, toY = c.y + 0.5f - y, len = (float) Math.hypot(toX, toY);
+        l.level.entities.add(hidden(SITE, x, y, l.level.tiles[l.sq(bx, by)].getFloorHeight(x, y) + 0.5f, ""));
+        // The stone on the side away from the castle, its broad face to whoever looks from there.
+        float px = x - 0.75f * toX / len, py = y - 0.75f * toY / len;
+        l.prop("Misc Meshes", "Obelisk", px, py, l.level.tiles[l.sq((int) Math.floor(px), (int) Math.floor(py))].getFloorHeight(px, py), (float) Math.toDegrees(Math.atan2(toX, toY)), true);
+        Main.log(String.format(Locale.ROOT, "the castle's lookout: (%d, %d), %d squares before its walls, %.2f of it behind a rise", bx, by, Math.max(Math.abs(bx - c.x), Math.abs(by - c.y)) - r, behind(l, c, bx, by)));
+    }
+
+    /** How far the ground between a square and the castle comes up over the line from an eye there to the foot of its walls. */
+    private static float behind(OverworldLand l, Record c, int x, int y) {
+        float eye = l.mean(x, y) + 0.65f, most = 0f;
+        for (int side = -1; side <= 1; side++) {
+            // To the middle of it and to each side, along its nearer walls.
+            float dx = c.x - x, dy = c.y - y, len = (float) Math.hypot(dx, dy), tx = dx - side * dy / len * c.r * 0.8f, ty = dy + side * dx / len * c.r * 0.8f, far = (float) Math.hypot(tx, ty);
+            for (float d = 1f; d < far; d += 0.5f) {
+                int sx = (int) Math.floor(x + 0.5f + tx * d / far), sy = (int) Math.floor(y + 0.5f + ty * d / far);
+                if (Math.abs(sx - c.x) <= c.r && Math.abs(sy - c.y) <= c.r) break;
+                most = Math.max(most, l.high(sx, sy) - (eye + (c.ground + 0.8f - eye) * d / far));
+            }
+        }
+        return most;
+    }
+
+    /** Whether a square lies in what is seen of the castle from another: a wedge from the eye to both sides of it. */
+    private static boolean between(Record c, int fromX, int fromY, int x, int y) {
+        float dx = c.x - fromX, dy = c.y - fromY, len = (float) Math.hypot(dx, dy), along = ((x - fromX) * dx + (y - fromY) * dy) / len, off = Math.abs((x - fromX) * dy - (y - fromY) * dx) / len;
+        return along > 0f && along < len && off <= 1.5f + (c.r + 2f) * along / Math.max(1f, len - c.r);
+    }
+
+    /** An old track from the nearest road to before the gate, as the ruins have; its squares. */
+    private static List<Integer> track(OverworldLand l, Record c) {
         int n = l.N, fx = c.x, fy = c.y + c.r + 3, best = -1;
         double near = Double.MAX_VALUE;
         for (int i = 0; i < l.biome.length; i++) {
@@ -408,7 +484,7 @@ final class OverworldCastle {
                 best = i;
             }
         }
-        if (best < 0) return;
+        if (best < 0) return new ArrayList<Integer>();
         List<Integer> track = l.route(best % n, best / n, fx, fy, false);
         l.bridge(track);
         for (int i : track) {
@@ -420,6 +496,7 @@ final class OverworldCastle {
             if (l.roll(x, y, 51) < 0.7f) l.level.tiles[i].floorTex = (byte) (l.roll(x, y, 52) < 0.5f ? 41 : 49);
             l.trackSquares++;
         }
+        return track;
     }
 
     // ------------------------------------------------------------------------------------------------ what stands there
@@ -763,6 +840,11 @@ final class OverworldCastle {
         rising = up;
         settled = g.level;
         Main.log("the castle rises at (" + c.x + ", " + c.y + ")");
+    }
+
+    /** How far it has come up, 0 to 1: 1 with none rising. */
+    static float risen() {
+        return rising == null ? 1f : rising.done;
     }
 
     /** Once a frame outdoors: a rise carried on, and a castle loaded half risen made whole. */

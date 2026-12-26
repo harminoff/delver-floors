@@ -4,5 +4,12 @@
         "filename": "dfo_folk.png",
         "scale": 1,
         "name": "dfo_folk"
+    },
+    {
+        "columns": 1,
+        "filename": "dfo_things.png",
+        "scale": 0.5,
+        "y_offset": 0.25,
+        "name": "dfo_things"
     }
 ]
