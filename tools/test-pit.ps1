@@ -87,6 +87,10 @@ function Clear-Slot([int]$s) {
     $dir = Join-Path $saves "$s"
     if (-not $dir.StartsWith($saves)) { throw "not the test copy's save folder: $dir" }
     if (Test-Path $dir) { Remove-Item -Recurse -Force -LiteralPath $dir }
+    # The player with the game's starting kit, whatever was run in the slot before: with no such file the hand is empty, and the
+    # fight at the end has nothing to strike with.
+    New-Item -ItemType Directory -Force $saves | Out-Null
+    [IO.File]::WriteAllText((Join-Path $saves "game_$s.dat"), "{`n`"sawTutorial`": true`n}")
 }
 # Starts the game with the pit and waits until it is up and faded in; returns the line that says it is up.
 function Start-Pit([string]$s, [int]$n, [int]$slot) {

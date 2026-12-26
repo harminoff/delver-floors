@@ -241,6 +241,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `OverworldSweep.java` | For tests only: many lands made one after another, and each one's tasks by direction and distance, its trail and its people; `/lands?from=S&n=N` (start the game again after it). |
 | `OverworldFinish.java` | That a quest can always be finished: things to gather counted by whether they can be walked to, moved or made up (`supply`), strayed beasts sent back (`home`), a kill's count set right, a keepsake put again (`keepsake`), the words on screen for how far off the nearest is (`hint`); `/finishable`. |
 | `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
+| `QuickStart.java` | For tests only: a game ready in 4.5 s and not 27 (no asking for controllers, no fade from black). |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
 
 Elsewhere in the repository:
@@ -254,7 +255,7 @@ Elsewhere in the repository:
 | `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
 | `tools\town\`, `tools\make-town.ps1` | Draws the town's pictures and makes its shapes (Python with Pillow) into `mod\DelverFloors` (`dfo_*.png`, `meshes\dfo`, `data`), which are in git: run only after changing the scripts. The townsfolk and beasts come from `folk_art.png`: drawn by `folk.py`, redrawn in the manner of the game's people by a model on this PC (`redraw.py draw`, `read`, `keep`; its docstring says how), the tries kept named in `picks.json`; `steps.py` makes the people's walk out of three pictures; `beasts.py` draws the hens, dog and cat and makes their walks and rests out of six (`redraw.py beasts`). |
 | `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
-| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), and the proofs: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-death.ps1`, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
+| `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), `check.ps1` (what to run after a change), and the proofs it picks from: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-death.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
 Outside the repository, on the user's PC:
@@ -306,18 +307,16 @@ somewhere else.
 .\tools\run-test.ps1 [-Floors N] [-Level dungeon -Seed S -Rooms 0] [-Slot N] [-HDDev]
                                               # start the copy with DELVERFLOORS_TEST=1; output in test\game.log
 .\tools\play.ps1 [-Level L -Seed S] [-Continue] # for a person to play, in test\play: the main menu with nothing given; never give them run-test.ps1
+.\tools\check.ps1 [-Plan|-Only a,b|-Seed S|-Wide|-All|-List]  # after a change: what it can break, and only that (below)
+                                              # the scripts under it, one at a time, to work on one of them:
 .\tools\test-floors.ps1                       # the tower's proofs, for the game run-test.ps1 started
-.\tools\test-weave.ps1                        # the weave test's proofs, for run-test.ps1 -Level weave [-Floors N storeys]
-.\tools\test-weave-things.ps1                 # monsters and items in the weave: starts and stops its own games
-.\tools\test-crossover.ps1 [-Most N] [-Caches] [-Parts map,...] # the maze's crossings, for run-test.ps1 -Level maze -Settings 'maze=5'
-.\tools\test-layers.ps1 [-Parts falls,...]   # the layers test's proofs, for run-test.ps1 -Level layers [-Floors N layers]
 .\tools\test-layers-things.ps1               # monsters and items in the layers test: starts and stops its own game
 .\tools\test-maze-layers.ps1 [-Parts goal,...] [-Most N]  # a maze in layers, for run-test.ps1 -Level maze -Settings 'maze=6' [-Floors F]
 .\tools\stop-test.ps1                         # stop the copy run-test.ps1 started
 .\tools\test-things.ps1                       # monsters, items, sound, saving: starts and stops its own games
 .\tools\test-dungeon.ps1 -Seed S -Floors N    # a generated dungeon: starts and stops its own game
 .\tools\test-pit.ps1 -Seed S [-Sweep|-Repeat]  # the pit (25 minutes a seed): starts and stops its own games
-.\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (3 to 8 minutes a pit)
+.\tools\test-escape.ps1 [-Seed S -Floors N]   # the pit's orb, door, chase, save and win (one pit; -Runs 1:8,9:8,... for several)
 .\tools\test-styles.ps1 -Level maze|castle|pit|dungeon [-Seed S -Floors N -Settings 'a=b;c=d'] [-Parts goal,stairs,map,escape]  # any style, any settings
 .\tools\test-water.ps1                        # water, lava and particles: starts and stops its own game
 .\tools\test-overworld.ps1 -Seed S [-Parts land,chores,event,chain,ending,board,save,openings,castle,store,finish] [-Settings 'death=safe'] [-Player bare]  # the outdoor level, its town, quests and entrances (20 minutes whole): starts and stops its own games
@@ -326,31 +325,26 @@ somewhere else.
 .\tools\build.ps1 [-Install]                  # compile only (and copy into test\game)
 ```
 
-- **Which tests after a change.** Run what the change can reach, not everything: read the diff first, and where a change
-  is behind a setting or kind (`Layout.thin()`, `Settings.maze`), the other styles need no run. Use `-Parts` for one
-  part; a whole script is for a change to what it all rests on. The big sizes (64 layers, 256 floors: half an hour or
-  more) only when size or speed is what changed. Full runs take: the tower at 3 floors 3 minutes, at 64 44; the layers
-  test at 6 layers 5, at 16 11, at 64 37; a maze in layers at 16 20 (its chase alone 10 to 13); the crossings of maze 5 4 to 24; monsters in the
-  weave 4, in the layers 3; the pit's escape 3 to 8 a pit; the pit 25 a seed; the outdoor level 10.
-
-  | What changed | Run |
-  |---|---|
-  | How one style is built (`MazeLayersBuild`, `Maze`, `Castle`, `Pit`, `Dungeon`, `Weave`, `Layers`) | That style's test: its pictures, standing-still, walks and falls |
-  | A plan only (`MazeLayers`, `Maze.plan`, `MazeShape`, `CastlePlan`) | Its `goal` part, or `test-styles.ps1 -Parts goal` (`-PlanOnly`) |
-  | The chase (`Escape`, `Ways`, `Goal`) | The style's `chase` part; for the shared code, `test-escape.ps1` on one pit and `test-styles.ps1 -Parts escape` on one maze |
-  | Monsters and items (`Things*`, `ThingsLights`) | `test-things.ps1` and the style's monsters test (`test-weave-things`, `test-layers-things`), and a frame rate |
-  | Crossing and drawing (`Layout`, `Main.crossIfDue`, `FloorsHook`, `FloorsProgram`) | `test-floors.ps1` at 3 floors and the still parts of the weave and layers tests; with Delver HD if the shader changed |
-  | The map (`FloorsMap`, `FloorsMapPage`) | `-Parts map` of `test-styles` (a maze, a pit, a dungeon), `test-crossover` and `test-maze-layers` |
-  | Water, lava, particles | `test-water.ps1` |
-  | Saving (`ThingsSave`) | `test-things.ps1 -Parts save` |
-  | The outdoor level (`Overworld*`) | `test-overworld.ps1`, or its part (`-Parts land`, `chores`, `event`, `chain`, `ending`, `board`, `save`, `openings`, `castle`, `store`, `finish`: `castle` 10 minutes by itself; `finish`, every quest's things walked to and picked up, 4) |
-  | What a quest asks for, or where it is put (`OverworldFinish`, `OverworldReach`, `OverworldBoard.spots`) | `test-overworld.ps1 -Parts finish` on several seeds, 993600 among them |
-  | What a death is (`OverworldDeath`) | `test-death.ps1` |
-  | The menu, the pause menu, a player's copy | `/menu`, and a player's copy as in the lessons |
-
-- **Several tests at once.** Copies of `tools` and `test\game` (without `save`) in folders of their own, each with `-Port`, ran
-  four tests side by side. Give each a script of its own to start: arguments passed on through another script were lost once, and all
-  four tests talked to one game on the default port.
+- **After a change: `.\tools\check.ps1`, once, when the change is done.** It reads what has changed since `master`, picks the few
+  checks that change can break, runs them four at a time in copies of the game of their own (`test\lanes`), and says `passed` or
+  `FAILED` for each. Most changes take 2 to 5 minutes. While working, build and look at the one thing being worked on; don't
+  test after each edit. The rest of the rules:
+  - After a fix, run it again: only what failed, or what the fix touched, is run. Nothing after a change to docs, a commit, or a
+    merge that brought nothing near it: what passed on the same code is remembered (`test\check\passed.json`).
+  - One seed is enough. Another (`-Seed`) only for a fault found on it, or a change to what the seed makes (the land, a plan),
+    and then the one check that shows it, not all of them.
+  - Don't run the `test-*.ps1` scripts whole or one after another. `-Only name,name` runs checks by name, `-Plan` says what would
+    be run and for how long, `-List` lists them all. `-Wide` adds the checks further from the change, for one to what many things
+    rest on. `-All` (about 20 minutes), the big sizes (64 floors: 44 minutes) and many seeds: only when the user asks, or before a
+    Workshop upload.
+  - If what is to be run comes to more than 10 minutes, say so to the user and why before starting it.
+  - A new source file goes in its `$covers`, a new part of a test in its `$checks`. It says so when a file is in neither.
+  - By hand still: the menus and a player's copy (`/menu`, and the lessons), co-op (`coop-pair.ps1`), Delver HD if the shader changed
+    (`test-floors-hd.ps1`), and frame rates, which mean nothing with other games running (`test-floors.ps1`, `test-water.ps1`,
+    `test-things.ps1 -Parts cost`).
+- **Not tested any more** (2026-12-25): the weave test, the layers test itself, and `Settings.maze` 4 and 5, which no player can choose.
+  Their scripts (`test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1`, `test-layers.ps1`) are in git at `81207aa`,
+  should that work be taken up again. `test-layers-things.ps1` stays: it proves monsters and items in thin layers, which the Layered Maze is.
 - **Java versions.** The mod is compiled with `javac --release 8` against `delver.jar.original`, because the
   game runs on its own Java 8. The JDK on the path is newer. It compiles for 8, but it can't run the loader, so
   the game is run with `test\game\jre-x64-windows`.
@@ -370,8 +364,8 @@ somewhere else.
   (`/escape`, `/useexit`, `/shot`, `/menu`), which see the game's ending too. `/menu` works the menus by mouse and key
   (the Custom Game window too), `/goal` walks any style from start to orb to exit (`at=F` lists a floor's squares not walked; `/squares?roofs=1` gives roofs), `/mazemap` draws the maze, `/paths` compares
   the quick path finding with the game's.
-- **A passing run** means three things: the figures in the results file hold, `test\game.log` has no exceptions,
-  and you have looked at every picture yourself. A figure alone has misled before.
+- **A passing run** means that `check.ps1` says passed (the figures hold, no exceptions in the game's output), and, for a change to
+  how something looks, that you have looked at the pictures of it yourself. A figure alone has misled before.
 - **Proving a crossing is invisible.** Picture the same eye before and after a forced crossing, standing still.
   For walks and falls, compare with the same run with crossing off (`/auto?on=0`).
 
@@ -387,8 +381,9 @@ Tests and pictures:
   and the command waits until the game is closed. Send its output to a file.
 - A picture read from the screen is the last frame shown, drawn before the current job ran. Wait 60 frames or
   more after moving the player. The first picture after a long move once differed from a later one.
-- The game fades in from black for about 15 seconds after a new game (`Game.flashTimer`). Pictures taken then
-  differ by up to 40 from one to the next. Wait until `/layout` says `fade` is 0 or less.
+- The game fades in from black for about 15 seconds after a new game (`Game.flashTimer`), and pictures taken then differ by up to
+  40 from one to the next. A test's game is spared it, and the game's 10 seconds of asking the PC for its controllers, by
+  `QuickStart`: ready in 4.5 s, not 27. Never a fixed wait: ask `/layout` whether `fade` is 0 or less (a waking fades too).
 - With no frame cap the game runs at thousands of frames a second, so movement per frame is tiny. Use
   `/limit?fps=60` when comparing frames of a walk.
 - The game's clock moves at most a twelfth of a second a frame. When frames are slow (saving pictures), a walk or
@@ -672,14 +667,14 @@ Levels:
   within the emitter's own distance (`ThingsEmitters.carriesEmitter`).
 - The game goes over every solid thing in the level each frame (`Level.updateSpatialHash`): furniture on every floor has its price.
 - A test's walk (0.05 a frame) is three times a skeleton's pace, and across floors a monster follows by sight only: a
-  chase in a test walks ahead with the monster held, then waits where it can see the player (`test-weave-things.ps1`).
+  chase in a test walks ahead with the monster held, then waits where it can see the player (`test-layers-things.ps1`).
 - A monster on the step of a ramp where the crossing height lies stands on the higher of the squares under its body, so it
   crosses back and forth as it moves (nothing shows). A test counts a monster's crossings give or take pairs, and reads
   where it stood every 2 frames to say which side a blow came from (`test-layers-things.ps1`).
 - Run with `powershell -File`, a script's list parameter arrives as one string (`goal,walks`): split it on commas.
   In PowerShell a list of lists put out by a loop or `ForEach-Object` is flattened into one list of numbers: put a comma
   before each (`, $ramp`). A maze in layers' ramps were once all stood at (0, 0).
-- A dev request waits 120 s for its job: a walk through many layers is walked in pieces (`test-layers.ps1`). A test's
+- A dev request waits 120 s for its job: a walk through many layers is walked in pieces (`test-maze-layers.ps1`). A test's
   `/walk` with a direction keeps walking while falling, so a long fall drifts: fall with `speed=0` from a held place.
 - A potion that lands faster than 0.2 breaks (`Potion.hitWorld`): a test's long fall uses food.
 - In a maze in layers (`Settings.maze` 6) a well's rooms under its top are come into only by falling, so `/goal` leaves

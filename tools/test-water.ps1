@@ -4,7 +4,10 @@
 #
 #   .\tools\test-water.ps1
 #   .\tools\test-water.ps1 -Port 47835
-param([int]$Port = 47830)
+#   .\tools\test-water.ps1 -NoRates          # no frame rates: they mean nothing with other games running (tools\check.ps1)
+#
+# What must hold is said as "ok" or "FAILED"; it ends with 1 if any failed.
+param([int]$Port = 47830, [switch]$NoRates)
 $ErrorActionPreference = 'Stop'
 $u = "http://127.0.0.1:$Port"
 $shots = Join-Path $PSScriptRoot '..\test\shots'
@@ -13,6 +16,9 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 function Get-Dev($path) { (Invoke-WebRequest -UseBasicParsing "$u$path" -TimeoutSec 150).Content }
 function Out-Result($line) { Write-Host $line; Add-Content -Path $results -Value $line }
 function F($x) { ([double]$x).ToString('0.###', $inv) }
+# A proof that must hold: said, and counted if it doesn't (the script's answer is the count: 0 when all held).
+$script:failed = 0
+function Check($what, $ok) { if ($ok) { Out-Result "  ok: $what" } else { $script:failed++; Out-Result "  FAILED: $what" } }
 New-Item -ItemType Directory -Force $shots | Out-Null
 Set-Content -Path $results -Value "Delver Floors, water, lava and particles on other floors, $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 $started = Get-Date
@@ -62,7 +68,9 @@ try {
     foreach ($v in $views) {
         if ($v[0] -match '-own-') { continue }
         $off = Get-Dev "/diff?a=$($v[0])&b=$($v[0])-no-other-water" | ConvertFrom-Json
-        Out-Result "  $($v[0]): with and without the other floors' water differ by $($off.meanDifference) ($($off.pixelsDiffering))"
+        # (Up from C and along the stairs only drips and flames are in view, which differ from one picture to the next.)
+        if ($v[0] -notmatch '-down-to-') { Out-Result "  $($v[0]): with and without the other floors' water differ by $($off.meanDifference) ($($off.pixelsDiffering))"; continue }
+        Check "$($v[0]): the other floors' water is seen ($($off.meanDifference), $($off.pixelsDiffering) with and without it)" ([double]$off.meanDifference -gt 0.1)
     }
 
     # 2: particles. The same view with the other floors' emitters taking their turns and without: particles by floor.
@@ -120,6 +128,7 @@ try {
         $same = Get-Dev "/diff?a=$($s[0])-before&b=$($s[0])-before-again" | ConvertFrom-Json
         $after = Get-Dev "/diff?a=$($s[0])-before&b=$($s[0])-after" | ConvertFrom-Json
         Out-Result ("still {0}: before again {1} ({2}), after crossing {3} ({4}); {5}" -f $s[0], $same.meanDifference, $same.pixelsDiffering, $after.meanDifference, $after.pixelsDiffering, $crossing)
+        Check "$($s[0]): the crossing is not seen ($($after.meanDifference))" ([double]$after.meanDifference -le [double]$same.meanDifference + 0.05)
         Out-Result "  sounds of water and lava after: $(Get-Dev '/tilesounds')"
     }
     Get-Dev "/clock?scale=1" | Out-Null
@@ -145,6 +154,7 @@ try {
 
     # 5: the frame rate with no cap, from A down the holes: everything; no other floors' water; no other floors'
     # emitters; neither.
+    if (-not $NoRates) {
     Get-Dev '/limit?fps=0' | Out-Null
     Get-Dev '/place?floor=A&x=10&y=7.85&bearing=90&pitch=-58&hold=1' | Out-Null
     foreach ($round in 1..2) {
@@ -158,6 +168,7 @@ try {
     Get-Dev '/water?on=1' | Out-Null
     Get-Dev '/emitters?on=1' | Out-Null
     Get-Dev '/limit?fps=60' | Out-Null
+    }
 
     # 6: the sound of the other floors' water and lava, from A by the hole, and on B over C's.
     foreach ($p in @('floor=A&x=10&y=7.85&bearing=90&pitch=0', 'floor=B&x=10&y=8.5&bearing=90&pitch=0', 'floor=C&x=10&y=12.5&bearing=90&pitch=0')) {
@@ -169,10 +180,11 @@ try {
     foreach ($log in @('game.log', 'game-errors.log')) {
         $file = Join-Path $PSScriptRoot "..\test\$log"
         $bad = if (Test-Path $file) { @(Select-String -Path $file -Pattern 'Exception') } else { @() }
-        Out-Result "test\$log`: $($bad.Count) lines with an exception$(if ($bad.Count) { ': ' + $bad[0].Line })"
+        Check "test\$log`: $($bad.Count) lines with an exception$(if ($bad.Count) { ': ' + $bad[0].Line })" ($bad.Count -eq 0)
     }
     Out-Result "proofs took $([int]((Get-Date) - $started).TotalSeconds) s"
     & (Join-Path $PSScriptRoot 'stop-test.ps1')
     Remove-Item Env:DELVERFLOORS_WATER -ErrorAction SilentlyContinue
 }
-Write-Host "Figures written to $((Resolve-Path $results).Path)"
+Write-Host "Figures written to $((Resolve-Path $results).Path); $script:failed failed"
+exit $(if ($script:failed) { 1 } else { 0 })

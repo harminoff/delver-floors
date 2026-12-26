@@ -51,9 +51,7 @@ while ($waited -lt 300) {
     Start-Sleep 2; $waited += 2
     if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'the tower is up|a frame failed' -Quiet)) { break }
 }
-# The game fades in from black for about 15 seconds: a picture taken before the fade ends differs from the next one
-# all over. Wait until the game says the fade is done.
-Start-Sleep 10
+# A picture taken before a fade from black ends differs from the next one all over: wait until the game says it is done.
 for ($i = 0; $i -lt 60; $i++) {
     $lay = Get-Dev '/layout'
     if ($lay.PSObject.Properties['fade'] -and $lay.fade -le 0) { break }

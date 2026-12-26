@@ -16,6 +16,8 @@ param(
     [int]$Layers = 6,
     [string[]]$Parts = @('seen', 'still', 'fall', 'chase', 'sight', 'hits')
 )
+$Parts = @($Parts | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # given through -File, a list is one string
+foreach ($p in $Parts) { if ($p -notin 'seen', 'still', 'fall', 'chase', 'sight', 'hits') { throw "no such part: $p" } }
 $ErrorActionPreference = 'Stop'
 $u = "http://127.0.0.1:$Port"
 $test = (Resolve-Path (Join-Path $PSScriptRoot '..\test')).Path
@@ -297,3 +299,4 @@ if ($bad.Count) { $failed++ }
 Out-Result "proofs that failed: $failed"
 Out-Result "proofs took $([int]((Get-Date) - $started).TotalSeconds) s"
 Write-Host "Figures written to $results"
+exit $(if ($failed) { 1 } else { 0 })

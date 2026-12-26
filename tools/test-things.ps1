@@ -7,11 +7,14 @@
 #   .\tools\test-things.ps1
 #   .\tools\test-things.ps1 -Port 47831 -Parts seen,sound
 #
-# Parts: seen, still, fall, chase, sight, sound, cost, save (all when left out).
+# Parts: seen, still, fall, chase, sight, sound, cost, save (all when left out). cost is frame rates: they mean nothing with
+# other games running, so tools\check.ps1 leaves it out. What must hold is said as "ok" or "FAILED"; it ends with 1 if any failed.
 param(
     [int]$Port = 47830,
     [string[]]$Parts = @('seen', 'still', 'fall', 'chase', 'sight', 'sound', 'cost', 'save')
 )
+$Parts = @($Parts | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # given through -File, a list is one string
+foreach ($p in $Parts) { if ($p -notin 'seen', 'still', 'fall', 'chase', 'sight', 'sound', 'cost', 'save') { throw "no such part: $p" } }
 $ErrorActionPreference = 'Stop'
 $u = "http://127.0.0.1:$Port"
 $test = (Resolve-Path (Join-Path $PSScriptRoot '..\test')).Path
@@ -28,6 +31,10 @@ function Out-Thing($label, $id) { Out-Result "  $label`: $((Get-Thing $id) | Con
 function Wait-Frames($n) { Get-Dev "/shot?frames=$n&name=t-wait" | Out-Null }
 $games = 0
 
+# A proof that must hold: said, and counted if it doesn't (the script's answer is the count: 0 when all held).
+$script:failed = 0
+function Check($what, $ok) { if ($ok) { Out-Result "  ok: $what" } else { $script:failed++; Out-Result "  FAILED: $what" } }
+
 # Starts a test game with the test's things, and waits for its tower (built or loaded) and its fade from black.
 function Start-Game([int]$Slot) {
     $script:games++
@@ -39,9 +46,8 @@ function Start-Game([int]$Slot) {
         if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'the tower is up|the saved tower is back' -Quiet)) { break }
     }
     if (-not (Select-String -Path $log -Pattern 'the tower is up|the saved tower is back' -Quiet)) { throw 'the tower did not come up' }
-    Start-Sleep -Seconds 10   # the game fades in from black
     Get-Dev '/limit?fps=60' | Out-Null
-    Get-Dev '/shot?frames=360&name=t-wait' | Out-Null   # and 6 seconds more: a first picture was once still dimmer
+    Get-Dev '/shot?frames=90&name=t-wait' | Out-Null   # a first picture was once still dimmer
     Out-Result "game $($script:games) (slot $Slot): $((Select-String -Path $log -Pattern 'the tower is up|the saved tower is back' | Select-Object -Last 1).Line)"
 }
 
@@ -51,8 +57,9 @@ function Stop-Game {
     Start-Sleep -Seconds 2
     Copy-Item $log (Join-Path $shots "things-game-$($script:games).log") -Force
     Copy-Item $errors (Join-Path $shots "things-game-$($script:games)-errors.log") -Force
-    $bad = @(Select-String -Path $log, $errors -CaseSensitive -Pattern 'Exception|a frame failed|could not|failed')
-    Out-Result "game $($script:games): $($bad.Count) lines with an exception or a failure in its output"
+    # (A thing asked for that is gone, picked up by the player, is Reset-Things' own question.)
+    $bad = @(Select-String -Path $log, $errors -CaseSensitive -Pattern 'Exception|a frame failed|could not|failed' | Where-Object { $_.Line -notmatch 'no thing with id' })
+    Check "game $($script:games): $($bad.Count) lines with an exception or a failure in its output" ($bad.Count -eq 0)
     foreach ($b in $bad | Select-Object -First 10) { Out-Result "  $($b.Line)" }
 }
 
@@ -81,8 +88,8 @@ function Test-Still($name, $place, $action) {
     $did = Get-Dev $action
     Get-Dev "/shot?name=$name-after&frames=60" | Out-Null
     Out-Result "still $name`: $did"
-    Out-Result "  before, then before again: $(Get-Dev "/diff?a=$name-before&b=$name-before-again")"
-    Out-Result "  before, then after:        $(Get-Dev "/diff?a=$name-before&b=$name-after")"
+    $same = Get-Json "/diff?a=$name-before&b=$name-before-again"; $after = Get-Json "/diff?a=$name-before&b=$name-after"
+    Check "$name is not seen: $($after.meanDifference), $($same.meanDifference) with nothing done" ([double]$after.meanDifference -le [double]$same.meanDifference + 0.05)
 }
 
 Set-Content -Path $results -Value "Delver Floors things proofs, $(Get-Date -Format 'yyyy-MM-dd HH:mm'), port $Port"
@@ -116,7 +123,8 @@ if ($main.Count -gt 0) {
                 $seen = (Get-Json '/things').seenLastFrame
                 Out-Result "picture $name`: player $($shot.player); other floors' things last frame: $($seen | ConvertTo-Json -Compress)"
             }
-            Out-Result "  with, then without other floors' things: $(Get-Dev "/diff?a=$($v[0])&b=$($v[0])-things-off")"
+            $d = Get-Json "/diff?a=$($v[0])&b=$($v[0])-things-off"
+            Check "$($v[0]): the other floors' things are seen ($($d.meanDifference) with and without them)" ([double]$d.meanDifference -gt 0.005)
         }
         Get-Dev '/seen?on=1' | Out-Null
         Get-Dev '/thing?id=c-room-monster&floor=C&x=4.5&y=11.5' | Out-Null
@@ -154,6 +162,7 @@ if ($main.Count -gt 0) {
             }
             Out-Result "fall, $($f[0]) ($($f[1])): first $($track.track[0].at), last $($track.track[-1].at), crossings $($track.track[-1].crossed)"
             foreach ($s in $steps) { Out-Result "  crossing frame: $s" }
+            Check "the $($f[0]) falls through both holes to C" ($track.track[-1].crossed -eq 2 -and $track.track[-1].at -match 'floor C')
             Get-Dev "/thing?id=$($f[1])&freeze=1" | Out-Null
         }
         Get-Dev '/shot?name=t3-fallen-from-A&frames=60' | Out-Null
@@ -179,6 +188,7 @@ if ($main.Count -gt 0) {
         Get-Dev "/place?floor=$($st.floor)&x=$($st.local[0])&y=$($st.local[1])&bearing=180&pitch=-8&hold=1" | Out-Null
         Get-Dev '/shot?name=t4-chase-down-caught&frames=30' | Out-Null
         Out-Thing 'chaser after the chase down' 'chaser'
+        Check 'the chaser follows the player down the stairwell' ($st.floor -eq 'B' -and $track.track[-1].at -match 'floor B' -and "$($track.lastCrossing)" -match 'A to B')
 
         Get-Dev '/thing?id=chaser&floor=B&x=28&y=7.5&alert=1' | Out-Null
         Get-Dev '/place?floor=B&x=23.5&y=7.6&bearing=180&pitch=0' | Out-Null
@@ -190,6 +200,7 @@ if ($main.Count -gt 0) {
         Get-Dev "/place?floor=$($st.floor)&x=$($st.local[0])&y=$($st.local[1])&bearing=0&pitch=-8&hold=1" | Out-Null
         Get-Dev '/shot?name=t4-chase-up-caught&frames=30' | Out-Null
         Out-Thing 'chaser after the chase up' 'chaser'
+        Check 'and up it again' ($st.floor -eq 'A' -and $track.track[-1].at -match 'floor A' -and "$($track.lastCrossing)" -match 'B to A')
         Reset-Things
     }
 
@@ -200,6 +211,7 @@ if ($main.Count -gt 0) {
         Get-Dev '/thing?id=b-hole-monster&floor=A&x=10&y=7.5&alert=0&hostile=1&freeze=0' | Out-Null
         Get-Dev '/shot?name=t5-sight-hole&frames=20' | Out-Null
         Out-Thing 'monster by the hole on A, 20 frames on' 'b-hole-monster'
+        Check 'a monster sees the player through the hole' ((Get-Json '/things').things | Where-Object { $_.id -eq 'b-hole-monster' }).alerted
         $track = Get-Json '/track?id=b-hole-monster&frames=300'
         Out-Result "  then: last $($track.track[-1].at), crossings $($track.track[-1].crossed)"
         Out-Thing 'monster by the hole after 5 seconds' 'b-hole-monster'
@@ -209,6 +221,7 @@ if ($main.Count -gt 0) {
         Get-Dev '/thing?id=b-stairs-monster&floor=A&x=4.5&y=4.5&alert=0&hostile=1&freeze=0' | Out-Null
         Wait-Frames 300
         Out-Thing 'control, monster on A over the slab, 5 seconds on' 'b-stairs-monster'
+        Check 'and not through the slab' (-not ((Get-Json '/things').things | Where-Object { $_.id -eq 'b-stairs-monster' }).alerted)
         Reset-Things
     }
 
@@ -230,10 +243,13 @@ if ($main.Count -gt 0) {
         Get-Dev '/auto?on=0' | Out-Null
         Get-Dev '/place?floor=A&x=10&y=10&feet=-2.1&bearing=0&pitch=0&hold=1' | Out-Null
         Wait-Frames 30
-        Out-Result "sound on B, player in A's hole before crossing: $(Get-Dev '/hear')"
+        $h1 = Get-Json '/hear'
+        Out-Result "sound on B, player in A's hole before crossing: $($h1 | ConvertTo-Json -Compress)"
         Out-Result "  $(Get-Dev '/cross?dir=down')"
         Wait-Frames 10
-        Out-Result "  after crossing to B, same spot: $(Get-Dev '/hear')"
+        $h2 = Get-Json '/hear'
+        Out-Result "  after crossing to B, same spot: $($h2 | ConvertTo-Json -Compress)"
+        Check "a sound is as loud, from the same side, over a crossing ($($h1.now.volume) and $($h2.now.volume))" ([double]$h1.now.volume -gt 0.1 -and [Math]::Abs($h1.now.volume - $h2.now.volume) -lt 0.01 -and [Math]::Abs($h1.now.pan - $h2.now.pan) -lt 0.01)
         Get-Dev '/auto?on=1' | Out-Null
 
         Get-Dev '/hear?floor=B&x=26&y=10&radius=12' | Out-Null
@@ -254,6 +270,7 @@ if ($main.Count -gt 0) {
         $perFrame = @($record | Group-Object frame | Where-Object { $_.Count -gt 1 }).Count
         Out-Result "sound on B recorded while the player walks down from A: $($record.Count) turns, frames with two turns: $perFrame; biggest change in a turn: volume $([math]::Round($big, 4)), pan $([math]::Round($bigPan, 4)); $at"
         Out-Result "  first $($record[0] | ConvertTo-Json -Compress), last $($record[-1] | ConvertTo-Json -Compress)"
+        Check "a sound changes smoothly down the stairwell (at most $([math]::Round($big, 3)) a turn)" ($at -and $big -lt 0.1 -and $bigPan -lt 0.1 -and $perFrame -eq 0)
         Get-Dev '/hear?remove=1' | Out-Null
         Out-Result "monster sounds started on other floors this run (game: as the game would play them, now: as they play): $(Get-Dev '/sounds')"
     }
@@ -327,10 +344,13 @@ if ($Parts -contains 'save') {
         Out-Result "  $($t.id) ($($t.kind)): $($t.floor) ($($t.local -join ', ')) feet $($t.feet) saved, $($a.floor) ($($a.local -join ', ')) feet $($a.feet) loaded"
     }
     Out-Result "  things saved $($before.things.Count), loaded $($after.things.Count); largest move between them: $worst"
+    Check 'every thing is where it was, and the player, over a save and a load' ($worst -le 0.05 -and $before.things.Count -eq $after.things.Count -and $sb.floor -eq $sa.floor -and [Math]::Abs($sb.x - $sa.x) + [Math]::Abs($sb.y - $sa.y) -lt 0.05)
     Get-Views 'loaded'
     foreach ($v in $views) {
-        Out-Result "picture $($v[0]): saved then saved again $(Get-Dev "/diff?a=$($v[0])-saved&b=$($v[0])-saved-again"); saved then loaded $(Get-Dev "/diff?a=$($v[0])-saved&b=$($v[0])-loaded")"
+        $d = Get-Json "/diff?a=$($v[0])-saved&b=$($v[0])-loaded"
+        Check "$($v[0]) looks as it did before the save ($($d.meanDifference), $($d.pixelsDiffering))" ([double]$d.meanDifference -le 0.5)
     }
     Stop-Game
 }
-Write-Host "Figures written to $results"
+Write-Host "Figures written to $results; $script:failed failed"
+exit $(if ($script:failed) { 1 } else { 0 })

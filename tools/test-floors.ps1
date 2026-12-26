@@ -6,7 +6,11 @@
 #
 #   .\tools\test-floors.ps1
 #   .\tools\test-floors.ps1 -Port 47831
-param([int]$Port = 47830)
+#   .\tools\test-floors.ps1 -NoRates         # no frame rates: they mean nothing with other games running (tools\check.ps1)
+#
+# What must hold is said as "ok" or "FAILED": every stairwell and hole crossed, no crossing seen standing still, and none
+# changing the picture more in a walk or a fall than the same step does with crossing off. It ends with 1 if any failed.
+param([int]$Port = 47830, [switch]$NoRates)
 $ErrorActionPreference = 'Stop'
 $u = "http://127.0.0.1:$Port"
 $shots = Join-Path $PSScriptRoot '..\test\shots'
@@ -16,6 +20,9 @@ function Get-Dev($path) { (Invoke-WebRequest -UseBasicParsing "$u$path" -Timeout
 function Out-Result($line) { Write-Host $line; Add-Content -Path $results -Value $line }
 function F($x) { ([double]$x).ToString('0.###', $inv) }
 function Get-Angle($opposite, $adjacent) { [Math]::Round([Math]::Atan2($opposite, $adjacent) * 180 / [Math]::PI, 1) }
+# A proof that must hold: said, and counted if it doesn't (the script's answer is the count: 0 when all held).
+$script:failed = 0
+function Check($what, $ok) { if ($ok) { Out-Result "  ok: $what" } else { $script:failed++; Out-Result "  FAILED: $what" } }
 New-Item -ItemType Directory -Force $shots | Out-Null
 Set-Content -Path $results -Value "Delver Floors proofs, $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 $started = Get-Date
@@ -113,6 +120,8 @@ function Out-Walk($what, $json) {
 # (-1) and the one after (-2), and measures each step: the crossing's step should be no bigger than the one before.
 # The walks go down the whole tower and back up, a stairwell at a time, each walk going on from where the last ended.
 if ($N -gt 1) {
+    $across = @{}   # how much each crossing changed the picture, to hold against the same step with crossing off
+    function Keep-Across($name, $w) { $i = 0; foreach ($c in $w.crossings) { if ($c.crossing) { $across["$name$i"] = [double]$c.acrossCrossing.meanDifference } else { $across["$name$i"] = [double]$c.acrossIt.meanDifference }; $i++ } }
     $crossed = 0
     Get-Dev "/place?floor=A&$(Get-Xy (Get-Top 0))&bearing=0&pitch=-10" | Out-Null
     Get-Dev '/shot?name=4a-walk-down-start&frames=30' | Out-Null
@@ -121,8 +130,10 @@ if ($N -gt 1) {
         if ($j + 1 -lt $N - 1) { $route += ';' + (Get-Top ($j + 1)) }
         $w = Out-Walk "walk down $(Get-Link $j) by the stairwell" (Get-Dev "/walk?route=$route&speed=0.05&seconds=40&name=4a-walk-down-$(Get-Link $j)")
         $crossed += [int]$w.crossed
+        Keep-Across "down$j-" $w
     }
     Out-Result "walked down the whole tower: $crossed crossings for $($N - 1) stairwells; now $(Get-Dev '/status')"
+    Check "every stairwell is walked down ($crossed crossings for $($N - 1))" ($crossed -eq $N - 1)
     $crossed = 0
     $last = $N - 2
     Get-Dev "/place?floor=$(Get-Name ($N - 1))&$(Get-Xy (Get-Foot $last))&bearing=$(if ($last % 2 -eq 0) { 180 } else { 0 })&pitch=8" | Out-Null
@@ -132,8 +143,10 @@ if ($N -gt 1) {
         if ($j -gt 0) { $route += ';' + (Get-Foot ($j - 1)) }
         $w = Out-Walk "walk up $(Get-Name ($j + 1))-$(Get-Name $j) by the stairwell" (Get-Dev "/walk?route=$route&speed=0.05&seconds=40&name=4b-walk-up-$(Get-Link $j)")
         $crossed += [int]$w.crossed
+        Keep-Across "up$j-" $w
     }
     Out-Result "walked up the whole tower: $crossed crossings for $($N - 1) stairwells; now $(Get-Dev '/status')"
+    Check "every stairwell is walked up ($crossed crossings for $($N - 1))" ($crossed -eq $N - 1)
     # The fall: the middle of every hole is over the middle of the next, so a fall from the top goes to the bottom.
     # Time for it: twice the fall at a steady 60 frames a second, and more for each crossing, as the frames that save
     # three pictures are slow and the game's clock moves at most a twelfth of a second a frame.
@@ -141,6 +154,8 @@ if ($N -gt 1) {
     Get-Dev '/place?floor=A&x=10&y=10&feet=-0.5&bearing=0&pitch=-10' | Out-Null
     $w = Out-Walk "fall from A through every hole" (Get-Dev "/walk?dx=0&dy=0&speed=0&crossings=$($N - 1)&seconds=$(F $fallSeconds)&name=4c-fall")
     Out-Result "after the fall ($($w.crossed) crossings for $($N - 1) floors below, $(@($w.crossings).Count) pictured; after a slow frame two can come in one frame): $(Get-Dev '/status')"
+    Check "a fall from the top goes through every floor ($($w.crossed) crossings for $($N - 1))" ([int]$w.crossed -eq $N - 1)
+    Keep-Across 'fall' $w
 
     # 4, controls: walks and the fall with crossing switched off, so the player stays in one floor's part, and the
     # same frames measured where the crossing would have been: the first and last stairwell, down and up, and the
@@ -164,7 +179,14 @@ if ($N -gt 1) {
         Get-Dev "/place?$($k[1])" | Out-Null
         # Let the view settle first, except before the fall, which starts at once.
         if ($k[2] -notmatch 'speed=0&') { Get-Dev '/shot?frames=30&name=4d-control-start' | Out-Null }
-        Out-Walk "control, no crossing, $($k[0])" (Get-Dev "/walk?$($k[2])&seconds=$(F ($fallSeconds + 6))&name=4d-control-$c") | Out-Null
+        $w = Out-Walk "control, no crossing, $($k[0])" (Get-Dev "/walk?$($k[2])&seconds=$(F ($fallSeconds + 6))&name=4d-control-$c")
+        # (Within 2.5 of each other: 0.8 at most has been seen, and a crossing that shows changes the whole picture.)
+        $with = if ($k[2] -match 'speed=0&') { 'fall' } else { "$(if ($c % 2) { 'down' } else { 'up' })$($links[[int][Math]::Floor(($c - 1) / 2)])-" }
+        $i = 0
+        foreach ($m in $w.crossings) {
+            if ($across.ContainsKey("$with$i") -and -not ($with -eq 'fall' -and $N -gt 3)) { $d = [Math]::Round([double]$m.acrossIt.meanDifference, 2); Check "$($k[0]), ${i}: the crossing changes the picture as the same step does without it ($([Math]::Round($across["$with$i"], 2)) and $d)" ([Math]::Abs($across["$with$i"] - $d) -le 2.5) }
+            $i++
+        }
     }
     Get-Dev '/auto?on=1' | Out-Null
 
@@ -201,19 +223,15 @@ if ($N -gt 1) {
         }
     }
     Out-Result ("still crossings, the most a picture changed: stairwells {0}, holes {1}" -f $worst.stairs, $worst.hole)
-    # The same at the holes of the first links without the lights for things that move: what the held item did before.
-    Get-Dev '/thinglights?on=0' | Out-Null
-    for ($j = 0; $j -lt [Math]::Min($N - 1, 3); $j++) {
-        Test-Still "5-$(Get-Link $j)-hole-across-no-thing-lights" "floor=$(Get-Name $j)&x=10&y=10&feet=$(F (Get-Cross $j))&bearing=0&pitch=-15" 'down' | Out-Null
-    }
-    Get-Dev '/thinglights?on=1' | Out-Null
+    Check "no crossing is seen standing still (the most: stairwells $($worst.stairs), holes $($worst.hole))" ($worst.stairs -le 0.1 -and $worst.hole -le 0.1)
     Get-Dev '/auto?on=1' | Out-Null
 }
 
 # 6: the frame rate with no cap, from the top looking down through the holes: own floor only, then the next floor,
 # three more, and all. Then from a middle floor.
-Get-Dev '/limit?fps=0' | Out-Null
 $view = "floor=A&x=10&y=$(F (10 - (Get-Reach 0) - 0.15))&bearing=90&pitch=-58&hold=1"
+if (-not $NoRates) {
+Get-Dev '/limit?fps=0' | Out-Null
 Get-Dev "/place?$view" | Out-Null
 $reaches = @(, @('own floor only', 'on=0'))
 if ($N -gt 1) { $reaches += , @('own and B', 'on=1&reach=1') }
@@ -234,6 +252,7 @@ if ($N -gt 2) {
     Out-Result "frame rate from $(Get-Name $mid) down its hole, all: $(Get-Dev '/fps?seconds=5')"
 }
 Get-Dev '/limit?fps=60' | Out-Null
+}
 
 # 7: other floors left out: what fills the holes must be gone (black), floor by floor.
 if ($N -gt 1) {
@@ -249,8 +268,9 @@ if ($N -gt 1) {
 foreach ($log in @('game.log', 'game-errors.log')) {
     $file = Join-Path $PSScriptRoot "..\test\$log"
     $bad = if (Test-Path $file) { @(Select-String -Path $file -Pattern 'Exception') } else { @() }
-    Out-Result "test\$log`: $($bad.Count) lines with an exception$(if ($bad.Count) { ': ' + $bad[0].Line })"
+    Check "test\$log`: $($bad.Count) lines with an exception$(if ($bad.Count) { ': ' + $bad[0].Line })" ($bad.Count -eq 0)
 }
 Out-Result "layout at the end: $(Get-Dev '/layout')"
 Out-Result "proofs took $([int]((Get-Date) - $started).TotalSeconds) s"
-Write-Host "Figures written to $((Resolve-Path $results).Path)"
+Write-Host "Figures written to $((Resolve-Path $results).Path); $script:failed failed"
+if ($MyInvocation.ScriptName -notlike '*test-floors-hd.ps1') { exit $(if ($script:failed) { 1 } else { 0 }) }

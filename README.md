@@ -735,6 +735,9 @@ as big as the biggest level saved, and wipes it all for each thing copied. `Fini
 
 ### Passages over and under each other (the weave test)
 
+(The scripts that proved this and the next three sections, `test-weave.ps1`, `test-weave-things.ps1`, `test-crossover.ps1` and
+`test-layers.ps1`, were taken away on 2026-12-25, as no player can choose these levels. They are in git at `81207aa`.)
+
 A test for a maze that winds over and under itself (`CROSSOVER.md`): one floor with a **gallery layer**, a second part
 of the map that is the same place as the floor, cut apart at 1.6 above its walking height, just over a passage's roof.
 Passages stay in the floor's part; decks (bridges, raised passages) are in the gallery layer's; ramps and the tall room
@@ -852,6 +855,15 @@ menu's settings (`Settings.java` lists them). `-Slot N`
 picks the save slot; a level of floors saved there is loaded instead. The game's output goes to `test\game.log`.
 
 ```powershell
+.\tools\check.ps1
+```
+After a change, the only one to run: it reads what has changed since `master`, picks the checks that change can break,
+builds, and runs them four at a time, each in a copy of the game of its own under `test\lanes`. It says passed or FAILED
+for each, and doesn't run again what has passed on the same code. `-Plan` only says what it would run and for how long,
+`-List` lists every check, `-Only a,b` runs those, `-Wide` adds those further from the change, and `-All` runs everything.
+The scripts below are what it picks from.
+
+```powershell
 .\tools\test-floors.ps1
 ```
 Runs the tower's proofs against that game, for however many floors it has: pictures to `test\shots`, figures to
@@ -884,7 +896,7 @@ checks of the map over many seeds and sizes, and `-Repeat` builds a seed twice a
 ```powershell
 .\tools\test-escape.ps1 [-Seed S -Floors N]
 ```
-The pit's goal and escape: seeds 1, 9 and 47 at 8 floors, seed 5 at 2 and seed 11 at 1, or the one pit given. It
+The pit's goal and escape: seed 1 at 8 floors, the one pit given, or several (`-Runs 1:8,9:8,47:8,5:2,11:1`). It
 starts and stops its own games (in save slot 3, emptied first) and writes `test\shots\escape-results.txt` (or
 `escape<seed>-<floors>-results.txt`), pictures of the door, the orb and its boss, the orb, a chaser, a chaser that
 followed the player up, and the ending, and the game's output for each pit. It exits 1 on any failure.

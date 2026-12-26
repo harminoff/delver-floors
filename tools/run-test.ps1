@@ -18,8 +18,8 @@ param(
     # one again; -Rooms 0 leaves out the generator's made-up rooms, so the same seed makes exactly the same floors.
     # -Level pit: one tall level round an open shaft, rooms on every floor (tools\test-pit.ps1); 8 floors when
     # -Floors is not given; -Seed as for the dungeon.
-    # -Level weave: passages over and under each other (tools\test-weave.ps1, CROSSOVER.md); -Floors: its storeys, 1 to 128, 1 when not given.
-    # -Level layers: thin layers a way climbs and drops through (tools\test-layers.ps1, CROSSOVER.md); -Floors: its layers, 1 to 64, 6 when not given.
+    # -Level weave: passages over and under each other (CROSSOVER.md); -Floors: its storeys, 1 to 128, 1 when not given.
+    # -Level layers: thin layers a way climbs and drops through (tools\test-layers-things.ps1, CROSSOVER.md); -Floors: its layers, 1 to 64, 6 when not given.
     # -Level castle: a castle packed with rooms (tools\test-styles.ps1 -Level castle, CASTLE.md); 8 floors when -Floors is not given.
     [string]$Level = 'tower',
     [string]$Seed = '',

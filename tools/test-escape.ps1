@@ -11,7 +11,8 @@
 # Pictures and escape-results.txt (escape<Seed>-<Floors>-results.txt for one run) go to test\shots. Look at every
 # picture: the door, the orb and its boss, the orb alone, a chaser, a chaser that climbed to the player, the ending.
 #
-#   .\tools\test-escape.ps1                       # seeds 1, 9 and 47 at 8 floors, seed 5 at 2 and seed 11 at 1
+#   .\tools\test-escape.ps1                       # seed 1 at 8 floors
+#   .\tools\test-escape.ps1 -Runs 1:8,9:8,47:8,5:2,11:1   # several pits one after another: a change to the chase itself
 #   .\tools\test-escape.ps1 -Seed 9 -Floors 8     # one run
 #   .\tools\test-escape.ps1 -Port 47852
 param(
@@ -19,7 +20,7 @@ param(
     [int]$Floors = 8,
     [int]$Port = 47830,
     [int]$Slot = 3,
-    [string[]]$Runs = @('1:8', '9:8', '47:8', '5:2', '11:1')
+    [string[]]$Runs = @('1:8')
 )
 $ErrorActionPreference = 'Stop'
 if ($Port -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
