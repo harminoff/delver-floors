@@ -85,6 +85,7 @@ $covers = @(
     @('OverworldRewards*', 'chain', 'board'),
     @('OverworldBoard*', 'board', 'finish'),
     @('OverworldLog*, OverworldTrack*', 'board', ''),
+    @('PadWindow*', 'board, store', ''),
     @('OverworldOpenings*', 'openings', 'event'),
     @('OverworldStore*', 'store', 'death'),
     @('OverworldDeath*', 'death', 'death-deep'),
@@ -114,6 +115,7 @@ $covers = @(
 # Files no script proves: what to do for them is said instead.
 $byHand = [ordered]@{
     'FloorsMenu*, PauseMenu*'  = 'the menus: tools\play.ps1 -In menu -Port 47860, and /menu (CLAUDE.md, Lessons)'
+    'Pad.java'                 = 'a controller: /pad?press=A in each window, with DELVERFLOORS_WINDOW=1280x800'
     'Coop*'                    = 'co-op: tools\coop-pair.ps1, two games'
     'DevServer*, Test*, Weave*' = 'the tests'' own: whatever check uses what was changed'
 }

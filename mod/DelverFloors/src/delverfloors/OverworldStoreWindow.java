@@ -26,9 +26,9 @@ import com.interrupt.dungeoneer.entities.items.ItemStack;
 import com.interrupt.dungeoneer.game.Game;
 import com.interrupt.dungeoneer.overlays.Overlay;
 import com.interrupt.dungeoneer.overlays.OverlayManager;
-import com.interrupt.dungeoneer.overlays.WindowOverlay;
 import com.interrupt.dungeoneer.ui.UiSkin;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -37,7 +37,7 @@ import java.util.List;
  * is under the pointer is named at the foot of the window with what the game says of it. The smith's offer of one, to a
  * player with the gold for it, is this window too, with two buttons: a word with the smith takes no gold by itself.
  */
-final class OverworldStoreWindow extends WindowOverlay {
+final class OverworldStoreWindow extends PadWindow {
     private static final int ACROSS = 6;
     private static final float CELL = 27f, WIDE = 330f, FOOT = 2 * ACROSS * CELL + 24f;
     private static final Color HEADING = new Color(1f, 0.82f, 0.45f, 1f), DIM = new Color(0.72f, 0.7f, 0.66f, 1f), GOLD = new Color(1f, 0.86f, 0.3f, 1f),
@@ -47,6 +47,8 @@ final class OverworldStoreWindow extends WindowOverlay {
     private final boolean offer;
     private Label name, about;
     private Table left, right;
+    /** Where each thing in buttonOrder lies: the strongbox (0) or the pack (1), and which of its places. */
+    private final List<int[]> places = new ArrayList<int[]>();
 
     private OverworldStoreWindow(Game game, boolean offer) {
         this.game = game;
@@ -116,9 +118,31 @@ final class OverworldStoreWindow extends WindowOverlay {
         });
     }
 
+    /** Drawn again with a thing moved, the next one on the same side is chosen, so a controller can go on moving things. */
+    @Override
+    protected void makeLayout() {
+        int[] was = chosen() == null || gamepadSelectionIndex >= places.size() ? null : places.get(gamepadSelectionIndex);
+        super.makeLayout();
+        if (was == null || places.isEmpty()) return;
+        int last = -1;
+        for (int i = 0; i < places.size(); i++) {
+            int[] p = places.get(i);
+            if (p[0] != was[0]) continue;
+            last = i;
+            if (p[1] >= was[1]) break;
+        }
+        gamepadSelectionIndex = last < 0 ? 0 : last;
+    }
+
+    @Override
+    boolean rows() {
+        return !offer;
+    }
+
     @Override
     public Table makeContent() {
         buttonOrder.clear();
+        places.clear();
         return offer ? offered() : box();
     }
 
@@ -129,7 +153,7 @@ final class OverworldStoreWindow extends WindowOverlay {
         Table content = new Table();
         content.add(label(skin, "Your Strongbox", 1f, Color.WHITE)).colspan(2).padBottom(2f);
         content.row();
-        content.add(label(skin, OverworldDeath.wakes(p) ? "Click a thing to move it. What is in here stays, whatever becomes of you." : "Click a thing to move it.", 0.6f, DIM)).colspan(2).padBottom(4f);
+        content.add(label(skin, (Pad.using() ? "Choose a thing, and " + Pad.take() + " moves it." : "Click a thing to move it.") + (OverworldDeath.wakes(p) ? " What is in here stays, whatever becomes of you." : ""), 0.6f, DIM)).colspan(2).padBottom(4f);
         content.row();
         int carried = 0;
         for (int i = 0; i < p.inventory.size; i++) if (p.inventory.get(i) != null) carried++;
@@ -169,7 +193,7 @@ final class OverworldStoreWindow extends WindowOverlay {
         foot.add(about).width(FOOT).height(24f).left().top();
         content.add(foot).colspan(2).left().padTop(4f);
         content.row();
-        content.add(label(skin, "Esc: close", 0.55f, DIM)).colspan(2).padTop(2f);
+        content.add(label(skin, (Pad.using() ? Pad.close() : "Esc") + ": close", 0.55f, DIM)).colspan(2).padTop(2f);
         return content;
     }
 
@@ -200,7 +224,7 @@ final class OverworldStoreWindow extends WindowOverlay {
                 @Override
                 public void enter(InputEvent event, float x, float y, int pointer, Actor from) {
                     super.enter(event, x, y, pointer, from);
-                    square.setBackground(s.newDrawable("table-hover", UNDER));
+                    square.setBackground(framed(s.newDrawable("table-hover", UNDER)));
                     show(it);
                 }
 
@@ -211,6 +235,7 @@ final class OverworldStoreWindow extends WindowOverlay {
                 }
             });
             buttonOrder.add(square);
+            places.add(new int[]{grid == left ? 0 : 1, i});
         }
         grid.add(square).size(CELL - 2f).pad(1f);
         if (i % ACROSS == ACROSS - 1) grid.row();
@@ -263,15 +288,15 @@ final class OverworldStoreWindow extends WindowOverlay {
         return content;
     }
 
-    private static TextButton button(Skin skin, String text) {
+    private TextButton button(Skin skin, String text) {
         TextButton b = new TextButton(" " + text + " ", skin.get("default", TextButtonStyle.class));
-        b.getLabel().setFontScale(0.7f);
+        b.getLabel().setFontScale(size(0.7f));
         return b;
     }
 
-    private static Label label(Skin skin, String text, float scale, Color colour) {
+    private Label label(Skin skin, String text, float scale, Color colour) {
         Label l = new Label(text, skin.get(LabelStyle.class));
-        l.setFontScale(scale);
+        l.setFontScale(size(scale));
         l.setColor(colour);
         return l;
     }

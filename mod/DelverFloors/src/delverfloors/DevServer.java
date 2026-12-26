@@ -289,6 +289,9 @@ import java.util.concurrent.TimeUnit;
  *   /floorsmap[?open=1|key=N|wheel=1|click=K|reveal=1|shut=1|ui=1]  the map of the floors: opens it as the map key
  *                                            does, turns its pages, clicks floor K's bar, casts the game's map-filling
  *                                            spell (reveal), shows the corner map (ui); says what is on it
+ *   /pad[?press=A][&with=keys]              a controller's button pressed as a real one's is (A, B, X, Y, LB, RB, View, Menu, or
+ *                                            up, down, left, right): what the window up has chosen, what its buttons are called;
+ *                                            with=keys: as if the keys were touched again; answered anywhere
  *   /menu[?press=TEXT|key=N|type=TEXT|title=1|again=1|pause=1]  the game's own menu and our windows in it (New game, Custom Game)
  *                                            and the window in front in play: presses what says that (or "Floors:", the
  *                                            control on that line; at=0..1 along it; button=1 the right mouse button) as
@@ -990,6 +993,16 @@ final class DevServer {
             }
             };
             job.anywhere = true;   // the game pauses itself when its window is left, inside its own dungeons too
+            return job;
+        }
+        if (path.equals("/pad")) {
+            Job job = new Job(ask) {
+                boolean step(Game game) {
+                    body = Pad.dev(ask);
+                    return true;
+                }
+            };
+            job.anywhere = true;
             return job;
         }
         // For a generated dungeon (DELVERFLOORS_LEVEL=dungeon); see DungeonTests.

@@ -23,15 +23,16 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Array;
 import com.interrupt.dungeoneer.GameApplication;
 import com.interrupt.dungeoneer.game.Game;
 import com.interrupt.dungeoneer.gfx.GlRenderer;
+import com.interrupt.dungeoneer.input.ControllerState;
 import com.interrupt.dungeoneer.overlays.Overlay;
 import com.interrupt.dungeoneer.overlays.OverlayManager;
-import com.interrupt.dungeoneer.overlays.WindowOverlay;
 import com.interrupt.dungeoneer.screens.BaseScreen;
 import com.interrupt.dungeoneer.screens.LoadingScreen;
 import com.interrupt.dungeoneer.screens.MainMenuScreen;
@@ -217,19 +218,9 @@ final class FloorsMenu {
         GameApplication.SetScreen(new LoadingScreen(StringManager.get("screens.MainMenuScreen.creatingDungeon"), slot));
     }
 
-    /** A window drawn smaller, whole, where the game's UI size or a narrow screen leaves no room for it. */
-    private static void fit(Table frame, float roomW, float roomH) {
-        float w = frame.getPrefWidth(), h = frame.getPrefHeight();
-        float scale = Math.min(1f, Math.min((roomW - 4f) / w, (roomH - 4f) / h));
-        frame.setTransform(scale < 1f);
-        frame.setOrigin(w / 2f, h / 2f);
-        frame.setScale(scale);
-    }
-
     /** A window of a few big buttons, each with a line or two under it saying what it is. */
-    private abstract static class ChoiceWindow extends WindowOverlay {
+    private abstract static class ChoiceWindow extends PadWindow {
         final int slot;
-        private float laidOutW, laidOutH;
 
         ChoiceWindow(int slot) {
             this.slot = slot;
@@ -257,19 +248,8 @@ final class FloorsMenu {
         }
 
         @Override
-        protected void makeLayout() {
-            super.makeLayout();
-            stageTable.validate();
-            laidOutW = ui.getWidth();
-            laidOutH = ui.getHeight();
-            Table frame = (Table) stageTable.getChildren().first();
-            fit(frame, laidOutW, laidOutH);
-        }
-
-        @Override
-        public void tick(float delta) {
-            super.tick(delta);
-            if (ui.getWidth() != laidOutW || ui.getHeight() != laidOutH) makeLayout();
+        boolean namesKeys() {
+            return false;
         }
 
         /** Drawn only while it is the window in front: under another it is out of sight. */
@@ -300,9 +280,9 @@ final class FloorsMenu {
             });
             content.add(b).width(WIDTH).height(18f).padTop(4f);
             content.row();
-            content.add(label(about, HINT)).width(WIDTH - 8f).padLeft(8f).padTop(1f);
+            content.add(label(about, HINT)).width(WIDTH - 8f).padLeft(8f).padTop(3f);
             content.row();
-            if (last) gamepadSelectionIndex = buttonOrder.size;
+            if (last && gamepadSelectionIndex == null) gamepadSelectionIndex = buttonOrder.size;   // made again, what was chosen stays so
             addGamepadButtonOrder(b, null);
         }
 
@@ -456,15 +436,18 @@ final class FloorsMenu {
         return out;
     }
 
-    static final class Window extends WindowOverlay {
+    static final class Window extends PadWindow {
+        private static final int SEED_DIGITS = 9;
         /** The empty save slot it starts a game in. */
         private final int slot;
         private final Map<Actor, String> hints = new IdentityHashMap<Actor, String>();
         private Label hint;
         private String hovered;
         private TextField seed;
+        private Drawable seedPlain, seedChosen;
         private com.badlogic.gdx.scenes.scene2d.ui.Skin skinThen = UiSkin.getSkin();
-        private float laidOutW, laidOutH;
+        /** The seed being set with a controller, which has no keys to type it with: a digit at a time (way). */
+        private boolean setting;
         /** A choice that changes which lines there are: the window is made again at the next tick, not inside its own button. */
         private boolean again;
 
@@ -497,11 +480,38 @@ final class FloorsMenu {
 
         @Override
         protected void makeLayout() {
+            takeSeed();
             super.makeLayout();
-            stageTable.validate();
-            laidOutW = ui.getWidth();
-            laidOutH = ui.getHeight();
-            fit((Table) stageTable.getChildren().first(), laidOutW, laidOutH);
+        }
+
+        /** A on the seed sets it a digit at a time, and A or B again is done with it. */
+        @Override
+        void press(Actor on) {
+            if (on == seed && seed != null) {
+                setting = !setting;
+                ui.setKeyboardFocus(setting ? seed : null);   // a keyboard on the screen (the Steam Deck's) types in it too
+            } else super.press(on);
+        }
+
+        @Override
+        boolean back() {
+            boolean was = setting;
+            setting = false;
+            if (was) ui.setKeyboardFocus(null);
+            return was;
+        }
+
+        @Override
+        boolean way(ControllerState.DPAD to) {
+            if (!setting || seed == null) return super.way(to);
+            String now = seed.getText();
+            if (to == ControllerState.DPAD.LEFT) now = now.isEmpty() ? now : now.substring(0, now.length() - 1);
+            else if (to == ControllerState.DPAD.RIGHT) now = now.length() < SEED_DIGITS ? now + (now.isEmpty() ? "1" : "0") : now;
+            else if (now.isEmpty()) now = "1";
+            else now = now.substring(0, now.length() - 1) + (now.charAt(now.length() - 1) - '0' + (to == ControllerState.DPAD.UP ? 1 : 9)) % 10;
+            seed.setText(now);
+            seed.setCursorPosition(now.length());
+            return true;
         }
 
         @Override
@@ -514,13 +524,15 @@ final class FloorsMenu {
                 background = new com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable(new com.badlogic.gdx.graphics.g2d.NinePatch(now.getRegion("window"), 11, 11, 11, 11));
                 again = true;
             }
-            if (again || ui.getWidth() != laidOutW || ui.getHeight() != laidOutH) {
+            if (again) {
                 again = false;
-                takeSeed();
                 makeLayout();
             }
-            String say = hovered;
-            if (say == null && gamepadSelectionIndex != null && gamepadSelectionIndex < buttonOrder.size) say = hints.get(buttonOrder.get(gamepadSelectionIndex));
+            setting &= chosen() == seed && seed != null;
+            if (seed != null) seed.getStyle().background = chosen() == seed ? seedChosen : seedPlain;
+            String say = Pad.using() ? null : hovered;
+            if (say == null && setting) say = "Up and down: the last digit. Right: one more. Left: one less. " + Pad.take() + ": done.";
+            if (say == null && chosen() != null) say = hints.get(chosen()) + (chosen() == seed && Pad.using() ? " " + Pad.take() + ": set it." : "");
             if (say == null) say = about(Settings.menu);
             if (!hint.getText().toString().equals(say)) hint.setText(say);
         }
@@ -710,13 +722,14 @@ final class FloorsMenu {
                 style.font = UiSkin.getFont();
                 style.fontColor = Color.WHITE;
                 style.messageFontColor = DIM;
-                style.background = UiSkin.getSkin().getDrawable("down");
+                style.background = seedPlain = UiSkin.getSkin().getDrawable("down");
+                seedChosen = framed(seedPlain);
                 style.cursor = pixel(Color.WHITE);
                 style.cursor.setMinWidth(1f);
                 style.selection = pixel(new Color(0.3f, 0.4f, 0.7f, 1f));
                 seed = new TextField(s.seedFixed ? "" + s.seed : "", style);
                 seed.setMessageText("new each time");
-                seed.setMaxLength(9);
+                seed.setMaxLength(SEED_DIGITS);
                 seed.setTextFieldFilter(new TextField.TextFieldFilter.DigitsOnlyFilter());
                 line(lines, "Seed", seed, null, "Empty: every new game is a different place. A number: always the same one, to play again or share."
                         + (played != null && played.seed != 0 ? " The last one played was " + played.seed + "." : ""));
@@ -776,7 +789,7 @@ final class FloorsMenu {
         void take(String value);
     }
 
-    private static com.badlogic.gdx.scenes.scene2d.utils.Drawable pixel(Color colour) {
+    static com.badlogic.gdx.scenes.scene2d.utils.Drawable pixel(Color colour) {
         if (white == null) {
             Pixmap dot = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
             dot.setColor(Color.WHITE);
