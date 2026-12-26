@@ -486,7 +486,7 @@ made in the maze. It passed on seeds 9 and 1, with no exceptions:
 
 With the elder's chain and a notice in hand at once, the player had no way to see either again but by going back to the
 elder or the board. The quest log (`OverworldLog.java`) opens with J (L if J is given to something else in the game's
-keys), anywhere in the outdoor level or behind its entrances, and shuts with J or Esc. It holds the game still while open,
+keys), or with View on a controller, anywhere in the outdoor level or behind its entrances, and shuts with the same, Esc or B. It holds the game still while open,
 in the look of the game's own windows. The first task given says which key opens it.
 
 It shows:

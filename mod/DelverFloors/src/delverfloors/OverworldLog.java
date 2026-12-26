@@ -17,9 +17,9 @@ import com.interrupt.dungeoneer.entities.Player;
 import com.interrupt.dungeoneer.entities.items.QuestItem;
 import com.interrupt.dungeoneer.game.Game;
 import com.interrupt.dungeoneer.input.Actions;
+import com.interrupt.dungeoneer.input.ControllerState;
 import com.interrupt.dungeoneer.overlays.Overlay;
 import com.interrupt.dungeoneer.overlays.OverlayManager;
-import com.interrupt.dungeoneer.overlays.WindowOverlay;
 import com.interrupt.dungeoneer.ui.UiSkin;
 
 import java.util.ArrayList;
@@ -70,7 +70,7 @@ final class OverworldLog {
         if (c.containsKey("told")) return null;
         c.put("told", 1);
         write(p, c);
-        return "(" + keyName() + ": your quest log.)";
+        return "(" + opener() + ": your quest log.)";
     }
 
     /** A quest paid for: put in the record of quests done, and counted. */
@@ -176,6 +176,12 @@ final class OverworldLog {
         return Input.Keys.toString(key());
     }
 
+    /** What opens the log for the player as they play now: the key, or the controller's button (Pad). */
+    static String opener() {
+        String button = Pad.using() ? Pad.log() : "";
+        return button.isEmpty() ? keyName() : button;
+    }
+
     /** Whether the log belongs to the game being played: the outdoor level, a place behind its entrances, or a player with a record. */
     static boolean ours(Game g) {
         return g != null && g.player != null && g.level != null && (Overworld.named(g.level) || Overworld.inside(g) || g.player.seenMessages.containsKey(COUNTS));
@@ -183,12 +189,12 @@ final class OverworldLog {
 
     /** Every frame (Main.everyFrame): the key, and the places and floors the player reaches. */
     static void everyFrame(Main main, Game g) {
-        boolean ours = ours(g);
+        boolean ours = ours(g), pressed = Pad.logPressed();
         // The tasks in hand on screen (OverworldTrack), hidden in a game without quests.
         OverworldTrack.everyFrame(g, ours);
         if (!ours) return;
         Player p = g.player;
-        if (Gdx.input.isKeyJustPressed(key())) {
+        if (pressed || Gdx.input.isKeyJustPressed(key())) {
             Overlay up = OverlayManager.instance == null ? null : OverlayManager.instance.current();
             if (up instanceof Window) OverlayManager.instance.remove(up);
             else if (up == null && p.hp > 0) open(g);
@@ -368,7 +374,7 @@ final class OverworldLog {
             GOOD = new Color(0.6f, 0.9f, 0.55f, 1f), GOLD = new Color(1f, 0.86f, 0.3f, 1f);
 
     /** The log's window, in the look of the game's own (its character and pause windows). */
-    static final class Window extends WindowOverlay {
+    static final class Window extends PadWindow {
         private final Game game;
 
         Window(Game game) {
@@ -387,12 +393,34 @@ final class OverworldLog {
                 @Override
                 public boolean keyDown(InputEvent event, int keycode) {
                     if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) OverlayManager.instance.remove(me);
-                    else if (keycode == Input.Keys.LEFT || keycode == Input.Keys.A) show(tab + TABS.length - 1);
-                    else if (keycode == Input.Keys.RIGHT || keycode == Input.Keys.D || keycode == Input.Keys.TAB) show(tab + 1);
+                    else if (keycode == Input.Keys.A) show(tab + TABS.length - 1);
+                    else if (keycode == Input.Keys.D || keycode == Input.Keys.TAB) show(tab + 1);
                     else if (keycode >= Input.Keys.NUM_1 && keycode < Input.Keys.NUM_1 + TABS.length) show(keycode - Input.Keys.NUM_1);
                     return false;
                 }
             });
+        }
+
+        /** Left and right turn the page, by the arrows, the D-pad and the stick. */
+        @Override
+        boolean way(ControllerState.DPAD to) {
+            if (to == ControllerState.DPAD.LEFT) show(tab + TABS.length - 1);
+            else if (to == ControllerState.DPAD.RIGHT) show(tab + 1);
+            return true;
+        }
+
+        /** So do the two buttons that change what is in hand in play (LB and RB). */
+        @Override
+        void other(ControllerState pad) {
+            if (pad.buttonEvents.contains(Actions.Action.ITEM_PREVIOUS, true)) show(tab + TABS.length - 1);
+            else if (pad.buttonEvents.contains(Actions.Action.ITEM_NEXT, true)) show(tab + 1);
+        }
+
+        /** The line at the foot: how to turn the pages and close it. */
+        private static String keys() {
+            if (!Pad.using()) return "Left, right or 1 to " + TABS.length + ": pages.   " + keyName() + " or Esc: close";
+            String by = Pad.name(Actions.Action.ITEM_PREVIOUS), on = Pad.name(Actions.Action.ITEM_NEXT);
+            return (by.isEmpty() || on.isEmpty() ? "Left, right" : by + ", " + on + ", left or right") + ": pages.   " + (Pad.log().isEmpty() ? "" : Pad.log() + " or ") + Pad.close() + ": close";
         }
 
         /** Turns to another page of the log and draws the window again. */
@@ -414,7 +442,7 @@ final class OverworldLog {
             for (int i = 0; i < TABS.length; i++) {
                 final int which = i;
                 TextButton b = new TextButton(" " + TABS[i] + " ", skin.get(i == tab ? "gamepad-selected" : "default", TextButtonStyle.class));
-                b.getLabel().setFontScale(0.7f);
+                b.getLabel().setFontScale(size(0.7f));
                 b.getLabel().setColor(i == tab ? HEADING : DIM);
                 b.addListener(new ClickListener() {
                     @Override
@@ -439,11 +467,11 @@ final class OverworldLog {
             }
             content.add(pages[tab]).width(WIDE).height(tall).top().left();
             content.row();
-            content.add(label(skin, "Left, right or 1 to " + TABS.length + ": pages.   " + keyName() + " or Esc: close", 0.55f, DIM, false)).padTop(6f);
+            content.add(label(skin, keys(), 0.55f, DIM, false)).padTop(6f);
             return content;
         }
 
-        private static Table current(Skin skin, Player p) {
+        private Table current(Skin skin, Player p) {
             Table page = new Table();
             page.top().left();
             task(skin, page, "The Elder", inHand(p, OverworldQuestWatch.HELD), none(p, false));
@@ -460,7 +488,7 @@ final class OverworldLog {
             return page;
         }
 
-        private static Table done(Skin skin, Player p) {
+        private Table done(Skin skin, Player p) {
             Table page = new Table();
             page.top().left();
             List<String[]> done = doneShown(p);
@@ -493,7 +521,7 @@ final class OverworldLog {
             return page;
         }
 
-        private static Table deeds(Skin skin, Player p) {
+        private Table deeds(Skin skin, Player p) {
             Table page = new Table();
             page.top().left();
             page.add(label(skin, "Deeds", 0.75f, HEADING, false)).colspan(4).left().padBottom(3f);
@@ -514,7 +542,7 @@ final class OverworldLog {
         }
 
         /** Where the story is, told; and the places by the town laid to rest. */
-        private static Table story(Skin skin, Player p) {
+        private Table story(Skin skin, Player p) {
             Table page = new Table();
             page.top().left();
             String[] told = OverworldStory.page(p);
@@ -537,7 +565,7 @@ final class OverworldLog {
             return page;
         }
 
-        private static void task(Skin skin, Table to, String name, Shown s, String none) {
+        private void task(Skin skin, Table to, String name, Shown s, String none) {
             to.add(label(skin, name, 0.75f, HEADING, false)).left().padBottom(2f);
             to.row();
             if (s == null) {
@@ -555,9 +583,9 @@ final class OverworldLog {
             to.row();
         }
 
-        private static Label label(Skin skin, String text, float scale, Color colour, boolean wrap) {
+        private Label label(Skin skin, String text, float scale, Color colour, boolean wrap) {
             Label l = new Label(text, skin.get(LabelStyle.class));
-            l.setFontScale(scale);
+            l.setFontScale(size(scale));
             l.setColor(colour);
             l.setWrap(wrap);
             return l;

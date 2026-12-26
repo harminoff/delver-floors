@@ -1,6 +1,7 @@
 ;; The Steam Workshop page of Delver: Expeditions, in Steam's BBCode. tools\upload-workshop.ps1 sends it as the item's
 ;; description. Lines starting with ";;" (like these) are notes for whoever edits this file: they are never sent.
-;; {ITEM_ID} is replaced with the Workshop item's id. Steam takes under 8000 bytes.
+;; {ITEM_ID} is replaced with the Workshop item's id and {LOADER_ID} with that of Harminoff's Mod Loader
+;; (workshop\loader-id.txt). Steam takes under 8000 bytes.
 [h1]Delver: Expeditions[/h1]
 
 Two new ways to play Delver. Choose an empty save slot and press Play, and pick one.
@@ -9,7 +10,7 @@ Two new ways to play Delver. Choose an empty save slot and press Play, and pick 
 
 [b]Custom Game:[/b] a one-off run of your own making: a huge open pit, a maze that goes down and down, or Delver's own dungeon floors stacked one above another. Every floor is in one level. Look over the edge and you see the floors below, with their monsters. Walk down, or jump. [b]There is no loading between floors.[/b]
 
-[b]An early release.[/b] It has been tested a lot by its maker and not yet by many players, and Adventure is newer still. It needs one line in Delver's launch options (below).
+[b]An early release.[/b] It has been tested a lot by its maker and not yet by many players, and Adventure is newer still. It needs a code mod loader, put in once (below).
 
 [h2]Adventure[/h2]
 [list]
@@ -18,9 +19,9 @@ Two new ways to play Delver. Choose an empty save slot and press Play, and pick 
 [*][b]The elder's quests[/b] teach you the land: clear the beasts' lairs near town, then a task in each place below, then one of the town's lost keepsakes to bring home.
 [*][b]The notice board[/b] never runs out: clear a lair, hunt, go deep, gather, find the lost, carry a parcel to a hermit. Each notice says who posted it, why, and what they pay.
 [*][b]Places to find:[/b] a ruined watchtower, a woodsman's camp, a marsh shrine, standing stones and more, each with a cache to break open.
-[*][b]A quest log[/b] (J), and the tasks in hand at the top of the screen.
+[*][b]A quest log[/b] (J, or View on a controller), and the tasks in hand at the top of the screen.
 [/list]
-Press [b]Adventure[/b] on the main menu and choose an empty save slot.
+Choose an empty save slot, press Play, then [b]Adventure[/b].
 
 [h2]Custom Game: three kinds of level[/h2]
 [list]
@@ -43,26 +44,26 @@ Choose an empty save slot and press Play, then [b]Custom Game[/b], for its setti
 [*][b]For the maze:[/b] the size of its floors, how winding its passages are, how many rooms, how many open wells
 [/list]
 
-Then press Start. Settings are for new games only: a game you have already started stays as it was. Custom games save and load like any other, and the map shows one floor at a time (mouse wheel or arrow keys for the others).
+Then press Start. Settings are for new games only: a game you have already started stays as it was. Custom games save and load like any other, and the map shows one floor at a time (mouse wheel, arrow keys or D-pad for the others).
 
 [b]Normal Delver is left alone.[/b] Play on an empty slot offers Delver as it comes first, until you begin something else.
 
 [h2]Setting it up[/h2]
+[b]Already set up,[/b] with this mod's launch line, Delver HD's or Delver Multiplayer's? Do nothing: all still works.
+
+[b]New here?[/b] Once, for all our mods, with no launch options:
 [olist]
-[*][b]Subscribe[/b] to this item.
-[*]In Steam, right-click Delver > [i]Properties > General > Launch Options[/i], and paste this one line:
+[*][b]Subscribe[/b] to this item and to [url=https://steamcommunity.com/sharedfiles/filedetails/?id={LOADER_ID}]Harminoff's Mod Loader[/url], which Steam offers with it.
+[*][b]On Windows:[/b] in Steam, right-click Delver > [i]Manage > Browse local files[/i]. Click [i]steamapps[/i] in the address bar, open [i]workshop > content > 249630 > {LOADER_ID}[/i] and double-click [i]Install.cmd[/i].
+[*][b]On Steam Deck[/b] (not tried yet): in Delver's [i]Properties > Compatibility[/i], force the current stable Proton. Then, in Desktop Mode, paste this in Konsole:
 [/olist]
-[code]"C:\Program Files (x86)\Steam\steamapps\common\Delver\jre-x64-windows\bin\javaw.exe" -jar "C:\Program Files (x86)\Steam\steamapps\workshop\content\249630\{ITEM_ID}\setup\CustomGameSetup.jar" launch %command%[/code]
-
-Then start Delver as usual. Each time, the setup checks in a moment that the game can run code mods (and puts that right after a Delver update), then starts the game. There is nothing else to download.
-
-That line is for Steam's usual folder. If Delver is in another Steam library (say D:\SteamLibrary), put that folder in place of [i]C:\Program Files (x86)\Steam[/i], in both places, and keep the quotes. Right-click Delver > [i]Manage > Browse local files[/i] shows where it is.
-
-[b]Already using Delver HD's or Delver Multiplayer's launch line?[/b] Then you need nothing more: they put in the same code mod loader, and Steam takes only one line. Just subscribe.
+[code]bash ~/.local/share/Steam/steamapps/workshop/content/249630/{LOADER_ID}/install.sh[/code]
+Then press Play in Steam.
 
 [h2]Good to know[/h2]
 [list]
-[*]Windows only. Not tested with a controller.
+[*]Made for Windows. Made to run on Steam Deck through Proton, not tried there yet. It does not run on the Linux Delver.
+[*]Every window of the mod can be worked with a controller. This is new: tell me if one can't be.
 [*]Adventures and custom games give no Steam achievements, as one can be a single easy floor. Normal Delver gives them as always.
 [*][b]Delver Multiplayer (0.6.0 or later):[/b] a new co-op run is a Custom Game when that was the last kind of game its host began from the menu; begin a Delver game for normal Delver. Every player needs both mods. New, and tried on one PC only.
 [*][b]Delver HD:[/b] works, but you can see its look change a little as you pass from floor to floor.
@@ -72,12 +73,13 @@ That line is for Steam's usual folder. If Delver is in another Steam library (sa
 
 The pictures were taken in the game with Light set to Bright.
 
-[h2]What the setup changes[/h2]
-Delver loads only data, art and shaders from mods. This mod is Java, so it needs a [b]code mod loader[/b]: two small files added to delver.jar, with the untouched jar kept beside it as delver.jar.original. None of the game's own code is changed. Code mods are not sandboxed: any mod with a [i]java[/i] folder has the same access to your PC as the game, so switch on only those you trust. What the setup did last is in [i]customgame-setup-log.txt[/i] in Delver's folder.
+[h2]What the loader is[/h2]
+Delver loads only data, art and shaders from mods. This mod is Java, so it needs a [b]code mod loader[/b]. Harminoff's Mod Loader puts two small files in Delver's folder and changes none of the game's own. Code mods are not sandboxed: any mod with a [i]java[/i] folder has the same access to your PC as the game, so switch on only those you trust.
 
 [h2]Uninstalling[/h2]
 [olist]
 [*]Finish or erase your adventures and custom games first: they need this mod to be played.
-[*]Take the line out of Delver's launch options, and unsubscribe.
-[*]To take the code mod loader out too: right-click Delver > [i]Properties > Installed Files > Verify integrity of game files[/i]. (Keep it if you use Delver HD or Delver Multiplayer.)
+[*]If this mod's old line is in Delver's launch options, take it out [b]before[/b] you unsubscribe, or Delver will not start from Steam.
+[*]Unsubscribe. The page of Harminoff's Mod Loader says how to take the loader out; keep it if you use our other mods.
+[*]If you used an old launch line, the loader is in delver.jar too: right-click Delver > [i]Properties > Installed Files > Verify integrity of game files[/i] puts the game's own back.
 [/olist]

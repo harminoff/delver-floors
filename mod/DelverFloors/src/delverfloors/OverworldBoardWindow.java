@@ -11,12 +11,12 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton.TextButtonStyle;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.interrupt.dungeoneer.entities.Item;
 import com.interrupt.dungeoneer.entities.Player;
 import com.interrupt.dungeoneer.game.Game;
 import com.interrupt.dungeoneer.overlays.Overlay;
 import com.interrupt.dungeoneer.overlays.OverlayManager;
-import com.interrupt.dungeoneer.overlays.WindowOverlay;
 import com.interrupt.dungeoneer.ui.UiSkin;
 
 import java.util.List;
@@ -25,15 +25,22 @@ import java.util.List;
  * The notice board read in play: its three notices side by side, each with who put it up and why, what it asks, and what
  * it pays (gold and an item, with the item's figures beside the best the player has of the same), so the player can choose
  * the work by the reward they want. A button (or 1 to 3) takes a notice, or hands in the one in hand; what is said shows at
- * the foot of the window. The tests use the notices one at a time without it (/boardtake), and open it with /boardwindow.
+ * the foot of the window. With a controller or the arrows a notice is chosen, which has light behind it and a frame round its
+ * button; the button of the one in hand is a dark one pressed in, chosen or not. The tests use the notices one at a time without it (/boardtake), and open it with /boardwindow.
  */
-final class OverworldBoardWindow extends WindowOverlay {
-    private static final float WIDE = 470f;
+final class OverworldBoardWindow extends PadWindow {
+    private static final float WIDE = 458f;
     private static final Color HEADING = new Color(1f, 0.82f, 0.45f, 1f), DIM = new Color(0.72f, 0.7f, 0.66f, 1f),
             GOOD = new Color(0.6f, 0.9f, 0.55f, 1f), GOLD = new Color(1f, 0.86f, 0.3f, 1f);
 
     private final Game game;
     private String said = "";
+    /** Each notice's block and button (null where there is no notice), and the look of the button of the one in hand. */
+    private final Table[] blocks = new Table[OverworldBoard.SLOTS];
+    private final TextButton[] takes = new TextButton[OverworldBoard.SLOTS];
+    private TextButton yours;
+    private TextButtonStyle inHand, inHandChosen;
+    private Drawable behind;
 
     private OverworldBoardWindow(Game game) {
         this.game = game;
@@ -68,6 +75,7 @@ final class OverworldBoardWindow extends WindowOverlay {
     @Override
     public void onShow() {
         super.onShow();
+        if (Pad.using() && yours != null) gamepadSelectionIndex = buttonOrder.indexOf(yours, true);
         final Overlay me = this;
         ui.addListener(new InputListener() {
             @Override
@@ -92,8 +100,25 @@ final class OverworldBoardWindow extends WindowOverlay {
     }
 
     @Override
+    public void tick(float delta) {
+        super.tick(delta);
+        for (int k = 0; k < blocks.length; k++) if (blocks[k] != null) blocks[k].setBackground(takes[k] != null && takes[k] == chosen() ? behind : null);
+    }
+
+    @Override
+    TextButtonStyle look(TextButton b, boolean chosen) {
+        return b != yours ? super.look(b, chosen) : chosen ? inHandChosen : inHand;
+    }
+
+    @Override
     public Table makeContent() {
         Skin skin = UiSkin.getSkin();
+        buttonOrder.clear();
+        yours = null;
+        behind = FloorsMenu.pixel(new Color(1f, 0.9f, 0.7f, 0.13f));
+        inHand = new TextButtonStyle(skin.get("default", TextButtonStyle.class));
+        inHand.up = inHand.down = skin.newDrawable("down", new Color(0.55f, 0.5f, 0.45f, 1f));
+        inHandChosen = chosenStyle(inHand.up);
         Player p = game.player;
         OverworldBoard.Record r = OverworldBoard.record(game.level);
         Table content = new Table();
@@ -104,10 +129,12 @@ final class OverworldBoardWindow extends WindowOverlay {
         OverworldQuestWatch.Task held = OverworldQuestWatch.held(p, OverworldQuestWatch.JOB);
         for (int k = 0; r != null && k < OverworldBoard.SLOTS; k++) {
             OverworldQuests.Quest q = r.notices[k];
-            Table block = new Table();
+            Table block = blocks[k] = new Table();
+            takes[k] = null;
+            block.pad(3f, 6f, 3f, 6f);
             if (q == null) {
                 block.add(label(skin, (k + 1) + ".  A torn corner where a notice was.", 0.65f, DIM, false)).width(WIDE).left();
-                content.add(block).width(WIDE).left().padBottom(8f);
+                content.add(block).width(WIDE + 12f).left().padBottom(2f);
                 content.row();
                 continue;
             }
@@ -117,8 +144,8 @@ final class OverworldBoardWindow extends WindowOverlay {
             final int which = k;
             boolean mine = q.state == 1 && held != null && q.same(held);
             String verb = mine ? (held.done() && !OverworldBoard.DELIVER.equals(q.type) ? "Hand in" : "Yours") : "Take";
-            TextButton b = new TextButton(" " + verb + " ", skin.get(mine ? "gamepad-selected" : "default", TextButtonStyle.class));
-            b.getLabel().setFontScale(0.68f);
+            TextButton b = new TextButton(" " + verb + " ", mine ? inHand : skin.get("default", TextButtonStyle.class));
+            b.getLabel().setFontScale(size(0.68f));
             b.getLabel().setColor(mine ? HEADING : Color.WHITE);
             b.addListener(new ClickListener() {
                 @Override
@@ -126,6 +153,9 @@ final class OverworldBoardWindow extends WindowOverlay {
                     choose(which);
                 }
             });
+            if (mine) yours = b;
+            takes[k] = b;
+            buttonOrder.add(b);
             block.add(b).height(18f).width(80f).right().padLeft(10f);
             block.row();
             block.add(label(skin, OverworldBoard.task(q), 0.66f, Color.WHITE, true)).width(WIDE).colspan(2).left().padTop(1f);
@@ -152,20 +182,20 @@ final class OverworldBoardWindow extends WindowOverlay {
                 block.add(label(skin, OverworldLog.progress(p, held, true), 0.58f, held.done() ? GOOD : Color.WHITE, true)).width(WIDE).colspan(2).left().padTop(1f);
                 block.row();
             }
-            content.add(block).width(WIDE).left().padBottom(8f);
+            content.add(block).width(WIDE + 12f).left().padBottom(2f);
             content.row();
         }
         if (!said.isEmpty()) {
             content.add(label(skin, said, 0.6f, Color.WHITE, true)).width(WIDE).left().padBottom(4f);
             content.row();
         }
-        content.add(label(skin, "1 to 3, or a button: take or hand in.   Esc: close", 0.55f, DIM, false)).padTop(2f);
+        content.add(label(skin, Pad.using() ? "Up, down: choose.   " + Pad.take() + ": take or hand in.   " + Pad.close() + ": close" : "1 to 3, or a button: take or hand in.   Esc: close", 0.55f, DIM, false)).padTop(2f);
         return content;
     }
 
-    private static Label label(Skin skin, String text, float scale, Color colour, boolean wrap) {
+    private Label label(Skin skin, String text, float scale, Color colour, boolean wrap) {
         Label l = new Label(text, skin.get(LabelStyle.class));
-        l.setFontScale(scale);
+        l.setFontScale(size(scale));
         l.setColor(colour);
         l.setWrap(wrap);
         return l;

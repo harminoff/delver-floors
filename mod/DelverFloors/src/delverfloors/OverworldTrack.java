@@ -72,7 +72,7 @@ final class OverworldTrack {
         }
         if (rows.isEmpty()) return false;
         int scale = Math.max(1, Math.round(stage.getHeight() * (Options.instance == null ? 1f : Math.min(1f, Options.instance.uiSize)) / 450f));
-        String text = String.join("\n", lines) + scale;
+        String opener = OverworldLog.opener(), text = String.join("\n", lines) + scale + opener;
         if (box != null && box.getStage() == stage && text.equals(shown) && scale == scaleShown) return true;
         shown = text;
         scaleShown = scale;
@@ -91,7 +91,7 @@ final class OverworldTrack {
             box.add(label(r[2], scale, Boolean.parseBoolean(r[3]) ? GOOD : DIM, true)).width(wide).left().padBottom(2f * scale);
             box.row();
         }
-        box.add(label(OverworldLog.keyName() + ": quest log", Math.max(1, scale - 1), DIM, false)).colspan(2).right();
+        box.add(label(opener + ": quest log", Math.max(Math.min(2, scale), scale - 1), DIM, false)).colspan(2).right();
         box.pack();
         box.setPosition(6f * scale, stage.getHeight() - box.getHeight() - 6f * scale);
         stage.addActor(box);

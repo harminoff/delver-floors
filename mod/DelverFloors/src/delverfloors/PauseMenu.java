@@ -81,7 +81,7 @@ final class PauseMenu {
         Array<Actor> order = (Array<Actor>) orderField.get(pause);
         order.removeValue(quit, true);
         if (addLog) {
-            logButton = new TextButton(" Quest log (" + OverworldLog.keyName() + ") ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
+            logButton = new TextButton(" Quest log (" + OverworldLog.opener() + ") ", UiSkin.getSkin().get(TextButton.TextButtonStyle.class));
             logButton.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {

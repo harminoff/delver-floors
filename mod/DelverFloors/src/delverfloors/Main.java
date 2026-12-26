@@ -48,6 +48,7 @@ import java.util.Map;
  *   DELVERFLOORS_SAMPLE=1    notes in the log where setting a new level going spends its time
  *   DELVERFLOORS_SLOT=N      the save slot for that game (0 when not set); a level of floors saved there is loaded
  *   DELVERFLOORS_PORT=N      the dev server's port (47830 when not set); see DevServer
+ *   DELVERFLOORS_WINDOW=WxH  how big a test's window is (1280x720 when not set; 1280x800 is the Steam Deck's screen)
  *   DELVERFLOORS_SHOTS=DIR   where pictures go (../shots when not set, which is test\shots from test\game)
  *
  * Once a frame, before the game runs: the world's shader is made one that can cut at a height (FloorsProgram), the
@@ -164,9 +165,16 @@ public final class Main implements Runnable {
     /** The pit made for this run (null for the tower, the dungeon or a loaded game), for its first frames. */
     private Pit builtPit;
 
+    /** A test's window: as big as asked for ("1280x800"), or 1280 by 720. */
+    private static void window(String size) {
+        String[] v = size == null ? new String[0] : size.split("x");
+        Gdx.graphics.setWindowedMode(v.length == 2 ? number(v[0], 1280) : 1280, v.length == 2 ? number(v[1], 720) : 720);
+    }
+
     private void everyFrame() {
         // Normally given back as last frame was drawn (FloorsHook); here in case that frame was not drawn or failed.
         Things.releaseExperience();
+        Pad.everyFrame();
         if (MENU && started) FloorsMenu.everyFrame();
         // The pause menu's Quit kept last, under other mods' buttons (PauseMenu).
         if (started) PauseMenu.everyFrame();
@@ -178,7 +186,7 @@ public final class Main implements Runnable {
         }
         if (!started && GameApplication.instance != null && GameApplication.instance.getScreen() != null && ++framesWithScreen > (TEST ? 90 : 0)) {
             started = true;
-            if (TEST && (!PLAY || !Options.instance.fullScreen)) Gdx.graphics.setWindowedMode(1280, 720);
+            if (TEST && (!PLAY || !Options.instance.fullScreen)) window(System.getenv("DELVERFLOORS_WINDOW"));
             if (PLAY) saveOnClose();
             if (MENU && Coop.TRIAL && TEST && System.getenv("DELVERFLOORS_LEVEL") != null) {
                 Settings.menu = Settings.fromOptions();

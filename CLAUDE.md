@@ -8,7 +8,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
 
 ## Where it stands (2026-12-20)
 
-- **Released privately: 0.3.1 as Delver: Expeditions** (2026-12-18; 0.3.0 the same day), after 0.2.0 as Custom Game (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, private; the code is in the private GitHub repository
+- **Released: 0.3.1 as Delver: Expeditions** (2026-12-18; 0.3.0 the same day), after 0.2.0 as Custom Game (2026-12-17, from `master` `144323a`). Steam Workshop item **3857804938**, **public** (Steam's own answer, 2026-12-26; an upload goes to its subscribers at once); the code is in the private GitHub repository
   `harminoff/delver-floors`. Without `DELVERFLOORS_TEST` the mod is what a player has (README, "The Workshop"); with it, a test.
 - **On `master`, not on Steam yet** (2026-12-19): big rooms and our caverns in every level of floors, and the fixes
   listed under "Not released yet" in `CHANGELOG.md`. Upload only when the user asks.
@@ -86,6 +86,12 @@ was proved with what figures, how to build and run, and what is not done. Read i
   window). What was begun last is chosen first (`Settings.start`). The game's Play keeps working for saved games: ours stands
   in front of its listener. The launch line's jar and the log files keep their old names.
 - **The pause menu keeps Quit last** (`PauseMenu`), under other mods' buttons, with a Quest log button during an Adventure.
+- **Every window works with a controller, and can be read at 1280 by 800** (2026-12-26, `feat/use-mod-loader`, not on Steam yet; README, "A
+  controller, and a small screen"): all are made from `PadWindow`, the quest log opens with View, words name the button in use (`Pad`). Tried with
+  the test server's presses (`/pad`), never with a real controller or on a Steam Deck.
+- **Players set up through Harminoff's Mod Loader** (2026-12-26; its plan is `..\Delver Mod Loader\PLAN.md`), once for all the user's mods, with no
+  launch line. `setup\CustomGameSetup.jar` stays in the item for good: older launch lines name it. The loader's id goes in
+  `workshop\loader-id.txt`; nothing can be uploaded while it is empty.
 - **An outdoor level with dungeons behind entrances**, the Adventure (`Overworld`, `DELVERFLOORS_LEVEL=overworld`, or the Adventure
   button): 170 squares a side under the game's sky, in regions (Voronoi cells, about 22 squares across, wavy borders) of
   meadow, forest, marsh, highland and blight, each shaping its heights and plants, with crags, a river and mountains at
@@ -197,6 +203,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, the game's Steam achievements held back, the mod letting go after the win (`leftThePit`); its dev requests. |
 | `Settings.java`, `FloorsMenu.java` | What the player can choose (written beside each level); the game's Play on an empty slot made to ask what the new game is (Delver, Adventure, Custom Game), and the Custom Game window. |
 | `PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons, and a Quest log button during an Adventure. |
+| `PadWindow.java`, `Pad.java` | What every window of the mod is made from: the controller's and the arrow keys' turn, the gold frame round what is chosen, small words at two dots or more, drawn smaller where there is no room; and whether a controller is in use, its buttons' names, the button for the quest log; `/pad`. |
 | `Loading.java`, `FloorsPaths.java` | The loading screen and bar (work says how far it is: `part`, `floor`, `at`); the game's path finding set up quickly, the same places and ways (`/paths`). |
 | `Maze.java` | The downward maze: planned whole, then built. From `Settings.maze` 4, weave crossings (`Crossover`, `layCrossovers`) and two parts a floor (`upperParts`); from 5, bridges and galleries in rooms (`layRoomCrossings`, `layBridge`, `layGallery`); `/crossovers`. |
 | `MazeLayers.java` | The plan of a maze in thin layers (`CROSSOVER.md`, `Settings.maze` 6): rooms, wells, ramps, the way to the orb laid first as a spine that climbs and drops, the maze grown off it, nothing allowed to skip a climb, every place got to leading back; from the settings alone, swept outside the game by its `main`; `/mazelayers` (with `places=1`, where things are). |
@@ -230,7 +237,7 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `OverworldBoard.java`, `OverworldBoardWindow.java` | The town's notice board: three notices at a time, a new one for each paid (clear, kill, deep, gather, rescue, deliver), each with its poster, reason and item; shut until the elder opens it; its record in a hidden trigger; the hermit's camp, the gathering grounds, the lost townsfolk; and its window in play; `/board`, `/boardtake`, `/boardwindow`, `/hermit`, `/questgather`, `/questfind`. |
 | `OverworldRewards.java` | What quests pay besides gold: one of the game's items, picked for the player as they are (a step better than their best of the kind, by the reward level of the player and the place), the first of a kind near the weakest of the level (`FIRST`), two things in one reward (`also`, written A+B), a weapon given put in an empty hand; the townsfolk who pay in each kind; `/rewards` (with `sweep=1`, a made-up run through levels 1 to 12 checked). |
 | `OverworldSpar.java` | For tests only: a fight fought out by a plain hand that never steps back, with what the player has or is given, to say whether it is enough; and the best of the pack put on (`wear=1`); `/spar`. |
-| `OverworldLog.java` | The quest log, opened with J, in three pages (Current, Done, Deeds), and a fourth, Story, in an Adventure with one: the tasks in hand in full and how far they have gone, the quests done, the player's deeds and the game's own figures; kept on the player beside the tasks; `/questlog`. |
+| `OverworldLog.java` | The quest log, opened with J (View on a controller), in three pages (Current, Done, Deeds), and a fourth, Story, in an Adventure with one: the tasks in hand in full and how far they have gone, the quests done, the player's deeds and the game's own figures; kept on the player beside the tasks; `/questlog`. |
 | `OverworldTrack.java` | The tasks in hand on screen while playing, at the top left, in the game's own screen stage (`Game.ui`); `/questtrack`. |
 | `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his story, starter gifts and items, his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill, or other or fewer monsters asked for when that can't be, the elder's task and the board's notice watched at once; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
 | `OverworldDeath.java` | What a death is in an Adventure: the three rules, the fires rested by, what is left where the player fell and taking it back, waking, a place's monsters written down and brought back; `/death`, `/die`, `/rest`, `/lost`. |
@@ -254,7 +261,7 @@ Elsewhere in the repository:
 | `STORY.md` | The Adventure's story: its four acts and ending, the first jobs, lands that lack something, how it is built and what the rules of death ask of it. What was found building it is in `OVERWORLD.md`, thirteenth to twenty-third steps. |
 | `CASTLE.md` | The castle: what it is, how to run it, the code, what is proved, what is weak. |
 | `tools\town\`, `tools\make-town.ps1` | Draws the town's pictures and makes its shapes (Python with Pillow) into `mod\DelverFloors` (`dfo_*.png`, `meshes\dfo`, `data`), which are in git: run only after changing the scripts. The townsfolk and beasts come from `folk_art.png`: drawn by `folk.py`, redrawn in the manner of the game's people by a model on this PC (`redraw.py draw`, `read`, `keep`; its docstring says how), the tries kept named in `picks.json`; `steps.py` makes the people's walk out of three pictures; `beasts.py` draws the hens, dog and cat and makes their walks and rests out of six (`redraw.py beasts`). |
-| `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher a subscriber's launch line runs (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
+| `setup\`, `workshop\`, `CHANGELOG.md` | The setup launcher the launch lines of players from before Harminoff's Mod Loader run (from Delver Multiplayer; `setup\loader` must match Delver HD's, see its `FROM.txt`); the Workshop page, with `UPLOAD.md` the steps. Its pictures are of the test game, the one exception to rule 2. |
 | `tools\` | `package-workshop.ps1`, `upload-workshop.ps1`, `build.ps1`, `make-test-copy.ps1`, `run-test.ps1`, `stop-test.ps1`, `play.ps1` (to play it), `check.ps1` (what to run after a change), and the proofs it picks from: `test-floors.ps1` (the tower, any number of floors), `test-things.ps1`, `test-dungeon.ps1`, `test-pit.ps1`, `test-escape.ps1`, `test-styles.ps1`, `test-water.ps1`, `test-floors-hd.ps1`, `test-overworld.ps1`, `test-death.ps1`, `test-layers-things.ps1`, `test-maze-layers.ps1`. |
 | `test\` | Git-ignored: the game copy (`test\game`), its output (`test\game.log`), pictures and figures (`test\shots`). |
 
@@ -352,7 +359,7 @@ somewhere else.
   `DELVERFLOORS_FLOORS` (the tower 1 to 256, 3 by default; the dungeon 1 to 32, 8 by default),
   `DELVERFLOORS_LEVEL=dungeon`, `pit`, `maze`, `castle`, `overworld`, `weave` or `layers`, `DELVERFLOORS_SETTINGS="a=b;c=d"`, `DELVERFLOORS_SEED`, `DELVERFLOORS_ROOMS=0`, `DELVERFLOORS_THINGS=1`,
   `DELVERFLOORS_WATER=1`, `DELVERFLOORS_PLAY=1` (mouse, UI and health as in the game; set by `play.ps1` only),
-  `DELVERFLOORS_SLOT`, `DELVERFLOORS_PORT`, `DELVERFLOORS_SHOTS`.
+  `DELVERFLOORS_SLOT`, `DELVERFLOORS_PORT`, `DELVERFLOORS_SHOTS`, `DELVERFLOORS_WINDOW=1280x800` (the window's size).
 - **Dev server.** It answers on `127.0.0.1:47830`, never 47811, which is Delver HD's. Delver HD's own dev tools
   in a test go on 47842 (`run-test.ps1 -HDDev`). The requests are listed at the top of `DevServer.java`: the
   tower's (`/status`, `/layout`, `/place`, `/shot`, `/walk`, `/cross`, `/auto`, `/diff`, `/fps`, `/other`,
@@ -566,6 +573,13 @@ Levels:
   two copies of one wand differ in it, so leave it out when comparing (`OverworldStore.json`).
 - A game window has about 500 by 281 units to fill on a wide screen, however sharp (about 420 wide by `WindowOverlay`'s sums at 4:3): the
   strongbox's five rows of 27 with a line or two fill its height.
+- `check.ps1`'s `store` failed once in six runs of the same code (2026-12-26): the dagger in the hand read otherwise once it was put away than
+  when listed just before ("not everything went in as it was"). What differed was not found (not its wear, nor its attack's power and time). Run it again.
+- The game gives every window in its list a turn, those under another too, and each reads the controller: a window of ours must extend `PadWindow`,
+  whose turn is only for the one in front. The game's restyles every button in `buttonOrder` too, and marks the chosen one by gold words only.
+- While a window holds the game still, the game doesn't work out a controller's stick or D-pad unless the window calls `gamepadManager.tick`
+  with `menuMode` on. In play B is `MENU_CANCEL` in `buttonEvents` only; a menu's "cancel" is the Inventory button (X).
+- Words drawn at less than 2 dots of the screen to a dot of the game's font, or at a part of a dot, lose lines: `PadWindow.size`.
 - With everything taken out of the pack and put back, nothing is in the hand, and a test's `/exp?swing=1` fells no tree.
 - The game's items are found by name with `ItemManager.FindItem(name, condition)` (a copy), from its lists by tier
   (`melee`, `ranged`, `armor`; `Weapon.getBaseDamage`, `getRandDamage`, `Armor.GetArmor`). A potion's kind has a colour
@@ -858,7 +872,6 @@ Levels:
   menu, Delver HD and co-op.
 - **Floor width.** The tower's floors were widened from 34 to 51 squares while chasing the green tint above, and
   can probably go back to 34.
-- **When to make the Workshop item public.**
 
 ## Conventions
 

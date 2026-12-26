@@ -44,6 +44,8 @@ final class FloorsMapPage extends Overlay {
     private static final float PAGE_W = 352f, PAGE_H = 240f;
     /** The room for the map on the page, inside its letters and numbers. */
     private static final float MAP_X = 33f, MAP_Y = 35f, MAP_W = 203f, MAP_H = 177f;
+    /** How wide the title's box is, inside its lines. */
+    private static final float TITLE_W = 82f;
     /** The side panel, under the title's box; its bars, and what the marks mean. */
     private static final float SIDE_X = 250f, SIDE_Y = 63f, SIDE_W = 78f, SIDE_H = 151f;
     private static final float BARS_Y = 67f, BARS_H = 72f, BAR_X = 266f, BAR_W = 44f, KEY_Y = 150f, KEY_STEP = 13.5f;
@@ -94,7 +96,9 @@ final class FloorsMapPage extends Overlay {
     /** Whether the orb has been seen and not taken. */
     private boolean orbKnown;
     private Group root;
-    private Label title, floorName;
+    private Label title, floorName, turning;
+    /** Whether there are other floors to turn to, and whether the words under the page are for a controller (turningWords). */
+    private boolean others, padThen;
     private float up;
 
     FloorsMapPage(Layout layout, Game game) {
@@ -131,19 +135,20 @@ final class FloorsMapPage extends Overlay {
         root.addActor(new Drawn());
         String style = Settings.PIT.equals(layout.kind) ? "The Pit" : Settings.MAZE.equals(layout.kind) ? "The Maze" : Settings.CASTLE.equals(layout.kind) ? "The Castle" : Settings.DUNGEON.equals(layout.kind) ? "The Dungeon" : Overworld.STYLE.equals(layout.kind) ? "The Wilds" : "The Tower";
         title = write(style, 0.8f, 289f, 38.5f, true, INK);
-        floorName = write("", 0.65f, 289f, 50.5f, true, INK);
+        floorName = write("", 0.6f, 289f, 50.5f, true, INK);
         if (layout.thin()) {   // one more to fit in: the squares walked
             keyY = 148f;
             keyStep = 11.6f;
         }
         int rows = kinds.size() + (layout.thin() ? 1 : 0);
         if (rows > 1) keyStep = Math.min(keyStep, (208f - keyY) / (rows - 1));   // all of them inside the panel
-        if (layout.thin()) write("Walked", 0.55f, 269f, keyY + kinds.size() * keyStep, false, INK);
-        for (int i = 0; i < kinds.size(); i++) write(name(kinds.get(i)), 0.55f, 269f, keyY + i * keyStep, false, INK);
+        if (layout.thin()) write("Walked", 0.55f, 267f, keyY + kinds.size() * keyStep, false, INK);
+        for (int i = 0; i < kinds.size(); i++) write(name(kinds.get(i)), 0.55f, 267f, keyY + i * keyStep, false, INK);
         int floorsBeen = 0;
         for (boolean b : been) if (b) floorsBeen++;
-        if (layout.thin()) write((floorsBeen > 1 ? "Wheel, arrows: other layers.  " : "") + "Faint: above and below.  Number: the layer a way leads to", 0.55f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
-        else if (floorsBeen > 1) write("Mouse wheel or arrow keys: other floors", 0.6f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
+        others = floorsBeen > 1;
+        padThen = Pad.using();
+        if (layout.thin() || others) turning = write(turningWords(), layout.thin() ? 0.55f : 0.6f, PAGE_W / 2f, PAGE_H + 7f, true, PAPER);
         ui.addActor(root);
         turnTo(own);
 
@@ -159,6 +164,12 @@ final class FloorsMapPage extends Overlay {
         ui = null;
         if (walked != null) walked.dispose();
         walked = null;
+    }
+
+    /** Under the page: how to turn to another floor, and in thin layers what is drawn faint. */
+    private String turningWords() {
+        if (layout.thin()) return (!others ? "" : padThen ? "D-pad: layers.  " : "Wheel, arrows: layers.  ") + "Faint: above and below.  Number: where a way leads";
+        return padThen ? "D-pad or stick: other floors" : "Mouse wheel or arrow keys: other floors";
     }
 
     private String name(int kind) {
@@ -195,7 +206,7 @@ final class FloorsMapPage extends Overlay {
     /** A line of writing, its middle at y from the top, and at x its middle or its start. */
     private Label write(String text, float size, float x, float y, boolean middle, Color colour) {
         Label label = new Label(text, UiSkin.getSkin());
-        label.setFontScale(size);
+        label.setFontScale(size(size));
         label.setColor(colour);
         label.setAlignment(middle ? Align.center : Align.left);
         label.setBounds(middle ? x - 200f : x, PAGE_H - y - 10f, 400f, 20f);
@@ -234,7 +245,9 @@ final class FloorsMapPage extends Overlay {
         if (Settings.CASTLE.equals(layout.kind)) {   // each floor of the castle has a name of its own
             String name = CastlePlan.storeyOf(floor, layout.floors).name;
             title.setText(name);
-            title.setFontScale(0.8f * Math.min(1f, 12f / name.length()));
+            title.setFontScale(size(0.8f));
+            if (title.getPrefWidth() > TITLE_W) title.setFontScale(size(0.55f));
+            if (title.getPrefWidth() > TITLE_W && name.startsWith("The ")) title.setText(name.substring(4));
         }
         boolean up = Settings.CASTLE.equals(layout.kind);   // counted from the gate, on the ground
         floorName.setText((layout.thin() ? "Layer " : "Floor ") + (up ? layout.storeys() - floor : floor + 1) + " of " + layout.storeys());
@@ -277,6 +290,11 @@ final class FloorsMapPage extends Overlay {
         return Math.min(Gdx.graphics.getWidth() / 400f, Gdx.graphics.getHeight() / 268f);
     }
 
+    /** The size to write at: near the one wanted, but a whole number of the screen's dots to a dot of the font, and two or more (PadWindow.size). */
+    private static float size(float wanted) {
+        return Math.max(2, Math.round(wanted * scale())) / scale();
+    }
+
     private static float worldWidth() {
         return Gdx.graphics.getWidth() / scale();
     }
@@ -310,6 +328,13 @@ final class FloorsMapPage extends Overlay {
             OverlayManager.instance.pop();
             pad.clearEvents();
             pad.resetState();
+        }
+        // The game's own turn, which works out the stick and lets the D-pad's presses through, stands still under the map.
+        Game.gamepadManager.menuMode = true;
+        Game.gamepadManager.tick(delta);
+        if (turning != null && Pad.using() != padThen) {
+            padThen = Pad.using();
+            turning.setText(turningWords());
         }
     }
 

@@ -7,8 +7,8 @@ floors). Below is the idea it began as.
 A test of one idea for [Delver](https://store.steampowered.com/app/249630/Delver/) (1.08): floors stacked one above the
 other in a single level, so the player can walk down a stairwell or drop through a hole to the floor below with no
 loading, and see one floor from another. Players get it on the Steam Workshop (released as Custom Game up to 0.2.0, and as
-Delver: Expeditions from 0.3.0): Play on an empty save slot asks what a new game is. It needs the code
-mod loader (the one Delver HD installs into `delver.jar`), which its own setup puts in.
+Delver: Expeditions from 0.3.0): Play on an empty save slot asks what a new game is. It needs a code
+mod loader: Harminoff's Mod Loader, or the older one an older launch line put into `delver.jar` ([The Workshop](#the-workshop)).
 
 What it does now:
 
@@ -706,8 +706,31 @@ Layered Maze the squares walked are kept too, in the level itself: `FloorsWalked
 Tried on 2026-12-17 in a 16-floor maze, an 8-floor pit and a 4-floor dungeon: the map key and Escape, the wheel, keys and
 clicks, the spell, a fall through a hole, a save and load, and windows of 800 by 600, 1280 by 720 and 1920 by 1080, with
 every picture looked at. It opens in about 2 ms (18 ms the first time). A maze, a pit and a dungeon passed
-`test-styles.ps1` again after it. A controller has not been tried, nor the map with Delver HD, whose code doesn't touch
-the game's map.
+`test-styles.ps1` again after it. The map has not been tried with Delver HD, whose code doesn't touch the game's map.
+
+## A controller, and a small screen
+
+Every window of the mod can be worked with a controller alone (2026-12-26): what a new game is, what a death is, Custom
+Game, the notice board, the quest log, the strongbox, the smith's offer, and the map. They are all made from `PadWindow`,
+which takes the controller's turn itself in place of the game's (`WindowOverlay.tick`):
+
+- **What is chosen has a gold frame.** The game only turns its words gold, which "Yours" on the notice board is already.
+- The stick or the D-pad goes through what can be chosen (in the strongbox, along and between its rows), A presses it, B or
+  the Inventory button shuts the window. On the board, one press goes from notice to notice.
+- **The quest log opens with View** (Share on a PlayStation controller), which the game gives nothing to, and turns its
+  pages with left and right or the shoulder buttons.
+- The seed in the Custom Game window is set a digit at a time: A, then up and down for the last digit, right for one more.
+- **Words that name a key name the button** once the player uses a controller, and the key again once they press one or move
+  the mouse (`Pad`). The names follow the buttons the player has chosen in the game's options.
+- The map's floors turn with the D-pad: the game doesn't work a controller's D-pad out while a map is up, so they never did.
+- One window over another each took every press (Delver gives them all their turns): only the one in front does now.
+
+**Small words** in these windows were drawn at 1.4 to 1.7 dots of the screen to a dot of the letter at 1280 by 800 (the Steam
+Deck's screen), so letters lost lines. They are now drawn at a whole number of dots, two or more. Every window was looked
+at at 1280 by 800, and all but the pause menu and the smith's offer at 1920 by 1080 or 1280 by 720 too: all of it can be read, and it fits.
+
+Tried with presses made by the test server (`/pad?press=A`), which go in where a real controller's do, and with real keys
+sent to the window. **Not tried: a real controller, a Steam Deck, Proton.** `DELVERFLOORS_WINDOW=1280x800` gives a test's window that size.
 
 ### Starting a level
 
@@ -944,6 +967,18 @@ The settings are listed at the top of `Main.java`, and the dev server's requests
 `tools\upload-workshop.ps1` sends it, with the page's text and pictures from `workshop\`. Both, and the setup in
 `setup\`, come from the Delver Multiplayer project.
 
+**The item is public** (3857804938). It was made private on 2026-12-17; on 2026-12-26 Steam answered that anyone can see it, with 8
+subscribers.
+
+**A player sets up once for all our mods**, with Harminoff's Mod Loader, a Workshop item of its own: its installer puts
+`delver.l4j.ini` and a jar in Delver's folder and leaves `delver.jar` as it is. No launch option is needed. The page and the players'
+`README.txt` say how; its id is in `workshop\loader-id.txt`, and nothing is uploaded while that is empty.
+
+**Players set up before that need do nothing.** Their launch options name `setup\CustomGameSetup.jar` in this item, so it stays there
+for good and still answers `launch`: without it their Delver does not start. It puts the older loader into `delver.jar` as it always
+did, unless the new one is in (`GameFolder.agentIn` finds a loader's jar named in the ini): then it changes nothing and
+starts the game. If the ini names a jar that is gone, it says so.
+
 **A player's copy** is the same code with no `DELVERFLOORS_TEST` set:
 
 - no dev server and no test settings; its messages go to `customgame-log.txt` in Delver's folder;
@@ -971,6 +1006,7 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `.../Pit.java`, `PitTests.java` | Builds the pit (with the orb's place and the way out); its map, checks and figures for the tests. |
 | `.../Escape.java`, `EscapeTests.java` | The pit's escape: the chase while the orb is carried, Steam held back, the mod letting go after the win; its test requests. |
 | `.../Settings.java`, `FloorsMenu.java` | What the player can choose, kept and read back; the New game window on Play, and the Custom Game window. |
+| `.../PadWindow.java`, `Pad.java` | What all the mod's windows are made from, so that a controller can work them; whether a controller is in use, and its buttons' names. |
 | `.../PauseMenu.java` | The game's pause menu with Quit kept last, under other mods' buttons. |
 | `.../Maze.java` | Plans and builds the downward maze. |
 | `.../Castle.java`, `CastlePlan.java`, `CastleRooms.java`, `CastleSets.java` | The castle: built, planned (from the settings alone), the game's hand-made rooms put in it, and its own rooms furnished. |
@@ -991,7 +1027,7 @@ gone on with, a normal game after it in the same sitting, and Delver HD and Delv
 | `.../ThingsSeen.java` | Draws the other floors' things in place. |
 | `.../ThingsSound.java`, `ThingsSave.java`, `ThingsTest.java`, `ThingsDev.java` | Sound figures; the layout saved beside the game's save; the test's monsters and items; their test requests. |
 | `.../DevServer.java` | The test requests. |
-| `setup/` | What a subscriber's launch line runs: puts the code mod loader into `delver.jar`, then starts the game. `setup/loader` must stay the same as Delver HD's. |
+| `setup/` | What the launch line of players set up before Harminoff's Mod Loader runs: puts the older code mod loader into `delver.jar` if no loader is in, then starts the game. `setup/loader` must stay the same as Delver HD's. |
 | `workshop/` | The Workshop page: its text, pictures, change notes and the steps to upload. |
 | `tools/package-workshop.ps1`, `upload-workshop.ps1`, `tools/workshop/` | Make and check the upload folder, and upload it. |
 | `tools/*.ps1` | Build, the test copy, start and stop, and the proofs. |
@@ -1045,7 +1081,7 @@ picking things up, doors and reviving across floors, and frame rates, were not t
 ## What is not done
 
 **An early release.** As a player has it, it was tried on one PC (see [The Workshop](#the-workshop)). It was not tried
-with a controller, or with the game's own map replaced by another mod.
+with a real controller, on a Steam Deck, or with the game's own map replaced by another mod.
 
 **Many floors**
 
