@@ -2,6 +2,15 @@
 
 ## Not released yet
 
+- **Everything can be done with a controller.** The notice board, which couldn't be used with one at all, and every other
+  window of the mod: what is chosen has a gold frame, A presses it and B shuts the window. The quest log opens with View
+  and turns its pages with the shoulder buttons, the map's floors turn with the D-pad, and a seed can be set without a
+  keyboard. Words that name a key name the button instead while you use a controller.
+- **Small words are easier to read**, above all on a small screen such as the Steam Deck's.
+- After a thing is moved in the strongbox with a controller, the next one is chosen, and moving the last one no longer
+  leaves nothing chosen.
+- **Setting up is once for all our mods**, with Harminoff's Mod Loader and no launch options. If you are set up already you
+  need do nothing: the old launch line goes on working, and leaves `delver.jar` alone if the new loader is in.
 - **Big rooms in the pit.** Most floors of a pit now have one room kept whole that reaches deep into the floor below or
   up into the one above: a chasm, a sunken hall, a tall cavern, the game's own or another mod's (More Chunks' CaveBridge
   and BigClimb among them). The next floor gives up that corner of its ring to make room, and a chasm is seen going down
