@@ -347,7 +347,7 @@ final class OverworldFolk {
             come(p, first);
             p.wait *= dice.nextFloat();
             p.tex = sheet(w);
-            p.z = ground + 0.5f + p.lift;
+            p.z = Math.max(ground, OverworldFooting.ground(level, p.x, p.y)) + 0.5f + p.lift;
             p.scale = SIZE[w.kind];
             p.yOffset = -0.5f * (1f - p.scale);      // with their feet on the ground
             p.drawable = new DrawableSprite(p.tex, p.artType);
@@ -508,7 +508,7 @@ final class OverworldFolk {
             else if (p.at != null) turn(p, p.at.fx, p.at.fy);
         }
         if (p.at == null || !"smith".equals(p.at.kind) || !p.path.isEmpty()) p.beat = 0f;
-        p.z = ground + 0.5f + (p.path.isEmpty() ? p.lift : 0f);
+        p.z = Math.max(ground, OverworldFooting.ground(level, p.x, p.y)) + 0.5f + (p.path.isEmpty() ? p.lift : 0f);   // the town's edge is not quite level
         picture(p, walking);
     }
 

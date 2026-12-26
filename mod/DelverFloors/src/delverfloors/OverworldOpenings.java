@@ -1,6 +1,5 @@
 package delverfloors;
 
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.Array;
 import com.interrupt.dungeoneer.entities.Entity;
 import com.interrupt.dungeoneer.entities.Player;
@@ -129,7 +128,7 @@ final class OverworldOpenings {
             for (int i = l.level.entities.size - 1; i >= 0; i--) {
                 Entity x = l.level.entities.get(i);
                 boolean warp = x instanceof TriggeredWarp && e.key.equals(((TriggeredWarp) x).travelPath);
-                boolean torch = x instanceof com.interrupt.dungeoneer.entities.Light && Math.abs(x.y - (e.y + 3.06f)) < 0.01f && (Math.abs(x.x - (e.x - 1.5f)) < 0.01f || Math.abs(x.x - (e.x + 2.5f)) < 0.01f);
+                boolean torch = (OverworldDoors.TORCH + e.key).equals(x.id);
                 if (warp || torch) l.level.entities.removeIndex(i);
             }
             l.seal(e);
@@ -194,14 +193,14 @@ final class OverworldOpenings {
     /**
      * A mouth unsealed: its fallen rock taken away (and only rock, of a mouth near the town: bones lie in some of those),
      * the game's warp put in its tunnel and its torches lit. How many things were taken away. The caller sees to the
-     * game's index of solid things and the pieces of the map (after, once for however many mouths).
+     * game's indexes of solid things and of lights, and the pieces of the map (after, once for however many mouths).
      */
     private static int unseal(Level level, Overworld.Entrance e, boolean rockOnly) {
         int taken = 0;
         for (Array<Entity> list : Dungeon.lists(level)) {
             for (int i = list.size - 1; i >= 0; i--) {
                 Entity x = list.get(i);
-                boolean rock = x instanceof com.interrupt.dungeoneer.entities.Model && OverworldLand.inSeal(e, x.x, x.y)
+                boolean rock = OverworldDoors.rock(e, x)
                         && (!rockOnly || String.valueOf(((com.interrupt.dungeoneer.entities.Model) x).meshFile).contains("debris"));
                 if (x.id != null && x.id.equals(OverworldLand.SEAL + e.key) || rock) {
                     x.isActive = false;
@@ -211,9 +210,7 @@ final class OverworldOpenings {
             }
         }
         level.SpawnEntity(OverworldLand.warp(e));
-        Color warm = new Color(1f, 0.62f, 0.3f, 1f);
-        level.SpawnEntity(Pit.torch(e.x - 1.5f, e.y + 3.06f, e.ground + 1.25f, warm));
-        level.SpawnEntity(Pit.torch(e.x + 2.5f, e.y + 3.06f, e.ground + 1.25f, warm));
+        for (Entity t : OverworldDoors.torches(e)) level.SpawnEntity(t);
         return taken;
     }
 
@@ -232,6 +229,7 @@ final class OverworldOpenings {
             names.add(s[1]);
         }
         level.updateStaticSpatialHash();
+        level.updateLights(Level.Source.LEVEL_LOAD);   // the torches just lit: the game lists its lights as a level is set going
         level.isDirty = true;
         level.rendererDirty = true;
         level.needsSaving = true;
@@ -252,6 +250,7 @@ final class OverworldOpenings {
         int taken = unseal(level, e, false);
         // The game's index of solid things that stand still still has the rocks: made again without them.
         level.updateStaticSpatialHash();
+        level.updateLights(Level.Source.LEVEL_LOAD);   // the torches just lit: the game lists its lights as a level is set going
         // The pieces of the map were built with the rocks' pictures in them: built again.
         level.isDirty = true;
         level.rendererDirty = true;
@@ -379,7 +378,7 @@ final class OverworldOpenings {
             String[] s = r.sites.get(i);
             int rocks = 0;
             Overworld.Entrance e = entrance(s);
-            for (Array<Entity> list : Dungeon.lists(g.level)) for (Entity x : list) if (x instanceof com.interrupt.dungeoneer.entities.Model && OverworldLand.inSeal(e, x.x, x.y)) rocks++;
+            for (Array<Entity> list : Dungeon.lists(g.level)) for (Entity x : list) if (OverworldDoors.rock(e, x)) rocks++;
             boolean warp = false;
             for (TriggeredWarp w : Overworld.warps(g.level)) warp |= s[0].equals(w.travelPath);
             out.append(i > 0 ? "," : "").append(String.format(Locale.ROOT, "{\"key\":%s,\"name\":%s,\"at\":[%s,%s],\"ring\":%s,\"kind\":%s,\"open\":%b,\"rocks\":%d,\"warp\":%b}",
@@ -392,7 +391,7 @@ final class OverworldOpenings {
             boolean blocked = false, warp = false;
             Overworld.Entrance e = entrance(s);
             for (Array<Entity> list : Dungeon.lists(g.level)) for (Entity x : list) {
-                if (x instanceof com.interrupt.dungeoneer.entities.Model && OverworldLand.inSeal(e, x.x, x.y) && String.valueOf(((com.interrupt.dungeoneer.entities.Model) x).meshFile).contains("debris")) rocks++;
+                if (OverworldDoors.rock(e, x) && String.valueOf(((com.interrupt.dungeoneer.entities.Model) x).meshFile).contains("debris")) rocks++;
                 blocked |= (OverworldLand.SEAL + e.key).equals(x.id);
             }
             for (TriggeredWarp w : Overworld.warps(g.level)) warp |= Math.abs(w.x - (e.x + 0.5f)) < 0.1f && Math.abs(w.y - (e.y - 0.5f)) < 0.1f;

@@ -130,6 +130,16 @@ function Walk-At($at) {
     $k = Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=4'
     [double]($k.end -replace '^\(([^,]+), ([^,]+),.*$', '$2')
 }
+# North up to a shut door, which stops the player, then opened by the game's Use and gone through.
+function Through-The-Door($x, $seconds) {
+    Ask "/place?floor=A&x=$x&y=$((Ask '/overworld').player[1])&bearing=270&pitch=0" | Out-Null
+    Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=3' | Out-Null
+    $before = Ask '/overworld'
+    $doors = @(Ask '/use' | ForEach-Object { $_ })
+    Start-Sleep 1
+    Ask "/walk?dx=0&dy=-1&speed=0.05&seconds=$seconds" | Out-Null
+    [ordered]@{ stopped = $before.outdoors -and @($doors | Where-Object { $_.state -eq 'OPENING' }).Count -eq 1; at = $before.player -join ','; opening = @($doors | Where-Object { $_.state -eq 'OPENING' } | ForEach-Object { $_.key }) -join ',' }
+}
 # A view of the castle, dx and dy squares from its middle and h over its ground (0: standing on the ground).
 $views = [ordered]@{ air = 16, 24, 9, 235, -12; front = 0, 21, 3, 270, 2; gate = 0, 'r+4.5', 0, 270, 0; roofs = 0, 16, 15, 270, -40; left = -15, 17, 14, 310, -30; right = 15, -15, 14, 130, -30; back = '-r-6', '-r-6', 8, 45, -10 }
 function Stand-To($k, $v) {
@@ -524,6 +534,18 @@ try {
         Ask "/place?floor=A&x=$($pl.at[0] + 0.5)&y=$($pl.at[1] + 6.5)&bearing=270&pitch=-8" | Out-Null
         Ask "/shot?name=ow$Seed-place-$($pl.kind -replace '[^a-z]', '')&frames=60" | Out-Null
     }
+    # Nobody stands in the ground or over it (OverworldFooting), and one sunk is stood up; every mouth has its door, shut in
+    # its frame on the hall's floor (OverworldDoors); the hermit's trail is whole, with a signpost to it.
+    # (One of the folk going up a step is in it for a moment: only who is found so each of three times counts.)
+    function Sunk { $all = @(for ($i = 0; $i -lt 3; $i++) { Ask '/standing'; Start-Sleep -Milliseconds 700 }); @($all[0].all | Where-Object { $_.feet -lt -0.1 } | ForEach-Object { $_.who } | Where-Object { $who = $_; @($all | Where-Object { @($_.all | Where-Object { $_.who -eq $who -and $_.feet -lt -0.1 }).Count }).Count -eq 3 }) }
+    $st = Ask '/standing'
+    $before = @(Sunk)
+    Ask '/standing?sink=1' | Out-Null
+    Start-Sleep 1
+    $r.standing = "$($st.people) people, sunk: $($before -join ', '), $($st.floating) floating; after the hermit was sunk: $(@(Sunk) -join ', ')"
+    if ($st.people -lt 6 -or $before.Count -or $st.floating -or @(Sunk).Count) { $fail += "people stand wrong: $($r.standing)" }
+    $r.doors = @(Ask '/mouthdoors' | ForEach-Object { $_ } | ForEach-Object { "$($_.key): $($_.state), $($_.shapes) shapes, $($_.offFloor) off the floor" })
+    if ($r.doors.Count -ne 8 -or @($r.doors | Where-Object { $_ -notmatch ': CLOSED, 3 shapes, -?0(\.0*)? off' }).Count) { $fail += "the mouths' doors: $($r.doors -join '; ')" }
     # The sealed entrances (OverworldOpenings): four, far out, filled with rock, no way in; held shut while the elder's
     # quests and the board are done, so the places they go to stay as they were, and opened at the end.
     $op0 = Ask '/openings'
@@ -719,7 +741,8 @@ try {
             $e = (Ask '/quests').elder
             Ask "/place?floor=A&x=$($e[0])&y=$($e[1] + 4)&bearing=270&pitch=0" | Out-Null
             Ask "/goto?x=$($m.at[0] + 0.5)&y=$($m.at[1] + 2)&speed=0.08&seconds=100&fine=1" | Out-Null
-            Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=5' | Out-Null
+            $ev.byTheDoor = Through-The-Door ($m.at[0] + 0.5) 5
+            if (-not $ev.byTheDoor.stopped) { $fail += "the door of $($m.name) stopped nobody, or did not open: $($ev.byTheDoor | ConvertTo-Json -Compress)" }
             $foot = -not (Ask '/overworld').outdoors
             if (-not $foot) { $fail += "$($m.name) was not gone into on foot" }
         }
@@ -1083,7 +1106,7 @@ try {
     Ask '/monsters?on=1' | Out-Null
     # The game goes on: the elder, a save and a start again with nothing lost, the board.
     $en.afterwards = (Ask '/talk').said
-    if ($en.afterwards -notmatch 'children play|something else|There is more|Wild apples') { $fail += "the elder after the ending: $($en.afterwards)" }
+    if ($en.afterwards -notmatch 'children play|The board will always want hands') { $fail += "the elder after the ending: $($en.afterwards)" }
     $s4 = Ask '/story'; $q4 = Ask '/quests'
     Ask '/questsave' | Out-Null
     Restart
@@ -1487,7 +1510,8 @@ try {
     $g = Ask "/goto?x=$x&y=$($y + $half + 1)&speed=0.05&seconds=60"
     $c.walkedToDoor = $g.arrived
     Note $g.arrived 'could not walk up to the open gate'
-    Ask '/walk?dx=0&dy=-1&speed=0.05&seconds=1' | Out-Null
+    $c.door = Through-The-Door ($x + 0.5) 3
+    Note $c.door.stopped "the gate's door stopped nobody, or did not open: $($c.door | ConvertTo-Json -Compress)"
     $in = Wait-Level $false
     $lord = Ask '/boss'
     $c.inside = [ordered]@{ level = $in.level; kind = $in.kind; floors = $in.floors; key = $in.travelKey; monsters = $in.monsters; lord = @($lord.bosses | ForEach-Object { "$($_.name) of level $($_.level) on floor $($_.floor)" }); loadingMs = [int]((Select-String -Path $log -Pattern 'loading: (\d+) ms' | Select-Object -Last 1).Matches[0].Groups[1].Value) }
@@ -1595,7 +1619,7 @@ try {
     Say (($n -join ',') -eq '5,0,0,5' -and $t.paid -eq 0 -and $more -eq 0 -and $t.said -match 'strongbox') "the apples: counted $($n -join ', ') (carried, stored, asked, taken out), $($t.paid) paid, $more more scattered: $($t.said)"
     $t = Ask '/talk'
     Clear-Screens
-    Say ($t.paid -gt 0) 'the apples taken out were not paid for'
+    Say (@($t.given).Count -gt 0) 'the apples taken out were not paid for'
     for ($i = 0; $i -lt 4; $i++) {
         $tree = Ask '/chores?stand=tree&hp=1'
         Start-Sleep -Milliseconds 500
@@ -1773,7 +1797,7 @@ try {
     $q = (Ask '/quests').held
     Say ($q.done) "$($q.count) of 5 apples counted"
     By-Elder
-    Say ((Ask '/talk').paid -gt 0) 'the five apples were not paid for'
+    Say (@((Ask '/talk').given).Count -gt 0) 'the five apples were not paid for'
     # The rest of the first jobs' places, on foot from the town.
     Ask '/monsters?on=0' | Out-Null
     Go 'the woodlot' ($c.woodlot[0] + 0.5) ($c.woodlot[1] + 5.5) 2

@@ -62,8 +62,8 @@ import java.util.Locale;
  * finished as it is loaded (settle).
  */
 final class OverworldCastle {
-    /** The record's trigger, where to stand to look, the gate's blocker, the wards' lights, the torches of the open gate, the fire before it, and the first of the towers' lights once the castle is the town's. */
-    static final String CASTLE = "dfo-castle", SITE = "dfo-castle-site", GATE = "dfo-castle-gate", WARD = "dfo-castle-ward-", TORCH = "dfo-castle-torch",
+    /** The record's trigger, where to stand to look, the gate's blocker, its door, the wards' lights, the torches of the open gate, the fire before it, and the first of the towers' lights once the castle is the town's. */
+    static final String CASTLE = "dfo-castle", SITE = "dfo-castle-site", GATE = "dfo-castle-gate", LEAF = "dfo-castle-door", WARD = "dfo-castle-ward-", TORCH = "dfo-castle-torch",
             FIRE = OverworldDeath.FIRE + "castle", LIT = "dfo-castle-lit", FOLK = "dfo-castle-folk-", LORD = "dfo-castle-lord";
     static final String NAME = "The Risen Castle";
     /** Half the castle's width (the squares from -half to half): the castle, and the keep for a hill too small for it. */
@@ -82,8 +82,8 @@ final class OverworldCastle {
     /** The towers, by the ward each carries (which breaks first to last): south-west, north-east, north-west, south-east. */
     private static final int[][] TOWERS = {{-1, 1}, {1, -1}, {-1, -1}, {1, 1}};
     private static final String[] TOWER_NAMES = {"south-west", "north-east", "north-west", "south-east"};
-    /** The game's pictures: plain stone, stone with dark courses, carved stone, mossy stone, flagstones, cobbles, rubble, the gate's door, the halls' roofs. */
-    private static final int STONE_WALL = 0, DARK_WALL = 7, CARVED = 17, MOSSY = 28, FLAGS = 22, GREEN_FLAGS = 30, COBBLES = 2, RUBBLE_TOP = 33, DOOR_FACE = 6, ROOF = 54;
+    /** The game's pictures: plain stone, stone with dark courses, carved stone, mossy stone, flagstones, cobbles, rubble, the halls' roofs. */
+    private static final int STONE_WALL = 0, DARK_WALL = 7, CARVED = 17, MOSSY = 28, FLAGS = 22, GREEN_FLAGS = 30, COBBLES = 2, RUBBLE_TOP = 33, ROOF = 54;
     /** The halls inside the walls: how high their eaves are over the ground, and how much their roofs rise a square: those down each side, and the one between the keep and the gate. */
     private static final float EAVES = 2.8f, SIDE_ROOF = 0.6f, MIDDLE_ROOF = 0.4f;
 
@@ -185,6 +185,11 @@ final class OverworldCastle {
      * With the land, once the town has its place and the walk from it is known (walk: squares on foot from the town to
      * each square, Float.MAX_VALUE where there is no way), before the entrances and the places of interest are given theirs.
      */
+    /** The hill kept for it in a land being made: its middle square; null in a land with none. */
+    static int[] hill(OverworldLand l) {
+        return sitedFor == l && sited != null ? new int[] {sited.x, sited.y} : null;
+    }
+
     static void site(OverworldLand l, float[] walk) {
         sitedFor = l;
         sited = null;
@@ -411,6 +416,7 @@ final class OverworldCastle {
             if (l.biome[i] == OverworldLand.ROAD || l.biome[i] == OverworldLand.TOWN || l.biome[i] == OverworldLand.BUILT || l.biome[i] == OverworldLand.WATER) continue;
             l.clean[i] = true;
             l.blocked[i] = true;   // nor is anything put on the way up: the woodlot and the pond are, after this
+            l.track[i] = true;
             if (l.roll(x, y, 51) < 0.7f) l.level.tiles[i].floorTex = (byte) (l.roll(x, y, 52) < 0.5f ? 41 : 49);
             l.trackSquares++;
         }
@@ -635,8 +641,6 @@ final class OverworldCastle {
                     for (int d = 0; d < 4; d++) if (p.roofed(u + DX[d], v + DY[d])) beside = Math.max(top + most, height(r, u + DX[d], v + DY[d], p.kind(u + DX[d], v + DY[d])));
                     stone(t, c, p, i, top, true, beside > 0f ? c.ground + beside + 0.02f : Math.max(c.sky, c.ground + top + most + 1.5f));
                     t.materials = null;
-                    // The gate's door, on the stone at the back of its doorway.
-                    if (p.kind(u, v + 1) == DOOR) OverworldTown.side(t, 0, 1, DOOR_FACE);
                 }
                 if (TileManager.instance != null && level.isLoaded) t.init(Level.Source.LEVEL_LOAD);
                 changed |= was != t.floorHeight + t.slopeNE + 2f * t.slopeNW + 3f * t.slopeSE + 5f * t.slopeSW + 7f * t.ceilHeight;
@@ -896,6 +900,10 @@ final class OverworldCastle {
                 lights = true;
             }
         }
+        if (byId(level, LEAF) == null) {   // the gate's door, shut in its doorway from the first
+            OverworldDoors.gate(level, LEAF, c.x + 0.5f, c.y + r, g);
+            solids = true;
+        }
         Entity blocker = byId(level, GATE);
         if (c.stage < WARDS && blocker == null) {
             // Fallen rock fills the gate, as it does a cave mouth far out (OverworldLand.seal): heaped in the way, two high.
@@ -917,7 +925,7 @@ final class OverworldCastle {
             remove(level, blocker);
             for (Array<Entity> list : Dungeon.lists(level)) for (int i = list.size - 1; i >= 0; i--) {
                 Entity e = list.get(i);
-                if (e instanceof Model && inGate(c, e)) remove(level, e);
+                if (e instanceof Model && !OverworldDoors.ours(e) && inGate(c, e)) remove(level, e);
             }
             solids = true;
         }
@@ -993,6 +1001,7 @@ final class OverworldCastle {
             person.x = x;
             person.y = y;
             person.z = g + 0.5f;
+            OverworldFooting.stand(level, person);
             level.SpawnEntity(person);
             Trigger talk = hidden(FOLK + i, x, y, g + 0.5f, "");
             talk.triggerType = Trigger.TriggerType.USE;
@@ -1119,13 +1128,13 @@ final class OverworldCastle {
         return null;
     }
 
-    /** The game's warp under the gate's arch, before its door, which goes in on a touch, as a cave mouth's does (OverworldLand.warp). */
+    /** The game's warp in the gate's doorway, behind its door, which goes in on a touch, as a cave mouth's does (OverworldLand.warp). */
     private static TriggeredWarp newWarp(Record c) {
         TriggeredWarp warp = new TriggeredWarp();
         warp.x = c.x + 0.5f;
-        warp.y = c.y + c.r;
+        warp.y = c.y + c.r - 0.7f;
         warp.z = c.ground + 0.5f;
-        warp.collision.set(1.4f, 0.45f, 0.7f);
+        warp.collision.set(0.45f, 0.3f, 0.7f);
         warp.travelPath = c.key;
         warp.levelName = NAME;
         warp.generated = true;
@@ -1315,7 +1324,7 @@ final class OverworldCastle {
         }
         for (Array<Entity> list : Dungeon.lists(level)) for (int i = 0; i < list.size; i++) {
             Entity e = list.get(i);
-            if (e instanceof Model && inGate(c, e)) rocks++;
+            if (e instanceof Model && !OverworldDoors.ours(e) && inGate(c, e)) rocks++;
             else if (e instanceof Model && Math.abs(e.x - c.x - 0.5f) <= r + 2 && Math.abs(e.y - c.y - 0.5f) <= r + 2 && ((Model) e).meshFile != null && ((Model) e).meshFile.contains("debris")) stones++;
             if (TORCH.equals(e.id)) torches++;
         }

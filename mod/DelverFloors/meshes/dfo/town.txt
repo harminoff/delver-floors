@@ -380,3 +380,11 @@ solid -0.7 -0.7 0.7 0.7 0 0.21
 spot seat 0 0.72 0 1
 spot seat 0.72 0 1 0
 building strawbed 1 1 1 0
+building signpost 1 1 1 0
+building mouth_cellar 3 1 1 0
+building mouth_maze 3 1 1 0
+building mouth_mine 3 1 1 0
+building mouth_halls 3 1 1 0
+building leaf_mine 0 0 1 0
+building leaf_halls 0 0 1 0
+building mouth_steps 1 1 1 1

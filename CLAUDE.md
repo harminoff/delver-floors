@@ -121,7 +121,7 @@ was proved with what figures, how to build and run, and what is not done. Read i
   castle of 4 small floors. Inside its walls outdoors there is no open ground: a keep and roofed halls (nineteenth step).
 - **The story's first jobs** (2026-12-21, not on Steam yet; `OVERWORLD.md`, fourteenth step): in a
   new Adventure the elder begins with five jobs (apples, logs, a parcel to the hermit, three slimes at the town's pond, a walk
-  up to the hill), paying a worn dagger and bread, a sword, leather armour, two potions, a bow, and a little gold each: what
+  up to the hill), paying a worn dagger and bread, a sword, leather armour, two potions, a bow, and a little gold for the two long walks: what
   the next needs, the armour before the first fight. Then his eleven quests, the first two lairs paying for what the player
   is weakest in (a buckler, a cap), the third a first wand with a potion. One woodlot by the
   town has trees that any blade fells for a log (`OverworldWood`).
@@ -147,6 +147,10 @@ was proved with what figures, how to build and run, and what is not done. Read i
   gone into, streets, stalls, gardens and lamps, all shapes and pictures of our own (`tools\town`, `tools\make-town.ps1`), and 21 folk
   and beasts on rounds of their own (`OverworldFolk`), who run indoors when the ground splits. Round the fire in the square, in every
   Adventure, sit those of the game's own camp (`OverworldCamp`), as they do there: the elder, Old Tam, Joff, the mage and Samson.
+- **What is said is so** (2026-12-25, `fix/adventure-things-said`, not on Steam yet; `OVERWORLD.md`, twenty-fourth step): the user found the hermit
+  up to the neck in a hillside and no path to him. People stand on the ground (`OverworldFooting`), a trail with a signpost goes to the hermit
+  (`OverworldTrail`), the cave mouths and the castle's gate have doors to open (`OverworldDoors`), the tasks lie in different directions, and the
+  elder's words and pay change from one to the next.
 - **Custom Game**, one of the kinds of new game on the game's main menu (`play.ps1` with nothing given), chooses the kind of
   level and its settings: the pit, a downward maze (`Maze`), a castle (`Castle`) or the stacked dungeon. Every style has the same
   goal (`Goal`, `Ways`). Proved with `test-styles.ps1` on two mazes, two dungeons and a pit, and the menu by `/menu`.
@@ -231,6 +235,10 @@ All of the mod is in `mod\DelverFloors\src\delverfloors\`.
 | `OverworldQuests.java`, `OverworldQuestWatch.java` | The elder's chain of quests (a kill, a deep or a slay in each place, then its fetch), his story, starter gifts and items, his talk and his record; the task in hand kept on the player (`seenMessages`), kills counted in the named place, monsters put in to make up a kill, or other or fewer monsters asked for when that can't be, the elder's task and the board's notice watched at once; `/quests`, `/talk`, `/takething`, `/questkill`, `/questdeep`, `/questsave`. |
 | `OverworldDeath.java` | What a death is in an Adventure: the three rules, the fires rested by, what is left where the player fell and taking it back, waking, a place's monsters written down and brought back; `/death`, `/die`, `/rest`, `/lost`. |
 | `OverworldReach.java` | Where a body can walk to in a level laid flat (outdoors, or one of the game's own), by half squares round everything solid: `town` (from the elder), `walk`, `near`, `nearest`, `farthest`, `way`. Anything a quest puts down is asked of it. |
+| `OverworldDoors.java` | The door in each cave mouth, by what is behind it (a cellar's, a barred one, a mine's, one banded with iron), its frame, the steps behind it going down into the dark, and the mouth's torches; and the castle's gate's (`gate`); `/mouthdoors`, `/use`. |
+| `OverworldFooting.java` | How high the ground is under somebody (the highest under their breadth), and anybody found sunk in it stood up; `/standing` (`sink=1`). |
+| `OverworldTrail.java` | The trail to the hermit's camp: laid from the nearest road, a signpost where it leaves, the words for the way (`directions`), its record in a hidden trigger (`dfo-trail`), what is wrong with it (`wrong`, read by `/finishable`). |
+| `OverworldSweep.java` | For tests only: many lands made one after another, and each one's tasks by direction and distance, its trail and its people; `/lands?from=S&n=N` (start the game again after it). |
 | `OverworldFinish.java` | That a quest can always be finished: things to gather counted by whether they can be walked to, moved or made up (`supply`), strayed beasts sent back (`home`), a kill's count set right, a keepsake put again (`keepsake`), the words on screen for how far off the nearest is (`hint`); `/finishable`. |
 | `Coop.java` | What Delver Multiplayer calls, by name, to share a level of floors with any number of players. `tools\coop-pair.ps1` runs two to four games. |
 | `DevServer.java` | The test requests, all listed at the top of the file. |
@@ -827,6 +835,13 @@ Levels:
 - A test's walk along a line that touches a trunk or a cart exactly sticks on it, where a player slides by: the walker's flood keeps 0.01
   clear (`OverworldReach`'s `spare`). A thing that can't be stepped onto (`canStepUpOn` false) stops a body however low it is, and
   someone who keeps a stall never steps aside (`OverworldFolk.Person.keeps`): the flood counts both.
+- A light put into a level in play lights nothing until the game's list of lights is made again (`Level.updateLights(LEVEL_LOAD)`): the torches of
+  a mouth just opened were dark until the next load.
+- One of our shapes that stands still (`Model`, `isDynamic` false) is drawn with its piece of the map and only from `level.static_entities`: put in play by
+  `SpawnEntity` it is never seen. `updateDrawable`, `init`, `SpawnStaticEntity`, then the piece made again (`OverworldDoors.gate`).
+- The game's `Door` takes any shape: made from its hinge along, 1 wide and 1 high about the middle of its thickness (`leaf_mine`, `leaf_halls`). To the west with
+  `doorInvertOpen` it opens north, away from who stands south of it. Its stone ones (`door_2`, `door_3`) look like the wall they hang in.
+- The game's Use takes what is under the middle of the view (`/use`): turn the player to it first, as a walk leaves them facing where it ended.
 - The town is laid mirrored on some seeds (seed 1; 9 is not). A bench clear of a door on one was in front of it on the other: walk both.
 
 ## Open questions (do not act on these unasked)

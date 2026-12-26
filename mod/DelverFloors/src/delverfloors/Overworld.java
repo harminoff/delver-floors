@@ -164,6 +164,7 @@ final class Overworld {
         Player p = g.player;
         // Only our creatures outdoors: the game's spawner brings people of the level's theme.
         if (g.level.spawnMonsters) g.level.spawnMonsters = false;
+        OverworldFooting.everyFrame(g.level);
         OverworldQuests.everyFrame(g);
         OverworldBoard.everyFrame(g);
         OverworldOpenings.everyFrame(g);

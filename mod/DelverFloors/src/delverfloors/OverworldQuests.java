@@ -399,7 +399,7 @@ final class OverworldQuests {
                 said.add("\"A new face, and empty hands. Welcome. It is a quiet town, and there is always work for a willing pair of them.\"");
                 said.add(!OverworldDeath.wakes(p) ? "\"Start with something small, and we will see you fed and armed.\""
                         : "\"Start with something small, and we will see you fed and armed. If you are hurt or weary, rest by the fire in the square: it is where you will wake, should the worst happen.\"");
-            } else said.add(said.isEmpty() ? "\"I have something else for you.\"" : "\"There is more.\"");
+            } else said.add("\"" + lead(all, next) + "\"");
             String why = null;
             if (FETCH.equals(next.type)) {
                 int thing = thingOf(next.key);
@@ -409,7 +409,7 @@ final class OverworldQuests {
                 said.add("\"" + ask(g, next) + "\"");
                 if (reason(next) != null) said.add("\"" + reason(next) + "\"");
             }
-            said.add("\"" + (FETCH.equals(next.type) ? "Bring it back" : "Do it") + " and you shall have " + pays(next) + ".\"");
+            said.add("\"" + promise(all, next) + "\"");
             hint = OverworldLog.given(p, OverworldQuestWatch.HELD, next, why != null ? why : ask(g, next) + (reason(next) != null ? " " + reason(next) : ""));
         } else {
             said.add(!OverworldStory.ended(p) ? "\"All the keepsakes are home, and the town remembers itself, thanks to you. The board will always want hands; and the ways below go deeper than my map shows.\""
@@ -563,7 +563,59 @@ final class OverworldQuests {
         p.gold += q.reward;
         OverworldRewards.Reward r = q.reward();
         String given = r == null ? "" : OverworldRewards.give(p, r);
-        said.add("The elder gives you " + OverworldRewards.withGold(q.reward, given.isEmpty() ? "" : called(r, given)) + ".");
+        said.add(handed(q, given.isEmpty() ? "" : called(r, given)));
+    }
+
+    /** How a quest is paid, as the player sees it: who sends what, and the gold counted out or a purse handed over. */
+    private static String handed(Quest q, String things) {
+        if (q.reward <= 0) return things.isEmpty() ? "The elder shakes your hand." : "You are given " + things + ".";
+        if (things.isEmpty()) return (q.reward >= 40 ? "The elder hands you a purse: " : "The elder counts it into your hand: ") + q.reward + " gold.";
+        int way = Math.abs(q.key.hashCode() + q.type.hashCode()) % 3;
+        return way == 0 ? "You are given " + things + ", and " + q.reward + " gold with it."
+                : way == 1 ? "The elder counts out " + q.reward + " gold, and gives you " + things + "."
+                : "A purse of " + q.reward + " gold is put in your hand, and " + things + ".";
+    }
+
+    /** The place of a quest among those of its kind in the chain, so the same words don't come twice running. */
+    private static int nth(List<Quest> all, Quest q) {
+        int k = 0;
+        for (Quest each : all) {
+            if (each == q) return k;
+            if (each.type.equals(q.type) && OverworldWood.chore(each) == OverworldWood.chore(q)) k++;
+        }
+        return k;
+    }
+
+    /** How the elder comes to the next task: from what it is, not the same words each time. */
+    private static String lead(List<Quest> all, Quest q) {
+        if (OverworldWood.chore(q)) {
+            if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? "Now that you have something with an edge, the smith could use you." : "The baker has been asking for a pair of legs younger than ours.";
+            if (OverworldBoard.DELIVER.equals(q.type)) return "How do you feel about a long walk? There is somebody out there we ought not to forget.";
+            if (CLEAR.equals(q.type)) return "You have steel in your hand and leather on your back. It is time you used them.";
+            return "One thing has been keeping me awake, and I have told nobody else of it.";
+        }
+        String[] ways;
+        if (OverworldCastle.key(q.key)) return "Sit down a moment. I have one thing left to ask, and it is the worst of them.";
+        if (CLEAR.equals(q.type)) ways = new String[] {"We begin with what is closest to the town.", "You have a hand for this, and they are not the only ones that came up.", "One more nest of them, and folk can sleep with their windows open."};
+        else if (KILL.equals(q.type)) ways = new String[] {"It is time to go to where they come from.", "The way down there is crawling again.", "I need somebody to thin them out before they find the road."};
+        else if (DEEP.equals(q.type)) ways = new String[] {"I need eyes more than I need a blade this time.", "Nobody has a map of this one.", "This is a question, not a fight. Though I dare say you will find one."};
+        else if (SLAY.equals(q.type)) ways = new String[] {"There is one down there the others are afraid of.", "Whet your blade before you go on this one.", "I would not ask this of anybody else."};
+        else ways = new String[] {"Now I can speak of what was taken.", "While you are learning your way about down there, listen.", "There is something of ours I had given up on.", "I have had word of another of the keepsakes."};
+        return ways[nth(all, q) % ways.length];
+    }
+
+    /** What the elder promises for a task: who pays for a first job and in what, and for the rest the pay itself, in words that change. */
+    private static String promise(List<Quest> all, Quest q) {
+        if (OverworldWood.chore(q)) {
+            if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? "Bran has no coin to spare, but he will make you a sword out of the first heat." : "There is a loaf in it for you, and I will look out something with an edge.";
+            if (OverworldBoard.DELIVER.equals(q.type)) return "It is a long way, so there is " + q.reward + " gold in it, and Hesk has a coat of leather nobody is wearing.";
+            if (CLEAR.equals(q.type)) return "Sabine draws her water there. She will see you right for potions.";
+            return "I will pay " + q.reward + " gold to know, and Odo has a bow for whoever goes up.";
+        }
+        String pays = pays(q);
+        String[] ways = FETCH.equals(q.type) ? new String[] {"Bring it back and you shall have " + pays + ".", "It is worth " + pays + " to us.", "Whoever carries it home has earned " + pays + ".", "We have put by " + pays + " for the one who finds it."}
+                : new String[] {"There is " + pays + " in it for you.", "I have put by " + pays + " for whoever manages it.", "Do it and you shall have " + pays + ".", "The town will pay for that: " + pays + "."};
+        return ways[(nth(all, q) + (q.type.hashCode() & 3)) % ways.length];
     }
 
     /**
@@ -602,6 +654,9 @@ final class OverworldQuests {
      * three lairs a blade, armour, and a wand with a potion (a starter's gifts, half again better at most); then whatever the player is
      * weakest in, at the reward level of the place (one more for a slaying or a keepsake, which may come enchanted). When
      * the player has better than the level gives, the gold is doubled instead.
+     *
+     * Not every one pays gold and a thing: the first two lairs pay a thing alone, a deep the same, and their gold goes on
+     * the next task (passOn), so nothing is lost by it; a kill pays gold alone, twice as much.
      */
     static void offer(Player p, List<Quest> all, Quest q, long seed) {
         if (!q.item.isEmpty() || OverworldWood.chore(q)) return;   // a first job pays what it was written with (a visit, gold alone)
@@ -615,6 +670,10 @@ final class OverworldQuests {
             if (each == q) clear = k;
             k++;
         }
+        if (KILL.equals(q.type)) {
+            q.reward *= 2;
+            return;
+        }
         if (clear == 0) r = OverworldRewards.forSlot(p, OverworldRewards.MELEE, Math.max(2, level), false, true, dice);
         else if (clear == 1) r = OverworldRewards.forSlot(p, "ARMOR", Math.max(2, level), false, true, dice);
         else if (clear == 2) {
@@ -627,7 +686,21 @@ final class OverworldQuests {
         if (r == null) {
             q.reward *= 2;
             q.item = "";
-        } else q.item = r.write();
+        } else {
+            q.item = r.write();
+            if (clear == 0 || clear == 1 || DEEP.equals(q.type)) passOn(all, q);
+        }
+    }
+
+    /** A task's gold put on the next of the chain not asked yet, so this one pays a thing alone; kept where it is the last. */
+    private static void passOn(List<Quest> all, Quest q) {
+        for (int i = all.indexOf(q) + 1; i < all.size(); i++) {
+            Quest next = all.get(i);
+            if (next.state != 0 || OverworldWood.chore(next)) continue;
+            next.reward += q.reward;
+            q.reward = 0;
+            return;
+        }
     }
 
     /** The elder's word with a starter gift, as he hands it over. */
@@ -637,7 +710,7 @@ final class OverworldQuests {
                     : "The baker sends a loaf. Food mends you slowly, so eat it after a fight and not in one. And have my old dagger. It is blunt, and no friend in a fight, but it will cut wood.";
             if (OverworldBoard.DELIVER.equals(q.type)) return "Hesk the armourer has left this for you. Put it on before you go near anything with teeth.";
             if (CLEAR.equals(q.type)) return "Sabine the apothecary sends these for your trouble. A potion mends you at once: keep them for when it goes badly.";
-            if (VISIT.equals(q.type)) return "Odo the fletcher strung this for you. Some things are better met at a distance, and I do not like what you tell me of that hill.";
+            if (VISIT.equals(q.type)) return "Odo the fletcher strung this for you. Some things are better met at a distance, and I do not like what you tell me.";
             return null;
         }
         int k = 0;
@@ -658,11 +731,21 @@ final class OverworldQuests {
         return "Take this. You will need it.";
     }
 
+    private static float townX() {
+        Trigger elder = elder(Game.instance.level);
+        return elder == null ? Game.instance.player.x : elder.x;
+    }
+
+    private static float townY() {
+        Trigger elder = elder(Game.instance.level);
+        return elder == null ? Game.instance.player.y : elder.y;
+    }
+
     /** Why the elder asks for a task, beyond the asking. */
     static String reason(Quest q) {
         if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? "The smith's forge is cold for want of charcoal. Any blade will fell a tree, if you keep at it. Pick up what it leaves."
                 : "The baker wants them for the feast day. They lie in the grass under the trees. Pick them up as you find them.";
-        if (OverworldBoard.DELIVER.equals(q.type)) return "Follow the road while it goes your way. They are no friend of company, but they will not turn away what the town sends.";
+        if (OverworldBoard.DELIVER.equals(q.type)) return OverworldTrail.directions(Game.instance.level, townX(), townY()) + " They are no friend of company, but they will not turn away what the town sends.";
         if (VISIT.equals(q.type)) return "Shepherds say the ground hums there at night. I am too old for the climb: look, and come and tell me what you see.";
         if (CLEAR.equals(q.type)) {
             String name = what(q.what);
@@ -673,11 +756,22 @@ final class OverworldQuests {
             if (name.contains("EYE")) return "Folk who meet their gaze go strange for days.";
             return "Nobody will go that way while they are there.";
         }
-        if (KILL.equals(q.type)) return "They come up the old way at night and prowl the fields. Fewer of them, fewer come up.";
-        if (DEEP.equals(q.type)) return "Nobody living has seen the bottom. If the keepsakes went further down, I must know how far.";
+        if (KILL.equals(q.type)) return behind(q.key, "They come up the old way at night and prowl the fields. Fewer of them, fewer come up.",
+                "Left to themselves they will fill the place, and then they will want another.",
+                "They have been heard at the mouth of it after dark. I would not have them come any further.",
+                "Whoever goes for the keepsakes has to get past them first.");
+        if (DEEP.equals(q.type)) return behind(q.key, "Nobody living has seen the bottom. If the keepsakes went further down, I must know how far.",
+                "The old people never wrote down where it ends, and I do not like a thing that has no end.",
+                "Drop a stone in it and you will not hear it land. I must know what is down there.",
+                "It was dug for something, and at the bottom you may see what.");
         if (SLAY.equals(q.type) && OverworldCastle.key(q.key)) return "He was a king here once, the tales say, and would not lie down. While he sits there the sky stays dark, and his dead walk. Rest first, and go in with all you have.";
         if (SLAY.equals(q.type)) return "While it lives, nothing that goes down comes back. Kill it and the way is open.";
         return null;
+    }
+
+    /** Of four sayings, the one for the kind of place a travel path leads to (one of the game's, a maze, a pit, the deep halls): the four by the town are one of each, so none is heard twice of them. */
+    private static String behind(String key, String game, String maze, String pit, String halls) {
+        return key.contains(Settings.MAZE) ? maze : key.contains(Settings.PIT) ? pit : key.contains(Settings.DUNGEON) ? halls : game;
     }
 
     /** What the elder says of a keepsake brought home. */
@@ -751,7 +845,7 @@ final class OverworldQuests {
         if (OverworldCastle.key(q.key)) return "You went up through all his dead, and slew him? Let me sit down. It is over, then.";
         if (OverworldBoard.GATHER.equals(q.type)) return OverworldWood.LOG.equals(q.what) ? capital(number(q.need)) + " good logs. Bran's forge will burn tonight."
                 : capital(number(q.need)) + " " + OverworldBoard.plural(q.what, q.need) + ", and not a worm in them. The baker will be glad.";
-        if (OverworldBoard.DELIVER.equals(q.type)) return "So the hermit still keeps that fire. Good. Now you know the road, and how far the land goes.";
+        if (OverworldBoard.DELIVER.equals(q.type)) return "So the hermit still keeps that fire. Good. Now you know the way, and how far the land goes.";
         if (VISIT.equals(q.type)) return "You went all the way up? Then you have seen more of that place than I have in ten years. So it hums. I hoped the shepherds were drunk.";
         if (KILL.equals(q.type)) return capital(number(q.need)) + " " + kindName(q.what, q.need) + " fewer. Well done.";
         if (CLEAR.equals(q.type)) {

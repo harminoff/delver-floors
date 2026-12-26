@@ -109,9 +109,18 @@
 - **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
   hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay in
   what you need next: the elder's worn dagger and a loaf, an iron sword, leather armour, two health potions, a shortbow
-  with ten arrows, and a little gold with each, before the ground splits. A woodlot by the town has trees that any blade
+  with ten arrows, and a little gold for the long walks, before the ground splits. A woodlot by the town has trees that any blade
   will fell. The first two lairs after it pay for what you are weakest in, a buckler and a cap as a rule, and the third
   your first wand and a potion. The nearest has no more than three beasts.
+- **Cave mouths have doors.** The Old Cellars, a maze, a shaft or deep halls each have a door of their own kind in a frame, which opens
+  onto steps going down into the dark, where there was a bare wall that took you in when you touched it. So does the castle's gate.
+  The torches at a mouth light it from the moment it opens.
+- **The hermit's camp has a trail to it**, worn from the road, with a signpost where it leaves, and the elder and the notices say which way
+  it goes. The camp is on level ground.
+- **Nobody stands in the ground** in an Adventure: the hermit could be up to the neck in a hillside.
+- **What the elder says and pays changes from task to task**, where he began each with "There is more" and paid gold and a thing each time:
+  some pay a thing, some gold, some both. All told it comes to the same.
+- **The first jobs, the lairs and the places by the town lie in different directions**, where most could be on one side of it.
 - **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
   they are, the day the ground splits tells.
 - **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):

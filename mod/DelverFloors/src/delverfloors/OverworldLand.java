@@ -66,6 +66,10 @@ final class OverworldLand {
     int[] waterDist;
     /** How far a square is raised above its corners: the tops of the crags, with cliffs round them. */
     float[] lift;
+    /** Squares of a track nothing may be put on (blocked), but that a way may cross or follow: the castle's, the hermit's trail. */
+    boolean[] track;
+    /** The ways from the town the player is already sent, each with how much it counts (send, crowded). */
+    private final List<float[]> sent = new ArrayList<float[]>();
     /** The river: flat water at the bottom of its bed, with cliffs where it cuts through high ground. */
     boolean[] river;
     float lowest;
@@ -182,6 +186,7 @@ final class OverworldLand {
         settled = new boolean[N * N];
         lift = new float[N * N];
         river = new boolean[N * N];
+        track = new boolean[N * N];
         regions = new OverworldRegions(this);
         regions.make();
         heights();
@@ -193,6 +198,8 @@ final class OverworldLand {
         ease();
         float[] walk = walkFrom(townX, townY);
         OverworldCastle.site(this, walk);   // the story's castle: its hill, before anything else is given a place
+        int[] hill = OverworldCastle.hill(this);
+        if (hill != null) send(hill[0], hill[1], 0.6f);
         pickEntrances(walk);
         pickSealed(walk);
         pickPlaces(walk);
@@ -248,6 +255,24 @@ final class OverworldLand {
         // Where the story is (OverworldStory): its record, the quiet of its first act and its sky.
         OverworldStory.build(this);
         for (int i = 0; i < biome.length; i++) if (level.tiles[i] != null && !level.tiles[i].renderSolid) biomeCount[biome[i]]++;
+    }
+
+    /** A task sends the player to (x, y): the next place looked for is better another way from the town. */
+    void send(int x, int y, float counts) {
+        double d = Math.hypot(x - townX, y - townY);
+        if (d > 0) sent.add(new float[] {(float) ((x - townX) / d), (float) ((y - townY) / d), counts});
+    }
+
+    /**
+     * How much of what the player is sent to already lies the same way from the town as (x, y): 1 for one thing straight that
+     * way, less off to its side, nothing past 70 degrees. Each place was chosen for itself, and in one land the first six
+     * tasks all lay to the north-east.
+     */
+    float crowded(int x, int y) {
+        double d = Math.hypot(x - townX, y - townY);
+        float all = 0f;
+        if (d > 0) for (float[] s : sent) all += s[2] * Math.max(0f, (float) (((x - townX) / d * s[0] + (y - townY) / d * s[1]) - 0.34) / 0.66f);
+        return all;
     }
 
     /** 1. Hills, highlands, a rim at the edge, marsh in the low wet places. */
@@ -442,7 +467,7 @@ final class OverworldLand {
                     for (int x = 14; x < N - 14; x++) {
                         float d = walk[sq(x, y)];
                         if (Math.abs(d - RINGS[i] * most) > tolerance || wet(x, y) || waterDist[sq(x, y)] < 3 || !farFrom(x, y, apart) || !even(x, y, 6)) continue;
-                        float score = prominence(x, y, 8) + 0.6f * roll(x, y, 2 + i);
+                        float score = prominence(x, y, 8) + 0.6f * roll(x, y, 2 + i) - 1.2f * crowded(x, y);
                         if (score > best) {
                             best = score;
                             bx = x;
@@ -462,6 +487,7 @@ final class OverworldLand {
             long s = Dungeon.mix(seed, 500 + i, 0) % 1000000L;
             e.key = Overworld.KEY + KINDS[i][0] + ("game".equals(KINDS[i][0]) ? "" : "-" + KINDS[i][2]) + "-" + s + "-" + items[i];
             o.entrances.add(e);
+            send(bx, by, i == 0 ? 0.6f : 0.4f);   // the nearest is the first gone into
         }
     }
 
@@ -788,20 +814,34 @@ final class OverworldLand {
         }
     }
 
-    /** Where a way crosses water: the game's wooden bridge pieces, each a square long, rising evenly from one bank to the other. */
+    /** How high the deck of the bridge on a square is (0: none there; a deck at 0 itself is put a hair off it). */
+    private float[] decks;
+
+    /** How high a bridge begins: the bank's height in the middle of the edge it is stepped off (its square's middle can be well over or under that, on a bank that slopes across), or the deck it goes on from. */
+    private float landing(int bank, int wet) {
+        if (decks[bank] != 0f) return decks[bank];
+        float toX = (wet % N - bank % N) * 0.49f, toY = (wet / N - bank / N) * 0.49f;
+        return level.tiles[bank].getFloorHeight(bank % N + 0.5f + toX, bank / N + 0.5f + toY);
+    }
+
+    /**
+     * Where a way crosses water: the game's wooden bridge pieces, each a square long, rising evenly from one bank to the
+     * other. A way that comes to a bridge there already goes over that one.
+     */
     void bridge(List<Integer> path) {
+        if (decks == null) decks = new float[N * N];
         for (int k = 1; k < path.size() - 1; k++) {
             int i = path.get(k);
-            if (!wet(i % N, i / N)) continue;
+            if (!wet(i % N, i / N) || decks[i] != 0f) continue;
             int k1 = k;
-            while (k1 + 1 < path.size() && wet(path.get(k1 + 1) % N, path.get(k1 + 1) / N)) k1++;
+            while (k1 + 1 < path.size() && wet(path.get(k1 + 1) % N, path.get(k1 + 1) / N) && decks[path.get(k1 + 1)] == 0f) k1++;
             if (k1 + 1 >= path.size()) break;
-            int before = path.get(k - 1), after = path.get(k1 + 1);
-            float h0 = level.tiles[before].getFloorHeight(before % N + 0.5f, before / N + 0.5f), h1 = level.tiles[after].getFloorHeight(after % N + 0.5f, after / N + 0.5f);
+            float h0 = landing(path.get(k - 1), i), h1 = landing(path.get(k1 + 1), path.get(k1));
             int run = k1 - k + 1;
             for (int j = k; j <= k1; j++) {
                 int s = path.get(j), x = s % N, y = s / N, p = path.get(j - 1);
-                float deck = h0 + (h1 - h0) * (j - k + 1) / (run + 1f);
+                float deck = h0 + (h1 - h0) * (j - k + 0.5f) / run;
+                decks[s] = deck == 0f ? 0.001f : deck;
                 boolean alongX = x != p % N;
                 Model m = new Model("meshes/wood-bridge.obj", "textures/Sewer/meshes.png");
                 m.x = x + 0.5f;
@@ -871,6 +911,30 @@ final class OverworldLand {
         }
     }
 
+    /**
+     * Makes the ground level from (x - r, y - r) to (x + r, y + r) after the land's squares have been made, at the mean of
+     * what it was, the squares round it sloped to meet it; returns its height. For ground nearly level already.
+     */
+    float level(int x, int y, int r) {
+        float sum = 0f;
+        for (int cy = y - r; cy <= y + r + 1; cy++) for (int cx = x - r; cx <= x + r + 1; cx++) sum += corner[at(cx, cy)];
+        sum /= (2 * r + 2) * (2 * r + 2);
+        for (int cy = y - r; cy <= y + r + 1; cy++) for (int cx = x - r; cx <= x + r + 1; cx++) corner[at(cx, cy)] = sum;
+        for (int sy = y - r - 1; sy <= y + r + 1; sy++) for (int sx = x - r - 1; sx <= x + r + 1; sx++) {
+            int i = sq(sx, sy);
+            Tile t = level.tiles[i];
+            if (t == null || t.renderSolid || river[i] || biome[i] == WATER || biome[i] == BUILT) continue;
+            float up = lift[i], ne = corner[at(sx, sy)] + up, nw = corner[at(sx + 1, sy)] + up, se = corner[at(sx, sy + 1)] + up, sw = corner[at(sx + 1, sy + 1)] + up;
+            float lo = Math.min(Math.min(ne, nw), Math.min(se, sw));
+            t.floorHeight = lo;
+            t.slopeNE = ne - lo;
+            t.slopeNW = nw - lo;
+            t.slopeSE = se - lo;
+            t.slopeSW = sw - lo;
+        }
+        return mean(x, y);
+    }
+
     /** An open square under the sky: the game leaves out the ceiling for that ceiling texture, and lights the ground from the sky. */
     Tile ground(float floor) {
         Tile t = new Tile();
@@ -919,8 +983,9 @@ final class OverworldLand {
     /**
      * The entrances, after the cave mouths of the game's own outdoor levels (the tutorial's and the start's, read from
      * their files): a crag of rough rock standing out of the ground, and in its south face a cave mouth three squares wide
-     * under a low, uneven roof, narrowing to a tunnel that goes down into the dark, the warp at its end. A torch burns on
-     * the rock at each side of the mouth and rubble lies before it; the tunnel goes on into the dark.
+     * under a low, uneven roof, and at the back of its hall a door in a frame (OverworldDoors), with steps behind it going
+     * down into the dark, the warp at their foot. A torch burns on the rock at each side of the mouth and one by the door,
+     * and rubble lies before it.
      *
      * The game draws a wall from a square's ceiling (for open sky, the sky's height) down to a lower roof beside it, unless
      * that roofed square is open sky too (SKY_WALL). The game's levels keep their rock nearly as high as the sky round a cave
@@ -929,9 +994,8 @@ final class OverworldLand {
      * no wall stands between open squares whose skies differ, as they are all open sky to the game.
      */
     private void entranceRocks() {
-        Color warm = new Color(1f, 0.62f, 0.3f, 1f);
         for (Overworld.Entrance e : o.entrances) {
-            float g = e.ground;
+            float g = e.ground, hall = OverworldDoors.floor(e), deep = hall - OverworldDoors.DROP;
             byte land = biome[sq(e.x, e.y + 5)];
             int rock = land == ASH ? 33 : land == HIGH || noise(e.x / 14f, e.y / 14f, 7) > 0.25f ? 4 : 5;
             // The cave: the mouth (dy 2), a wider hall behind it (dy 1), then a tunnel one wide (dy 0 and -1), going down.
@@ -962,13 +1026,15 @@ final class OverworldLand {
             }
             for (int k = 0; k < cave.length; k++) {
                 int x = e.x + cave[k][0], y = e.y + cave[k][1], i = sq(x, y);
-                float floor = g - 0.22f * (2 - cave[k][1]);
+                float floor = cave[k][1] == 2 ? g : cave[k][1] == 1 ? hall : deep;
                 Tile t = ground(floor);
                 t.floorTex = (byte) (cave[k][1] == 2 ? 48 : 32);
                 t.ceilTex = (byte) rock;
                 t.wallTex = t.wallBottomTex = (byte) rock;
                 float roof = cave[k][1] == 2 ? 1.75f : cave[k][1] == 1 ? 1.5f : 1.3f;
-                t.ceilHeight = floor + roof;
+                t.ceilHeight = (cave[k][1] < 1 ? hall : floor) + roof;
+                // The steps behind the door go down over the square's length, its ground sloped under them.
+                if (cave[k][1] == 0) t.slopeSE = t.slopeSW = hall - deep;
                 t.ceilSlopeNE = 0.3f * (noise(x * 1.7f, y * 1.7f, 36) + 1f) / 2f;
                 t.ceilSlopeNW = 0.3f * (noise((x + 1) * 1.7f, y * 1.7f, 36) + 1f) / 2f;
                 t.ceilSlopeSE = 0.3f * (noise(x * 1.7f, (y + 1) * 1.7f, 36) + 1f) / 2f;
@@ -982,17 +1048,15 @@ final class OverworldLand {
                 Tile t = level.tiles[sq(x, e.y + 3)];
                 if (t != null) t.ceilHeight = lintel;
             }
-            level.entities.add(Pit.torch(e.x - 1.5f, e.y + 3.06f, g + 1.25f, warm));
-            level.entities.add(Pit.torch(e.x + 2.5f, e.y + 3.06f, g + 1.25f, warm));
+            OverworldDoors.put(this, e);
             for (int y = e.y + 3; y <= e.y + 5; y++) for (int x = e.x - 1; x <= e.x + 1; x++) clean[sq(x, y)] = true;
             if (e.sealed) {
                 // Fallen rock fills the mouth: no way in until the ground splits (OverworldOpenings takes these away and
                 // puts in the warp). No torches burn at a mouth nobody has come to.
-                level.entities.removeIndex(level.entities.size - 1);
-                level.entities.removeIndex(level.entities.size - 1);
                 seal(e);
                 continue;
             }
+            for (Entity t : OverworldDoors.torches(e)) level.entities.add(t);
             level.entities.add(warp(e));
             // Rubble fallen from the crag at the sides of the way in, and bones inside the deeper ones.
             for (int side = -1; side <= 1; side += 2) {
@@ -1286,6 +1350,11 @@ final class OverworldLand {
         level.tiles[i].floorTex = 48;
     }
 
+    /** Whether a way can't go over a square: something stands on it (a track's are kept clear, not stood on). */
+    private boolean shut(int i) {
+        return blocked[i] && !track[i];
+    }
+
     /** The easiest way from one square to another: slope squared, water and woods dearer, roads (if taken) cheap. */
     List<Integer> route(int x0, int y0, int x1, int y1, boolean takeRoads) {
         float[] cost = new float[N * N];
@@ -1307,8 +1376,8 @@ final class OverworldLand {
                 int nx = x + DX[k], ny = y + DY[k];
                 if (!inside(nx, ny, 1)) continue;
                 int j = sq(nx, ny);
-                if (blocked[j] && j != end || !sameStep(i, j)) continue;
-                if (k >= 4 && (blocked[sq(nx, y)] || blocked[sq(x, ny)] || !sameStep(i, sq(nx, y)) || !sameStep(i, sq(x, ny)) || wet(nx, ny) || wet(x, y))) continue;
+                if (shut(j) && j != end || !sameStep(i, j)) continue;
+                if (k >= 4 && (shut(sq(nx, y)) || shut(sq(x, ny)) || !sameStep(i, sq(nx, y)) || !sameStep(i, sq(x, ny)) || wet(nx, ny) || wet(x, y))) continue;
                 float len = k < 4 ? 1f : 1.414f, dh = Math.abs(mean(nx, ny) - mean(x, y)) / len;
                 float step = len * (1f + 25f * dh * dh) * (1.1f + 0.6f * noise(nx / 7f, ny / 7f, 53));   // the noise makes it wind
                 byte b = biome[j];
@@ -1317,6 +1386,7 @@ final class OverworldLand {
                 else if (b == HIGH) step *= 1.5f;
                 else if (b == MARSH) step *= 2f;
                 if (takeRoads && (b == ROAD || b == TOWN)) step *= 0.3f;
+                else if (takeRoads && track[j]) step *= 0.6f;
                 float c = here + step;
                 if (c < cost[j]) {
                     cost[j] = c;

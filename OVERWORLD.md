@@ -1663,3 +1663,60 @@ Seeds 9 and 1 (1 is a mirrored town), one PC, no exceptions in any run, the pict
 - **The insides are not known to the flood that says what can be walked to** (`OverworldReach`, by half squares: a door is narrower), so no quest
   puts anything in a building.
 - **Not tried**: a player's copy, co-op, Delver HD's look on our shapes, a controller; and the whole of the outdoor test on any seed but 9.
+
+## What is said is so (2026-12-25, twenty-fourth step)
+
+Branch `fix/adventure-things-said`. The user, on the third of the first jobs, sent a picture of the hermit up to the neck in a hillside, and with it: the
+elder said to follow the path to him and there was none, and only what is so should be talked of; each quest the elder begins "There is more" and pays "gold
+and" a thing, and nearly everything lies to the north-east; and a place like the Old Cellars has no door, only a wall one goes in by.
+
+### What it is
+
+- **Nobody stands in the ground** (`OverworldFooting`). The hermit had been put at the ground's height in the middle of their square, on a slope. Everyone outdoors now
+  stands on the highest ground under their breadth, as the game stands its own things, and anybody found lower as a land is come to (a saved one) is
+  lifted. The hermit's camp is put on level ground, off the rim of the mountains, and the ground under it is levelled.
+- **There is a trail to the hermit** (`OverworldTrail`): from where the way to the camp last leaves a road to the camp's edge, in the tracks' stone, with
+  planks over water, and a signpost with an arrow at the road (and another where it leaves an older track). The post can be read. The elder and the
+  board's notices say where the post is by where it is; the hermit speaks of the trail only if there is one; and how far the camp is, and
+  which way, is on screen as for anything else asked for.
+- **The elder does not say the same thing each time** (`lead`, `promise`, `handed`, `reason`): how he comes to a task follows from what kind it is and how many of its kind came
+  before, and so do how he offers the pay and hands it over. Why a place should be thinned out or gone to the bottom of is told by what kind of place it is.
+- **Nor pay the same way.** Of the first jobs only the two long walks pay gold (20 and 35, 55 in all as before); the first two lairs and the walks to the
+  bottom pay a thing alone; the kills pay gold alone, twice as much; the gold not paid by one is added to the next that pays any, so the sum is as it was.
+- **The tasks lie round about the town**, not on one side (`OverworldLand.send`, `crowded`): the castle's hill, the entrances, the woodlot, the apples, the hermit and
+  the elder's three lairs are each chosen with a weight against the directions already taken.
+- **Every mouth has a door** (`OverworldDoors`), by what is behind it: the cellars' is the game's plain one in a timber frame, the maze's its barred one in dark stone, the
+  shaft's red boards between a mine's props, the deep halls' brown boards banded with iron and studded, in pale stone. It is shut, stops a body, and
+  opens inwards by the game's Use, on steps going down into the dark. Walking into the dark goes in, as before. The castle's gate has the last
+  of these too, where its door was a picture on the wall. The frames, the steps and two of the doors are shapes of our own (`tools\town\buildings.py`,
+  `mouths`); the game's own iron and stone doors looked like more wall.
+
+### Mended on the way
+
+- A mouth's torches lit nothing until the land was next loaded, as the game lists its lights when a level is set going: the four mouths by the town
+  opened in the dark. They are listed as the mouths open now.
+- A bridge ended at the height of the middle of the bank's square, and on a bank that slopes across, one side of it was a step of 0.41, too high to walk up: the way
+  from the town to a maze stopped there (seed 393300). It ends at the height of the bank's edge. And where three ways shared a bridge it was laid three times
+  in one place.
+
+### What was found
+
+Seeds 393300 (the land the user was in), 9 and 1, one PC, no exceptions, the pictures looked at.
+
+| | What was seen |
+|---|---|
+| Which way the tasks lie, 60 lands (seeds 1 to 30, 393300 to 393329, `/lands`) | How much they pull one way (0 all round, 1 all one way): 0.23, where `master` has 0.33; none over 0.6, where it has five. The user's land: 0.31, where it was 0.74 |
+| The hermit in the same 60 | There in each, nobody in the ground or over it; a trail to each, 5 to 134 squares long and whole, with a signpost |
+| `test-overworld.ps1 -Seed 393300`: `land,event`, `finish` | Passed: the trail walked, the shut door of the maze stopping the player, opened, and gone in by. The run before these found the bridge above |
+| `-Seed 9`, whole | All held but one of the test's own: it took somebody sitting on a bench for sunk. With that put right, `land` again: passed |
+| `-Seed 9 -Parts castle`, `-Seed 1 -Parts land,chores,event,finish`, `test-death.ps1 -Seed 9 -Parts own,castle` | Passed, the castle's door gone in by |
+| The doors by hand | All four and the castle's opened by the game's Use; back out of the maze before its door, open as it was left, and so after a save and a load |
+| With Delver HD on | The doors, their frames, the dark behind and the hermit's camp look as they should. The torches at a mouth showed no flame in its pictures |
+
+### What is weak, and what was not tried
+
+- **Nobody has played it.** The words were read in the test's output, the doors and the trail looked at in pictures.
+- **The doors don't shut behind you**, and one left open is open on coming back.
+- **Fallen rock lies before the door** of a mouth not open yet, and the door behind it is shut but not locked: nothing is behind it to go into.
+- **Two lands of 60 have no road the way to the hermit goes by** (13 and 393311): the trail begins at the town's edge there, and the words say so.
+- **Not tried**: a player's copy, co-op.
