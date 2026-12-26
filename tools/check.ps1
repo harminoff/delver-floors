@@ -79,7 +79,7 @@ $covers = @(
     @('OverworldReach*, OverworldFinish*', 'finish', 'board'),
     @('OverworldWood*, OverworldKit*', 'chores', 'finish'),
     @('OverworldCreatures*', 'event', 'chain, board'),
-    @('OverworldStory*', 'event', 'ending, death-deep'),
+    @('OverworldStory*, OverworldScene*', 'event', 'ending, death-deep'),
     @('OverworldCastle*', 'keep, ending', 'death-deep'),
     @('OverworldQuests*, OverworldQuestWatch*', 'chain', 'finish, ending'),
     @('OverworldRewards*', 'chain', 'board'),

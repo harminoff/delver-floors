@@ -181,7 +181,7 @@ import java.util.concurrent.TimeUnit;
  *   /rest?n=K[&look=1]                       rests by fire K as the player's use of it does (look: only stood by it)
  *   /lost?off=N | far=1                      stands the player N squares from what they lost here (0: on it, taking it);
  *                                            far: at the farthest square walked to from where they are, to fall there
- *   /story[?act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]
+ *   /story[?tremble=1&jobs=N][&act=N][&event=1|2][&looters=kill|turn][&rest=K][&end=1]
  *                                            where the story is (OverworldStory: the land's record, the line on the player, the
  *                                            event's step, its looters, the sky and the fog, the quest log's page), and
  *                                            what this run's new Adventure took from the player (OverworldKit); first, outdoors:
@@ -1189,6 +1189,7 @@ final class DevServer {
             Job job = new Job(ask) {
                 boolean step(Game game) {
                     Game g = Main.playing();
+                    if (f("tremble", 0f) > 0f) OverworldStory.tremble((int) f("jobs", 0f));
                     body = g == null || g.player == null ? "{\"playing\":false}" : OverworldStory.info(g, (int) f("act", 0f), (int) f("event", 0f), s("looters", ""), (int) f("rest", -1f), f("end", 0f) > 0f);
                     return true;
                 }

@@ -774,12 +774,36 @@ final class OverworldFolk {
         return danger > 0;
     }
 
+    /** What some of them say, once, when the ground has trembled in the quiet days before it splits (OverworldStory.trembles). */
+    private static final String[][] TREMBLED = {
+        {"Marta", "\"Did you feel that? Every cup on the shelf, talking to its neighbour.\""},
+        {"Bram", "\"There it goes again. The cows were lying down before it came. They always know.\""},
+        {"Nell", "\"The ground did a wobble! Do you think it'll do it again?\""},
+        {"Wick", "\"That wasn't me.\""},
+        {"Edda", "\"In sixty years the ground has never so much as shrugged. I don't care for it.\""},
+        {"Garrick", "\"Thunder. That's what I've written down. There's not a cloud, but that's what I've written.\""},
+    };
+    private static final java.util.Set<String> toldOf = new java.util.HashSet<String>();
+    private static Level toldIn;
+
+    /** Their word on the trembling, the first time they are spoken to after some; or null. */
+    private static String trembled(Game g, Person p) {
+        if (toldIn != g.level) {
+            toldIn = g.level;
+            toldOf.clear();
+        }
+        if (stage(g) != 0 || OverworldStory.trembled == 0) return null;
+        for (String[] t : TREMBLED) if (t[0].equals(p.who.name) && toldOf.add(t[0])) return t[1];
+        return null;
+    }
+
     /** Somebody spoken to: their word for how the story stands, a different one each time. */
     private static String speak(Game g, Person p) {
         String[][] says = p.who.says;
         String[] now = says[Math.min(stage(g), says.length - 1)];
         boolean person = p.who.kind <= CHILD;
-        String said = danger > 0 && person ? "\"Not now! Get inside, or get them out of here!\"" : now[p.said++ % now.length];
+        String felt = danger > 0 ? null : trembled(g, p);
+        String said = danger > 0 && person ? "\"Not now! Get inside, or get them out of here!\"" : felt != null ? felt : now[p.said++ % now.length];
         p.spoke = Math.max(3f, Math.min(6f, said.length() * 0.06f));
         if (person) said = p.who.name + "\n" + said;
         Game.ShowMessage(wrap(said, 58), p.spoke + 1f, 1f);

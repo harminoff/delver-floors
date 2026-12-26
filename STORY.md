@@ -12,9 +12,11 @@ Four acts and an ending. Every Adventure has it.
 1. **A quiet town.** The player is a newcomer taking odd jobs. No beasts in the land but the slimes at the pond, no cave
    mouths open, the board shut. Five small jobs from the elder teach the game: picking up, hitting, the roads, the
    traders, one easy fight.
-2. **The day the ground split.** Handing in the last job starts it: the ground shakes, the sky turns, the four cave
-   mouths burst open, a broken castle rises out of the hill the player was sent to look at, beasts come up into the
-   land, and looters run into the square. The board opens. With the looters seen off, the elder tells what must be done,
+   All through it the ground trembles now and then, a little harder with each job done, and nobody knows why.
+2. **The day the ground split.** The last job is to fetch a stone tablet that lies before the old stones on a hill. Lifting it
+   starts the day: the ground shakes, the player's eye is turned to the hill, and a broken castle rises out of it with nothing
+   written over it; the sky turns, the four cave mouths burst open, beasts come up into the land, and looters run into the square.
+   The player takes the tablet back to the elder, who reads it ("While this stone lies, the hill sleeps") and knows what he has done. The board opens. With the looters seen off, the elder tells what must be done,
    the saddler sews a pocket onto the player's pack, and the smith, whose town was just robbed, has a strongbox to sell (110 gold).
 3. **The uproar.** Eleven tasks from the elder: three lairs to clear, then a small task and a keepsake to fetch in each of the
    four places. A place whose two tasks are both paid is *laid to rest*: what was slain there stays down, and one of the
@@ -41,9 +43,9 @@ their mages, minions and skulls), and the castle rose for him.
 |---|-----|------|--------------|-----------------|
 | 1 | Pick 5 wild apples in the wood by the town | gather | a worn dagger, bread | the tasks on screen, the map, picking up |
 | 2 | Fell trees and bring 4 logs to the smith | gather | a sword | swinging a blade |
-| 3 | Carry a parcel to the hermit's camp | deliver | 20 gold, leather armour | the roads, the trail and its signpost, how far things are, a cache on the way; putting armour on |
+| 3 | Carry a parcel to the hermit's camp | deliver | 20 gold, leather armour | the land, a faint path to follow from the town's gate and its signpost, how far things are; putting armour on |
 | 4 | Kill the three slimes at the pond | clear | two health potions | a fight on the ground |
-| 5 | Go up to the old stones on the hill and look | visit | 35 gold, a shortbow and arrows | where the castle will be; a bow before any flier |
+| 5 | Fetch the stone tablet from the old stones on the hill | visit | 35 gold, a shortbow and arrows | where the castle is, seen to rise; a bow for the looters, before any flier |
 
 The player begins with nothing at all (`OverworldKit`), so each job pays what the next one asks for: a blade before the trees,
 armour before the first fight. After these they have a sword, leather armour, a bow, two potions and 55 gold, and nothing they did
@@ -77,7 +79,8 @@ as their level gives), the third a first wand with a potion.
   `|step` (1 the ground shakes, 2 it has split, 3 the looters are about, 4 over) and `|ended`. A line of it is kept on the player
   too (`OverworldStory.write` keeps both in step), so it can be read inside a place, where the outdoor level is not to hand:
   `OverworldStory.act(game)` answers anywhere.
-- **What calls what.** The elder paying the fifth job calls `choresDone`, which begins the day. Paying a place's second task
+- **What calls what.** The tablet picked up (`OverworldQuestWatch.reached`) calls `choresDone`, which begins the day and
+  `OverworldScene`, the castle's rising watched. The elder pays for the tablet with the looters about. Paying a place's second task
   calls `rested`, which calls `OverworldCastle.stage(game, n)`. Paying the last task (or, with no castle, the last place) calls `ending`.
 - **The castle is one task and one way down like any other**, so the log, the tasks on screen, the save, the map and the
   rules of death treat it as they do the rest.

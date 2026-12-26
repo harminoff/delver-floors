@@ -203,6 +203,8 @@ public final class Main implements Runnable {
         Escape.watchLeaving(this, game);
         // A death in an Adventure that is not to end it: seen before the game's own turn, which would end it (OverworldDeath).
         OverworldDeath.everyFrame(this, game);
+        // The player's eye turned to the castle as it rises (OverworldScene).
+        OverworldScene.everyFrame(this, game);
         // The elder's task in hand, watched in the place it names, ours or the game's own (OverworldQuestWatch).
         OverworldQuestWatch.everyFrame(this, game);
         // What the tasks in hand ask for kept where it can be had (OverworldFinish).

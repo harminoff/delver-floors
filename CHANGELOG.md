@@ -68,14 +68,16 @@
     Joff with his crates, the mage and Samson, with the elder among them and a log left for you. The fire burns in every
     Adventure now, One Life too, though there it is only to sit by. Speak to them, and pet Samson.
 - **The Adventure's story begins.** A new Adventure starts on a quiet evening: no beasts in the land, the cave mouths by the
-  town shut with fallen rock and the notice board empty. As the last of the elder's first jobs is done, the ground splits. It shakes, the sky turns, the four mouths
+  town shut with fallen rock and the notice board empty. The ground trembles now and then, harder with each job done, until
+  you lift an old stone tablet from the hill for the elder, and the ground splits. It shakes, the sky turns, the four mouths
   burst open together, the beasts come up, and looters run into the town. See them off, and the elder tells what must be
   done.
   - A place whose two quests are both done is **laid to rest**: what you have slain there stays down for good.
   - The quest log has a fourth page, **Story**: what has happened, and which places are laid to rest.
   - Waking in the town while the looters are about, you have a moment before they are on you again, and what had followed you
     there from its lair has gone home.
-  - **A castle rises out of the hill** as the ground splits, a cold fire on each of its four towers. Each place laid to rest
+  - **A castle rises out of the hill** as the ground splits: your eye is turned to it, and nothing is written on the screen until it
+    stands. It has a cold fire on each of its four towers. Each place laid to rest
     puts one out and brings down a length of its wall, and the fourth opens its gate: walk into it to go in.
   - **The castle's lord.** With the gate open the elder has a last task: go in and slay him. The castle is gone up, not
     down: four small floors of the dead, from the gatehouse through the garrison and the great hall to his chambers, and the lich sits at the top, twice as hard to kill as the game's own, with four of his dead about him.
@@ -116,7 +118,7 @@
   the sky.
 - **The elder's first three lairs are never of things that fly**, and their creatures are the weakest of their kind.
 - **A new Adventure begins with five small jobs from the elder**: pick apples, fell trees for logs, carry a parcel to the
-  hermit, clear three slimes from the town's new pond, and go up to see what stands on the hill. They pay in
+  hermit, clear three slimes from the town's new pond, and fetch a stone tablet from before the old stones on the hill. They pay in
   what you need next: the elder's worn dagger and a loaf, an iron sword, leather armour, two health potions, a shortbow
   with ten arrows, and a little gold for the long walks, before the ground splits. A woodlot by the town has trees that any blade
   will fell. The first two lairs after it pay for what you are weakest in, a buckler and a cap as a rule, and the third
@@ -124,8 +126,8 @@
 - **Cave mouths have doors.** The Old Cellars, a maze, a shaft or deep halls each have a door of their own kind in a frame, which opens
   onto steps going down into the dark, where there was a bare wall that took you in when you touched it. So does the castle's gate.
   The torches at a mouth light it from the moment it opens.
-- **The hermit's camp has a trail to it**, worn from the road, with a signpost where it leaves, and the elder and the notices say which way
-  it goes. The camp is on level ground.
+- **The hermit lives far from the town, out of sight among trees**, and a dirt path, barely to be seen, goes all the way to his camp from the
+  town's gate, with a signpost outside it. The elder and the notices say which gate, and the task on screen says when you have lost the path.
 - **Nobody stands in the ground** in an Adventure: the hermit could be up to the neck in a hillside.
 - **What the elder says and pays changes from task to task**, where he began each with "There is more" and paid gold and a thing each time:
   some pay a thing, some gold, some both. All told it comes to the same.

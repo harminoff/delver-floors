@@ -1357,6 +1357,11 @@ final class OverworldLand {
 
     /** The easiest way from one square to another: slope squared, water and woods dearer, roads (if taken) cheap. */
     List<Integer> route(int x0, int y0, int x1, int y1, boolean takeRoads) {
+        return route(x0, y0, x1, y1, takeRoads, null);
+    }
+
+    /** The same for a way of its own (byRoad: the squares on a road or beside one): it crosses a road where it must, goes along one only where that saves a long way round (over the river), and keeps out of the town. */
+    List<Integer> route(int x0, int y0, int x1, int y1, boolean takeRoads, boolean[] byRoad) {
         float[] cost = new float[N * N];
         int[] from = new int[N * N];
         Arrays.fill(cost, Float.MAX_VALUE);
@@ -1381,12 +1386,15 @@ final class OverworldLand {
                 float len = k < 4 ? 1f : 1.414f, dh = Math.abs(mean(nx, ny) - mean(x, y)) / len;
                 float step = len * (1f + 25f * dh * dh) * (1.1f + 0.6f * noise(nx / 7f, ny / 7f, 53));   // the noise makes it wind
                 byte b = biome[j];
-                if (b == WATER) step *= 40f;
+                // A bridge that is there already is a way over for the trail to the hermit (byRoad).
+                boolean over = byRoad != null && decks != null && decks[j] != 0f;
+                if (b == WATER) step *= over ? 2f : 40f;
                 else if (b == FOREST) step *= 1.3f;
                 else if (b == HIGH) step *= 1.5f;
                 else if (b == MARSH) step *= 2f;
                 if (takeRoads && (b == ROAD || b == TOWN)) step *= 0.3f;
                 else if (takeRoads && track[j]) step *= 0.6f;
+                if (byRoad != null && !over && (byRoad[j] || track[j])) step *= b == TOWN ? 15f : 3f;
                 float c = here + step;
                 if (c < cost[j]) {
                     cost[j] = c;
@@ -1434,17 +1442,8 @@ final class OverworldLand {
                 if (r < p * away && clear(tree, x, y, b == FOREST ? 1 : 2)) {
                     float px = x + 0.2f + 0.6f * roll(x, y, 62), py = y + 0.2f + 0.6f * roll(x, y, 63), h = level.tiles[i].getFloorHeight(px, py);
                     boolean pine = b == HIGH || roll(x, y, 68) < regions.pines[cell] || mean(x, y) > 2.6f;
-                    Model m = new Model(pine ? "meshes/pine.obj" : "meshes/tree.obj");
-                    m.x = px;
-                    m.y = py;
-                    m.z = h + 0.5f;
-                    m.isSolid = true;
-                    m.isDynamic = false;
-                    m.collision.set(0.2f, 0.2f, 2f);
-                    level.static_entities.add(m);
+                    tree(px, py, h, pine);
                     tree[i] = true;
-                    blocked[i] = true;
-                    o.trees++;
                     continue;
                 }
                 if (away <= 0f) continue;
@@ -1464,6 +1463,41 @@ final class OverworldLand {
                 }
             }
         }
+    }
+
+    private void tree(float x, float y, float h, boolean pine) {
+        Model m = new Model(pine ? "meshes/pine.obj" : "meshes/tree.obj");
+        m.x = x;
+        m.y = y;
+        m.z = h + 0.5f;
+        m.isSolid = true;
+        m.isDynamic = false;
+        m.collision.set(0.2f, 0.2f, 2f);
+        level.static_entities.add(m);
+        blocked[sq((int) Math.floor(x), (int) Math.floor(y))] = true;
+        o.trees++;
+    }
+
+    /** Trees round a place to hide it, from (from) to (to) squares off: thickest nearest, never on a way or beside one, nor two side by side. How many. */
+    int screen(int cx, int cy, float from, float to) {
+        int put = 0, r = (int) Math.ceil(to);
+        for (int y = cy - r; y <= cy + r; y++) for (int x = cx - r; x <= cx + r; x++) {
+            double d = Math.hypot(x - cx, y - cy);
+            if (d < from || d > to || !inside(x, y, EDGE + 1)) continue;
+            int i = sq(x, y);
+            byte b = biome[i];
+            if (blocked[i] || level.tiles[i] == null || level.tiles[i].blockMotion || b == WATER || b == ROAD || b == TOWN || b == BUILT || wet(x, y)) continue;
+            boolean room = true;
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                int j = sq(x + dx, y + dy);
+                if (track[j] || (dx == 0 || dy == 0) && blocked[j]) room = false;
+            }
+            if (!room || roll(x, y, 430) > 0.85f - 0.45f * (d - from) / (to - from)) continue;
+            float px = x + 0.25f + 0.5f * roll(x, y, 431), py = y + 0.25f + 0.5f * roll(x, y, 432);
+            tree(px, py, level.tiles[i].getFloorHeight(px, py), b == HIGH || roll(x, y, 433) < 0.5f);
+            put++;
+        }
+        return put;
     }
 
     private boolean clear(boolean[] tree, int x, int y, int r) {

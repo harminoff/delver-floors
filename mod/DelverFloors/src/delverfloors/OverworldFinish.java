@@ -267,6 +267,10 @@ final class OverworldFinish {
         if (g == null || g.level == null || t == null || t.done() || !Overworld.named(g.level)) return "";
         if (OverworldBoard.DELIVER.equals(t.type)) return OverworldTrail.hint(g);
         boolean gather = OverworldBoard.GATHER.equals(t.type), clear = OverworldQuests.CLEAR.equals(t.type);
+        if (OverworldQuests.VISIT.equals(t.type)) {
+            float[] at = OverworldWood.visitAt(g.level, t.key);
+            return at == null || Math.hypot(at[0] - g.player.x, at[1] - g.player.y) > 45 ? "" : " It lies " + off(g.player, at[0], at[1]) + ".";
+        }
         if (!gather && !clear) return "";
         Player p = g.player;
         Entity best = null;

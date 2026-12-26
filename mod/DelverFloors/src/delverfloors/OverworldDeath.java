@@ -495,7 +495,7 @@ final class OverworldDeath {
 
     /** Whether something is asked for by a quest: the elder's keepsakes, parcels, and what the board has gathered. */
     private static boolean quest(String name) {
-        for (String[][] kind : new String[][][] {OverworldQuests.THINGS, OverworldBoard.PARCELS, OverworldBoard.LYING, OverworldBoard.TROPHY})
+        for (String[][] kind : new String[][][] {OverworldQuests.THINGS, OverworldBoard.PARCELS, OverworldBoard.LYING, OverworldBoard.TROPHY, OverworldBoard.TABLET})
             for (String[] t : kind) if (t != null && t[0].equals(name)) return true;
         return false;
     }

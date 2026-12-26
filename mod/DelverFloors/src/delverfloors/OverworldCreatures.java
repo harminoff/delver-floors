@@ -334,8 +334,6 @@ final class OverworldCreatures {
     /** The record of the lairs that wait for the day the ground splits, and the first words of an id that never waits. */
     /** How near a woken player a lair's beast is sent back from (its game sees 17 squares at most). */
     private static final float HOME = 17f;
-    /** How near the town a lair's beasts are held back while the looters are there. */
-    private static final float HELD = 40f;
 
     static final String LAIRS = "dfo-lairs", POND = LAIR + "pond";
 
@@ -606,9 +604,10 @@ final class OverworldCreatures {
     }
 
     /**
-     * Holds back the beasts of the lairs near the town, or lets them go: held, they are no enemies of the player's (the
-     * game's own word, saved with them) unless one is struck. A spider sees a player in the square from its lair 20 squares
-     * off, and came in on top of the looters. How many were held or let go.
+     * Holds back the beasts of the lairs, or lets them go: held, they are no enemies of the player's (the game's own word,
+     * saved with them) unless one is struck. The ground splits with the player out on the castle's hill, and there is a
+     * walk back to the town before the elder has told of any of it; and a spider sees a player in the square from its lair
+     * 20 squares off, and came in on top of the looters. How many were held or let go.
      */
     static int hold(Level level, boolean held) {
         com.interrupt.dungeoneer.entities.triggers.Trigger town = OverworldStory.trigger(level);
@@ -616,7 +615,7 @@ final class OverworldCreatures {
         for (int ei = 0; town != null && ei < level.entities.size; ei++) {
             Entity e = level.entities.get(ei);
             Object[] lair = e instanceof Monster && e.isActive && e.id != null && !e.id.startsWith(POND) ? where(e.id) : null;
-            if (lair == null || ((Monster) e).hostile != held || Math.hypot((Integer) lair[0] - town.x, (Integer) lair[1] - town.y) > HELD) continue;
+            if (lair == null || ((Monster) e).hostile != held) continue;
             ((Monster) e).hostile = !held;
             n++;
         }

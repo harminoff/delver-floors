@@ -286,7 +286,7 @@ final class OverworldLog {
         // The elder's own parcel, taken by the hermit: his to pay for (a notice's is done with as it is handed over).
         if (OverworldBoard.DELIVER.equals(t.type) && t.done()) return (brief ? "Delivered. " : "The hermit has it. ") + back;
         if (brief) {
-            if (OverworldQuests.VISIT.equals(t.type)) return t.done() ? "Seen. " + back : "Go there and look.";
+            if (OverworldQuests.VISIT.equals(t.type)) return t.done() ? (has(p, t.what) ? "You have it. " : "") + back : "Find it and take it.";
             if (OverworldQuests.FETCH.equals(t.type)) {
                 int thing = OverworldQuests.thingOf(t.key);
                 return thing >= 0 && has(p, OverworldQuests.THINGS[thing][0]) ? "Found. " + back : thing >= 0 && OverworldDeath.holdsThing(p, OverworldQuests.THINGS[thing][0]) ? "Found, and left where you fell." : thing >= 0 && OverworldStore.holds(p, OverworldQuests.THINGS[thing][0]) ? "Found. It is in your strongbox." : "Not found yet.";
@@ -305,7 +305,7 @@ final class OverworldLog {
             int stored = t.done() ? 0 : OverworldStore.count(p, t.what);
             return t.count + " of " + t.need + " in your pack" + (stored > 0 ? ", and " + stored + " in your strongbox." : ".") + (t.done() ? " " + back : "");
         }
-        if (OverworldQuests.VISIT.equals(t.type)) return t.done() ? "You have seen it. " + back : "Not been there yet.";
+        if (OverworldQuests.VISIT.equals(t.type)) return t.done() ? (has(p, t.what) ? "You have it. " : "") + "Go back to the elder." : "Not found yet. It lies before a lone stone, short of the old stones.";
         if (t.done()) return (OverworldBoard.RESCUE.equals(t.type) ? "Found, and gone home ahead of you. " : "Done. ") + back;
         if (OverworldQuests.KILL.equals(t.type) || OverworldQuests.CLEAR.equals(t.type)) return "Killed " + t.count + " of " + t.need + ".";
         if (OverworldQuests.DEEP.equals(t.type)) return t.count <= 1 ? "Not below the first floor yet, of " + t.need + "." : "Down to floor " + t.count + " of " + t.need + ".";

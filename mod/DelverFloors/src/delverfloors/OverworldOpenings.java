@@ -234,7 +234,9 @@ final class OverworldOpenings {
         level.rendererDirty = true;
         level.needsSaving = true;
         r.nearOpen = true;
-        r.from = done(g.player);
+        // The tablet's job, which begins the day as it is taken, is paid for after it, and is one of the quiet's all the same.
+        OverworldQuestWatch.Task held = OverworldQuestWatch.held(g.player);
+        r.from = done(g.player) + (held != null && OverworldQuests.VISIT.equals(held.type) ? 1 : 0);
         write(level, r);
         Main.log("the ground splits: the " + names.size() + " mouths near the town opened together, " + taken + " rocks taken away; the far ones count from " + r.from + " quests done");
         return names;

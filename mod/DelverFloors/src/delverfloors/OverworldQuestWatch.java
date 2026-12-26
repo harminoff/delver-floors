@@ -133,6 +133,7 @@ final class OverworldQuestWatch {
             String kept = stored > 0 && carried < t.need ? "\"Some of them are in your strongbox. Take them out, and bring them here to me.\"" : "";
             return again.isEmpty() && kept.isEmpty() ? null : (again + " " + kept).trim();
         }
+        if (OverworldQuests.VISIT.equals(t.type)) return OverworldWood.tablet(g, t);
         if (!OverworldBoard.DELIVER.equals(t.type) || t.done()) return null;
         OverworldBoard.Record r = OverworldBoard.record(g.level);
         if (r == null || r.hermit == null) {   // a land with nowhere for the hermit's camp: nothing to ask of the player
@@ -264,16 +265,29 @@ final class OverworldQuestWatch {
         if (floor > 1) news(g, t.done() ? "The bottom of this place. " + back(t) : "Floor " + floor + " of " + t.need + ".");
     }
 
-    /** A visit: the player come within reach of the place, the castle's site if the land has one (OverworldWood.visitAt). */
+    /** Where the ground last trembled at the player's coming near the tablet (once a time outdoors). */
+    private static Level cameNear;
+
+    /**
+     * A visit, for the tablet on the castle's hill (OverworldWood.visitAt): the ground trembles as the player comes up to it, and
+     * as it is taken the day the ground splits begins, watched from there with nothing written over it (OverworldStory).
+     */
     private static void reached(Game g, Task t) {
         if (t.done()) return;
         float[] at = OverworldWood.visitAt(g.level, t.key);
-        if (at == null || Math.hypot(at[0] - g.player.x, at[1] - g.player.y) > OverworldWood.REACH) return;
+        if (OverworldBoard.count(g.player, t.what) == 0) {
+            if (at != null && cameNear != g.level && Math.hypot(at[0] - g.player.x, at[1] - g.player.y) < OverworldWood.REACH) {
+                cameNear = g.level;
+                OverworldStory.tremble(4);
+            }
+            return;
+        }
         t.count = t.need;
         keep(g.player, t);
-        String name = OverworldWood.visitName(g.level, t.key);
-        news(g, capital(name) + ".\nThe ground hums under your feet.\n" + back(t));
-        Main.log(String.format(Locale.ROOT, "the elder's visit: %s looked at from (%.1f, %.1f)", name, g.player.x, g.player.y));
+        Main.log(String.format(Locale.ROOT, "the elder's %s taken at (%.1f, %.1f)", t.what, g.player.x, g.player.y));
+        boolean quiet = OverworldStory.act(g) == OverworldStory.QUIET;
+        if (quiet) OverworldStory.choresDone(g);
+        if (!OverworldScene.on()) news(g, "You have the " + t.what.toLowerCase(Locale.ROOT) + "." + (quiet ? "\nThe ground is shaking." : "") + "\n" + back(t));
     }
 
     /** What is gathered for the tasks in hand counted again by what the pack holds now: things have gone into the strongbox, or come out. */
@@ -420,7 +434,11 @@ final class OverworldQuestWatch {
             Main.log("the notice's rescue: " + put);
             return;
         }
-        if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type) || OverworldQuests.VISIT.equals(t.type)) return;
+        if (OverworldQuests.CLEAR.equals(t.type) || OverworldBoard.GATHER.equals(t.type)) return;
+        if (OverworldQuests.VISIT.equals(t.type)) {
+            OverworldWood.tablet(g, t);
+            return;
+        }
         String name = OverworldQuests.gone(t.what) ? "" : t.what.substring(t.what.indexOf(':') + 1), theme = t.what.indexOf(':') > 0 ? t.what.substring(0, t.what.indexOf(':')) : OverworldQuests.THEME;
         int living = 0;
         for (int i = 0; i < level.entities.size; i++) {

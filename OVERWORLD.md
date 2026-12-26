@@ -1720,3 +1720,46 @@ Seeds 393300 (the land the user was in), 9 and 1, one PC, no exceptions, the pic
 - **Fallen rock lies before the door** of a mouth not open yet, and the door behind it is shut but not locked: nothing is behind it to go into.
 - **Two lands of 60 have no road the way to the hermit goes by** (13 and 393311): the trail begins at the town's edge there, and the words say so.
 - **Not tried**: a player's copy, co-op.
+
+## A path hardly seen, and a reason to go up the hill (2026-12-26, twenty-fifth step)
+
+Branch `t3/hermit-path-castle-rumble-quest`. The user, playing: the path to the hermit didn't come from the town, he was too near for a path to
+matter, and should be camped somewhere out of sight; the walk up to the hill gave no reason to go, and should be a thing to fetch, with the
+castle's rising watched and no words over it, and then a report to the elder; and small rumbles before it, to hint at what comes.
+
+### What it is
+
+- **The hermit lives far off and out of sight** (`OverworldBoard.camp`): 48 squares or more from the town, 14 from any lair, mouth or ruin, off the roads,
+  in a hollow or a wood where there is one, with trees planted round the camp (`OverworldLand.screen`). Several places are tried, and one is taken whose way
+  from the town winds no more than it must.
+- **The path begins at the town's gate** (`OverworldTrail`): the gate with the shortest way, a signpost outside it, then worn earth no brighter than the
+  grass beside it, in patches, all the way to the camp. Where it uses a road the road is part of it. On screen, by the path: "You are on the path"; off it, how far away it is.
+- **The last of the first jobs is a tablet to fetch** (`OverworldWood.tablet`). The ground has been trembling, and the elder's
+  grandmother told of a tablet up there that says what is under the hill and how it is kept quiet: he wants it before the ground shakes again. It lies by a lone stone 9 to 21 squares before the castle's hill
+  (`OverworldCastle.lookout`), with the ground between kept bare. Its picture is ours (`tools\town\things.py`, `dfo_things.png`).
+- **Taking it begins the day** (`OverworldQuestWatch.reached`), and the castle's rising is watched (`OverworldScene`): the eye turns to the hill in 1.6
+  seconds, the castle comes up over 8 seconds (5 before), and the eye is given back 2 seconds after it stands. It is done with the game's own cutscene eye, so no words, hand
+  or display are drawn, and the keys do nothing meanwhile. Then two lines: the old ways have opened, take the tablet back.
+- **The elder is told.** He reads the tablet, sees what he has done, and pays the bow while the looters are about. They have come into the
+  town meanwhile, and he shouts for help as the player comes near it. His account of the day leaves out what the player saw for themselves.
+- **The ground trembles before the day** (`OverworldStory.trembles`): 45 seconds in, then every 75 to 150 seconds and soon after each job is paid, harder and
+  longer with each job, and once more as the player comes up to the tablet. Nothing is written on screen. Six of the townsfolk have a word on it.
+- **Every lair is held back** until the elder has told of the day, not only those near the town, as the player now has the whole way home to walk after it.
+
+### What was found
+
+One PC, no exceptions, the pictures looked at.
+
+| | What was seen |
+|---|---|
+| Lands 1 to 60 (`/lands`) | A camp in each, 48 to 93 squares from the town; a trail to each, whole, from a gate, 50 to 156 squares long; the tablet 27 to 66 squares from the town. Before bridges already there counted as a way over, and more places were tried, two trails went 272 and 296 squares, round the end of the river |
+| Seed 9, the day begun by the tablet | The castle watched for 14.2 seconds with no words on screen, then "Take the tablet back to the elder". Three looters beaten with what the first jobs paid |
+| Seed 159100 (the user's land), by hand | The first jobs played through one after another, the tablet taken, the castle seen to rise, the elder told, the looters seen off and his first task given |
+| `check.ps1` | All it picks for the change passed |
+
+### What is weak, and what was not tried
+
+- **Nobody has played it.** The words were read in the test's output, and the path, the camp and the rising looked at in pictures.
+- **A game saved while the castle rises** goes on without the eye being turned to it.
+- **In a land with no hill** the tablet lies at the nearest place of interest, and nothing rises.
+- **Not tried**: a player's copy, co-op, Delver HD, a controller during the rising.
