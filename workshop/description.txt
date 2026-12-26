@@ -4,49 +4,44 @@
 ;; (workshop\loader-id.txt). Steam takes under 8000 bytes.
 [h1]Delver: Expeditions[/h1]
 
-Two new ways to play Delver. Choose an empty save slot and press Play, and pick one.
+[b]A whole new adventure for Delver.[/b] It begins on a quiet evening, in a small town under the open sky. You have nothing: no blade, no armour, not a coin. The elder has a few odd jobs for you. The townsfolk are kind, the fire is warm, and now and then the ground trembles a little. It is probably nothing.
 
-[b]Adventure:[/b] begin in a town under the open sky, in a land made new for every run. Take work from the elder and from the town's notice board, go down into the caves and ruins in the hills, and bring back what was lost. Quests pay in gold and in gear picked for you as you grow, and as the work gets done, sealed ways open further out, deeper each time.
+What comes of it is a story with a beginning, a middle and an end, in a land made new for every run, with work, secrets and dungeons enough to go on long after.
 
-[b]Custom Game:[/b] a one-off run of your own making: a huge open pit, a maze that goes down and down, or Delver's own dungeon floors stacked one above another. Every floor is in one level. Look over the edge and you see the floors below, with their monsters. Walk down, or jump. [b]There is no loading between floors.[/b]
-
-[b]An early release.[/b] It has been tested a lot by its maker and not yet by many players, and Adventure is newer still. It needs a code mod loader, put in once (below).
-
-[h2]Adventure[/h2]
+[h2]The Adventure[/h2]
 [list]
-[*][b]A land of its own every run:[/b] meadows, forests, marshes, highlands and blighted ground, with a river, crags and mountains at the edge.
-[*][b]A town[/b] with an elder and four of Delver's shops.
-[*][b]The elder's quests[/b] teach you the land: clear the beasts' lairs near town, then a task in each place below, then one of the town's lost keepsakes to bring home.
-[*][b]The notice board[/b] never runs out: clear a lair, hunt, go deep, gather, find the lost, carry a parcel to a hermit. Each notice says who posted it, why, and what they pay.
-[*][b]Places to find:[/b] a ruined watchtower, a woodsman's camp, a marsh shrine, standing stones and more, each with a cache to break open.
-[*][b]A quest log[/b] (J, or View on a controller), and the tasks in hand at the top of the screen.
+[*][b]A land of your own every run:[/b] meadows, forests, marshes, highlands and blighted ground, with a river, crags and mountains at the edge.
+[*][b]A town that lives:[/b] cobbled streets, 14 buildings to walk into, shops, a forge and an inn. Its people walk their rounds, sit and trade, and have something new to say as things change. Some faces round the fire you will know.
+[*][b]A story[/b] told through the elder's quests, with an ending of its own. The game goes on after it.
+[*][b]Everything is earned.[/b] Quests pay in gear picked for you as you are: what you need next, and better as you grow.
+[*][b]A notice board that never runs out:[/b] clear a lair, hunt, go deep, gather, find the lost, carry a parcel. See who asks, why, and what they pay, then choose.
+[*][b]Dungeons behind doors in the hills,[/b] each a different kind of place, and more far out for those who keep at it.
+[*][b]Places to find:[/b] a watchtower, a camp, a marsh shrine, standing stones and more.
+[*][b]You choose what a death is:[/b] One Life, Lost and Found (wake by your last fire and go back for your things) or Safe Return.
+[*][b]Room for what you find:[/b] a strongbox in the town, and a pack that grows with the story.
 [/list]
 Choose an empty save slot, press Play, then [b]Adventure[/b].
 
-[h2]Custom Game: three kinds of level[/h2]
+[h2]The dungeons, on their own[/h2]
+Only want to delve? Every new kind of dungeon can be played by itself: choose [b]Custom Game[/b] in place of Adventure. All its floors are in one level, with [b]no loading between them[/b]: look over an edge and see the floors below, monsters and all, then walk down, or jump.
 [list]
-[*][b]The Pit.[/b] An open shaft with paths winding down its walls, and rooms and caves off every floor.
-[*][b]Downward Maze.[/b] A maze on every floor, joined by stairs and open wells, with rooms to find on the way: libraries, crystal caves, temples, gardens, mines and more, and some of Delver's own hand-made rooms.
-[*][b]Stacked Dungeon.[/b] Floors made by Delver's own generator, one above another, joined by holes. There is no way back up: the way out is at the bottom.
+[*][b]The Pit:[/b] a vast open shaft, with paths winding down its walls and rooms and caves off every floor.
+[*][b]Downward Maze:[/b] libraries, gardens, mines, temples and more, joined by stairs and open wells.
+[*][b]Layered Maze:[/b] passages that run over and under each other, galleries, wells and tall halls.
+[*][b]The Castle:[/b] a keep to climb, from the gatehouse to the lord's chambers, with hidden doors and halls two floors high.
+[*][b]Stacked Dungeon:[/b] Delver's own floors one above another, joined by holes.
 [/list]
+Take the orb from its boss, then get out alive with the dead coming after you. Choose the floors (1 to 16), looks, monsters, treasure, light, chase and more, or type a seed to share a place.
 
-The goal is the one you know. Take the orb from the boss on the bottom floor, then get out alive. In the pit and the maze that means going all the way back up, with the dead coming after you.
-
-[h2]Make it yours[/h2]
-Choose an empty save slot and press Play, then [b]Custom Game[/b], for its settings:
+[h2]Also added[/h2]
 [list]
-[*][b]Floors:[/b] 1 to 16
-[*][b]Looks:[/b] dungeon, caves, sewers or ruins, or all of them by depth
-[*][b]Monsters:[/b] none to swarming
-[*][b]Treasure[/b] and [b]light[/b]
-[*][b]Escape chase:[/b] off, slow, normal or relentless
-[*][b]Seed:[/b] a new place every time, or type a number to play the same place again or share it
-[*][b]For the maze:[/b] the size of its floors, how winding its passages are, how many rooms, how many open wells
+[*]Caverns made new from each seed: rifts with bridges, sinkholes, tall vaults.
+[*]A map that shows a floor at a time, with the ways, the exit and the orb marked, and a small map of your own floor in the corner.
+[*]A quest log (J, or View on a controller), and the tasks in hand on screen.
+[*]Every window can be worked with a controller.
+[*]Monsters that see, hear and follow you from floor to floor.
 [/list]
-
-Then press Start. Settings are for new games only: a game you have already started stays as it was. Custom games save and load like any other, and the map shows one floor at a time (mouse wheel, arrow keys or D-pad for the others).
-
-[b]Normal Delver is left alone.[/b] Play on an empty slot offers Delver as it comes first, until you begin something else.
+[b]Normal Delver is left alone.[/b] A new game can still be Delver as it comes.
 
 [h2]Setting it up[/h2]
 [b]Already set up,[/b] with this mod's launch line, Delver HD's or Delver Multiplayer's? Do nothing: all still works.
@@ -71,7 +66,7 @@ Then press Play in Steam.
 [*]If something goes wrong, please send [i]customgame-log.txt[/i] and [i]modloader-log.txt[/i] from Delver's folder.
 [/list]
 
-The pictures were taken in the game with Light set to Bright.
+The pictures were taken in the game with [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3848328436]Delver HD[/url], a mod of its own, set to Cinematic, with its maps for textures made and the dungeons' light turned up. This mod does not need it.
 
 [h2]What the loader is[/h2]
 Delver loads only data, art and shaders from mods. This mod is Java, so it needs a [b]code mod loader[/b]. Harminoff's Mod Loader puts two small files in Delver's folder and changes none of the game's own. Code mods are not sandboxed: any mod with a [i]java[/i] folder has the same access to your PC as the game, so switch on only those you trust.

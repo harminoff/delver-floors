@@ -3,14 +3,15 @@
 Delver: Expeditions
 ===================
 
-Two new ways to play Delver. Choose an empty save slot and press Play, and pick one.
+A whole new adventure for Delver, and new kinds of dungeon to play on their own. Choose an empty save slot and press
+Play, and pick one.
 
-Adventure: begin in a town under the open sky, in a land made new for every run. Take work from the elder and the
-notice board, go down into the caves and ruins in the hills, and bring back what was lost.
+Adventure: a story with an ending, begun with nothing in a small town under the open sky, in a land made new for every
+run. Take work from the elder and the notice board, go down into the dungeons in the hills, and earn all you have.
 
-Custom Game: a one-off run of your own making: a huge open pit, a maze that goes down, or Delver's own floors stacked
-one above another, 1 to 16 floors, all in one level with no loading between them. Take the orb at the bottom, and
-get out.
+Custom Game: one of the dungeons by itself, set as you like: the Pit, the Downward Maze, the Layered Maze, the Castle or
+the Stacked Dungeon, 1 to 16 floors, all in one level with no loading between them. Take the orb from its boss, and get
+out.
 
 SETTING IT UP
 

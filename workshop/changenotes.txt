@@ -1,6 +1,22 @@
 ;; What Steam shows as this upload's change notes. Lines starting with ";;" are not sent.
-0.3.1: one way to start a game, and a tidier pause menu.
-- Choose an empty save slot and press Play: a window asks whether the new game is Delver, an Adventure or a Custom Game, with what you began last chosen first. The Adventure and Custom Game buttons under the slots are gone. A slot with a game in it goes on as before.
-- The Custom Game window starts the game itself (Start). Delver is a choice of its own, so its "off" is gone.
-- The pause menu keeps Quit at the bottom, under the buttons other mods add, and has a Quest log button during an Adventure.
-- Co-op with Delver Multiplayer: a new run you host is a Custom Game when that was the last kind of game you began; Delver otherwise.
+0.4.0: the Adventure is a whole story now, and there are two new kinds of dungeon.
+Begin a new Adventure for all of this: Adventures, mazes and castles saved with an older version do not carry over.
+
+The Adventure
+- A story from a quiet evening to an ending, told through the elder's quests. You begin with nothing and earn everything.
+- The town is rebuilt: 14 buildings to walk into, streets, stalls and gardens, and people and animals with days of their own.
+- Choose what a death is: One Life, Lost and Found or Safe Return. Fires to rest by.
+- A strongbox for 30 things, a pack that grows, and a Story page in the quest log.
+- What a quest asks for can always be found and got to, and the task on screen says how far off it is.
+- Doors on the cave mouths, a hermit who is hard to find, and quests that lead in different directions.
+
+The dungeons (all of them in Custom Game too)
+- New: the Layered Maze, whose passages run over and under each other.
+- New: the Castle, a keep to climb, packed with rooms.
+- Caverns made new from each seed in the pit, the mazes and the stacked dungeon.
+- Much faster: only what can be seen is drawn. Mazes run two to three times as fast.
+
+And
+- Every window can be worked with a controller, and small words are easier to read.
+- New players set up once, with Harminoff's Mod Loader and no launch options. Already set up? Do nothing: it still works.
+- Many fixes.

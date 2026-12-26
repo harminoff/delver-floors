@@ -1,6 +1,8 @@
 # Changelog
 
-## Not released yet
+## 0.4.0 (2026-12-26)
+
+The Adventure is a whole story, with an ending, and there are two new kinds of dungeon.
 
 - **Everything can be done with a controller.** The notice board, which couldn't be used with one at all, and every other
   window of the mod: what is chosen has a gold frame, A presses it and B shuts the window. The quest log opens with View
@@ -134,11 +136,6 @@
 - **The first jobs, the lairs and the places by the town lie in different directions**, where most could be on one side of it.
 - **Old stones on a hill** in a new Adventure's land, with a track up to them and, where death is not the end, a fire. What
   they are, the day the ground splits tells.
-- **On trial, not yet for players: a maze whose passages go over and under each other** (`maze=4` in a test's settings):
-  a passage climbs to a deck over another passage and comes down the far side, and a gap beside the deck drops into
-  the passage below. The map shows a floor's decks over it. Mazes as they come are unchanged.
-- **On trial too: bridges across rooms and galleries along their walls** (`maze=5`): a bridge spans a hall with the room
-  below it, and a gallery climbs inside a room to a balcony that leads out through the far wall or ends at a cache.
 - While the orb is carried, the undead no longer wait in a room because a monster rests at the edge of its doorway.
 - An Adventure, a maze or a castle saved with an older version of the mod is no longer kept as it was: begin a new one.
 - An Adventure's kill quests never name a monster that doesn't move (with Enemy Pack Mod, its bear trap and slimer). A
