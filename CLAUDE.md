@@ -578,8 +578,8 @@ Levels:
   two copies of one wand differ in it, so leave it out when comparing (`OverworldStore.json`).
 - A game window has about 500 by 281 units to fill on a wide screen, however sharp (about 420 wide by `WindowOverlay`'s sums at 4:3): the
   strongbox's five rows of 27 with a line or two fill its height.
-- `check.ps1`'s `store` failed once in six runs of the same code (2026-12-26): the dagger in the hand read otherwise once it was put away than
-  when listed just before ("not everything went in as it was"). What differed was not found (not its wear, nor its attack's power and time). Run it again.
+- A thing in the pack still carries where it lay when it was picked up, and the last figure of its height comes back otherwise from
+  being written down (5.4397836, 5.439784): two copies are the same thing whatever their `x`, `y` and `z` (`OverworldStore.json`).
 - The game gives every window in its list a turn, those under another too, and each reads the controller: a window of ours must extend `PadWindow`,
   whose turn is only for the one in front. The game's restyles every button in `buttonOrder` too, and marks the chosen one by gold words only.
 - While a window holds the game still, the game doesn't work out a controller's stick or D-pad unless the window calls `gamepadManager.tick`
