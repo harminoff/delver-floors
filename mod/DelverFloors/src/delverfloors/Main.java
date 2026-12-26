@@ -112,6 +112,7 @@ public final class Main implements Runnable {
         if (!TEST) log("Custom Game, " + new java.util.Date());
         else log(MENU ? "the game's own menu, with Delver Floors in it" : "test run: a new game in slot " + slot + ", then the tower");
         if (TEST) dev = DevServer.start(this);
+        if (!PLAY) QuickStart.noControllers();
         Thread waiter = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -229,6 +230,7 @@ public final class Main implements Runnable {
             for (int k = 0; k < Layout.now.floors; k++) taken += builtPit.clearEnds(tower, k, Layout.now.originX[k], Layout.now.originY[k]);
             if (taken > 0) log("monsters taken out from the ways' ends on frame " + framesInTower + ": " + taken);
         }
+        if (framesInTower == 1 && !PLAY) QuickStart.noFade();
         if (framesInTower == 1) firstFrameMs = (System.nanoTime() - installedAt) / 1e6f;
         else if (framesInTower > 1 && framesInTower < 300) slowestEarlyFrameMs = Math.max(slowestEarlyFrameMs, 1000f * Gdx.graphics.getRawDeltaTime());
         if (Loading.KEEP && framesInTower >= 1 && framesInTower <= 4) DevServer.keep("load-after-" + framesInTower);

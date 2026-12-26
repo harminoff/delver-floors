@@ -68,7 +68,7 @@ final class ThingsTest {
     }
 
     /**
-     * The weave test's things (tools\test-weave-things.ps1): monsters m1 to m4 and items i1 and i2, parked along the top
+     * The weave test's things: monsters m1 to m4 and items i1 and i2, parked along the top
      * storey's R1 (its floor, B) and held still. Each proof puts the ones it needs where it wants them.
      */
     private static void populateWeave(Level level) {
