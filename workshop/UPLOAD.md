@@ -32,14 +32,19 @@ text alone. The first upload was made with `-Create -Visibility private`, and th
 ## The page
 
 - `description.txt` (Steam's BBCode, under 8000 bytes) and `README.txt` (goes in the package): keep them in step.
-- `modPreview.png`: the title picture, square and under 1 MB: the Adventure's town on seed 159100 from above
-  (`/place?x=85.5&y=95.5&feet=6.5&bearing=270&pitch=2&hold=1`, its middle square), with DELVER EXPEDITIONS in blocky letters
-  drawn for it, light at the top to orange below, with a dark edge and shadow.
+- `modPreview.png`: the title picture, square and under 1 MB: the fire in the Adventure's town on seed 159100, the chapel behind it
+  (`/place?x=89&y=88.5&feet=1.5&bearing=245&pitch=17.5&hold=1` with `fieldOfView` 56 in `save\options.txt`, the square from 365 dots in),
+  the edges a little darker, with DELVER EXPEDITIONS in blocky letters drawn for it, light at the top to orange below. Look at it 200 dots
+  wide too, as the Workshop's lists show it.
 - `screenshots\screenshot-*`: the pictures beside it, in name order, each under 1 MB. Every upload puts exactly these on the page.
+  First the Adventure as a player meets it (the town, its square, the elder's first job, the notice board, the strongbox), then the map (M)
+  of each kind of dungeon, in the order the description lists them: the user asked for the maps, not for pictures of play in them.
   They are 1920 by 1080, from a test game with Delver HD (`make-test-copy.ps1 -WithHD`) set to Cinematic. Delver HD needs its maps
   for the walls and floors to stand out: a copy of `mods\HD-Maps`, which its "Maps for textures" window makes, in the test game's
-  `mods`. The log then says "using normal and shine maps". The town is seed 159100, the pit and the castle seed 9, the mazes seed 1
-  and the stacked dungeon seed 3, with `light=4`. Nothing of the story past the town is shown.
+  `mods`. The log then says "using normal and shine maps". The town is seed 159100. The maps are the pit (seed 9, 8 floors), the mazes
+  (seed 1, 16 floors), the castle (seed 9, 8 floors) and the stacked dungeon (seed 3, 16 floors), with every square marked seen by a line put in
+  the test copy only (`Tile.seen`, then `level.mapIsDirty`), as `/floorsmap?reveal=1` leaves out other floors. Nothing of the story past the
+  town is shown.
 
 ## Trying it as a subscriber
 

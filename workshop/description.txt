@@ -66,7 +66,7 @@ Then press Play in Steam.
 [*]If something goes wrong, please send [i]customgame-log.txt[/i] and [i]modloader-log.txt[/i] from Delver's folder.
 [/list]
 
-The pictures were taken in the game with [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3848328436]Delver HD[/url], a mod of its own, set to Cinematic, with its maps for textures made and the dungeons' light turned up. This mod does not need it.
+The pictures were taken in the game with [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3848328436]Delver HD[/url], a mod of its own, set to Cinematic, with its maps for textures made. This mod does not need it. The dungeon maps are shown whole: in play they fill in as you explore.
 
 [h2]What the loader is[/h2]
 Delver loads only data, art and shaders from mods. This mod is Java, so it needs a [b]code mod loader[/b]. Harminoff's Mod Loader puts two small files in Delver's folder and changes none of the game's own. Code mods are not sandboxed: any mod with a [i]java[/i] folder has the same access to your PC as the game, so switch on only those you trust.
