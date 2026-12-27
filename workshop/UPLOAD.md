@@ -47,6 +47,10 @@ text alone. The first upload was made with `-Create -Visibility private`, and th
   the test copy only (`Tile.seen`, then `level.mapIsDirty`), as `/floorsmap?reveal=1` leaves out other floors. Nothing of the story past the
   town is shown.
 
+An upload that ends with "still at its old address" has left those pictures broken on the page (404), and sending the same files again
+does not mend it: Steam points the page at the copies it threw away (2026-12-26; it happened to two that changed places, and to those it
+"had lost"). Give each a comment in its file, which changes nothing seen but makes it a new file to Steam, and upload again.
+
 ## Trying it as a subscriber
 
 1. Subscribe, and let Steam download it. Take any copy of the mod out of the game's own `mods` folder.
