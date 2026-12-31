@@ -17,10 +17,15 @@ param(
     [switch]$Fresh,
     [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Delver",
     [switch]$WithHD,
-    [string]$HDDir = "C:\Programming\Repos\Delver Texture Mods\dist\Workshop\HDDelver",
+    [string]$HDDir,
     [string]$HDName = 'HDDelver'
 )
 $ErrorActionPreference = 'Stop'
+if ($WithHD -and -not $HDDir) {
+    $hdRepo = & (Join-Path $PSScriptRoot 'find-repo.ps1') 'delver-texture-mods', 'Delver Texture Mods'
+    if (-not $hdRepo) { throw 'Delver HD''s repository (delver-texture-mods) is not beside this one: pass -HDDir' }
+    $HDDir = Join-Path $hdRepo 'dist\Workshop\HDDelver'
+}
 $copy = Join-Path $PSScriptRoot '..\test\game'
 New-Item -ItemType Directory -Force (Join-Path $copy 'mods'), (Join-Path $copy 'save'), (Join-Path $PSScriptRoot '..\test\shots') | Out-Null
 if (-not (Test-Path (Join-Path $copy 'delver.jar'))) {

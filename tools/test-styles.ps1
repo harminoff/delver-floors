@@ -30,7 +30,7 @@ foreach ($p in $Parts) { if ($p -notin 'goal', 'stairs', 'map', 'escape') { thro
 if ($PlanOnly) { $Parts = @('goal') }
 foreach ($part in $Parts) { if ($part -notin 'goal', 'stairs', 'map', 'escape') { throw "no part $part`: goal, stairs, map, escape" } }
 $ErrorActionPreference = 'Stop'
-if ($Port -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
+if ($Port -eq 47811) { throw 'not 47811: that is the port of your own Delver HD' }
 $tools = $PSScriptRoot
 $test = (Resolve-Path (Join-Path $tools '..\test')).Path
 $shots = Join-Path $test 'shots'
@@ -88,7 +88,7 @@ Start-Level
 Note ((Select-String -Path $log -Pattern 'the tower is up' | Select-Object -Last 1).Line)
 $g = Get-Dev '/goal'
 Note ($g | ConvertTo-Json -Compress)
-# A maze laid the fourth way (CROSSOVER.md) has two parts a floor, its decks (2k) over its own (2k + 1): floor k is
+# A maze laid the fourth way (docs/CROSSOVER.md) has two parts a floor, its decks (2k) over its own (2k + 1): floor k is
 # part Part(k) to stand on, and its letter is either part's.
 # A maze in layers (maze 6 or more) has two layers a floor too, each a page of its own: not halves of one.
 $inLayers = $Level -eq 'maze' -and $Settings -match '(^|;)\s*maze\s*=\s*([6-9]|\d\d)'
@@ -159,7 +159,7 @@ Shot 'orb'
     }
 
 # The same eye pictured before and after a crossing, standing still where place says (with its feet, in the air).
-# In a hall two floors high a candle's flicker or the orb's glow lights the props near it only from their own floor (README,
+# In a hall two floors high a candle's flicker or the orb's glow lights the props near it only from their own floor (docs/HOW-IT-WORKS.md,
 # as in every style), which no eye sees: up to 0.9 there, where a wall lit otherwise changes the whole picture.
 function Test-Still([string]$place, [string]$name, [string]$what, [double]$most = 0.2) {   # 0.175 was single pixels along the edges of cave rock, far from the map's corner
     Get-Dev '/freeze?on=1' | Out-Null

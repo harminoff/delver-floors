@@ -82,7 +82,7 @@ furnished as a great hall; that has not happened yet.
 ## Drawing
 
 Only what can be seen from the eye is drawn, on the player's own floor and the others: `SightLines`, which every level of floors
-uses (README, "Drawing only what can be seen"). It began here, following the plan's doorways (one castle went from 280 frames a
+uses (`HOW-IT-WORKS.md`, "Drawing only what can be seen"). It began here, following the plan's doorways (one castle went from 280 frames a
 second to 563); lines through the map's own squares do better still (442 to 528 over 64 places in seed 9's castle, the same day).
 
 A shut door is a wall to it only if nothing shows through or round it, so the castle's own doorways are made for that:
@@ -142,7 +142,7 @@ java -cp <the compiled mod> delverfloors.CastlePlan map 9 8 4           # one pl
 
 ## What is weak
 
-- **Hardly played.** The user liked the first version, but found its rooms boxy, which the game's rooms are for, and asked for
+- **Hardly played.** The maintainer liked the first version, but found its rooms boxy, which the game's rooms are for, and asked for
   more of them after the second. Gone up, as it is now, it has not been played yet.
 - **The game's rooms repeat.** It has about 78 of its dungeon, 32 of its sewer, 17 of its cave and 15 of its ruins, and a castle of 8
   medium floors has 100 places, so one all of sewer, cave or ruins looks shows each several times, turned otherwise.
@@ -164,7 +164,7 @@ seventeenth and twentieth steps): 4 floors of size 3, about 930 to 1,220 squares
 `Settings.dead`: the game's undead in place of its other monsters, 9 on the first floor and 2 more on each after it (`Castle.theDead`).
 There is no orb; its boss is the castle's lord.
 
-**Up, not down** (2026-12-22): the user asked for the story's castle to be gone up, "a castle goes up", and then for every castle. The
+**Up, not down** (2026-12-22): the maintainer asked for the story's castle to be gone up, "a castle goes up", and then for every castle. The
 floors are laid in the map as ever, floor A the highest, so crossing, drawing and the chasers' ways are the same; the player starts on
 the last floor and the orb is on the first (`CastlePlan.start`, `end`, `before`), and the storeys were put in the order they are climbed
 through, four of them under other names (the Cellars, Cisterns, Dungeons and Crypts were made to be under the ground). The map counts

@@ -33,7 +33,7 @@ import java.util.Random;
  *          (the last of the story is one: the lord of the risen castle, given as its gate opens: castle)
  *   fetch  bring back the thing carried off into a named place (the first quests of this trial, kept as the biggest)
  *
- * The chain begins (STORY.md) with five small jobs of the quiet town, before any lair, which
+ * The chain begins (docs/STORY.md) with five small jobs of the quiet town, before any lair, which
  * teach the game and arm a player who begins with nothing (OverworldKit): wild apples gathered for a worn dagger and
  * bread, logs felled with it in the woodlot for a sword, a parcel carried to the hermit for leather armour, the pond's
  * slimes cleared for two potions, and a walk up to the hill to look, for a shortbow and its arrows (OverworldWood.chores).

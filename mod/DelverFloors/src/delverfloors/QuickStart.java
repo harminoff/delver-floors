@@ -12,7 +12,7 @@ import java.lang.reflect.Field;
 
 /**
  * For tests only: a game started without two waits that prove nothing. The game lists the PC's game controllers as it
- * opens (10 seconds of nothing on the user's PC), and fades in from black over 13 seconds, which every test waited out before its
+ * opens (10 seconds of nothing on the PC it was measured on), and fades in from black over 13 seconds, which every test waited out before its
  * first picture. A start took 27 seconds and takes about 4 without them, and a test may start twenty games. Never in a player's
  * copy, nor where a person plays (DELVERFLOORS_PLAY): both keep their controllers and their fade.
  */

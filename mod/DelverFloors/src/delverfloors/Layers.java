@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A test of thin layers (DELVERFLOORS_LEVEL=layers; CROSSOVER.md): a stack of layers (DELVERFLOORS_FLOORS of them, 6
+ * A test of thin layers (DELVERFLOORS_LEVEL=layers; docs/CROSSOVER.md): a stack of layers (DELVERFLOORS_FLOORS of them, 6
  * when not set, 1 to MOST), each one passage high, a body crossing between any two neighbours anywhere by its height,
  * as in the tower. There are no floors joined by stairs: a way goes up or down a layer wherever it climbs, so passages
  * lie over passages over passages, and a way can climb a layer, go on, climb another and come down again. To Layout

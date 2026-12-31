@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * The plan of a maze laid in thin layers (Settings.maze 6; CROSSOVER.md, "A maze in thin layers"): no floors, but a stack
+ * The plan of a maze laid in thin layers (Settings.maze 6; docs/CROSSOVER.md, "A maze in thin layers"): no floors, but a stack
  * of layers each a passage high, PITCH apart, any two neighbours crossing anywhere by height, as the layers test is. Every
  * layer is a maze of its own on a grid of cells as the maze's floors are (a cell two squares wide, a square of wall
  * between), and a way goes up or down a layer wherever there is a ramp. This is the plan alone, made from the settings

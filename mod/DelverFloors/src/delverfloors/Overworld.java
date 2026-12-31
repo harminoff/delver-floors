@@ -16,7 +16,7 @@ import java.util.Locale;
 
 /**
  * A trial (DELVERFLOORS_LEVEL=overworld): an outdoor level of our own, of a fixed size, with dungeons behind entrances.
- * OVERWORLD.md says why it is not the game's unfinished overworld, and what this trial found.
+ * docs/OVERWORLD.md says why it is not the game's unfinished overworld, and what this trial found.
  *
  * The land is one ordinary level of SIZE by SIZE squares under an open sky, made by OverworldLand: heights from the seed
  * as sloped squares (every corner shared by the four squares round it, so the ground has no steps), land of seven kinds,

@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 /**
- * What the land has for the story's first jobs (STORY.md, "The first jobs"):
+ * What the land has for the story's first jobs (docs/STORY.md, "The first jobs"):
  *
  *   the woodlot   a stand of trees by the town that a blade can fell, each leaving a log. A tree of the land is a plain
  *                 model that takes no turn; these are the game's Breakable (its crates and barrels), which takes one every

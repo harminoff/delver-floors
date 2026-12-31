@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The story's castle outdoors (STORY.md): the hill it rises out of, the castle risen, its four wards broken one by one
+ * The story's castle outdoors (docs/STORY.md): the hill it rises out of, the castle risen, its four wards broken one by one
  * as places are laid to rest, and its gate.
  *
  * The hill. With the land, a place is chosen on high ground NEAR to FAR squares' walk from the town, dry and big

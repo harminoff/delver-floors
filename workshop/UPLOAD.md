@@ -38,7 +38,7 @@ text alone. The first upload was made with `-Create -Visibility private`, and th
   wide too, as the Workshop's lists show it.
 - `screenshots\screenshot-*`: the pictures beside it, in name order, each under 1 MB. Every upload puts exactly these on the page.
   First the Adventure as a player meets it (the town, its square, the elder's first job, the notice board, the strongbox), then the map (M)
-  of each kind of dungeon, every floor of it in one picture, in the order the description lists them: the user asked for the maps, not for
+  of each kind of dungeon, every floor of it in one picture, in the order the description lists them: the maintainer asked for the maps, not for
   pictures of play in them, and for the castle from its first floor up. Each floor's page is cut to its map, with the page's own words under it.
   The Adventure's are 1920 by 1080 and the maps' 2560 by 1440, all from a test game with Delver HD (`make-test-copy.ps1 -WithHD`) set to Cinematic. Delver HD needs its maps
   for the walls and floors to stand out: a copy of `mods\HD-Maps`, which its "Maps for textures" window makes, in the test game's

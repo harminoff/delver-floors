@@ -23,7 +23,7 @@ param(
     [string[]]$Runs = @('1:8')
 )
 $ErrorActionPreference = 'Stop'
-if ($Port -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
+if ($Port -eq 47811) { throw 'not 47811: that is the port of your own Delver HD' }
 $tools = $PSScriptRoot
 $test = (Resolve-Path (Join-Path $tools '..\test')).Path
 $shots = Join-Path $test 'shots'

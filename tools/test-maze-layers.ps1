@@ -1,4 +1,4 @@
-# Runs the proofs of a maze laid in thin layers (Settings.maze 6; CROSSOVER.md, MazeLayers.java, MazeLayersBuild.java)
+# Runs the proofs of a maze laid in thin layers (Settings.maze 6; docs/CROSSOVER.md, MazeLayers.java, MazeLayersBuild.java)
 # against a test game started with .\tools\run-test.ps1 -Level maze -Settings 'maze=6' [-Seed S -Floors F]: F floors
 # are 2F layers, layer k part k, 2 lower than the one above; a body crosses between any two neighbouring layers anywhere,
 # by its height. Pictures go to test\shots (named ml-...), the figures to the screen and to test\shots\maze-layers-results.txt.

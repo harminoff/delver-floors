@@ -127,7 +127,7 @@ final class Layout {
     }
 
     /**
-     * For floors that share a storey (CROSSOVER.md: a floor and its gallery layer above it): storey[k] is the storey
+     * For floors that share a storey (docs/CROSSOVER.md: a floor and its gallery layer above it): storey[k] is the storey
      * floor k is part of, the same for the gallery layer and the floor under it. Null when every floor is a storey of
      * its own. Saved beside the level (ThingsSave).
      */

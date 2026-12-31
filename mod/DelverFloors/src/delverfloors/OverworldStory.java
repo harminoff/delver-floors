@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Where an Adventure's story is (STORY.md), in four acts:
+ * Where an Adventure's story is (docs/STORY.md), in four acts:
  *
  *   1  a quiet town        the first jobs: no beasts in the land, the cave mouths by the town shut, the board bare
  *   2  the ground splits   the event, begun when the tablet is taken from the hill (choresDone), until the elder has told of it

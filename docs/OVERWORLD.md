@@ -136,10 +136,10 @@ Four things went wrong on the way and are mended:
 ### What is not done, and what is weak
 
 - **Played once, and the entrances did nothing.** They were first opened by Use, which the game aims only at a thing
-  within 0.7 of the player and under the middle of the screen, and a warp can't be seen: the user stood at two of them
+  within 0.7 of the player and under the middle of the screen, and a warp can't be seen: the maintainer stood at two of them
   and saw nothing. Now walking into the notch goes in (`PLAYER_TOUCHED`), a torch burns at each side of its mouth, the
   entrance's name shows when near, and coming back the player is stood outside the notch so as not to go straight in
-  again. Walked in on foot by the test on seed 9, and then by the user, who went in, left and went back in.
+  again. Walked in on foot by the test on seed 9, and then by the maintainer, who went in, left and went back in.
 - **The game makes a dungeon of its own, and it is thrown away**, each first time a maze or pit of ours is gone into
   (the warp is marked generated). The time that costs was not measured apart.
 - **The orb is the wrong thing to fetch.** Taking it shows the game's "return to the surface and escape" and starts its
@@ -240,7 +240,7 @@ the game started again, and the elder's quests all done after the load. Seeds 1 
 
 ## Houses rebuilt and the land made wilder (2026-12-17, third step)
 
-The user played it and saw torches floating in the air and windows above the eaves of the houses. Both were real:
+The maintainer played it and saw torches floating in the air and windows above the eaves of the houses. Both were real:
 
 - **The torches at the ends of the streets** stood on the game's `Wood Post`, which is a small trim for a wall, a
   quarter of a unit high. They now stand on its upright beam (`Misc Meshes`, `Wood Beam`, a unit high), on its street
@@ -280,7 +280,7 @@ replans, every quest done and paid (440 gold), save and load, no exceptions; mad
 
 ### The entrances made cave mouths
 
-The user found the entrances plain: a block of rock with three walls of a notch. The game's own cave mouths were read
+The maintainer found the entrances plain: a block of rock with three walls of a notch. The game's own cave mouths were read
 from its files (`levels/tutorial.bin` and the start level's): in both a short roofed tunnel goes into the foot of a
 cliff whose top nearly meets the sky, about 1.3 to 2.5 high inside (the tutorial's) or 4 (the start's), dark stone with
 vines on the walls, and the land round it high.
@@ -512,7 +512,7 @@ done, 951 and 856 gold from them), with no exceptions; the pictures of the log w
 
 **What is weak.**
 
-- The tests open the window with `/questlog`. The user has seen it in play, which led to its pages (below).
+- The tests open the window with `/questlog`. The maintainer has seen it in play, which led to its pages (below).
 - The quests done list says what was asked ("Kill 4 slimes in The Sunken Maze"), not what was done.
 
 ### The tasks on screen
@@ -526,7 +526,7 @@ the inventory is open, after death, and when nothing is in hand. Pictured on see
 
 ### The log's pages
 
-At the user's asking, the log is in three pages, with tabs at its top: **Current** (the elder's task and the notice in
+The log is in three pages, with tabs at its top: **Current** (the elder's task and the notice in
 hand), **Done** (the quests done, the last twelve, each with its gold and who gave it, and the count and gold of all of
 them) and **Deeds** (the figures, in two columns). A click on a tab turns to it, as do left and right (or A and D), Tab,
 and 1 to 3. Every page is drawn the size of the tallest, so the window doesn't jump, and the page open is kept to the
@@ -536,7 +536,7 @@ right (17 quests done on both, 868 and 831 gold), and the pictures were looked a
 
 ## Water and rocks outdoors (2026-12-18)
 
-The user, playing seed 1, found two things wrong.
+The maintainer, playing seed 1, found two things wrong.
 
 - **Water looked laid on the land.** Low land had been raised to the waterline, so a lake's bed was a flat of sand at
   the water's height, and only squares with all four corners at the line were water: small pools level with the sand
@@ -549,19 +549,19 @@ The user, playing seed 1, found two things wrong.
   no back, so from behind or the side it was a thin edge. Each is now two, back to back, and has a face from every
   side.
 
-Seed 1 was pictured where the user stood: the pools now lie below sandy banks, and the rock shows a face from three
+Seed 1 was pictured where the maintainer stood: the pools now lie below sandy banks, and the rock shows a face from three
 sides. `tools\test-overworld.ps1` passed on seeds 1 and 9 with every walk, quest, entrance and the save and load, with
 no exceptions; seed 9, run with the water check, had none above its banks (3 pools).
 
 A saved outdoor level keeps the land it was made with: the game saves its squares and things (`levels\<n>.bin`) and
-loads them back, and they are not made again from the seed. The user's game, saved before the fix, still had 399 water
+loads them back, and they are not made again from the seed. A game saved before the fix, still had 399 water
 edges level with the sand after a restart, so they began a new one. A change to the land reaches only new games until a
 saved land is brought up to date on loading.
 
 
 ## A purpose, and rewards that grow with the player (2026-12-18, eighth step)
 
-The user asked for a reason to do the quests, and for rewards that are items, not only gold, which grow with the
+The maintainer asked for a reason to do the quests, and for rewards that are items, not only gold, which grow with the
 adventure: always something better, or as good but different, never far too strong nor below the player. The elder was
 to be the first steps, then send the player to the board, and go on giving his own quests beside it.
 
@@ -644,7 +644,7 @@ and the log were looked at:
 
 ## Regions, places worth finding, and ways that open (2026-12-18, ninth step)
 
-The user asked whether the places behind the entrances are made once or change, and chose two answers: new entrances
+The maintainer asked whether the places behind the entrances are made once or change, and chose two answers: new entrances
 that open further out as quests are done, and finished places that fall in and lead somewhere new. With it, the land was
 to be made at random but with a purpose, by three ideas from a short video on worlds worth exploring (which could not be
 read, so these were worked from their names): seeding each of the world's things from the land's seed, places of interest
@@ -731,7 +731,7 @@ It passed on seeds 1 and 9 with no exceptions, and the pictures were looked at:
 
 ## Adventure, and the mod's new name (2026-12-18, tenth step)
 
-The user found the outdoor level could only be started by `play.ps1`, and asked for it to be a thing of its own beside
+The maintainer found the outdoor level could only be started by `play.ps1`, and asked for it to be a thing of its own beside
 Custom Game: a run of its own rather than one more style among the one-off games, which have settings it has no use for.
 They named the mod **Delver: Expeditions** and the outdoor run **Adventure**.
 
@@ -760,7 +760,7 @@ tried with a controller, nor with Delver Multiplayer: a co-op run is still made 
 
 ## One way to start, and the pause menu (2026-12-18, eleventh step)
 
-The user found the main menu confusing: the Adventure and Custom Game buttons sat under the slots beside the other mods'
+The maintainer found the main menu confusing: the Adventure and Custom Game buttons sat under the slots beside the other mods'
 buttons, and looked like two ways to play at once, while Custom Game was really a setting that changed what Play did.
 
 - **The game's way is kept**: choose a slot, then Play. Play on an empty slot opens a window (`FloorsMenu.NewGameWindow`)
@@ -783,10 +783,10 @@ menu's file.
 
 ## With other mods' monsters and weapons (2026-12-18)
 
-The user asked how the Adventure gets on with two Workshop mods that add data only: **Weapon Expansion Pack** (884334031:
+The maintainer asked how the Adventure gets on with two Workshop mods that add data only: **Weapon Expansion Pack** (884334031:
 about 70 blades by tier, a bow and four shields, in its `items.dat`) and **Enemy Pack Mod** (2806440139: about 30
 monsters in its `monsters.dat`, under the game's themes DUNGEON, CAVE, UNDEAD and SEWER). Both were copied, with the
-user's leave, from their Workshop folder into the test copy's `mods` folder, and taken out again after.
+maintainer's leave, from their Workshop folder into the test copy's `mods` folder, and taken out again after.
 
 - **The game merges them into its own lists**, and the Adventure draws from those lists, so they mostly work: on seed 9
   the pack's monsters were about half of those behind every entrance (26 of 47 in the game's own dungeon, 26 of 57 in
@@ -883,7 +883,7 @@ cuts the seams the next three branches fill side by side. A land made now is the
   three. Their creatures are at level 1 whatever ring they lie in. Each lair's place is chosen first and the lair filled
   once, at its level, as a monster can't be given a level twice.
 - **`Settings.story`** (gone since the seventeenth step): 0 for an Adventure saved before, 1 for a new one. The mod is in beta,
-  and the user decided that an Adventure saved with an older build need not keep working. Every Adventure has the story now, and
+  and it was decided that an Adventure saved with an older build need not keep working. Every Adventure has the story now, and
   what the steps below say of a land without it (`story=0`) is how it was tried then.
 - **The story's record** (`OverworldStory`): a hidden trigger `dfo-story` under the town, `story 1|act|rested|stage` (the
   act, the places laid to rest, how many of the castle's wards are broken), and the act on the player as well
@@ -1228,7 +1228,7 @@ to slay, an ending, and a game that goes on after it. `STORY.md` is the story's 
   would have told of the lord, the Story page says the same, and nobody speaks of a castle to be taken.
 - **A land with fewer than four places by the town** (seed 161 has three) could never lay a fourth to rest, and the story
   would have waited for ever. It counts the places the land has (`OverworldStory.places`), and the wards of the missing ones break with the first.
-- **Old saved games** are no longer looked after, by the user's decision: `Settings.story`, what it guarded, the older forms of the
+- **Old saved games** are no longer looked after, by decision: `Settings.story`, what it guarded, the older forms of the
   records and the test's `story=0` are gone.
 
 ### So that the story can't get stuck
@@ -1287,7 +1287,7 @@ the town's folk about it.
 
 ## Room for what is found (2026-12-21, eighteenth step)
 
-On the same branch, `feat/adventure-finale`. The user, reading what the last step left weak: there is no storage, and would it be
+On the same branch, `feat/adventure-finale`. The maintainer, reading what the last step left weak: there is no storage, and would it be
 possible in the story to unlock a chest? The game has none to open: no container, no window for one, no model of one. It has a way
 to a bigger pack. Both are here now, in `OverworldStore`.
 
@@ -1350,7 +1350,7 @@ Story page, the message as a place is laid to rest, and the window that asks for
 
 ## The door in the wall (2026-12-22, nineteenth step)
 
-On the same branch. The user played it on seed 9, stood in the court, and wrote: "The outside of the castle looks great, however, the
+On the same branch. The maintainer played it on seed 9, stood in the court, and wrote: "The outside of the castle looks great, however, the
 inside is a big empty thing with a column in the center. Can you just move the door to the outside, so we dont have the big empty open area?"
 
 ### What it is
@@ -1402,11 +1402,11 @@ first room inside; the way out. From no side is there open ground to see inside 
 - **The folk have no fire in One Life**, only the torches and the towers.
 - **What the folk say when spoken to** in a game being played was read and not seen: the keys sent to the window did not reach it.
 - **Not tried**: the test's parts on any seed but 9, Safe Return's words at the ending, Delver HD, a controller, and a whole
-  run of `test-overworld.ps1`, left for when the user asks for no more changes.
+  run of `test-overworld.ps1`, left for when the maintainer asks for no more changes.
 
 ## Up, not down (2026-12-22, twentieth step)
 
-On the same branch. The user: "for this castle, we start at the top and go down, like a dungeon. But a castle goes up, can we reverse it so
+On the same branch. The maintainer: "for this castle, we start at the top and go down, like a dungeon. But a castle goes up, can we reverse it so
 it's like we go up it four floors and back down?"
 
 - **The castle behind the gate is gone up**: in on the lowest floor, up a corner tower at a time
@@ -1431,12 +1431,12 @@ but words changed. (The Custom Game window's castle went up later the same day: 
 
 ## Every quest can be finished (2026-12-22, twenty-first step)
 
-Branch `fix/adventure-quests-finishable`. The user: "First quest was to collect 5 apples, however, I could only find 4. We need to make sure that
+Branch `fix/adventure-quests-finishable`. The maintainer: "First quest was to collect 5 apples, however, I could only find 4. We need to make sure that
 the quest and what it needs is in line and can be completed."
 
 ### What had happened
 
-In the user's own game (seed 993600) seven apples had been laid, and four were picked up. The other three lay at the top of the bank on the
+In your own game (seed 993600) seven apples had been laid, and four were picked up. The other three lay at the top of the bank on the
 town's own ground behind the farm: two outside its fence in tufts of grass, one inside it, where the fence has no gate. The "wood" was a bare
 hillside with not a tree near its middle. A place was good enough if its square was open, and the elder counted all three as still to be
 found, so he never laid more.
@@ -1501,7 +1501,7 @@ dungeon's arches hang low and are gone under all the same. Each was found by wal
 
 ## Nothing to begin with (2026-12-22, twenty-second step)
 
-On `feat/adventure-bare-start`. The user, after playing it: "Have the player start with either nothing or something very basic, they need to
+On `feat/adventure-bare-start`. The maintainer, after playing it: "Have the player start with either nothing or something very basic, they need to
 earn their way and weapons etc through gameplay."
 
 ### What it is
@@ -1579,7 +1579,7 @@ looters' bodies, killed by request from 50 squares off and counted as living: th
 
 ## A town to live in (2026-12-22, twenty-third step)
 
-Branch `feat/adventure-town`, on top of the finale's. The user: "our starting town is pretty basic with just a few buildings we can't enter, and
+Branch `feat/adventure-town`, on top of the finale's. The maintainer: "our starting town is pretty basic with just a few buildings we can't enter, and
 people in the middle. Can you review this area and enhance it so it is more lively and looks better?"
 
 ### What it is
@@ -1610,7 +1610,7 @@ people in the middle. Can you review this area and enhance it so it is more live
   the player sideways); and at rest they breathe. A hen looks, pecks and looks; the cat dozes; Button wags at whoever stands by, and follows at
   Nell's heels where the dog had walked inside her. 6 to 22 tries each; two of a hen's six pictures are our own drawing, as the model turned a
   hen pecking towards the viewer to its side every time. No picture of them shares more than 17 dots in 100 with any of the game's.
-- **The game's own camp is round the fire** (`OverworldCamp`; the user, having played the town: "Put the original cast around a fire like they are in the
+- **The game's own camp is round the fire** (`OverworldCamp`; the maintainer, having played the town: "Put the original cast around a fire like they are in the
   main game"). The game's Camp level was read for who sits where, and they sit so round the fire in the square, to within a hand: the scholar, who has
   been the town's elder all along, north-west of it; Joff north-east with his two crates and a candle; the guitar player, Old Tam, east before his log, with
   his music; the mage south before another; and the third log, on the west side, empty for the player. Samson lies south-east and not east, where a lamp
@@ -1655,7 +1655,7 @@ Seeds 9 and 1 (1 is a mirrored town), one PC, no exceptions in any run, the pict
 
 - **The looters may be too hard for what the player has by then**: the test's plain fighter lost all 8 of their life on seed 9 and used a potion, 7 and a potion another
   time, and 4 on seed 993600. Left as it is until somebody has fought them.
-- **The user has walked about it, and not since `master` was merged in.** Doors stand open: none can be shut.
+- **The maintainer has walked about it, and not since `master` was merged in.** Doors stand open: none can be shut.
 - **The folk only walk and talk.** They have no quests, can't be hurt, and don't sleep: it is always the same hour.
 - **The looters walk through nobody's house**: they stay in the square and the streets.
 - **The one brought back in a rescue has Samson's picture** (`OverworldBoard`, from before), and he is by the fire now.
@@ -1666,7 +1666,7 @@ Seeds 9 and 1 (1 is a mirrored town), one PC, no exceptions in any run, the pict
 
 ## What is said is so (2026-12-25, twenty-fourth step)
 
-Branch `fix/adventure-things-said`. The user, on the third of the first jobs, sent a picture of the hermit up to the neck in a hillside, and with it: the
+Branch `fix/adventure-things-said`. The maintainer, on the third of the first jobs, sent a picture of the hermit up to the neck in a hillside, and with it: the
 elder said to follow the path to him and there was none, and only what is so should be talked of; each quest the elder begins "There is more" and pays "gold
 and" a thing, and nearly everything lies to the north-east; and a place like the Old Cellars has no door, only a wall one goes in by.
 
@@ -1701,11 +1701,11 @@ and" a thing, and nearly everything lies to the north-east; and a place like the
 
 ### What was found
 
-Seeds 393300 (the land the user was in), 9 and 1, one PC, no exceptions, the pictures looked at.
+Seeds 393300 (the land the maintainer was in), 9 and 1, one PC, no exceptions, the pictures looked at.
 
 | | What was seen |
 |---|---|
-| Which way the tasks lie, 60 lands (seeds 1 to 30, 393300 to 393329, `/lands`) | How much they pull one way (0 all round, 1 all one way): 0.23, where `master` has 0.33; none over 0.6, where it has five. The user's land: 0.31, where it was 0.74 |
+| Which way the tasks lie, 60 lands (seeds 1 to 30, 393300 to 393329, `/lands`) | How much they pull one way (0 all round, 1 all one way): 0.23, where `master` has 0.33; none over 0.6, where it has five. The maintainer's land: 0.31, where it was 0.74 |
 | The hermit in the same 60 | There in each, nobody in the ground or over it; a trail to each, 5 to 134 squares long and whole, with a signpost |
 | `test-overworld.ps1 -Seed 393300`: `land,event`, `finish` | Passed: the trail walked, the shut door of the maze stopping the player, opened, and gone in by. The run before these found the bridge above |
 | `-Seed 9`, whole | All held but one of the test's own: it took somebody sitting on a bench for sunk. With that put right, `land` again: passed |
@@ -1723,7 +1723,7 @@ Seeds 393300 (the land the user was in), 9 and 1, one PC, no exceptions, the pic
 
 ## A path hardly seen, and a reason to go up the hill (2026-12-26, twenty-fifth step)
 
-Branch `t3/hermit-path-castle-rumble-quest`. The user, playing: the path to the hermit didn't come from the town, he was too near for a path to
+Branch `t3/hermit-path-castle-rumble-quest`. The maintainer, playing: the path to the hermit didn't come from the town, he was too near for a path to
 matter, and should be camped somewhere out of sight; the walk up to the hill gave no reason to go, and should be a thing to fetch, with the
 castle's rising watched and no words over it, and then a report to the elder; and small rumbles before it, to hint at what comes.
 
@@ -1754,7 +1754,7 @@ One PC, no exceptions, the pictures looked at.
 |---|---|
 | Lands 1 to 60 (`/lands`) | A camp in each, 48 to 93 squares from the town; a trail to each, whole, from a gate, 50 to 156 squares long; the tablet 27 to 66 squares from the town. Before bridges already there counted as a way over, and more places were tried, two trails went 272 and 296 squares, round the end of the river |
 | Seed 9, the day begun by the tablet | The castle watched for 14.2 seconds with no words on screen, then "Take the tablet back to the elder". Three looters beaten with what the first jobs paid |
-| Seed 159100 (the user's land), by hand | The first jobs played through one after another, the tablet taken, the castle seen to rise, the elder told, the looters seen off and his first task given |
+| Seed 159100 , by hand | The first jobs played through one after another, the tablet taken, the castle seen to rise, the elder told, the looters seen off and his first task given |
 | `check.ps1` | All it picks for the change passed |
 
 ### What is weak, and what was not tried
