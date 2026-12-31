@@ -115,7 +115,7 @@ Following Houston and the maze's own rule of "the big things first, then the maz
    bug, caught at build time.
 5. **Lights.** Each part has its own lights, so a bridge over a lit hall would be dark. Copy every light whose reach
    touches the other layer's open squares into that layer, as the tower's stairwells do by hand.
-6. A new `Settings.maze` number (4), keeping 3 for saved games, as CLAUDE.md requires.
+6. A new `Settings.maze` number (4), keeping 3 for saved games, as `AGENTS.md` requires.
 
 ## What `Layout` needs
 
@@ -168,7 +168,7 @@ just as the 2.5D limit keeps a weave maze drawable on paper. A third layer would
 - **Paths and chasers.** `FloorsPaths`, `Ways` and the escape's chasers have to path across L and U: up ramps, and
   down by falling off decks (one way). The chasers' fixes in PR 8 (round steep ramps and ladders) are the place to
   start.
-- **Delver HD.** With HD's look on, a crossing is not invisible (CLAUDE.md). The ramps would add many crossings, so
+- **Delver HD.** With HD's look on, a crossing is not invisible (`STATUS.md`). The ramps would add many crossings, so
   check how it looks with HD on.
 - **Monsters on decks.** A monster on a bridge over a hall is the best picture this gives, and also the first thing to
   test: aim, line of sight and hits across the deck. Done on the weave test (below).

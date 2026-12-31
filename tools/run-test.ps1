@@ -3,7 +3,7 @@
 # test\game.log, its process id to test\game.pid. tools\stop-test.ps1 closes it.
 #
 # -HDDev turns on Delver HD's own dev tools (when the copy was made with make-test-copy.ps1 -WithHD), on -HDPort:
-# never 47811, which the user's own Delver HD may hold.
+# never 47811, which your own Delver HD may hold.
 #
 #   .\tools\run-test.ps1
 #   .\tools\run-test.ps1 -Floors 2 -Port 47831
@@ -18,9 +18,9 @@ param(
     # one again; -Rooms 0 leaves out the generator's made-up rooms, so the same seed makes exactly the same floors.
     # -Level pit: one tall level round an open shaft, rooms on every floor (tools\test-pit.ps1); 8 floors when
     # -Floors is not given; -Seed as for the dungeon.
-    # -Level weave: passages over and under each other (CROSSOVER.md); -Floors: its storeys, 1 to 128, 1 when not given.
-    # -Level layers: thin layers a way climbs and drops through (tools\test-layers-things.ps1, CROSSOVER.md); -Floors: its layers, 1 to 64, 6 when not given.
-    # -Level castle: a castle packed with rooms (tools\test-styles.ps1 -Level castle, CASTLE.md); 8 floors when -Floors is not given.
+    # -Level weave: passages over and under each other (docs/CROSSOVER.md); -Floors: its storeys, 1 to 128, 1 when not given.
+    # -Level layers: thin layers a way climbs and drops through (tools\test-layers-things.ps1, docs/CROSSOVER.md); -Floors: its layers, 1 to 64, 6 when not given.
+    # -Level castle: a castle packed with rooms (tools\test-styles.ps1 -Level castle, docs/CASTLE.md); 8 floors when -Floors is not given.
     [string]$Level = 'tower',
     [string]$Seed = '',
     [string]$Rooms = '1',
@@ -28,7 +28,7 @@ param(
     # 'theme=cave;monsters=2' (the names are in Settings.java).
     [string]$Settings = ''
 )
-if ($HDDev -and $HDPort -eq 47811) { throw 'not 47811: that is the port of the user''s own Delver HD' }
+if ($HDDev -and $HDPort -eq 47811) { throw 'not 47811: that is the port of your own Delver HD' }
 $ErrorActionPreference = 'Stop'
 if ($Level -in 'pit', 'maze', 'castle' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 8 }
 if ($Level -eq 'weave' -and -not $PSBoundParameters.ContainsKey('Floors')) { $Floors = 1 }

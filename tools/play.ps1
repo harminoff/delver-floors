@@ -11,10 +11,10 @@
 #   .\tools\play.ps1                     # the main menu, to choose and play; games saved there stay there
 #   .\tools\play.ps1 -Seed 9             # straight into pit 9, in the first save slot (a game there is wiped)
 #   .\tools\play.ps1 -Level maze         # straight into a maze
-#   .\tools\play.ps1 -Level castle       # straight into a castle packed with rooms (CASTLE.md)
-#   .\tools\play.ps1 -Level weave        # straight into the weave test: passages over and under each other (CROSSOVER.md),
+#   .\tools\play.ps1 -Level castle       # straight into a castle packed with rooms (docs/CASTLE.md)
+#   .\tools\play.ps1 -Level weave        # straight into the weave test: passages over and under each other (docs/CROSSOVER.md),
 #                                        # -Floors storeys of it joined by stairs and holes (8 when not given)
-#   .\tools\play.ps1 -Level layers       # straight into the layers test: a way through thin layers (CROSSOVER.md), -Floors of them
+#   .\tools\play.ps1 -Level layers       # straight into the layers test: a way through thin layers (docs/CROSSOVER.md), -Floors of them
 #   .\tools\play.ps1 -Level maze -Settings 'maze=4'   # a maze with passages over and under each other (on trial)
 #   .\tools\play.ps1 -Continue           # straight into the game saved in the first slot
 param(

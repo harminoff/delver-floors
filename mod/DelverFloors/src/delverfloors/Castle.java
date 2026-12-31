@@ -31,7 +31,7 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * The castle (CASTLE.md): a keep gone into at its gate, on the lowest floor, and gone up to the orb's place on the
+ * The castle (docs/CASTLE.md): a keep gone into at its gate, on the lowest floor, and gone up to the orb's place on the
  * highest, every floor packed with rooms that share their
  * walls and open straight into one another by doors, with no passages. Each floor is a storey with a use, from the
  * gatehouse up to the lord's chambers, and its rooms are what that storey would have. Planned by CastlePlan, furnished by

@@ -1,6 +1,6 @@
 # Closes the test game that tools\run-test.ps1 started (the process in test\game.pid), and nothing else: the process
 # must be Java run from the test copy (test\game\jre-x64-windows), so a process number used again by another program,
-# the user's own Delver say, is never stopped.
+# your own Delver, say, is never stopped.
 $ErrorActionPreference = 'Stop'
 $pidFile = Join-Path $PSScriptRoot '..\test\game.pid'
 if (-not (Test-Path $pidFile)) { Write-Host "No test game recorded"; return }

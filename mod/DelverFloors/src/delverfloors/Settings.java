@@ -58,9 +58,9 @@ final class Settings {
     int chambers = 1;
     /**
      * Which way a maze is laid: 3 now, with rooms, and our caverns (PitCaverns) reaching through the floors above and
-     * below; 4, on trial, with passages over and under each other (CROSSOVER.md: each floor two parts, its decks over its
+     * below; 4, on trial, with passages over and under each other (docs/CROSSOVER.md: each floor two parts, its decks over its
      * own); 5, on trial, with bridges across rooms and galleries along their walls as well; 6, on trial, laid in thin
-     * layers, two a floor (MazeLayers, MazeLayersBuild; MAZE-LAYERS.md): the Custom Game window's Layered Maze, and the
+     * layers, two a floor (MazeLayers, MazeLayersBuild; docs/MAZE-LAYERS.md): the Custom Game window's Layered Maze, and the
      * Adventure's mazes. 1 and 2, the first ways, are gone: read as 3.
      */
     int maze = 3;

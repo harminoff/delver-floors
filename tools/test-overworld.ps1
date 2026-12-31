@@ -1,4 +1,4 @@
-# The outdoor level's trial (Overworld.java, OVERWORLD.md): starts its own games from test\game and stops them.
+# The outdoor level's trial (Overworld.java, docs/OVERWORLD.md): starts its own games from test\game and stops them.
 # Makes the land from a seed (the town, its people, four entrances, three ruins, roads, lairs of the game's beasts and
 # no people), walks from the town to every entrance, and does the elder's chain of quests (OverworldQuests): the chain
 # checked (three lairs outdoors to clear first, then eight, small tasks first, every fetch after a smaller task in the

@@ -6,7 +6,7 @@ left. How it came to be, step by step with every figure, is in `CROSSOVER.md` ("
 layers"); this file doesn't repeat those figures.
 
 **Where it is: steps 1 to 5 of the plan are done and proved** (planned, built, chased, mapped, with monsters, loot, the
-game's rooms, our caverns and furnished rooms). **Step 6, played, has begun**: the user found it sparse, mostly walking
+game's rooms, our caverns and furnished rooms). **Step 6, played, has begun**: a player found it sparse, mostly walking
 through bare passages, so its passages were dressed and it was given two to four times the monsters and more loot, more
 the deeper (2026-12-20). It is merged into `master` and is what a player gets (once released) as the Custom Game window's
 **Layered Maze** and behind every maze entrance of an Adventure begun or gone into from now on (2026-12-20).
@@ -189,11 +189,11 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
 3. **Played by a person.** What only playing can say: whether rooms a third of a layer are too many; whether a way of
    about 30 cells a layer is long enough; whether 16 layers is too deep for the default; whether a monster a layer up,
    2 off and heard as close as it is, is too loud through a slab; whether the climbs feel like climbs.
-4. **A player's copy** (no `DELVERFLOORS_TEST`, as in CLAUDE.md's lessons): a Layered Maze chosen from the menu, saved,
+4. **A player's copy** (no `DELVERFLOORS_TEST`, as in `LESSONS.md`): a Layered Maze chosen from the menu, saved,
    loaded from its slot, the drawing and path finding left alone in normal Delver.
 5. **Freeze the plan once released.** Any change to how `MazeLayers` lays a maze changes saved mazes under the player:
    while it is on trial that is allowed; after a release, a change needs `Settings.maze` 7 and 6 kept.
-6. **`CHANGELOG.md` and `README.md`.** Done: both name the Layered Maze; the README's own section on how it is made
+6. **`CHANGELOG.md` and `README.md`.** Done: both name the Layered Maze; `HOW-IT-WORKS.md`'s own section on how it is made
    points here.
 
 ### Weak
@@ -204,7 +204,7 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
    where there is ground), so one run each says only roughly how much. Those that fail are held by others standing in
    a narrow way: the guide steps a chaser only to a square nothing stands in, and a doorway is one square wide. A bat
    resting behind a door held one so.
-8. **The frame rate.** Only what can be seen is drawn since 2026-12-21 (`SightLines`; README, "Drawing only what can be seen"): 291
+8. **The frame rate.** Only what can be seen is drawn since 2026-12-21 (`SightLines`; `HOW-IT-WORKS.md`, "Drawing only what can be seen"): 291
    frames a second to 663 over 64 places on seed 9. What follows is from before it. Filling the maze took a third off it; drawing other layers' small things only near the eye won it
    back (`ThingsSeen.FAR_HEIGHT_THIN`, `REACH_THIN`: in thin layers, items, little pictures and the props built into the
    map's pieces only within 4.5 above or below the eye, two layers, and other layers' pieces' things only within 22
@@ -228,7 +228,7 @@ On seeds 1, 3 and 9 at 16 layers, and 9 at 32 (the figures in `CROSSOVER.md`):
 
 12. **The map**: walked told apart from seen, and a ramp's mark numbered. Done (2026-12-20); see "What else knows about
     it". A maze saved before it begins with nothing walked.
-13. **Delver HD** with a maze in layers: untried. With HD's look on a crossing is not invisible (CLAUDE.md), and a maze in
+13. **Delver HD** with a maze in layers: untried. With HD's look on a crossing is not invisible (`STATUS.md`), and a maze in
     layers crosses at every ramp.
 14. **Co-op** with Delver Multiplayer: untried. Its `Floors.java` shares any level of floors, but nothing has checked the
     layers, the fliers kept low or the chase led by `Ways.OfLayers` with two players.

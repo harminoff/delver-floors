@@ -11,7 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * A test of passages over and under each other (DELVERFLOORS_LEVEL=weave; CROSSOVER.md): storeys one above the other
+ * A test of passages over and under each other (DELVERFLOORS_LEVEL=weave; docs/CROSSOVER.md): storeys one above the other
  * (DELVERFLOORS_FLOORS of them, 1 when not set, 1 to MOST), each a floor with a gallery layer. A storey is two parts of
  * the map that are one place. To Layout every part is a floor: storey s is floors 2s (its gallery layer, on top) and
  * 2s + 1 (its floor), so drawing, crossing and the dev server work as in the tower. Storey 0 is A and B.

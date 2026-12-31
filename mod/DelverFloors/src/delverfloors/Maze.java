@@ -44,7 +44,7 @@ import java.util.Random;
  *
  * The stairs' squares and the wells' are the same squares, with the same heights, in both floors' parts of the map.
  *
- * Laid the fourth way (Settings.maze 4), passages cross over others (CROSSOVER.md): a straight run of 5 cells, taken out
+ * Laid the fourth way (Settings.maze 4), passages cross over others (docs/CROSSOVER.md): a straight run of 5 cells, taken out
  * of the maze as a flight is, climbs from the cell before it to a deck over its middle cell and down again to the cell
  * after it, while the cells either side of the middle are joined under the deck. Each floor is then two parts of the map
  * (Layout.withStoreys): the lower holds the floor as before, the upper is a copy of it with the decks, so a square has

@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * A maze in thin layers built from its plan (MazeLayers; Settings.maze 6; CROSSOVER.md): every layer a part of the map, as
+ * A maze in thin layers built from its plan (MazeLayers; Settings.maze 6; docs/CROSSOVER.md): every layer a part of the map, as
  * in the layers test, no links, any two neighbours crossing anywhere by height.
  *
  * As the layers test is, the level is first laid out as columns: every local square has the open spaces in it, bottom to
@@ -39,7 +39,7 @@ import java.util.Random;
  * tall room, the room's floor seen from its upper layers), on a ramp, a gallery's stair or by a hole; nothing solid by a
  * passage or on a gallery's ledge, where it could close the way; no trap where two parts share the square. The game's
  * rooms go in their slots (piece), our caverns in theirs (cavern), and plain rooms are furnished (Sets, for MazeSets). A
- * room of our own is come into through doorways, some with the game's doors (cutDoorways); MAZE-LAYERS.md has what is
+ * room of our own is come into through doorways, some with the game's doors (cutDoorways); docs/MAZE-LAYERS.md has what is
  * left. A light near squares another part shares is put in that part too, casting no shadows in either, so a crossing sees the same light on both sides.
  */
 final class MazeLayersBuild {

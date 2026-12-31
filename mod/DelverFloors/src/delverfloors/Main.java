@@ -34,11 +34,11 @@ import java.util.Map;
  *   DELVERFLOORS_LEVEL=pit   one tall level round an open shaft, a ring of rooms on every floor, paths down the
  *                            shaft's wall (see Pit, which also reads DELVERFLOORS_SEED; floors 8 when not set)
  *   DELVERFLOORS_LEVEL=maze  a maze that goes down, its floors joined by stairs and wells (see Maze; floors 8 when not set)
- *   DELVERFLOORS_LEVEL=weave  passages over and under each other, a test (see Weave, CROSSOVER.md); DELVERFLOORS_FLOORS
+ *   DELVERFLOORS_LEVEL=weave  passages over and under each other, a test (see Weave, docs/CROSSOVER.md); DELVERFLOORS_FLOORS
  *                            is its storeys, 1 to 128, 1 when not set
- *   DELVERFLOORS_LEVEL=layers  thin layers, a way climbing and dropping through them, a test (see Layers, CROSSOVER.md);
+ *   DELVERFLOORS_LEVEL=layers  thin layers, a way climbing and dropping through them, a test (see Layers, docs/CROSSOVER.md);
  *                            DELVERFLOORS_FLOORS is its layers, 1 to 64, 6 when not set
- *   DELVERFLOORS_LEVEL=overworld  a trial: an outdoor level with dungeons behind entrances (see Overworld, OVERWORLD.md)
+ *   DELVERFLOORS_LEVEL=overworld  a trial: an outdoor level with dungeons behind entrances (see Overworld, docs/OVERWORLD.md)
  *   DELVERFLOORS_SETTINGS=.. any other setting the menu has, as "theme=cave;monsters=2" (see Settings)
  *   DELVERFLOORS_MENU=1      with DELVERFLOORS_PLAY: the game starts at its own menu, with Delver Floors' settings in it
  *                            (FloorsMenu), instead of starting a game at once

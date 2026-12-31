@@ -1,4 +1,4 @@
-# Every proof for monsters and items in the layers test (CROSSOVER.md, Layers.java): seen from other layers (down the
+# Every proof for monsters and items in the layers test (docs/CROSSOVER.md, Layers.java): seen from other layers (down the
 # well, across it, on the bridge below), moved between layers standing still on a ramp, falling down the well and onto
 # the bridge below, chasing down and up a ramp and along a gallery under another, sight up the well and not through a
 # slab or a deck, and blows through a slab, beside, and across the crossing line on a ramp. It starts its own test game

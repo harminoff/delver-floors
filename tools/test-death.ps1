@@ -1,4 +1,4 @@
-# What a death is in an Adventure (OverworldDeath.java, OVERWORLD.md): starts its own games from test\game and stops them.
+# What a death is in an Adventure (OverworldDeath.java, docs/OVERWORLD.md): starts its own games from test\game and stops them.
 #
 #   own      Lost and Found in one of the game's own dungeons: a fire rested by, monsters killed, a death; woken by that
 #            fire whole, the pack, gold and experience lying where the player fell and nothing else gone, the save still

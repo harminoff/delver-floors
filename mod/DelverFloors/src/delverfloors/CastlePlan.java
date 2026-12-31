@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * The plan of the castle (Castle, CASTLE.md): a square keep got into at its gate, on the lowest floor, and gone up to its
+ * The plan of the castle (Castle, docs/CASTLE.md): a square keep got into at its gate, on the lowest floor, and gone up to its
  * lord's hall on the highest, where the orb is, its floors packed
  * with rooms that share their walls, with no passages between them. From the settings alone, with nothing of the game's in
  * it, so that the level, the chasers' ways, the map and a loaded save each make it again, and it can be swept outside the

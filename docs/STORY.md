@@ -114,7 +114,7 @@ What a death is (`OverworldDeath`, `Settings.death`) is chosen as an Adventure i
 
 ## How it was made
 
-In five branches, each a T3 Code thread with a worktree and a port of its own: the base (`feat/adventure-base`: the kit, low fliers, the record), then side by
+In five branches, each in a worktree and a port of its own: the base (`feat/adventure-base`: the kit, low fliers, the record), then side by
 side the first jobs (`feat/adventure-chores`), the castle outdoors (`feat/adventure-castle`) and the day (`feat/adventure-event`), then this
 last, `feat/adventure-finale`.
 

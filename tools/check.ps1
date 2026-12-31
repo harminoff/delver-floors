@@ -114,7 +114,7 @@ $covers = @(
 )
 # Files no script proves: what to do for them is said instead.
 $byHand = [ordered]@{
-    'FloorsMenu*, PauseMenu*'  = 'the menus: tools\play.ps1 -In menu -Port 47860, and /menu (CLAUDE.md, Lessons)'
+    'FloorsMenu*, PauseMenu*'  = 'the menus: tools\play.ps1 -In menu -Port 47860, and /menu (docs/LESSONS.md)'
     'Pad.java'                 = 'a controller: /pad?press=A in each window, with DELVERFLOORS_WINDOW=1280x800'
     'Coop*'                    = 'co-op: tools\coop-pair.ps1, two games'
     'DevServer*, Test*, Weave*' = 'the tests'' own: whatever check uses what was changed'
@@ -203,7 +203,7 @@ if (-not (Test-Path (Join-Path $test 'game\delver.jar'))) { throw 'no test copy 
 & (Join-Path $PSScriptRoot 'build.ps1') -Install | Out-Null
 $count = [Math]::Min($Lanes, $todo.Count)
 $laneDir = Join-Path $test 'lanes'
-# Ports of this folder's own, so another worktree's checks can run at the same time; never 47811, the user's own Delver HD's.
+# Ports of this folder's own, so another worktree's checks can run at the same time; never 47811, your own Delver HD's.
 $first = 48000 + ([BitConverter]::ToUInt16($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($root.ToLower())), 0) % 200) * 10
 $lane = @()
 for ($i = 0; $i -lt $count; $i++) {
